@@ -11,6 +11,7 @@ import {
 } from 'typeorm';
 
 import { DroneModel } from '@api/modules/drone-catalog/entities/drone-model.entity';
+import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 import { User } from '@api/modules/users/entities/user.entity';
 
 import { Battery } from './battery.entity';
@@ -76,4 +77,7 @@ export class UserDrone {
 
   @OneToMany(() => Battery, (battery) => battery.userDrone)
   public batteries!: Battery[];
+
+  @OneToMany(() => FlightPlan, (flightPlan) => flightPlan.userDrone)
+  public flightPlans!: FlightPlan[];
 }

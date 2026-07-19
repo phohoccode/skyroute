@@ -5,11 +5,13 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 
 import { UserDrone } from './user-drone.entity';
+import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 import { BatteryStatus } from './user-drone.enums';
 
 @Entity({ name: 'batteries' })
@@ -53,4 +55,7 @@ export class Battery {
   })
   @JoinColumn({ name: 'user_drone_id', referencedColumnName: 'id' })
   public userDrone!: UserDrone;
+
+  @OneToMany(() => FlightPlan, (flightPlan) => flightPlan.battery)
+  public flightPlans!: FlightPlan[];
 }

@@ -1,0 +1,14 @@
+export enum FlightPlanStatus {
+  DRAFT = 'DRAFT',
+  ANALYZING = 'ANALYZING',
+  ANALYZED = 'ANALYZED',
+  ANALYSIS_FAILED = 'ANALYSIS_FAILED',
+  READY = 'READY',
+  COMPLETED = 'COMPLETED',
+  CANCELLED = 'CANCELLED',
+}
+
+export enum WaypointType {
+  HOME = 'HOME',
+  WAYPOINT = 'WAYPOINT',
+}

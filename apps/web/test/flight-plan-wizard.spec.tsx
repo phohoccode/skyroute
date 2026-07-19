@@ -1,0 +1,256 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiClientError } from '@web/features/auth/api/api-client';
+import { FlightPlanWizard } from '@web/features/flight-plans/components/flight-plan-wizard';
+import type { FlightPlan } from '@web/features/flight-plans/types';
+
+const request = vi.fn();
+const replace = vi.fn();
+
+vi.mock('@web/features/auth/hooks/use-auth', () => ({
+  useAuth: () => ({ request }),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace }),
+}));
+
+const drones = [
+  {
+    archived: false,
+    configuration: {
+      droneModel: {
+        cruiseSpeedMps: '8.000',
+        id: 'model-1',
+        manufacturer: 'SkyRoute',
+        maxSpeedMps: '12.000',
+        maxWindSpeedMps: '8.000',
+        modelName: 'Standard',
+        nominalFlightMinutes: '20.00',
+        version: 1,
+        weightKg: '1.000',
+      },
+      type: 'STANDARD' as const,
+    },
+    createdAt: '2026-07-19T00:00:00.000Z',
+    displayName: 'Standard drone',
+    id: '10',
+    updatedAt: '2026-07-19T00:00:00.000Z',
+  },
+  {
+    archived: false,
+    configuration: {
+      label: 'User-provided configuration' as const,
+      specs: {
+        cruiseSpeedMps: 5,
+        maxSpeedMps: 7,
+        maxWindSpeedMps: 5,
+        nominalFlightMinutes: 15,
+        weightKg: 1,
+      },
+      type: 'CUSTOM' as const,
+    },
+    createdAt: '2026-07-19T00:00:00.000Z',
+    displayName: 'Custom drone',
+    id: '20',
+    updatedAt: '2026-07-19T00:00:00.000Z',
+  },
+];
+
+const batteries = [
+  {
+    archived: false,
+    createdAt: '2026-07-19T00:00:00.000Z',
+    cycleCount: null,
+    effectiveSpecifications: {
+      capacity: {
+        effectiveMilliampHours: '5000',
+        nominalMilliampHours: '5000',
+        unit: 'mAh' as const,
+      },
+      flightTimeBasis: {
+        effectiveMinutes: '20',
+        nominalMinutes: '20',
+        source: 'STANDARD_MODEL' as const,
+        sourceLabel: 'Standard model',
+        unit: 'minutes' as const,
+      },
+      formula: 'test',
+      healthPercent: '100',
+    },
+    id: '11',
+    name: 'Standard battery',
+    updatedAt: '2026-07-19T00:00:00.000Z',
+    userDroneId: '10',
+  },
+  {
+    archived: false,
+    createdAt: '2026-07-19T00:00:00.000Z',
+    cycleCount: null,
+    effectiveSpecifications: {
+      capacity: {
+        effectiveMilliampHours: '4000',
+        nominalMilliampHours: '4000',
+        unit: 'mAh' as const,
+      },
+      flightTimeBasis: {
+        effectiveMinutes: '15',
+        nominalMinutes: '15',
+        source: 'USER_PROVIDED_CONFIGURATION' as const,
+        sourceLabel: 'User-provided configuration',
+        unit: 'minutes' as const,
+      },
+      formula: 'test',
+      healthPercent: '100',
+    },
+    id: '21',
+    name: 'Custom battery',
+    updatedAt: '2026-07-19T00:00:00.000Z',
+    userDroneId: '20',
+  },
+];
+
+function plan(routeVersion = 0): FlightPlan {
+  return {
+    archived: false,
+    batteryId: '11',
+    batteryName: 'Standard battery',
+    createdAt: '2026-07-19T00:00:00.000Z',
+    id: '1',
+    name: 'New route',
+    reservePercent: '20.00',
+    routeComplete: false,
+    routeVersion,
+    scheduledAt: '2030-01-01T10:00:00.000Z',
+    status: 'DRAFT',
+    updatedAt: '2026-07-19T00:00:00.000Z',
+    userDroneId: '10',
+    userDroneName: 'Standard drone',
+    waypoints: [],
+  };
+}
+
+function renderWizard() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <FlightPlanWizard />
+    </QueryClientProvider>,
+  );
+}
+
+async function selectRouteInputs(): Promise<void> {
+  await screen.findByRole('option', { name: 'Standard drone (Standard model)' });
+  fireEvent.change(await screen.findByLabelText('Plan name'), { target: { value: 'New route' } });
+  fireEvent.change(screen.getByLabelText('Active drone'), { target: { value: '10' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  fireEvent.change(await screen.findByLabelText('Battery for selected drone'), {
+    target: { value: '11' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  await screen.findByText('Route points');
+}
+
+describe('FlightPlanWizard', () => {
+  beforeEach(() => {
+    replace.mockReset();
+    request.mockImplementation((path: string) => {
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') return Promise.resolve(batteries);
+      return Promise.resolve([]);
+    });
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('shows standard and custom labels, resets the battery when the drone changes, and exposes speed source', async () => {
+    renderWizard();
+    const droneSelect = await screen.findByLabelText('Active drone');
+    expect(
+      await screen.findByRole('option', { name: /Standard drone \(Standard model\)/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('option', { name: /Custom drone \(Custom configuration\)/ }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(droneSelect, { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Plan name'), { target: { value: 'Draft route' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const batterySelect = await screen.findByLabelText('Battery for selected drone');
+    expect(screen.getByRole('option', { name: 'Standard battery' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Custom battery' })).not.toBeInTheDocument();
+    fireEvent.change(batterySelect, { target: { value: '11' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.change(screen.getByLabelText('Active drone'), { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      (await screen.findByLabelText('Battery for selected drone')) as HTMLSelectElement,
+    ).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Battery for selected drone'), {
+      target: { value: '21' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText(/Maximum speed: 7 m\/s/)).toHaveTextContent(
+      'User-provided configuration',
+    );
+  });
+
+  it('keeps contiguous route ordering and submits metadata then route exactly once', async () => {
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') return Promise.resolve(batteries);
+      if (path === '/flight-plans' && init?.method === 'POST') return Promise.resolve(plan());
+      if (path === '/flight-plans/1/waypoints' && init?.method === 'PUT') {
+        return Promise.resolve({ ...plan(1), routeComplete: true });
+      }
+      return Promise.resolve([]);
+    });
+    renderWizard();
+    await selectRouteInputs();
+    fireEvent.click(screen.getByRole('button', { name: 'Add waypoint' }));
+    expect(screen.getByRole('button', { name: 'Move waypoint 2 up' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Move waypoint 2 up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create flight plan' }));
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        '/flight-plans/1/waypoints',
+        expect.objectContaining({ method: 'PUT' }),
+      ),
+    );
+    const routeCall = request.mock.calls.find(([path]) => path === '/flight-plans/1/waypoints');
+    const routePayload = JSON.parse((routeCall?.[1] as RequestInit).body as string) as {
+      expectedRouteVersion: number;
+      waypoints: readonly { order: number }[];
+    };
+    expect(routePayload.expectedRouteVersion).toBe(0);
+    expect(routePayload.waypoints.map((item) => item.order)).toEqual([0, 1, 2]);
+    expect(replace).toHaveBeenCalledWith('/flight-plans/1');
+  });
+
+  it('retains a created draft after route failure and exposes conflict reload without duplicate create', async () => {
+    const conflict = new ApiClientError('backend detail', {
+      code: 'ROUTE_VERSION_CONFLICT',
+      correlationId: 'test-correlation-id',
+      status: 409,
+    });
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') return Promise.resolve(batteries);
+      if (path === '/flight-plans' && init?.method === 'POST') return Promise.resolve(plan());
+      if (path === '/flight-plans/1/waypoints') return Promise.reject(conflict);
+      return Promise.resolve([]);
+    });
+    renderWizard();
+    await selectRouteInputs();
+    fireEvent.click(screen.getByRole('button', { name: 'Create flight plan' }));
+    expect(await screen.findByText('A newer route version exists.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Edit New route' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reload latest version' })).toBeInTheDocument();
+    expect(request.mock.calls.filter(([path]) => path === '/flight-plans')).toHaveLength(1);
+  });
+});

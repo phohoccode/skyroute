@@ -1,0 +1,86 @@
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+
+import { Battery } from '@api/modules/user-drones/entities/battery.entity';
+import { UserDrone } from '@api/modules/user-drones/entities/user-drone.entity';
+import { User } from '@api/modules/users/entities/user.entity';
+
+import { FlightPlanStatus } from './flight-plan.enums';
+import { Waypoint } from './waypoint.entity';
+
+@Entity({ name: 'flight_plans' })
+@Index('idx_flight_plans_owner_id_status', ['ownerId', 'status'])
+@Index('idx_flight_plans_user_drone_id', ['userDroneId'])
+@Index('idx_flight_plans_battery_id', ['batteryId'])
+@Index('idx_flight_plans_scheduled_at', ['scheduledAt'])
+@Index('idx_flight_plans_archived_at', ['archivedAt'])
+export class FlightPlan {
+  @PrimaryGeneratedColumn({ type: 'bigint', unsigned: true })
+  public id!: string;
+
+  @Column({ name: 'owner_id', type: 'bigint', unsigned: true })
+  public ownerId!: string;
+
+  @Column({ name: 'user_drone_id', type: 'bigint', unsigned: true })
+  public userDroneId!: string;
+
+  @Column({ name: 'battery_id', type: 'bigint', unsigned: true })
+  public batteryId!: string;
+
+  @Column({ type: 'varchar', length: 160 })
+  public name!: string;
+
+  @Column({ type: 'enum', enum: FlightPlanStatus, default: FlightPlanStatus.DRAFT })
+  public status!: FlightPlanStatus;
+
+  @Column({ name: 'scheduled_at', type: 'datetime', precision: 3 })
+  public scheduledAt!: Date;
+
+  @Column({ name: 'reserve_percent', type: 'decimal', precision: 5, scale: 2, default: '20.00' })
+  public reservePercent!: string;
+
+  @Column({ name: 'route_version', type: 'int', unsigned: true, default: 0 })
+  public routeVersion!: number;
+
+  @Column({ name: 'archived_at', type: 'datetime', precision: 3, nullable: true })
+  public archivedAt!: Date | null;
+
+  @CreateDateColumn({ name: 'created_at', type: 'datetime', precision: 3 })
+  public createdAt!: Date;
+
+  @UpdateDateColumn({ name: 'updated_at', type: 'datetime', precision: 3 })
+  public updatedAt!: Date;
+
+  @ManyToOne(() => User, (user) => user.flightPlans, {
+    onDelete: 'RESTRICT',
+    onUpdate: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'owner_id', referencedColumnName: 'id' })
+  public owner!: User;
+
+  @ManyToOne(() => UserDrone, (userDrone) => userDrone.flightPlans, {
+    onDelete: 'RESTRICT',
+    onUpdate: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'user_drone_id', referencedColumnName: 'id' })
+  public userDrone!: UserDrone;
+
+  @ManyToOne(() => Battery, (battery) => battery.flightPlans, {
+    onDelete: 'RESTRICT',
+    onUpdate: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'battery_id', referencedColumnName: 'id' })
+  public battery!: Battery;
+
+  @OneToMany(() => Waypoint, (waypoint) => waypoint.flightPlan)
+  public waypoints!: Waypoint[];
+}

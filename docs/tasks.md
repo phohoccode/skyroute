@@ -91,18 +91,18 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Depends on:** `M2`.
 
-- [ ] [P0] `M3.1` Tạo schema `FlightPlan`, `Waypoint`, enum trạng thái và foreign keys.
-- [ ] [P0] `M3.2` Tạo unique constraint `(flightPlanId, order)` và MySQL `POINT NOT NULL SRID 4326` cho waypoint.
-- [ ] [P0] `M3.3` Implement state transition service đúng constitution.
-- [ ] [P0] `M3.4` Implement API list/detail/create/update/archive/clone plan có ownership check.
-- [ ] [P0] `M3.5` Implement `PUT /flight-plans/:id/waypoints` trong transaction.
-- [ ] [P0] `M3.6` Thêm `routeVersion` và optimistic concurrency với `expectedRouteVersion`.
-- [ ] [P0] `M3.7` Mọi thay đổi route hoặc input phân tích phải tăng version/làm analysis cũ outdated.
-- [ ] [P0] `M3.8` Validate Home Point, tối thiểu một waypoint, coordinate, altitude, speed, hover và order.
-- [ ] [P0] `M3.9` Chặn tốc độ vượt giới hạn model drone.
-- [ ] [P0] `M3.10` Tạo `/flight-plans`, filter MVP, clone và archive.
-- [ ] [P0] `M3.11` Tạo wizard `/flight-plans/new`: drone → battery/time → map.
-- [ ] [P0] `M3.12` Test state machine, ownership, constraints, concurrency và outdated behavior.
+- [x] [P0] `M3.1` Tạo schema `FlightPlan`, `Waypoint`, enum trạng thái và foreign keys.
+- [x] [P0] `M3.2` Tạo unique constraint `(flightPlanId, order)` và MySQL `POINT NOT NULL SRID 4326` cho waypoint.
+- [x] [P0] `M3.3` Implement state transition service đúng constitution.
+- [x] [P0] `M3.4` Implement API list/detail/create/update/archive/clone plan có ownership check.
+- [x] [P0] `M3.5` Implement `PUT /flight-plans/:id/waypoints` trong transaction.
+- [x] [P0] `M3.6` Thêm `routeVersion` và optimistic concurrency với `expectedRouteVersion`.
+- [x] [P0] `M3.7` Mọi thay đổi route hoặc input phân tích phải tăng version/làm analysis cũ outdated.
+- [x] [P0] `M3.8` Validate Home Point, tối thiểu một waypoint, coordinate, altitude, speed, hover và order.
+- [x] [P0] `M3.9` Chặn tốc độ vượt giới hạn model drone.
+- [x] [P0] `M3.10` Tạo `/flight-plans`, filter MVP, clone và archive.
+- [x] [P0] `M3.11` Tạo wizard `/flight-plans/new`: drone → battery/time → map.
+- [x] [P0] `M3.12` Test state machine, ownership, constraints, concurrency và outdated behavior.
 
 **Hoàn thành khi:** CRUD plan ổn định, routeVersion chính xác và backend không cho chuyển trạng thái sai.
 

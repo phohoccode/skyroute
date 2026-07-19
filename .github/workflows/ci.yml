@@ -73,6 +73,15 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
+      redis:
+        image: redis:7.4.9-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -100,6 +109,12 @@ jobs:
 
       - name: Assert no pending migrations
         run: pnpm migration:check
+
+      - name: Verify Flight Plan spatial schema
+        run: pnpm verify:m3
+
+      - name: Verify Flight Plan API transactions
+        run: pnpm verify:m3.4
 
       - name: Verify migrations are idempotent
         run: pnpm migration:run

@@ -1,0 +1,89 @@
+import type { RequestWithSession } from '@web/features/drones/types';
+
+import type {
+  FlightPlan,
+  FlightPlanListFilter,
+  FlightPlanListItem,
+  FlightPlanMetadataInput,
+  FlightPlanRouteInput,
+} from '../types';
+
+export const flightPlanQueryKeys = {
+  all: ['flight-plans'] as const,
+  detail: (id: string) => ['flight-plans', id] as const,
+  list: (filter: FlightPlanListFilter) => ['flight-plans', 'list', filter] as const,
+};
+
+const jsonHeaders = { 'content-type': 'application/json' };
+
+function listPath(filter: FlightPlanListFilter): string {
+  const query = new URLSearchParams();
+
+  if (filter.status !== undefined) query.set('status', filter.status);
+  if (filter.search !== undefined && filter.search.trim().length > 0) {
+    query.set('search', filter.search.trim());
+  }
+
+  const suffix = query.toString();
+  return suffix.length === 0 ? '/flight-plans' : `/flight-plans?${suffix}`;
+}
+
+export function getFlightPlans(
+  request: RequestWithSession,
+  filter: FlightPlanListFilter,
+): Promise<readonly FlightPlanListItem[]> {
+  return request<readonly FlightPlanListItem[]>(listPath(filter));
+}
+
+export function getFlightPlan(request: RequestWithSession, id: string): Promise<FlightPlan> {
+  return request<FlightPlan>(`/flight-plans/${id}`);
+}
+
+export function createFlightPlan(
+  request: RequestWithSession,
+  input: FlightPlanMetadataInput,
+): Promise<FlightPlan> {
+  return request<FlightPlan>('/flight-plans', {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify({
+      name: input.name,
+      userDroneId: input.userDroneId,
+      batteryId: input.batteryId,
+      scheduledAt: input.scheduledAt,
+      reservePercent: input.reservePercent,
+    }),
+  });
+}
+
+export function updateFlightPlan(
+  request: RequestWithSession,
+  id: string,
+  input: FlightPlanMetadataInput,
+): Promise<FlightPlan> {
+  return request<FlightPlan>(`/flight-plans/${id}`, {
+    method: 'PATCH',
+    headers: jsonHeaders,
+    body: JSON.stringify(input),
+  });
+}
+
+export function replaceFlightPlanWaypoints(
+  request: RequestWithSession,
+  id: string,
+  input: FlightPlanRouteInput,
+): Promise<FlightPlan> {
+  return request<FlightPlan>(`/flight-plans/${id}/waypoints`, {
+    method: 'PUT',
+    headers: jsonHeaders,
+    body: JSON.stringify(input),
+  });
+}
+
+export function cloneFlightPlan(request: RequestWithSession, id: string): Promise<FlightPlan> {
+  return request<FlightPlan>(`/flight-plans/${id}/clone`, { method: 'POST' });
+}
+
+export function archiveFlightPlan(request: RequestWithSession, id: string): Promise<FlightPlan> {
+  return request<FlightPlan>(`/flight-plans/${id}`, { method: 'DELETE' });
+}

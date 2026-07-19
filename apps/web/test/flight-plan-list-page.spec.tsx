@@ -1,0 +1,111 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FlightPlanListPage } from '@web/features/flight-plans/components/flight-plan-list-page';
+import type { FlightPlanListItem } from '@web/features/flight-plans/types';
+
+const request = vi.fn();
+
+vi.mock('@web/features/auth/hooks/use-auth', () => ({
+  useAuth: () => ({ request }),
+}));
+
+const plan: FlightPlanListItem = {
+  archived: false,
+  batteryId: '11',
+  batteryName: 'Battery A',
+  createdAt: '2026-07-19T00:00:00.000Z',
+  id: '1',
+  name: 'Survey route',
+  reservePercent: '20.00',
+  routeComplete: true,
+  routeVersion: 1,
+  scheduledAt: '2030-01-01T10:00:00.000Z',
+  status: 'DRAFT',
+  updatedAt: '2026-07-19T00:00:00.000Z',
+  userDroneId: '10',
+  userDroneName: 'Drone A',
+};
+
+function renderPage(children: ReactNode = <FlightPlanListPage />) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
+}
+
+describe('FlightPlanListPage', () => {
+  beforeEach(() => {
+    request.mockReset();
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('renders loading, list metadata, text status, and server-side filters', async () => {
+    request.mockResolvedValue([plan]);
+    renderPage();
+
+    expect(screen.getByRole('status', { name: 'Loading flight plans' })).toBeInTheDocument();
+    expect(await screen.findByText('Survey route')).toBeInTheDocument();
+    expect(screen.getByText('Status: Draft')).toBeInTheDocument();
+    expect(screen.getByText('Route complete')).toBeInTheDocument();
+    expect(screen.getByText('Drone: Drone A')).toBeInTheDocument();
+    expect(screen.getByText('Battery: Battery A')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Search flight plans'), { target: { value: 'survey' } });
+    fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'DRAFT' } });
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/flight-plans?status=DRAFT&search=survey'),
+    );
+  });
+
+  it('shows filtered empty and a retry action for a list failure', async () => {
+    request.mockResolvedValueOnce([plan]).mockRejectedValueOnce(new Error('offline'));
+    renderPage();
+    await screen.findByText('Survey route');
+
+    fireEvent.change(screen.getByLabelText('Search flight plans'), {
+      target: { value: 'missing' },
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not load flight plans');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+  });
+
+  it('requires archive confirmation and prevents duplicate clone submits while pending', async () => {
+    let resolveClone: ((value: FlightPlanListItem) => void) | undefined;
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/flight-plans/1/clone') {
+        return new Promise<FlightPlanListItem>((resolve) => {
+          resolveClone = resolve;
+        });
+      }
+      if (path === '/flight-plans/1' && init?.method === 'DELETE') return Promise.resolve(plan);
+      return Promise.resolve([plan]);
+    });
+    renderPage();
+    await screen.findByText('Survey route');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Archive Survey route?');
+    expect(request).not.toHaveBeenCalledWith('/flight-plans/1', { method: 'DELETE' });
+    fireEvent.click(screen.getByRole('button', { name: 'Archive flight plan' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/flight-plans/1', { method: 'DELETE' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clone' }));
+    expect(await screen.findByRole('button', { name: 'Cloning...' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cloning...' }));
+    await waitFor(() =>
+      expect(request.mock.calls.filter(([path]) => path === '/flight-plans/1/clone')).toHaveLength(
+        1,
+      ),
+    );
+    resolveClone?.(plan);
+  });
+});

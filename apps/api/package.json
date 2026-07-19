@@ -33,7 +33,9 @@
     "verify:m1.3": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m1.3.ts",
     "verify:m1.4": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m1.4.ts",
     "verify:m1.5": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m1.5.ts",
-    "verify:m1.6": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m1.6.ts"
+    "verify:m1.6": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m1.6.ts",
+    "verify:m3": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m3.ts",
+    "verify:m3.4": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m3.4.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.28",

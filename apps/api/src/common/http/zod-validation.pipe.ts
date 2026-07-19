@@ -1,7 +1,7 @@
 import { BadRequestException, type PipeTransform } from '@nestjs/common';
 import type { ZodError, ZodType } from 'zod';
 
-function formatIssues(error: ZodError): string[] {
+export function formatZodIssues(error: ZodError): string[] {
   return error.issues.slice(0, 50).map((issue) => {
     const path = issue.path.join('.');
 
@@ -9,16 +9,20 @@ function formatIssues(error: ZodError): string[] {
   });
 }
 
+export function parseWithZodSchema<T>(schema: ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+
+  if (!result.success) {
+    throw new BadRequestException({ message: formatZodIssues(result.error) });
+  }
+
+  return result.data;
+}
+
 export class ZodValidationPipe<T> implements PipeTransform<unknown, T> {
   public constructor(private readonly schema: ZodType<T>) {}
 
   public transform(value: unknown): T {
-    const result = this.schema.safeParse(value);
-
-    if (!result.success) {
-      throw new BadRequestException({ message: formatIssues(result.error) });
-    }
-
-    return result.data;
+    return parseWithZodSchema(this.schema, value);
   }
 }
