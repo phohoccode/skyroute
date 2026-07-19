@@ -23,6 +23,7 @@ import {
   type FlightPlanListResponse,
   type FlightPlanResponse,
 } from './dto/flight-plan.response';
+import type { RouteCalculationResponse } from './dto/route-calculation.response';
 import { FlightPlan } from './entities/flight-plan.entity';
 import { FlightPlanStatus } from './entities/flight-plan.enums';
 import {
@@ -30,13 +31,18 @@ import {
   BatteryUnavailableException,
   FlightPlanArchivedException,
   FlightPlanNotFoundException,
+  RouteIncompleteException,
   RouteVersionConflictException,
   UserDroneUnavailableException,
 } from './flight-plan.exceptions';
-import { assertWaypointSpeedsWithinDroneLimit } from './drone-speed-limit.service';
+import {
+  assertWaypointSpeedsWithinDroneLimit,
+  resolveDroneSpeedLimit,
+} from './drone-speed-limit.service';
 import { assertCompleteFlightPlanRoute } from './flight-plan-route-validation.service';
 import { FlightPlanStateTransitionService } from './flight-plan-state-transition.service';
 import { FlightPlanWaypointStore } from './flight-plan-waypoint.store';
+import { RouteCalculationService } from './route-calculation.service';
 
 type PlanDependencies = Readonly<{
   battery: Battery;
@@ -68,6 +74,7 @@ export class FlightPlansService {
 
   public constructor(
     private readonly dataSource: DataSource,
+    private readonly routeCalculation: RouteCalculationService,
     private readonly transitions: FlightPlanStateTransitionService,
   ) {}
 
@@ -280,12 +287,35 @@ export class FlightPlansService {
         route.waypoints,
       );
       const nextStatus = this.transitions.resetAfterAnalysisInputChange(flightPlan.status);
-      await this.waypointStore.replace(manager, flightPlan.id, route.waypoints);
       flightPlan.status = nextStatus;
       flightPlan.routeVersion += 1;
       const saved = await manager.getRepository(FlightPlan).save(flightPlan);
+      await this.waypointStore.replace(manager, flightPlan.id, route.waypoints);
 
       return this.toResponse(manager, saved);
+    });
+  }
+
+  public async getRouteCalculation(
+    principal: AuthenticatedPrincipal,
+    id: FlightPlanId,
+  ): Promise<RouteCalculationResponse> {
+    return this.dataSource.transaction(async (manager) => {
+      // Route replacement locks the same plan row, so this is a committed, version-consistent snapshot.
+      const flightPlan = await this.loadOwnedPlan(manager, id, principal.userId, true, true);
+      if (flightPlan.routeGeometry === null) {
+        throw new RouteIncompleteException();
+      }
+
+      const speedLimit = resolveDroneSpeedLimit(
+        await this.loadActivePlanDrone(manager, flightPlan.userDroneId),
+      );
+
+      return this.routeCalculation.calculate({
+        maximumSpeedMps: speedLimit.maximumSpeedMps,
+        routeVersion: flightPlan.routeVersion,
+        waypoints: await this.waypointStore.list(manager, flightPlan.id),
+      });
     });
   }
 

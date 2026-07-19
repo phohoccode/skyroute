@@ -51,6 +51,15 @@ export class FlightPlan {
   @Column({ name: 'route_version', type: 'int', unsigned: true, default: 0 })
   public routeVersion!: number;
 
+  @Column({
+    name: 'route_geometry',
+    type: 'linestring',
+    spatialFeatureType: 'LineString',
+    srid: 4326,
+    nullable: true,
+  })
+  public routeGeometry!: string | null;
+
   @Column({ name: 'archived_at', type: 'datetime', precision: 3, nullable: true })
   public archivedAt!: Date | null;
 

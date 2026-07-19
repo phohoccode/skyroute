@@ -1,0 +1,517 @@
+'use client';
+
+import { House, MapPin, Minus, MoveDown, MoveUp, Plus, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type {
+  Control,
+  FieldArrayWithId,
+  FieldErrors,
+  FieldPath,
+  UseFieldArrayAppend,
+  UseFieldArrayMove,
+  UseFieldArrayRemove,
+  UseFormRegister,
+  UseFormSetValue,
+} from 'react-hook-form';
+import { useWatch } from 'react-hook-form';
+
+import { RouteMap } from './route-map';
+import { RouteCalculationPanel } from './route-calculation-panel';
+import type { RouteCalculation } from '../types';
+import type { FlightPlanFormValues } from '../validation/flight-plan-schemas';
+
+export type PlannerTab = 'ANALYSIS' | 'MAP' | 'WAYPOINTS';
+
+type RoutePointValues = FlightPlanFormValues['waypoints'][number];
+type RouteField = FieldArrayWithId<FlightPlanFormValues, 'waypoints', 'id'>;
+type InteractionMode = 'ADD_WAYPOINT' | 'SET_HOME' | null;
+type RouteEditorProps = Readonly<{
+  activeTab: PlannerTab;
+  analysisOpen: boolean;
+  append: UseFieldArrayAppend<FlightPlanFormValues, 'waypoints'>;
+  calculation: RouteCalculation | undefined;
+  calculationError: string | undefined;
+  control: Control<FlightPlanFormValues>;
+  errors: FieldErrors<FlightPlanFormValues>;
+  fields: readonly RouteField[];
+  fitInitialRoute: boolean;
+  isCalculationLoading: boolean;
+  isCalculationOutdated: boolean;
+  isSaving: boolean;
+  layoutVersion: number;
+  maximumSpeedMps: number | undefined;
+  move: UseFieldArrayMove;
+  onActiveTabChange(tab: PlannerTab): void;
+  onAnalysisOpenChange(open: boolean): void;
+  onCreatePoint(type: 'HOME' | 'WAYPOINT', longitude?: number, latitude?: number): RoutePointValues;
+  onRetryCalculation(): void;
+  onSelectedClientIdChange(clientId: string | null): void;
+  register: UseFormRegister<FlightPlanFormValues>;
+  remove: UseFieldArrayRemove;
+  selectedClientId: string | null;
+  setValue: UseFormSetValue<FlightPlanFormValues>;
+  speedSource: string | undefined;
+}>;
+
+const inputClassName =
+  'h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+const secondaryButtonClassName =
+  'inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+
+function FieldError({ message, id }: Readonly<{ id: string; message: string | undefined }>) {
+  return message === undefined ? null : (
+    <p className="text-sm text-destructive" id={id}>
+      {message}
+    </p>
+  );
+}
+
+function pointLabel(point: RoutePointValues, index: number): string {
+  return index === 0 ? 'Home Point' : `Waypoint ${index}`;
+}
+
+export function RouteEditor({
+  activeTab,
+  analysisOpen,
+  append,
+  calculation,
+  calculationError,
+  control,
+  errors,
+  fields,
+  fitInitialRoute,
+  isCalculationLoading,
+  isCalculationOutdated,
+  isSaving,
+  layoutVersion,
+  maximumSpeedMps,
+  move,
+  onActiveTabChange,
+  onAnalysisOpenChange,
+  onCreatePoint,
+  onRetryCalculation,
+  onSelectedClientIdChange,
+  register,
+  remove,
+  selectedClientId,
+  setValue,
+  speedSource,
+}: RouteEditorProps) {
+  const points = useWatch({ control, name: 'waypoints' });
+  const [interactionMode, setInteractionMode] = useState<InteractionMode>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const cardRefs = useRef(new Map<string, HTMLFieldSetElement>());
+  const actionRefs = useRef(new Map<string, HTMLButtonElement>());
+  const analysisButtonRef = useRef<HTMLButtonElement | null>(null);
+  const analysisHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const focusClientIdRef = useRef<string | null>(null);
+  const focusActionRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (selectedClientId === null) return;
+    cardRefs.current.get(selectedClientId)?.scrollIntoView?.({ block: 'nearest' });
+  }, [fields, selectedClientId]);
+
+  useEffect(() => {
+    const clientId = focusClientIdRef.current;
+    if (clientId === null) return;
+    cardRefs.current.get(clientId)?.focus({ preventScroll: true });
+    focusClientIdRef.current = null;
+  }, [points]);
+
+  useEffect(() => {
+    const action = focusActionRef.current;
+    if (action === null) return;
+    actionRefs.current.get(action)?.focus({ preventScroll: true });
+    focusActionRef.current = null;
+  }, [points]);
+
+  useEffect(() => {
+    if (!analysisOpen) return;
+    analysisHeadingRef.current?.focus({ preventScroll: true });
+  }, [analysisOpen]);
+
+  const selectPoint = (clientId: string): void => {
+    onSelectedClientIdChange(clientId);
+    setInteractionMode(null);
+  };
+
+  const updateCoordinates = (clientId: string, longitude: number, latitude: number): void => {
+    const index = points.findIndex((point) => point.clientId === clientId);
+    if (index < 0) return;
+    setValue(`waypoints.${index}.longitude`, longitude, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue(`waypoints.${index}.latitude`, latitude, { shouldDirty: true, shouldValidate: true });
+    onSelectedClientIdChange(clientId);
+  };
+
+  const addWaypoint = (longitude?: number, latitude?: number): void => {
+    const point = onCreatePoint('WAYPOINT', longitude, latitude);
+    append(point, { shouldFocus: false });
+    onSelectedClientIdChange(point.clientId);
+    focusClientIdRef.current = point.clientId;
+    setInteractionMode(null);
+    setAnnouncement(`Waypoint ${points.length} added.`);
+  };
+
+  const removeWaypoint = (index: number): void => {
+    const removed = points[index];
+    const nextPoint = points[index + 1] ?? points[index - 1] ?? null;
+    if (removed === undefined) return;
+    remove(index);
+    onSelectedClientIdChange(nextPoint?.clientId ?? null);
+    focusClientIdRef.current = nextPoint?.clientId ?? null;
+    setAnnouncement(`${pointLabel(removed, index)} removed.`);
+  };
+
+  const reorderWaypoint = (index: number, direction: 'DOWN' | 'UP'): void => {
+    const point = points[index];
+    if (point === undefined) return;
+    const nextIndex = direction === 'UP' ? index - 1 : index + 1;
+    move(index, nextIndex);
+    onSelectedClientIdChange(point.clientId);
+    focusActionRef.current = `${point.clientId}:${direction === 'UP' ? 'DOWN' : 'UP'}`;
+    setAnnouncement(`Waypoint ${index} moved ${direction.toLowerCase()}.`);
+  };
+
+  const handleMapClick = (longitude: number, latitude: number): void => {
+    if (interactionMode === 'SET_HOME') {
+      const home = points[0];
+      if (home !== undefined) updateCoordinates(home.clientId, longitude, latitude);
+      setInteractionMode(null);
+      return;
+    }
+    if (interactionMode === 'ADD_WAYPOINT') addWaypoint(longitude, latitude);
+  };
+
+  const tabs: readonly Readonly<{ id: PlannerTab; label: string }>[] = [
+    { id: 'MAP', label: 'Map' },
+    { id: 'WAYPOINTS', label: 'Waypoints' },
+    { id: 'ANALYSIS', label: 'Route calculation' },
+  ];
+
+  return (
+    <section aria-label="Route planner" className="space-y-4">
+      <p aria-atomic="true" aria-live="polite" className="sr-only" role="status">
+        {announcement}
+      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">Route points</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Set Home Point, add waypoints, or edit route details from the panel.
+          </p>
+          {maximumSpeedMps === undefined ? (
+            <p className="mt-1 text-sm text-warning">
+              Choose an active drone to show its speed limit.
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Maximum speed: {maximumSpeedMps} m/s. Source: {speedSource}.
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            aria-pressed={interactionMode === 'SET_HOME'}
+            className={secondaryButtonClassName}
+            disabled={isSaving}
+            onClick={() => setInteractionMode((mode) => (mode === 'SET_HOME' ? null : 'SET_HOME'))}
+            type="button"
+          >
+            <House aria-hidden="true" className="size-4" />
+            Set Home Point
+          </button>
+          <button
+            aria-pressed={interactionMode === 'ADD_WAYPOINT'}
+            className={secondaryButtonClassName}
+            disabled={isSaving}
+            onClick={() =>
+              setInteractionMode((mode) => (mode === 'ADD_WAYPOINT' ? null : 'ADD_WAYPOINT'))
+            }
+            type="button"
+          >
+            <MapPin aria-hidden="true" className="size-4" />
+            Add on map
+          </button>
+          <button
+            className={secondaryButtonClassName}
+            disabled={isSaving}
+            onClick={() => addWaypoint()}
+            type="button"
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            Add waypoint
+          </button>
+          <button
+            aria-expanded={analysisOpen}
+            className={secondaryButtonClassName}
+            onClick={() => {
+              onAnalysisOpenChange(!analysisOpen);
+              if (!analysisOpen) onActiveTabChange('ANALYSIS');
+            }}
+            ref={analysisButtonRef}
+            type="button"
+          >
+            Route calculation
+          </button>
+        </div>
+      </div>
+      <div aria-label="Planner views" className="flex border-b lg:hidden" role="tablist">
+        {tabs.map((tab) => (
+          <button
+            aria-controls={`planner-${tab.id.toLowerCase()}-panel`}
+            aria-selected={activeTab === tab.id}
+            className={
+              activeTab === tab.id
+                ? 'min-w-24 border-b-2 border-primary px-3 py-2 text-sm font-medium'
+                : 'min-w-24 px-3 py-2 text-sm text-muted-foreground'
+            }
+            id={`planner-${tab.id.toLowerCase()}-tab`}
+            key={tab.id}
+            onClick={() => {
+              onActiveTabChange(tab.id);
+              if (tab.id === 'ANALYSIS') onAnalysisOpenChange(true);
+            }}
+            role="tab"
+            type="button"
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <div
+        className={
+          analysisOpen
+            ? 'grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,26rem)_minmax(18rem,22rem)]'
+            : 'grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,26rem)]'
+        }
+      >
+        <section
+          aria-labelledby="planner-map-tab"
+          className={activeTab === 'MAP' ? 'min-w-0' : 'min-w-0 max-lg:hidden'}
+          id="planner-map-panel"
+          role="tabpanel"
+        >
+          <RouteMap
+            fitInitialRoute={fitInitialRoute}
+            interactionMode={isSaving ? null : interactionMode}
+            isEditable={!isSaving}
+            layoutVersion={layoutVersion}
+            onMapClick={handleMapClick}
+            onPointDragEnd={updateCoordinates}
+            onSelectPoint={(clientId) => {
+              selectPoint(clientId);
+              onActiveTabChange('WAYPOINTS');
+            }}
+            points={points}
+            selectedClientId={selectedClientId}
+          />
+        </section>
+        <aside
+          aria-labelledby="planner-waypoints-tab"
+          className={
+            activeTab === 'WAYPOINTS'
+              ? 'min-w-0 border bg-card lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto'
+              : 'min-w-0 border bg-card max-lg:hidden lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto'
+          }
+          id="planner-waypoints-panel"
+          role="tabpanel"
+        >
+          <div className="sticky top-0 z-10 border-b bg-card p-4">
+            <h3 className="font-semibold" id="planner-waypoints-tab">
+              Waypoints
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {points.length} route point{points.length === 1 ? '' : 's'}.
+            </p>
+            <FieldError id="flight-plan-waypoints-error" message={errors.waypoints?.message} />
+          </div>
+          <div className="space-y-3 p-4">
+            {fields.map((field, index) => {
+              const point = points[index];
+              if (point === undefined) return null;
+              const pointErrors = errors.waypoints?.[index];
+              const label = pointLabel(point, index);
+              const selected = point.clientId === selectedClientId;
+              const fieldDefinitions: readonly Readonly<{
+                id: Exclude<keyof RoutePointValues, 'clientId' | 'type'>;
+                label: string;
+                max?: number;
+                min?: number;
+                step: string;
+              }>[] = [
+                { id: 'latitude', label: 'Latitude', max: 90, min: -90, step: 'any' },
+                { id: 'longitude', label: 'Longitude', max: 180, min: -180, step: 'any' },
+                { id: 'altitudeMeters', label: 'Altitude (m)', max: 10_000, min: 0, step: '0.001' },
+                {
+                  id: 'speedMps',
+                  label: 'Speed (m/s)',
+                  max: maximumSpeedMps,
+                  min: 0.001,
+                  step: '0.001',
+                },
+                { id: 'hoverSeconds', label: 'Hover (s)', max: 86_400, min: 0, step: '0.01' },
+              ];
+
+              return (
+                <fieldset
+                  aria-label={label}
+                  className={selected ? 'border-2 border-primary p-4' : 'border p-4'}
+                  key={field.id}
+                  onFocus={() => onSelectedClientIdChange(point.clientId)}
+                  ref={(element) => {
+                    if (element === null) cardRefs.current.delete(point.clientId);
+                    else cardRefs.current.set(point.clientId, element);
+                  }}
+                  tabIndex={-1}
+                >
+                  <legend className="flex items-center gap-2 px-1 text-sm font-semibold">
+                    {index === 0 ? <House aria-hidden="true" className="size-4" /> : null}
+                    {label}
+                    {selected ? <span className="text-xs font-normal">Selected</span> : null}
+                  </legend>
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                    <span>
+                      {index === 0
+                        ? 'The route must begin here.'
+                        : 'Route order is maintained automatically.'}
+                    </span>
+                    {index > 0 ? (
+                      <span className="flex flex-wrap gap-2">
+                        <button
+                          aria-label={`Move waypoint ${index} up`}
+                          className={secondaryButtonClassName}
+                          data-route-action="move-up"
+                          disabled={isSaving || index <= 1}
+                          onClick={() => reorderWaypoint(index, 'UP')}
+                          ref={(element) => {
+                            const key = `${point.clientId}:UP`;
+                            if (element === null) actionRefs.current.delete(key);
+                            else actionRefs.current.set(key, element);
+                          }}
+                          type="button"
+                        >
+                          <MoveUp aria-hidden="true" className="size-4" />
+                          Move up
+                        </button>
+                        <button
+                          aria-label={`Move waypoint ${index} down`}
+                          className={secondaryButtonClassName}
+                          data-route-action="move-down"
+                          disabled={isSaving || index >= fields.length - 1}
+                          onClick={() => reorderWaypoint(index, 'DOWN')}
+                          ref={(element) => {
+                            const key = `${point.clientId}:DOWN`;
+                            if (element === null) actionRefs.current.delete(key);
+                            else actionRefs.current.set(key, element);
+                          }}
+                          type="button"
+                        >
+                          <MoveDown aria-hidden="true" className="size-4" />
+                          Move down
+                        </button>
+                        <button
+                          aria-label={`Remove waypoint ${index}`}
+                          className={secondaryButtonClassName}
+                          disabled={isSaving}
+                          onClick={() => removeWaypoint(index)}
+                          type="button"
+                        >
+                          <Minus aria-hidden="true" className="size-4" />
+                          Remove
+                        </button>
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {fieldDefinitions.map((definition) => {
+                      const path =
+                        `waypoints.${index}.${definition.id}` as FieldPath<FlightPlanFormValues>;
+                      const speedLimitError =
+                        definition.id === 'speedMps' &&
+                        maximumSpeedMps !== undefined &&
+                        point.speedMps > maximumSpeedMps
+                          ? `Speed cannot exceed ${maximumSpeedMps} m/s.`
+                          : undefined;
+                      const error = speedLimitError ?? pointErrors?.[definition.id]?.message;
+                      const errorId = `${path}-error`;
+                      return (
+                        <div className="space-y-2" key={definition.id}>
+                          <label className="text-sm font-medium" htmlFor={path}>
+                            {definition.label}
+                          </label>
+                          <input
+                            aria-describedby={error === undefined ? undefined : errorId}
+                            aria-invalid={error === undefined ? undefined : true}
+                            className={inputClassName}
+                            disabled={isSaving}
+                            id={path}
+                            max={definition.max}
+                            min={definition.min}
+                            step={definition.step}
+                            type="number"
+                            {...register(path, { valueAsNumber: true })}
+                          />
+                          <FieldError id={errorId} message={error} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              );
+            })}
+          </div>
+        </aside>
+        {analysisOpen ? (
+          <aside
+            aria-labelledby="planner-analysis-tab"
+            className={
+              activeTab === 'ANALYSIS'
+                ? 'min-w-0 border bg-card p-4'
+                : 'min-w-0 border bg-card p-4 max-lg:hidden'
+            }
+            id="planner-analysis-panel"
+            role="tabpanel"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3
+                  className="font-semibold"
+                  id="planner-analysis-tab"
+                  ref={analysisHeadingRef}
+                  tabIndex={-1}
+                >
+                  Route calculation
+                </h3>
+              </div>
+              <button
+                aria-label="Close analysis drawer"
+                className="inline-flex size-10 items-center justify-center rounded-md border bg-background transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => {
+                  onAnalysisOpenChange(false);
+                  onActiveTabChange('MAP');
+                  analysisButtonRef.current?.focus({ preventScroll: true });
+                }}
+                type="button"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            <div className="mt-6">
+              <RouteCalculationPanel
+                calculation={calculation}
+                error={calculationError}
+                isLoading={isCalculationLoading}
+                isOutdated={isCalculationOutdated}
+                onRetry={onRetryCalculation}
+              />
+            </div>
+          </aside>
+        ) : null}
+      </div>
+    </section>
+  );
+}

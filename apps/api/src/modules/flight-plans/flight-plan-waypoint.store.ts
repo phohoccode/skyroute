@@ -9,6 +9,7 @@ import {
   toWaypointPointWkt,
   WAYPOINT_GEOMETRY_FROM_WKT_SQL,
 } from './waypoint-location';
+import { ROUTE_GEOMETRY_FROM_WKT_SQL, toRouteLineStringWkt } from './route-geometry';
 
 type WaypointRow = Readonly<Record<string, unknown>>;
 
@@ -139,6 +140,8 @@ export class FlightPlanWaypointStore {
         ],
       );
     }
+
+    await this.syncRouteGeometry(manager, flightPlanId, waypoints);
   }
 
   public async clone(
@@ -154,6 +157,56 @@ export class FlightPlanWaypointStore {
         WHERE \`flight_plan_id\` = ?
         ORDER BY \`order\` ASC, \`id\` ASC`,
       [targetFlightPlanId, sourceFlightPlanId],
+    );
+    await this.syncRouteGeometry(
+      manager,
+      targetFlightPlanId,
+      await this.list(manager, targetFlightPlanId),
+    );
+  }
+
+  private async syncRouteGeometry(
+    manager: EntityManager,
+    flightPlanId: string,
+    waypoints: readonly Readonly<{
+      latitude: number;
+      longitude: number;
+      order: number;
+      type: WaypointType;
+    }>[],
+  ): Promise<void> {
+    const isCompleteRoute =
+      waypoints.length >= 2 &&
+      waypoints[0]?.order === 0 &&
+      waypoints[0]?.type === WaypointType.HOME &&
+      waypoints.every(
+        (waypoint, index) =>
+          waypoint.order === index &&
+          (index === 0
+            ? waypoint.type === WaypointType.HOME
+            : waypoint.type === WaypointType.WAYPOINT),
+      );
+    const geometry = !isCompleteRoute
+      ? null
+      : toRouteLineStringWkt(
+          waypoints.map((waypoint) => ({
+            latitude: waypoint.latitude,
+            longitude: waypoint.longitude,
+          })),
+        );
+
+    if (geometry === null) {
+      await manager.query('UPDATE `flight_plans` SET `route_geometry` = NULL WHERE `id` = ?', [
+        flightPlanId,
+      ]);
+      return;
+    }
+
+    await manager.query(
+      `UPDATE \`flight_plans\`
+          SET \`route_geometry\` = ${ROUTE_GEOMETRY_FROM_WKT_SQL}
+        WHERE \`id\` = ?`,
+      [geometry, flightPlanId],
     );
   }
 }

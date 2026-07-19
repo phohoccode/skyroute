@@ -77,3 +77,55 @@ export type FlightPlanReferenceData = Readonly<{
   batteries: readonly Battery[];
   drones: readonly UserDrone[];
 }>;
+
+export type RouteCalculationPoint = Readonly<{
+  altitudeMeters: number;
+  latitude: number;
+  longitude: number;
+  order: number;
+  type: WaypointType;
+}>;
+
+export type RouteCalculation = Readonly<{
+  calculationVersion: 'mvp-v1';
+  diagnostics: readonly Readonly<{
+    code: 'SELF_INTERSECTION' | 'ZERO_LENGTH_SEGMENT';
+    message: string;
+    segmentIndices: readonly number[];
+  }>[];
+  kpis: Readonly<{
+    outboundDistanceMeters: number;
+    outboundTravelSeconds: number;
+    returnDistanceMeters: number;
+    returnSpeedMps: number;
+    returnTravelSeconds: number;
+    reserveTimeSeconds: null;
+    segmentCount: number;
+    totalDistanceMeters: number;
+    totalHoverSeconds: number;
+    totalMissionSeconds: number;
+    totalTravelSeconds: number;
+    waypointCount: number;
+  }>;
+  routeVersion: number;
+  segments: readonly Readonly<{
+    cumulativeDistanceMeters: number;
+    cumulativeElapsedSeconds: number;
+    distanceMeters: number;
+    from: RouteCalculationPoint;
+    index: number;
+    speedMps: number;
+    speedSource: 'DESTINATION_WAYPOINT' | 'LAST_WAYPOINT';
+    to: RouteCalculationPoint;
+    travelSeconds: number;
+    type: 'OUTBOUND' | 'RETURN_HOME';
+  }>[];
+  timeline: readonly Readonly<{
+    arrivalElapsedSeconds: number;
+    cumulativeDistanceMeters: number;
+    departureElapsedSeconds: number;
+    eventType: 'MISSION_START' | 'RETURN_HOME' | 'WAYPOINT_ARRIVAL' | 'WAYPOINT_DEPARTURE';
+    hoverSeconds: number;
+    point: RouteCalculationPoint;
+  }>[];
+}>;

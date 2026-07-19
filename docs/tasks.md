@@ -110,19 +110,19 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Depends on:** `M3`.
 
-- [ ] [P0] `M4.1` Tích hợp MapLibre GL và bản đồ nền hợp lệ.
-- [ ] [P0] `M4.2` Hiển thị Home Point, waypoint, route line và thứ tự.
-- [ ] [P0] `M4.3` Hỗ trợ thêm, kéo, sửa, xóa, reorder và đồng bộ focus với waypoint panel.
-- [ ] [P0] `M4.4` Tạo inline form cho altitude, speed và hover với validation.
-- [ ] [P0] `M4.5` Hiển thị unsaved, saving, save error và outdated states.
-- [ ] [P0] `M4.6` Tạo layout desktop/tablet gồm sidebar, top bar, map, waypoint panel và analysis drawer không che nội dung chính.
-- [ ] [P0] `M4.7` Giữ state khi đóng/mở drawer hoặc đổi tab; hỗ trợ keyboard focus và status không phụ thuộc màu.
-- [ ] [P0] `M4.8` Tạo service sinh MySQL `LINESTRING SRID 4326` từ waypoint có thứ tự.
-- [ ] [P0] `M4.9` Tính distance từng segment bằng MySQL `ST_Distance(..., 'metre')` hoặc geodesic đã kiểm thử.
-- [ ] [P0] `M4.10` Xác định return-to-home rule MVP và tính travel, hover, reserve/return time.
-- [ ] [P0] `M4.11` Trả timeline từng waypoint/segment và cập nhật KPI khi route/speed đổi.
-- [ ] [P0] `M4.12` Xử lý speed bằng 0, coordinate lỗi, route tự cắt bất thường và route vượt giới hạn.
-- [ ] [P0] `M4.13` Unit test calculation, integration test MySQL 8 Spatial/SRID/axis order và E2E thêm/sửa/xóa/reorder/lưu waypoint.
+- [x] [P0] `M4.1` Tích hợp MapLibre GL và bản đồ nền hợp lệ.
+- [x] [P0] `M4.2` Hiển thị Home Point, waypoint, route line và thứ tự.
+- [x] [P0] `M4.3` Hỗ trợ thêm, kéo, sửa, xóa, reorder và đồng bộ focus với waypoint panel.
+- [x] [P0] `M4.4` Tạo inline form cho altitude, speed và hover với validation.
+- [x] [P0] `M4.5` Hiển thị unsaved, saving, save error và outdated states.
+- [x] [P0] `M4.6` Tạo layout desktop/tablet gồm sidebar, top bar, map, waypoint panel và analysis drawer không che nội dung chính.
+- [x] [P0] `M4.7` Giữ state khi đóng/mở drawer hoặc đổi tab; hỗ trợ keyboard focus và status không phụ thuộc màu.
+- [x] [P0] `M4.8` Tạo service sinh MySQL `LINESTRING SRID 4326` từ waypoint có thứ tự.
+- [x] [P0] `M4.9` Tính distance từng segment bằng MySQL `ST_Distance(..., 'metre')` hoặc geodesic đã kiểm thử.
+- [x] [P0] `M4.10` Xác định return-to-home rule MVP và tính travel, hover, reserve/return time.
+- [x] [P0] `M4.11` Trả timeline từng waypoint/segment và cập nhật KPI khi route/speed đổi.
+- [x] [P0] `M4.12` Xử lý speed bằng 0, coordinate lỗi, route tự cắt bất thường và route vượt giới hạn.
+- [x] [P0] `M4.13` Unit test calculation, integration test MySQL 8 Spatial/SRID/axis order và E2E thêm/sửa/xóa/reorder/lưu waypoint.
 
 **Hoàn thành khi:** tiêu chí nghiệm thu Tạo route, Tính toán và UI Flight Planner đạt.
 

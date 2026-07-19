@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { API_ERROR_CODES } from '@api/common/http/api-error-response';
 
@@ -97,6 +102,42 @@ export class WaypointSpeedExceedsDroneLimitException extends BadRequestException
     super({
       code: API_ERROR_CODES.WAYPOINT_SPEED_EXCEEDS_DRONE_LIMIT,
       message: `Waypoint order ${order} exceeds the configured maximum speed of ${maximumSpeedMps.toFixed(3)} m/s (${source})`,
+    });
+  }
+}
+
+export class RouteIncompleteException extends BadRequestException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.ROUTE_INCOMPLETE,
+      message: 'Route calculation requires one Home Point and at least one waypoint.',
+    });
+  }
+}
+
+export class RouteGeometryInvalidException extends BadRequestException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.ROUTE_GEOMETRY_INVALID,
+      message: 'The saved route geometry is invalid and cannot be calculated.',
+    });
+  }
+}
+
+export class InvalidSegmentSpeedException extends BadRequestException {
+  public constructor(order: number) {
+    super({
+      code: API_ERROR_CODES.INVALID_SEGMENT_SPEED,
+      message: `Waypoint order ${order} has an invalid segment speed.`,
+    });
+  }
+}
+
+export class RouteCalculationFailedException extends InternalServerErrorException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.ROUTE_CALCULATION_FAILED,
+      message: 'The route calculation could not be completed. Try again.',
     });
   }
 }

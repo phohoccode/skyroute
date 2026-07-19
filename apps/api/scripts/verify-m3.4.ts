@@ -46,6 +46,17 @@ type FlightPlanResponse = Readonly<{
   waypoints: readonly WaypointResponse[];
 }>;
 
+type RouteCalculationResponse = Readonly<{
+  calculationVersion: string;
+  kpis: Readonly<{
+    returnTravelSeconds: number;
+    totalDistanceMeters: number;
+    totalMissionSeconds: number;
+  }>;
+  routeVersion: number;
+  segments: readonly Readonly<{ type: string }>[];
+}>;
+
 type HttpResponse<T> = Readonly<{ body: T; status: number }>;
 
 const accessSecret = 'm34-integration-jwt-access-secret-at-least-32-characters';
@@ -362,6 +373,18 @@ async function run(): Promise<void> {
     assert.equal(emptyClone.status, 201);
     assert.equal(emptyClone.body.routeVersion, 0);
     assert.equal(emptyClone.body.waypoints.length, 0);
+    const incompleteCalculation = await request<ApiError>(
+      'GET',
+      `/flight-plans/${emptyClone.body.id}/route-calculation`,
+      undefined,
+      owner.accessToken,
+    );
+    assertError(
+      incompleteCalculation,
+      400,
+      'ROUTE_INCOMPLETE',
+      `/flight-plans/${emptyClone.body.id}/route-calculation`,
+    );
 
     const metadataUpdate = await request<FlightPlanResponse>(
       'PATCH',
@@ -457,6 +480,35 @@ async function run(): Promise<void> {
     assert.equal(detail.body.waypoints[1]?.order, 1);
     assert.equal(detail.body.waypoints[0]?.latitude, 10.762622);
     assert.equal(detail.body.waypoints[0]?.longitude, 106.660172);
+
+    const calculation = await request<RouteCalculationResponse>(
+      'GET',
+      `/flight-plans/${createdFlightPlan.body.id}/route-calculation`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(calculation.status, 200);
+    assert.equal(calculation.body.calculationVersion, 'mvp-v1');
+    assert.equal(calculation.body.routeVersion, 2);
+    assert.equal(calculation.body.segments.at(-1)?.type, 'RETURN_HOME');
+    assert.ok(calculation.body.kpis.totalDistanceMeters > 0);
+    assert.ok(calculation.body.kpis.returnTravelSeconds > 0);
+    assert.ok(
+      calculation.body.kpis.totalMissionSeconds > calculation.body.kpis.returnTravelSeconds,
+    );
+    const geometryRows: readonly Readonly<Record<string, unknown>>[] = await app
+      .get(DataSource)
+      .query(
+        `SELECT ST_SRID(\`route_geometry\`) AS \`srid\`,
+              ST_AsText(\`route_geometry\`, 'axis-order=long-lat') AS \`geometry_wkt\`
+         FROM \`flight_plans\`
+        WHERE \`id\` = ?`,
+        [createdFlightPlan.body.id],
+      );
+    const geometry = geometryRows[0];
+    if (geometry === undefined) throw new Error('Expected stored route geometry');
+    assert.equal(Number(geometry.srid), 4326);
+    assert.match(String(geometry.geometry_wkt), /106\.660172 10\.762622/);
 
     const homeOnly = await request<ApiError>(
       'PUT',
@@ -684,6 +736,15 @@ async function run(): Promise<void> {
     assert.equal(afterRollback.status, 200);
     assert.equal(afterRollback.body.routeVersion, 2);
     assert.deepEqual(afterRollback.body.waypoints, detail.body.waypoints);
+    const geometryAfterRollbackRows: readonly Readonly<Record<string, unknown>>[] = await app
+      .get(DataSource)
+      .query(
+        `SELECT ST_AsText(\`route_geometry\`, 'axis-order=long-lat') AS \`geometry_wkt\`
+         FROM \`flight_plans\`
+        WHERE \`id\` = ?`,
+        [createdFlightPlan.body.id],
+      );
+    assert.equal(geometryAfterRollbackRows[0]?.geometry_wkt, geometry.geometry_wkt);
 
     const invalidWaypoints = await request<ApiError>(
       'PUT',
@@ -742,6 +803,12 @@ async function run(): Promise<void> {
         undefined,
         other.accessToken,
       ),
+      request<ApiError>(
+        'GET',
+        `/flight-plans/${createdFlightPlan.body.id}/route-calculation`,
+        undefined,
+        other.accessToken,
+      ),
     ]);
     assertError(
       crossOwnerResponses[0],
@@ -772,6 +839,12 @@ async function run(): Promise<void> {
       404,
       'FLIGHT_PLAN_NOT_FOUND',
       `/flight-plans/${createdFlightPlan.body.id}/clone`,
+    );
+    assertError(
+      crossOwnerResponses[5],
+      404,
+      'FLIGHT_PLAN_NOT_FOUND',
+      `/flight-plans/${createdFlightPlan.body.id}/route-calculation`,
     );
 
     const plansBeforeFailedClone = await request<readonly FlightPlanResponse[]>(
@@ -838,6 +911,229 @@ async function run(): Promise<void> {
         type: waypoint.type,
       })),
     );
+    const cloneGeometryRows: readonly Readonly<Record<string, unknown>>[] = await app
+      .get(DataSource)
+      .query(
+        `SELECT ST_AsText(\`route_geometry\`, 'axis-order=long-lat') AS \`geometry_wkt\`
+         FROM \`flight_plans\`
+        WHERE \`id\` = ?`,
+        [clone.body.id],
+      );
+    assert.equal(cloneGeometryRows[0]?.geometry_wkt, geometry.geometry_wkt);
+
+    const threePointRoute = {
+      expectedRouteVersion: 0,
+      waypoints: [
+        {
+          order: 0,
+          latitude: 10.762622,
+          longitude: 106.660172,
+          altitudeMeters: 30,
+          speedMps: 10,
+          hoverSeconds: 0,
+          type: 'HOME',
+        },
+        {
+          order: 1,
+          latitude: 10.772622,
+          longitude: 106.670172,
+          altitudeMeters: 35,
+          speedMps: 9,
+          hoverSeconds: 5,
+          type: 'WAYPOINT',
+        },
+        {
+          order: 2,
+          latitude: 10.782622,
+          longitude: 106.680172,
+          altitudeMeters: 40,
+          speedMps: 8,
+          hoverSeconds: 3,
+          type: 'WAYPOINT',
+        },
+      ],
+    };
+    const cloneWithThreePoints = await request<FlightPlanResponse>(
+      'PUT',
+      `/flight-plans/${clone.body.id}/waypoints`,
+      threePointRoute,
+      owner.accessToken,
+    );
+    assert.equal(cloneWithThreePoints.status, 200);
+    assert.equal(cloneWithThreePoints.body.routeVersion, 1);
+    assert.equal(cloneWithThreePoints.body.waypoints.length, 3);
+    const threePointGeometryRows: readonly Readonly<Record<string, unknown>>[] = await app
+      .get(DataSource)
+      .query(
+        `SELECT ST_AsText(\`route_geometry\`, 'axis-order=long-lat') AS \`geometry_wkt\`
+           FROM \`flight_plans\`
+          WHERE \`id\` = ?`,
+        [clone.body.id],
+      );
+    assert.match(
+      String(threePointGeometryRows[0]?.geometry_wkt),
+      /106\.660172 10\.762622.*106\.670172 10\.772622.*106\.680172 10\.782622/,
+    );
+
+    const reorderedAndEditedRoute = await request<FlightPlanResponse>(
+      'PUT',
+      `/flight-plans/${clone.body.id}/waypoints`,
+      {
+        expectedRouteVersion: 1,
+        waypoints: [
+          threePointRoute.waypoints[0],
+          {
+            ...threePointRoute.waypoints[2],
+            order: 1,
+            altitudeMeters: 45,
+            hoverSeconds: 2,
+            speedMps: 7,
+          },
+          {
+            ...threePointRoute.waypoints[1],
+            order: 2,
+            altitudeMeters: 42,
+            hoverSeconds: 0,
+            speedMps: 6,
+          },
+        ],
+      },
+      owner.accessToken,
+    );
+    assert.equal(reorderedAndEditedRoute.status, 200);
+    assert.equal(reorderedAndEditedRoute.body.routeVersion, 2);
+    assert.deepEqual(
+      reorderedAndEditedRoute.body.waypoints.map((waypoint) => waypoint.longitude),
+      [106.660172, 106.680172, 106.670172],
+    );
+
+    const routeAfterDelete = await request<FlightPlanResponse>(
+      'PUT',
+      `/flight-plans/${clone.body.id}/waypoints`,
+      {
+        expectedRouteVersion: 2,
+        waypoints: [
+          threePointRoute.waypoints[0],
+          {
+            ...threePointRoute.waypoints[2],
+            order: 1,
+            altitudeMeters: 45,
+            hoverSeconds: 2,
+            speedMps: 7,
+          },
+        ],
+      },
+      owner.accessToken,
+    );
+    assert.equal(routeAfterDelete.status, 200);
+    assert.equal(routeAfterDelete.body.routeVersion, 3);
+    assert.equal(routeAfterDelete.body.waypoints.length, 2);
+    const cloneCalculation = await request<RouteCalculationResponse>(
+      'GET',
+      `/flight-plans/${clone.body.id}/route-calculation`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(cloneCalculation.status, 200);
+    assert.equal(cloneCalculation.body.routeVersion, 3);
+    assert.equal(cloneCalculation.body.segments.length, 2);
+    assert.ok(cloneCalculation.body.kpis.totalDistanceMeters > 0);
+
+    const geometryBeforeInvalidUpdateRows: readonly Readonly<Record<string, unknown>>[] = await app
+      .get(DataSource)
+      .query(
+        `SELECT ST_AsText(\`route_geometry\`, 'axis-order=long-lat') AS \`geometry_wkt\`
+           FROM \`flight_plans\`
+          WHERE \`id\` = ?`,
+        [clone.body.id],
+      );
+    const invalidCloneRoute = await request<ApiError>(
+      'PUT',
+      `/flight-plans/${clone.body.id}/waypoints`,
+      { expectedRouteVersion: 3, waypoints: [threePointRoute.waypoints[0]] },
+      owner.accessToken,
+    );
+    assertError(
+      invalidCloneRoute,
+      400,
+      'WAYPOINT_REQUIRED',
+      `/flight-plans/${clone.body.id}/waypoints`,
+    );
+    const cloneAfterInvalidUpdate = await request<FlightPlanResponse>(
+      'GET',
+      `/flight-plans/${clone.body.id}`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(cloneAfterInvalidUpdate.body.routeVersion, 3);
+    assert.deepEqual(cloneAfterInvalidUpdate.body.waypoints, routeAfterDelete.body.waypoints);
+    const geometryAfterInvalidUpdateRows: readonly Readonly<Record<string, unknown>>[] = await app
+      .get(DataSource)
+      .query(
+        `SELECT ST_AsText(\`route_geometry\`, 'axis-order=long-lat') AS \`geometry_wkt\`
+           FROM \`flight_plans\`
+          WHERE \`id\` = ?`,
+        [clone.body.id],
+      );
+    assert.equal(
+      geometryAfterInvalidUpdateRows[0]?.geometry_wkt,
+      geometryBeforeInvalidUpdateRows[0]?.geometry_wkt,
+    );
+
+    const concurrentRouteReplacement = {
+      expectedRouteVersion: 3,
+      waypoints: [
+        threePointRoute.waypoints[0],
+        {
+          ...threePointRoute.waypoints[2],
+          order: 1,
+          latitude: 10.792622,
+          longitude: 106.690172,
+          speedMps: 7,
+        },
+      ],
+    };
+    const [calculationDuringRouteChange, routeChange] = await Promise.all([
+      request<RouteCalculationResponse>(
+        'GET',
+        `/flight-plans/${clone.body.id}/route-calculation`,
+        undefined,
+        owner.accessToken,
+      ),
+      request<FlightPlanResponse>(
+        'PUT',
+        `/flight-plans/${clone.body.id}/waypoints`,
+        concurrentRouteReplacement,
+        owner.accessToken,
+      ),
+    ]);
+    assert.equal(routeChange.status, 200);
+    assert.equal(routeChange.body.routeVersion, 4);
+    assert.equal(calculationDuringRouteChange.status, 200);
+    assert.ok([3, 4].includes(calculationDuringRouteChange.body.routeVersion));
+    const currentCloneCalculation = await request<RouteCalculationResponse>(
+      'GET',
+      `/flight-plans/${clone.body.id}/route-calculation`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(currentCloneCalculation.body.routeVersion, 4);
+    const archivedClone = await request<FlightPlanResponse>(
+      'DELETE',
+      `/flight-plans/${clone.body.id}`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(archivedClone.status, 200);
+    const archivedCloneGeometryRows: readonly Readonly<Record<string, unknown>>[] = await app
+      .get(DataSource)
+      .query(
+        `SELECT ST_SRID(\`route_geometry\`) AS \`srid\`
+           FROM \`flight_plans\`
+          WHERE \`id\` = ?`,
+        [clone.body.id],
+      );
+    assert.equal(Number(archivedCloneGeometryRows[0]?.srid), 4326);
 
     const dependencyUpdate = await request<FlightPlanResponse>(
       'PATCH',
@@ -919,6 +1215,18 @@ async function run(): Promise<void> {
       409,
       'FLIGHT_PLAN_ARCHIVED',
       `/flight-plans/${createdFlightPlan.body.id}/waypoints`,
+    );
+    const archivedCalculation = await request<ApiError>(
+      'GET',
+      `/flight-plans/${createdFlightPlan.body.id}/route-calculation`,
+      undefined,
+      owner.accessToken,
+    );
+    assertError(
+      archivedCalculation,
+      409,
+      'FLIGHT_PLAN_ARCHIVED',
+      `/flight-plans/${createdFlightPlan.body.id}/route-calculation`,
     );
   } finally {
     if (app !== undefined) await app.close();

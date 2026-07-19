@@ -26,6 +26,7 @@ import {
 } from './dto/flight-plan.dto';
 import { flightPlanIdSchema, type FlightPlanId } from './dto/flight-plan-id.dto';
 import type { FlightPlanListResponse, FlightPlanResponse } from './dto/flight-plan.response';
+import type { RouteCalculationResponse } from './dto/route-calculation.response';
 import { FlightPlansService } from './flight-plans.service';
 
 @Controller('flight-plans')
@@ -55,6 +56,14 @@ export class FlightPlansController {
     @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
   ): Promise<FlightPlanResponse> {
     return this.flightPlans.getById(principal, id);
+  }
+
+  @Get(':id/route-calculation')
+  public getRouteCalculation(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
+  ): Promise<RouteCalculationResponse> {
+    return this.flightPlans.getRouteCalculation(principal, id);
   }
 
   @Patch(':id')

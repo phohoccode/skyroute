@@ -27,6 +27,7 @@
     "migration:check": "pnpm --filter @skyroute/api migration:check",
     "verify:m3": "pnpm --filter @skyroute/api verify:m3",
     "verify:m3.4": "pnpm --filter @skyroute/api verify:m3.4",
+    "verify:m4": "pnpm --filter @skyroute/api verify:m4",
     "seed:drone-models": "pnpm --filter @skyroute/api seed:drone-models",
     "infra:up": "docker compose --env-file .env.docker up -d --wait mysql redis object-storage && docker compose --env-file .env.docker run --rm object-storage-init",
     "infra:down": "docker compose --env-file .env.docker down",

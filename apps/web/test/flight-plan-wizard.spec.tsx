@@ -7,6 +7,7 @@ import { FlightPlanWizard } from '@web/features/flight-plans/components/flight-p
 import type { FlightPlan } from '@web/features/flight-plans/types';
 
 const request = vi.fn();
+const push = vi.fn();
 const replace = vi.fn();
 
 vi.mock('@web/features/auth/hooks/use-auth', () => ({
@@ -14,7 +15,11 @@ vi.mock('@web/features/auth/hooks/use-auth', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace }),
+  useRouter: () => ({ push, replace }),
+}));
+
+vi.mock('@web/features/flight-plans/components/route-map', () => ({
+  RouteMap: () => <div aria-label="Route map" />,
 }));
 
 const drones = [
@@ -155,6 +160,7 @@ async function selectRouteInputs(): Promise<void> {
 
 describe('FlightPlanWizard', () => {
   beforeEach(() => {
+    push.mockReset();
     replace.mockReset();
     request.mockImplementation((path: string) => {
       if (path === '/drones') return Promise.resolve(drones);
@@ -165,6 +171,7 @@ describe('FlightPlanWizard', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('shows standard and custom labels, resets the battery when the drone changes, and exposes speed source', async () => {
@@ -204,6 +211,7 @@ describe('FlightPlanWizard', () => {
       if (path === '/drones') return Promise.resolve(drones);
       if (path === '/batteries') return Promise.resolve(batteries);
       if (path === '/flight-plans' && init?.method === 'POST') return Promise.resolve(plan());
+      if (path === '/flight-plans/1' && init?.method === 'PATCH') return Promise.resolve(plan());
       if (path === '/flight-plans/1/waypoints' && init?.method === 'PUT') {
         return Promise.resolve({ ...plan(1), routeComplete: true });
       }
@@ -225,11 +233,23 @@ describe('FlightPlanWizard', () => {
     const routeCall = request.mock.calls.find(([path]) => path === '/flight-plans/1/waypoints');
     const routePayload = JSON.parse((routeCall?.[1] as RequestInit).body as string) as {
       expectedRouteVersion: number;
-      waypoints: readonly { order: number }[];
+      waypoints: readonly { clientId?: string; order: number }[];
     };
     expect(routePayload.expectedRouteVersion).toBe(0);
     expect(routePayload.waypoints.map((item) => item.order)).toEqual([0, 1, 2]);
+    expect(routePayload.waypoints.every((item) => item.clientId === undefined)).toBe(true);
     expect(replace).toHaveBeenCalledWith('/flight-plans/1');
+  });
+
+  it('blocks a route speed above the selected drone limit before saving', async () => {
+    renderWizard();
+    await selectRouteInputs();
+    fireEvent.change(screen.getAllByLabelText('Speed (m/s)')[0], { target: { value: '13' } });
+    expect(await screen.findByText('Speed cannot exceed 12 m/s.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Create flight plan' }));
+    await waitFor(() =>
+      expect(request).not.toHaveBeenCalledWith('/flight-plans', expect.anything()),
+    );
   });
 
   it('retains a created draft after route failure and exposes conflict reload without duplicate create', async () => {
@@ -242,6 +262,7 @@ describe('FlightPlanWizard', () => {
       if (path === '/drones') return Promise.resolve(drones);
       if (path === '/batteries') return Promise.resolve(batteries);
       if (path === '/flight-plans' && init?.method === 'POST') return Promise.resolve(plan());
+      if (path === '/flight-plans/1') return Promise.resolve(plan(2));
       if (path === '/flight-plans/1/waypoints') return Promise.reject(conflict);
       return Promise.resolve([]);
     });
@@ -252,5 +273,97 @@ describe('FlightPlanWizard', () => {
     expect(screen.getByRole('heading', { name: 'Edit New route' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload latest version' })).toBeInTheDocument();
     expect(request.mock.calls.filter(([path]) => path === '/flight-plans')).toHaveLength(1);
+
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    fireEvent.click(screen.getByRole('button', { name: 'Reload latest version' }));
+    expect(request).not.toHaveBeenCalledWith('/flight-plans/1');
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Reload latest version' }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/flight-plans/1'));
+    expect(await screen.findByText('Route version 2')).toBeInTheDocument();
+  });
+
+  it('preserves local values after a route failure and retries the existing draft without a duplicate create', async () => {
+    let routeAttempts = 0;
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') return Promise.resolve(batteries);
+      if (path === '/flight-plans' && init?.method === 'POST') return Promise.resolve(plan());
+      if (path === '/flight-plans/1' && init?.method === 'PATCH') return Promise.resolve(plan());
+      if (path === '/flight-plans/1/waypoints' && init?.method === 'PUT') {
+        routeAttempts += 1;
+        if (routeAttempts === 1) {
+          return Promise.reject(
+            new ApiClientError('backend detail', {
+              code: 'SERVICE_UNAVAILABLE',
+              correlationId: 'test-correlation-id',
+              status: 503,
+            }),
+          );
+        }
+        return Promise.resolve({ ...plan(1), routeComplete: true });
+      }
+      return Promise.resolve([]);
+    });
+    renderWizard();
+    await selectRouteInputs();
+    fireEvent.change(screen.getAllByLabelText('Latitude')[1], { target: { value: '16.4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create flight plan' }));
+
+    expect(
+      await screen.findByText('The service is temporarily unavailable. Try again shortly.'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByLabelText('Latitude')[1]).toHaveValue(16.4);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+
+    await waitFor(() => expect(routeAttempts).toBe(2));
+    expect(request.mock.calls.filter(([path]) => path === '/flight-plans')).toHaveLength(1);
+    expect(await screen.findByText('Changes saved')).toBeInTheDocument();
+  });
+
+  it('shows a saving state and disables route mutations until the save completes', async () => {
+    let completeRoute: ((value: FlightPlan) => void) | undefined;
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') return Promise.resolve(batteries);
+      if (path === '/flight-plans' && init?.method === 'POST') return Promise.resolve(plan());
+      if (path === '/flight-plans/1/waypoints' && init?.method === 'PUT') {
+        return new Promise<FlightPlan>((resolve) => {
+          completeRoute = resolve;
+        });
+      }
+      return Promise.resolve([]);
+    });
+    renderWizard();
+    await selectRouteInputs();
+    fireEvent.click(screen.getByRole('button', { name: 'Create flight plan' }));
+
+    expect(await screen.findByText('Saving changes')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Saving route...' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add waypoint' })).toBeDisabled();
+    expect(completeRoute).toBeDefined();
+    completeRoute?.({ ...plan(1), routeComplete: true });
+    expect(await screen.findByText('Changes saved')).toBeInTheDocument();
+  });
+
+  it('warns before leaving unsaved work and only navigates after confirmation', async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    renderWizard();
+    await selectRouteInputs();
+    fireEvent.change(screen.getAllByLabelText('Latitude')[1], { target: { value: '16.4' } });
+    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Plans' }));
+    expect(push).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Plans' }));
+    expect(push).toHaveBeenCalledWith('/flight-plans');
   });
 });

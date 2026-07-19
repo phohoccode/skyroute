@@ -6,12 +6,15 @@ import type {
   FlightPlanListItem,
   FlightPlanMetadataInput,
   FlightPlanRouteInput,
+  RouteCalculation,
 } from '../types';
 
 export const flightPlanQueryKeys = {
   all: ['flight-plans'] as const,
   detail: (id: string) => ['flight-plans', id] as const,
   list: (filter: FlightPlanListFilter) => ['flight-plans', 'list', filter] as const,
+  routeCalculation: (id: string, routeVersion: number) =>
+    ['flight-plans', id, 'route-calculation', routeVersion] as const,
 };
 
 const jsonHeaders = { 'content-type': 'application/json' };
@@ -37,6 +40,13 @@ export function getFlightPlans(
 
 export function getFlightPlan(request: RequestWithSession, id: string): Promise<FlightPlan> {
   return request<FlightPlan>(`/flight-plans/${id}`);
+}
+
+export function getRouteCalculation(
+  request: RequestWithSession,
+  id: string,
+): Promise<RouteCalculation> {
+  return request<RouteCalculation>(`/flight-plans/${id}/route-calculation`);
 }
 
 export function createFlightPlan(

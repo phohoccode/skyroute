@@ -1,6 +1,6 @@
 import { ApiClientError } from '@web/features/auth/api/api-client';
 
-export type FlightPlanAction = 'archive' | 'clone' | 'load' | 'save';
+export type FlightPlanAction = 'archive' | 'calculate' | 'clone' | 'load' | 'save';
 
 export function isRouteVersionConflict(error: unknown): boolean {
   return error instanceof ApiClientError && error.options.code === 'ROUTE_VERSION_CONFLICT';
@@ -18,6 +18,12 @@ export function getFlightPlanErrorMessage(error: unknown, action: FlightPlanActi
         return 'This flight plan is no longer available.';
       case 'ROUTE_VERSION_CONFLICT':
         return 'This flight plan was changed elsewhere. Reload the latest version before saving.';
+      case 'ROUTE_INCOMPLETE':
+        return 'Save a Home Point and at least one waypoint before calculating the route.';
+      case 'ROUTE_GEOMETRY_INVALID':
+        return 'The saved route geometry is invalid. Review the route and save it again.';
+      case 'INVALID_SEGMENT_SPEED':
+        return 'A waypoint speed is invalid. Review the route speeds and save it again.';
       case 'USER_DRONE_UNAVAILABLE':
         return 'The selected drone is no longer available. Choose another active drone.';
       case 'BATTERY_UNAVAILABLE':
@@ -47,6 +53,7 @@ export function getFlightPlanErrorMessage(error: unknown, action: FlightPlanActi
 
   const actionLabel: Record<FlightPlanAction, string> = {
     archive: 'archive the flight plan',
+    calculate: 'calculate the route',
     clone: 'clone the flight plan',
     load: 'load flight plans',
     save: 'save the flight plan',

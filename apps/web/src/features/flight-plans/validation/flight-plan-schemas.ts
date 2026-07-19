@@ -2,6 +2,12 @@ import { z } from 'zod';
 
 const numericId = z.string().regex(/^[1-9]\d*$/, 'Choose an active option.');
 const finiteNumber = (message: string) => z.number({ error: message }).finite(message);
+const hasAtMostDecimalPlaces =
+  (places: number) =>
+  (value: number): boolean => {
+    const factor = 10 ** places;
+    return Math.abs(value * factor - Math.round(value * factor)) < Number.EPSILON * factor;
+  };
 
 const localDateTime = z
   .string()
@@ -21,11 +27,27 @@ export const flightPlanFormSchema = z.object({
   waypoints: z
     .array(
       z.object({
-        altitudeMeters: finiteNumber('Enter an altitude.').min(0).max(10_000),
-        hoverSeconds: finiteNumber('Enter hover seconds.').min(0).max(86_400),
+        altitudeMeters: finiteNumber('Enter an altitude.')
+          .min(0)
+          .max(10_000)
+          .refine(hasAtMostDecimalPlaces(3), {
+            message: 'Use no more than three decimal places.',
+          }),
+        clientId: z.string().min(1),
+        hoverSeconds: finiteNumber('Enter hover seconds.')
+          .min(0)
+          .max(86_400)
+          .refine(hasAtMostDecimalPlaces(2), {
+            message: 'Use no more than two decimal places.',
+          }),
         latitude: finiteNumber('Enter a latitude.').min(-90).max(90),
         longitude: finiteNumber('Enter a longitude.').min(-180).max(180),
-        speedMps: finiteNumber('Enter a speed.').positive().max(200),
+        speedMps: finiteNumber('Enter a speed.')
+          .positive()
+          .max(200)
+          .refine(hasAtMostDecimalPlaces(3), {
+            message: 'Use no more than three decimal places.',
+          }),
         type: z.enum(['HOME', 'WAYPOINT']),
       }),
     )

@@ -6,10 +6,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ArrowRight,
+  CheckCircle2,
   CircleAlert,
   LoaderCircle,
-  Minus,
-  Plus,
   RefreshCw,
   Save,
 } from 'lucide-react';
@@ -21,6 +20,7 @@ import {
   createFlightPlan,
   flightPlanQueryKeys,
   getFlightPlan,
+  getRouteCalculation,
   replaceFlightPlanWaypoints,
   updateFlightPlan,
 } from '../api/flight-plan-api';
@@ -35,6 +35,7 @@ import {
   localDateTimeToIso,
   type FlightPlanFormValues,
 } from '../validation/flight-plan-schemas';
+import { RouteEditor, type PlannerTab } from './route-editor';
 import { getBatteries, getDrones, droneQueryKeys } from '@web/features/drones/api/drone-api';
 import type { UserDrone } from '@web/features/drones/types';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
@@ -50,13 +51,16 @@ const primaryButtonClassName =
 type WizardStep = 1 | 2 | 3;
 type RoutePointValues = FlightPlanFormValues['waypoints'][number];
 const submittingForms = new WeakSet<HTMLFormElement>();
+let nextRouteClientId = 0;
 
-function routePoint(type: WaypointType): RoutePointValues {
+function routePoint(type: WaypointType, longitude = 0, latitude = 0): RoutePointValues {
+  nextRouteClientId += 1;
   return {
     altitudeMeters: 0,
+    clientId: `route-point-${nextRouteClientId}`,
     hoverSeconds: 0,
-    latitude: 0,
-    longitude: 0,
+    latitude,
+    longitude,
     speedMps: 1,
     type,
   };
@@ -81,12 +85,10 @@ function valuesFromPlan(plan: FlightPlan): FlightPlanFormValues {
     scheduledAt: formatDateTimeForInput(plan.scheduledAt),
     reservePercent: Number(plan.reservePercent),
     waypoints: plan.waypoints.map((waypoint) => ({
+      ...routePoint(waypoint.type, waypoint.longitude, waypoint.latitude),
       altitudeMeters: Number(waypoint.altitudeMeters),
       hoverSeconds: Number(waypoint.hoverSeconds),
-      latitude: waypoint.latitude,
-      longitude: waypoint.longitude,
       speedMps: Number(waypoint.speedMps),
-      type: waypoint.type,
     })),
   };
 }
@@ -151,134 +153,29 @@ function StepIndicator({ step }: Readonly<{ step: WizardStep }>) {
   );
 }
 
-type WaypointFieldsProps = Readonly<{
-  index: number;
-  isSaving: boolean;
-  maximumSpeedMps: number | undefined;
-  pointType: WaypointType;
-  onMoveDown(): void;
-  onMoveUp(): void;
-  onRemove(): void;
-  register: ReturnType<typeof useForm<FlightPlanFormValues>>['register'];
-  errors: ReturnType<typeof useForm<FlightPlanFormValues>>['formState']['errors'];
-  canMoveDown: boolean;
-  canMoveUp: boolean;
-}>;
-
-function WaypointFields({
-  canMoveDown,
-  canMoveUp,
-  errors,
-  index,
-  isSaving,
-  maximumSpeedMps,
-  onMoveDown,
-  onMoveUp,
-  onRemove,
-  pointType,
-  register,
-}: WaypointFieldsProps) {
-  const pointErrors = errors.waypoints?.[index];
-  const prefix = pointType === 'HOME' ? 'Home Point' : `Waypoint ${index}`;
-  const fields: readonly Readonly<{
-    id: keyof Omit<RoutePointValues, 'type'>;
-    label: string;
-    max?: number;
-    min?: number;
-    step: string;
-  }>[] = [
-    { id: 'latitude', label: 'Latitude', min: -90, max: 90, step: 'any' },
-    { id: 'longitude', label: 'Longitude', min: -180, max: 180, step: 'any' },
-    { id: 'altitudeMeters', label: 'Altitude (m)', min: 0, max: 10_000, step: '0.001' },
-    { id: 'speedMps', label: 'Speed (m/s)', min: 0.001, max: maximumSpeedMps, step: '0.001' },
-    { id: 'hoverSeconds', label: 'Hover (s)', min: 0, max: 86_400, step: '0.01' },
-  ];
-
-  return (
-    <fieldset className="border p-4" disabled={isSaving}>
-      <legend className="px-1 text-sm font-semibold">{prefix}</legend>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-        <span>
-          {pointType === 'HOME'
-            ? 'The route must begin here.'
-            : 'Route order is maintained automatically.'}
-        </span>
-        {pointType === 'WAYPOINT' ? (
-          <span className="flex flex-wrap gap-2">
-            <button
-              aria-label={`Move waypoint ${index} up`}
-              className={secondaryButtonClassName}
-              disabled={!canMoveUp}
-              onClick={onMoveUp}
-              type="button"
-            >
-              Move up
-            </button>
-            <button
-              aria-label={`Move waypoint ${index} down`}
-              className={secondaryButtonClassName}
-              disabled={!canMoveDown}
-              onClick={onMoveDown}
-              type="button"
-            >
-              Move down
-            </button>
-            <button
-              aria-label={`Remove waypoint ${index}`}
-              className={secondaryButtonClassName}
-              onClick={onRemove}
-              type="button"
-            >
-              <Minus aria-hidden="true" className="size-4" />
-              Remove
-            </button>
-          </span>
-        ) : null}
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {fields.map((field) => {
-          const path = `waypoints.${index}.${field.id}` as FieldPath<FlightPlanFormValues>;
-          const error = pointErrors?.[field.id]?.message;
-          const errorId = `${path}-error`;
-          return (
-            <div className="space-y-2" key={field.id}>
-              <label className="text-sm font-medium" htmlFor={path}>
-                {field.label}
-              </label>
-              <input
-                aria-describedby={error === undefined ? undefined : errorId}
-                aria-invalid={error === undefined ? undefined : true}
-                className={inputClassName}
-                id={path}
-                max={field.max}
-                min={field.min}
-                step={field.step}
-                type="number"
-                {...register(path, { valueAsNumber: true })}
-              />
-              <FieldError id={errorId} message={error} />
-            </div>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
-
 export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
   const { request } = useAuth();
   const queryClient = useQueryClient();
   const router = useRouter();
   const [step, setStep] = useState<WizardStep>(1);
   const [persistedPlan, setPersistedPlan] = useState<FlightPlan | null>(null);
+  const [plannerTab, setPlannerTab] = useState<PlannerTab>('MAP');
+  const [analysisOpen, setAnalysisOpen] = useState(false);
+  const [layoutVersion, setLayoutVersion] = useState(0);
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [saveConfirmation, setSaveConfirmation] = useState(false);
   const initializedPlan = useRef(false);
   const previousDroneId = useRef<string | null>(null);
+  const rootErrorRef = useRef<HTMLDivElement | null>(null);
+  const conflictRef = useRef<HTMLDivElement | null>(null);
   const form = useForm<FlightPlanFormValues>({
     defaultValues: emptyFormValues(),
+    mode: 'onChange',
     resolver: zodResolver(flightPlanFormSchema),
   });
   const waypoints = useFieldArray({ control: form.control, name: 'waypoints' });
   const selectedDroneId = useWatch({ control: form.control, name: 'userDroneId' });
+  const selectedRouteWaypoints = useWatch({ control: form.control, name: 'waypoints' });
   const detailQuery = useQuery({
     enabled: planId !== undefined,
     queryKey: flightPlanQueryKeys.detail(planId ?? 'new'),
@@ -298,6 +195,46 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
   const selectedBatteries = batteries.filter((battery) => battery.userDroneId === selectedDroneId);
   const speedSpecification = getSpeedSpecification(selectedDrone);
   const activePlan = persistedPlan ?? detailQuery.data ?? null;
+  const calculationPlan = activePlan?.routeComplete ? activePlan : null;
+  const calculationQuery = useQuery({
+    enabled: calculationPlan !== null,
+    queryKey: flightPlanQueryKeys.routeCalculation(
+      calculationPlan?.id ?? 'new',
+      calculationPlan?.routeVersion ?? 0,
+    ),
+    queryFn: () => {
+      if (calculationPlan === null) {
+        throw new Error('Route calculation requires a saved route');
+      }
+      return getRouteCalculation(request, calculationPlan.id);
+    },
+  });
+  const isDirty = form.formState.isDirty;
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent): void => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [isDirty]);
+
+  useEffect(() => {
+    const maximumSpeedMps = speedSpecification?.maximumSpeedMps;
+    if (maximumSpeedMps === undefined) return;
+
+    selectedRouteWaypoints.forEach((waypoint, index) => {
+      const path = `waypoints.${index}.speedMps` as FieldPath<FlightPlanFormValues>;
+      const message = `Speed cannot exceed ${maximumSpeedMps} m/s.`;
+      if (waypoint.speedMps > maximumSpeedMps) {
+        form.setError(path, { message });
+      } else if (form.getFieldState(path).error?.message === message) {
+        form.clearErrors(path);
+      }
+    });
+  }, [form, selectedRouteWaypoints, speedSpecification?.maximumSpeedMps]);
 
   useEffect(() => {
     if (detailQuery.data === undefined || initializedPlan.current) return;
@@ -339,8 +276,12 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
 
       setPersistedPlan(plan);
       const route: readonly RouteWaypointInput[] = input.waypoints.map((waypoint, index) => ({
-        ...waypoint,
+        altitudeMeters: waypoint.altitudeMeters,
+        hoverSeconds: waypoint.hoverSeconds,
+        latitude: waypoint.latitude,
+        longitude: waypoint.longitude,
         order: index,
+        speedMps: waypoint.speedMps,
         type: index === 0 ? 'HOME' : 'WAYPOINT',
       }));
       return replaceFlightPlanWaypoints(request, plan.id, {
@@ -348,16 +289,31 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
         waypoints: route,
       });
     },
-    onSuccess: async (plan) => {
+    onSuccess: async (plan, input) => {
       form.clearErrors('root');
+      form.reset(input);
+      setPersistedPlan(plan);
+      setSaveConfirmation(true);
       await queryClient.invalidateQueries({ queryKey: flightPlanQueryKeys.all });
       queryClient.setQueryData(flightPlanQueryKeys.detail(plan.id), plan);
-      router.replace(`/flight-plans/${plan.id}`);
+      if (planId === undefined) router.replace(`/flight-plans/${plan.id}`);
     },
     onError: (error: unknown) => {
       form.setError('root', { message: getFlightPlanErrorMessage(error, 'save') });
     },
   });
+
+  const routeConflict = isRouteVersionConflict(saveMutation.error);
+
+  useEffect(() => {
+    if (!saveMutation.isError || routeConflict) return;
+    rootErrorRef.current?.focus({ preventScroll: true });
+  }, [routeConflict, saveMutation.isError]);
+
+  useEffect(() => {
+    if (!routeConflict) return;
+    conflictRef.current?.focus({ preventScroll: true });
+  }, [routeConflict]);
 
   const continueFromStep = async (): Promise<void> => {
     const fields: Record<Exclude<WizardStep, 3>, readonly FieldPath<FlightPlanFormValues>[]> = {
@@ -368,16 +324,74 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
     if (await form.trigger(fields[step])) setStep((step + 1) as WizardStep);
   };
 
-  const submit = form.handleSubmit(async (input) => saveMutation.mutateAsync(input));
+  const submit = form.handleSubmit(async (input) => {
+    const maximumSpeedMps = speedSpecification?.maximumSpeedMps;
+    const invalidSpeedIndex =
+      maximumSpeedMps === undefined
+        ? -1
+        : input.waypoints.findIndex((waypoint) => waypoint.speedMps > maximumSpeedMps);
+    if (invalidSpeedIndex >= 0 && maximumSpeedMps !== undefined) {
+      form.setError(`waypoints.${invalidSpeedIndex}.speedMps`, {
+        message: `Speed cannot exceed ${maximumSpeedMps} m/s.`,
+      });
+      setStep(3);
+      return;
+    }
+    await saveMutation.mutateAsync(input);
+  });
 
   const reloadLatest = async (): Promise<void> => {
-    const result = await detailQuery.refetch();
-    if (result.data !== undefined) {
-      form.reset(valuesFromPlan(result.data));
-      previousDroneId.current = result.data.userDroneId;
-      setPersistedPlan(result.data);
-      form.clearErrors('root');
+    if (activePlan === null) return;
+    if (
+      isDirty &&
+      !window.confirm('Reloading the latest version will discard local changes. Continue?')
+    ) {
+      return;
     }
+    try {
+      const latestPlan = await getFlightPlan(request, activePlan.id);
+      const selectedPoint = form
+        .getValues('waypoints')
+        .find((waypoint) => waypoint.clientId === selectedClientId);
+      const latestValues = valuesFromPlan(latestPlan);
+      const matchingPoint = latestValues.waypoints.find(
+        (waypoint) =>
+          selectedPoint !== undefined &&
+          waypoint.latitude === selectedPoint.latitude &&
+          waypoint.longitude === selectedPoint.longitude &&
+          waypoint.type === selectedPoint.type,
+      );
+      form.reset(latestValues);
+      previousDroneId.current = latestPlan.userDroneId;
+      setPersistedPlan(latestPlan);
+      setSelectedClientId(matchingPoint?.clientId ?? null);
+      setSaveConfirmation(false);
+      form.clearErrors('root');
+      queryClient.setQueryData(flightPlanQueryKeys.detail(latestPlan.id), latestPlan);
+    } catch (error: unknown) {
+      form.setError('root', { message: getFlightPlanErrorMessage(error, 'load') });
+    }
+  };
+
+  const setActivePlannerTab = (tab: PlannerTab): void => {
+    setPlannerTab(tab);
+    setLayoutVersion((version) => version + 1);
+  };
+
+  const setAnalysisDrawerOpen = (open: boolean): void => {
+    setAnalysisOpen(open);
+    setLayoutVersion((version) => version + 1);
+  };
+
+  const retrySave = (): void => {
+    if (saveMutation.isPending) return;
+    void submit().catch(() => undefined);
+  };
+
+  const exitPlanner = (): void => {
+    if (isDirty && !window.confirm('Discard unsaved flight plan changes and return to plans?'))
+      return;
+    router.push('/flight-plans');
   };
 
   if (detailQuery.isLoading) {
@@ -409,13 +423,16 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
   }
 
   const rootError = form.formState.errors.root?.message;
-  const routeConflict = isRouteVersionConflict(saveMutation.error);
   const isSaving = saveMutation.isPending;
   const referenceError = dronesQuery.isError || batteriesQuery.isError;
+  const calculationError = calculationQuery.isError
+    ? getFlightPlanErrorMessage(calculationQuery.error, 'calculate')
+    : undefined;
+  const isCalculationOutdated = activePlan !== null && activePlan.routeComplete && isDirty;
 
   return (
-    <section aria-labelledby="flight-plan-editor-heading" className="mx-auto max-w-5xl">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <section aria-labelledby="flight-plan-editor-heading" className="mx-auto max-w-[90rem]">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
         <div>
           <h1 className="text-2xl font-semibold" id="flight-plan-editor-heading">
             {activePlan === null ? 'New flight plan' : `Edit ${activePlan.name}`}
@@ -424,13 +441,36 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
             Use local time ({Intl.DateTimeFormat().resolvedOptions().timeZone}) and save the
             complete route together.
           </p>
-        </div>
-        {activePlan === null ? null : (
-          <p className="border px-3 py-2 text-sm text-muted-foreground">
-            Current route version: {activePlan.routeVersion}
+          <p className="mt-3 flex items-center gap-2 text-sm" role="status">
+            {isSaving ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : null}
+            {!isSaving && isDirty ? <CircleAlert aria-hidden="true" className="size-4" /> : null}
+            {!isSaving && !isDirty ? <CheckCircle2 aria-hidden="true" className="size-4" /> : null}
+            {isSaving
+              ? 'Saving changes'
+              : isDirty
+                ? 'Unsaved changes'
+                : saveConfirmation
+                  ? 'Changes saved'
+                  : 'All changes saved'}
           </p>
-        )}
-      </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {activePlan === null ? null : (
+            <p className="border px-3 py-2 text-sm text-muted-foreground">
+              Route version {activePlan.routeVersion}
+            </p>
+          )}
+          <button
+            className={secondaryButtonClassName}
+            disabled={isSaving}
+            onClick={exitPlanner}
+            type="button"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            Plans
+          </button>
+        </div>
+      </header>
       <form
         className="mt-6 space-y-6"
         noValidate
@@ -454,9 +494,21 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
             saving.
           </p>
         ) : null}
-        <FormError message={rootError} />
+        <div ref={rootErrorRef} tabIndex={-1}>
+          <FormError message={rootError} />
+          {rootError === undefined || isSaving || routeConflict ? null : (
+            <button
+              className={`${secondaryButtonClassName} mt-3`}
+              onClick={retrySave}
+              type="button"
+            >
+              <RefreshCw aria-hidden="true" className="size-4" />
+              Retry save
+            </button>
+          )}
+        </div>
         {routeConflict ? (
-          <div className="border border-warning p-4" role="alert">
+          <div className="border border-warning p-4" ref={conflictRef} role="alert" tabIndex={-1}>
             <p className="font-medium">A newer route version exists.</p>
             <p className="mt-1 text-sm text-muted-foreground">
               Your local edits are still shown. Reload only when you are ready to replace them with
@@ -632,54 +684,33 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
           </fieldset>
         ) : null}
         {step === 3 ? (
-          <fieldset className="space-y-4" disabled={isSaving}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold">Route points</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Enter coordinates directly. Map editing is not part of this milestone.
-                </p>
-                {speedSpecification === undefined ? (
-                  <p className="mt-1 text-sm text-warning">
-                    Choose an active drone to show its speed limit.
-                  </p>
-                ) : (
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Maximum speed: {speedSpecification.maximumSpeedMps} m/s. Source:{' '}
-                    {speedSpecification.source}.
-                  </p>
-                )}
-              </div>
-              <button
-                className={secondaryButtonClassName}
-                onClick={() => waypoints.append(routePoint('WAYPOINT'))}
-                type="button"
-              >
-                <Plus aria-hidden="true" className="size-4" />
-                Add waypoint
-              </button>
-            </div>
-            <FieldError
-              id="flight-plan-waypoints-error"
-              message={form.formState.errors.waypoints?.message}
-            />
-            {waypoints.fields.map((field, index) => (
-              <WaypointFields
-                canMoveDown={index > 0 && index < waypoints.fields.length - 1}
-                canMoveUp={index > 1}
-                errors={form.formState.errors}
-                index={index}
-                isSaving={isSaving}
-                key={field.id}
-                maximumSpeedMps={speedSpecification?.maximumSpeedMps}
-                onMoveDown={() => waypoints.move(index, index + 1)}
-                onMoveUp={() => waypoints.move(index, index - 1)}
-                onRemove={() => waypoints.remove(index)}
-                pointType={index === 0 ? 'HOME' : 'WAYPOINT'}
-                register={form.register}
-              />
-            ))}
-          </fieldset>
+          <RouteEditor
+            activeTab={plannerTab}
+            analysisOpen={analysisOpen}
+            append={waypoints.append}
+            calculation={calculationQuery.data}
+            calculationError={calculationError}
+            control={form.control}
+            errors={form.formState.errors}
+            fields={waypoints.fields}
+            fitInitialRoute={activePlan !== null && activePlan.waypoints.length > 0}
+            isCalculationLoading={calculationQuery.isLoading}
+            isCalculationOutdated={isCalculationOutdated}
+            isSaving={isSaving}
+            layoutVersion={layoutVersion}
+            maximumSpeedMps={speedSpecification?.maximumSpeedMps}
+            move={waypoints.move}
+            onActiveTabChange={setActivePlannerTab}
+            onAnalysisOpenChange={setAnalysisDrawerOpen}
+            onCreatePoint={routePoint}
+            onRetryCalculation={() => void calculationQuery.refetch()}
+            onSelectedClientIdChange={setSelectedClientId}
+            register={form.register}
+            remove={waypoints.remove}
+            selectedClientId={selectedClientId}
+            setValue={form.setValue}
+            speedSource={speedSpecification?.source}
+          />
         ) : null}
         <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
           <button

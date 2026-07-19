@@ -1,3 +1,4 @@
+@import 'maplibre-gl/dist/maplibre-gl.css';
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
@@ -29,6 +30,34 @@
   --border: #d1d5db;
   --input: #cbd5e1;
   --ring: #2563eb;
+}
+
+.route-map-marker {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 2px solid var(--background);
+  border-radius: 9999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  cursor: grab;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.route-map-marker[data-point-type='HOME'] {
+  background: var(--success);
+}
+
+.route-map-marker[data-selected='true'] {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.route-map-marker:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .dark {

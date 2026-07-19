@@ -4,6 +4,7 @@ import { getMetadataArgsStorage, type QueryRunner } from 'typeorm';
 import { CreateFlightPlanDomainSchema1784523000000 } from '@api/database/migrations/1784523000000-CreateFlightPlanDomainSchema';
 import { AddFlightPlanRouteVersion1784524000000 } from '@api/database/migrations/1784524000000-AddFlightPlanRouteVersion';
 import { AddWaypointValidationConstraints1784525000000 } from '@api/database/migrations/1784525000000-AddWaypointValidationConstraints';
+import { AddFlightPlanRouteGeometry1784526000000 } from '@api/database/migrations/1784526000000-AddFlightPlanRouteGeometry';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 import {
   FlightPlanStatus,
@@ -28,6 +29,9 @@ describe('flight plan domain schema metadata', () => {
     const routeVersion = metadata
       .filterColumns(FlightPlan)
       .find((item) => item.propertyName === 'routeVersion');
+    const routeGeometry = metadata
+      .filterColumns(FlightPlan)
+      .find((item) => item.propertyName === 'routeGeometry');
 
     expect(table?.name).toBe('flight_plans');
     expect(Object.values(FlightPlanStatus)).toEqual([
@@ -47,6 +51,12 @@ describe('flight plan domain schema metadata', () => {
     expect(owner?.options).toMatchObject({ onDelete: 'RESTRICT', onUpdate: 'RESTRICT' });
     expect(ownerStatusIndex).toMatchObject({ columns: ['ownerId', 'status'] });
     expect(routeVersion?.options).toMatchObject({ default: 0, type: 'int', unsigned: true });
+    expect(routeGeometry?.options).toMatchObject({
+      nullable: true,
+      spatialFeatureType: 'LineString',
+      srid: 4326,
+      type: 'linestring',
+    });
   });
 
   it('defines a SRID 4326 waypoint with a unique plan/order constraint', () => {
@@ -137,5 +147,23 @@ describe('flight plan domain schema metadata', () => {
     expect(queries[0]).toContain('chk_waypoints_home_type_order');
     expect(queries[0]).toContain('`speed_mps` <= 200');
     expect(queries[1]).toContain('DROP CHECK `chk_waypoints_home_type_order`');
+  });
+
+  it('adds a nullable SRID 4326 outbound route geometry and backfills complete routes', async () => {
+    const queries: string[] = [];
+    const queryRunner = {
+      query: (query: string) => {
+        queries.push(query);
+        return Promise.resolve([]);
+      },
+    } as unknown as QueryRunner;
+    const migration = new AddFlightPlanRouteGeometry1784526000000();
+
+    await migration.up(queryRunner);
+    await migration.down(queryRunner);
+
+    expect(queries[0]).toContain('`route_geometry` LINESTRING SRID 4326 NULL');
+    expect(queries[1]).toContain("ST_AsText(`geometry`, 'axis-order=long-lat')");
+    expect(queries.at(-1)).toBe('ALTER TABLE `flight_plans` DROP COLUMN `route_geometry`');
   });
 });
