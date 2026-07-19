@@ -1,0 +1,181 @@
+import {
+  Catch,
+  HttpException,
+  HttpStatus,
+  type ArgumentsHost,
+  type ExceptionFilter,
+} from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+
+import { CorrelationContextService } from '../context/correlation-context.service';
+import { redactSensitiveText, StructuredLoggerService } from '../logging/structured-logger.service';
+import { API_ERROR_CODES, type ApiErrorCode, type ApiErrorResponse } from './api-error-response';
+import { CORRELATION_ID_HEADER } from './correlation-id.middleware';
+import { getRequestPath, type HttpRequest, type HttpResponse } from './http.types';
+
+type NormalizedError = Readonly<{
+  code: ApiErrorCode;
+  details: readonly string[];
+  message: string;
+  statusCode: number;
+}>;
+
+const errorByStatus = new Map<number, Readonly<{ code: ApiErrorCode; message: string }>>([
+  [HttpStatus.BAD_REQUEST, { code: API_ERROR_CODES.BAD_REQUEST, message: 'Request is invalid' }],
+  [
+    HttpStatus.UNAUTHORIZED,
+    { code: API_ERROR_CODES.UNAUTHORIZED, message: 'Authentication is required' },
+  ],
+  [HttpStatus.FORBIDDEN, { code: API_ERROR_CODES.FORBIDDEN, message: 'Access is forbidden' }],
+  [HttpStatus.NOT_FOUND, { code: API_ERROR_CODES.NOT_FOUND, message: 'Resource was not found' }],
+  [
+    HttpStatus.METHOD_NOT_ALLOWED,
+    { code: API_ERROR_CODES.METHOD_NOT_ALLOWED, message: 'Method is not allowed' },
+  ],
+  [
+    HttpStatus.REQUEST_TIMEOUT,
+    { code: API_ERROR_CODES.REQUEST_TIMEOUT, message: 'Request timed out' },
+  ],
+  [
+    HttpStatus.CONFLICT,
+    { code: API_ERROR_CODES.CONFLICT, message: 'Request conflicts with current state' },
+  ],
+  [
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    { code: API_ERROR_CODES.UNPROCESSABLE_ENTITY, message: 'Request could not be processed' },
+  ],
+  [
+    HttpStatus.TOO_MANY_REQUESTS,
+    { code: API_ERROR_CODES.TOO_MANY_REQUESTS, message: 'Too many requests' },
+  ],
+]);
+
+function getValidationDetails(response: string | object): readonly string[] {
+  if (typeof response !== 'object' || response === null || !('message' in response)) {
+    return [];
+  }
+
+  const message = response.message;
+
+  if (!Array.isArray(message)) {
+    return [];
+  }
+
+  return message
+    .filter((detail): detail is string => typeof detail === 'string')
+    .slice(0, 50)
+    .map((detail) => redactSensitiveText(detail.slice(0, 500)));
+}
+
+const apiErrorCodes = new Set<string>(Object.values(API_ERROR_CODES));
+
+function getExplicitError(
+  response: string | object,
+): Readonly<{ code?: ApiErrorCode; message?: string }> {
+  if (typeof response !== 'object' || response === null) {
+    return {};
+  }
+
+  const candidateCode =
+    'code' in response && typeof response.code === 'string' ? response.code : undefined;
+  const code =
+    candidateCode !== undefined && apiErrorCodes.has(candidateCode)
+      ? (candidateCode as ApiErrorCode)
+      : undefined;
+
+  if (code === undefined) {
+    return {};
+  }
+
+  const message =
+    'message' in response && typeof response.message === 'string' ? response.message : undefined;
+
+  return {
+    code,
+    ...(message !== undefined ? { message: redactSensitiveText(message.slice(0, 500)) } : {}),
+  };
+}
+
+function normalizeException(exception: unknown): NormalizedError {
+  if (!(exception instanceof HttpException)) {
+    return {
+      code: API_ERROR_CODES.INTERNAL_SERVER_ERROR,
+      details: [],
+      message: 'An unexpected error occurred',
+      statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+    };
+  }
+
+  const statusCode = exception.getStatus();
+  const response = exception.getResponse();
+  const validationDetails =
+    statusCode === Number(HttpStatus.BAD_REQUEST) ? getValidationDetails(response) : [];
+
+  if (validationDetails.length > 0) {
+    return {
+      code: API_ERROR_CODES.VALIDATION_ERROR,
+      details: validationDetails,
+      message: 'Request validation failed',
+      statusCode,
+    };
+  }
+
+  if (statusCode >= Number(HttpStatus.INTERNAL_SERVER_ERROR)) {
+    return {
+      code: API_ERROR_CODES.INTERNAL_SERVER_ERROR,
+      details: [],
+      message: 'An unexpected error occurred',
+      statusCode,
+    };
+  }
+
+  const fallback = errorByStatus.get(statusCode) ?? {
+    code: API_ERROR_CODES.BAD_REQUEST,
+    message: 'Request could not be processed',
+  };
+  const explicit = getExplicitError(response);
+
+  return {
+    code: explicit.code ?? fallback.code,
+    details: [],
+    message: explicit.message ?? fallback.message,
+    statusCode,
+  };
+}
+
+@Catch()
+export class ApiExceptionFilter implements ExceptionFilter {
+  public constructor(
+    private readonly correlationContext: CorrelationContextService,
+    private readonly logger: StructuredLoggerService,
+  ) {}
+
+  public catch(exception: unknown, host: ArgumentsHost): void {
+    const http = host.switchToHttp();
+    const request = http.getRequest<HttpRequest>();
+    const response = http.getResponse<HttpResponse>();
+    const correlationId = this.correlationContext.getCorrelationId() ?? randomUUID();
+    const normalized = normalizeException(exception);
+    const path = getRequestPath(request);
+    const body: ApiErrorResponse = {
+      success: false,
+      error: {
+        code: normalized.code,
+        message: normalized.message,
+        details: normalized.details,
+        correlationId,
+      },
+      timestamp: new Date().toISOString(),
+      path,
+    };
+
+    response.setHeader(CORRELATION_ID_HEADER, correlationId);
+    this.logger.logException(exception, {
+      correlationId,
+      method: request.method,
+      path,
+      statusCode: normalized.statusCode,
+    });
+    response.status(normalized.statusCode).json(body);
+  }
+}

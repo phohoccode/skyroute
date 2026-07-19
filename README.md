@@ -1,0 +1,227 @@
+# SkyRoute
+
+SkyRoute is a pnpm workspace for the SkyRoute drone flight planning MVP. The
+repository currently contains the technical foundation for the web app, API,
+local infrastructure, database migrations and quality checks. Business
+modules are added incrementally according to `docs/tasks.md`.
+
+## Technology
+
+- pnpm workspace
+- Next.js and React with TypeScript strict mode
+- Tailwind CSS, shadcn/ui and TanStack Query
+- React Hook Form and Zod
+- NestJS API
+- MySQL 8 with InnoDB, TypeORM and `mysql2`
+- Redis
+- MinIO as local S3-compatible object storage
+- Vitest
+- Docker Compose
+
+## Prerequisites
+
+- Node.js 20.9 or newer
+- pnpm 10.14.0
+- Docker Desktop or Docker Engine with Docker Compose
+- Git, when cloning or working with the repository history
+
+This project uses MySQL 8 in Docker for local development. XAMPP and MariaDB
+are not required and are not supported by the local setup instructions.
+
+## Repository structure
+
+```text
+apps/web             Next.js web application
+apps/api             NestJS API and TypeORM migrations
+docs                 Product and implementation documentation
+.github/workflows    GitHub Actions CI
+docker-compose.yml   Local MySQL, Redis and MinIO services
+```
+
+## Initial setup
+
+Install dependencies from the repository root:
+
+```bash
+pnpm install --frozen-lockfile
+```
+
+Create local environment files. In Windows PowerShell:
+
+```powershell
+Copy-Item .env.docker.example .env.docker
+Copy-Item .env.example .env
+```
+
+On macOS or Linux:
+
+```bash
+cp .env.docker.example .env.docker
+cp .env.example .env
+```
+
+The files have different purposes:
+
+- `.env.example` is the application configuration template for the API.
+- `.env.docker.example` is the Docker Compose infrastructure template.
+- `.env` and `.env.docker` are local files and must not be committed.
+- Environment-specific files such as `.env.local` or `.env.development` are
+  also local overrides when supported by the API configuration.
+
+Keep the database settings aligned between the two local files:
+
+- `DB_PORT` and `MYSQL_HOST_PORT`
+- `DB_DATABASE` and `MYSQL_DATABASE`
+- `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD`
+
+The blank values in the example files are development placeholders. Use
+separate credentials for production and never commit real secrets.
+
+## Local infrastructure
+
+Start MySQL 8, Redis and MinIO, including the idempotent bucket initialization:
+
+```bash
+pnpm infra:up
+```
+
+Inspect service status or follow logs:
+
+```bash
+pnpm infra:ps
+pnpm infra:logs
+```
+
+The default loopback endpoints are:
+
+| Service       | Endpoint                |
+| ------------- | ----------------------- |
+| MySQL 8       | `localhost:3306`        |
+| Redis         | `localhost:6379`        |
+| MinIO API     | `http://localhost:9000` |
+| MinIO console | `http://localhost:9001` |
+
+If port `3306` is occupied, change `MYSQL_HOST_PORT` in `.env.docker` and set
+`DB_PORT` in `.env` to the same available port. Do not stop an unrelated
+database service just to free the port.
+
+Stop services while preserving their named volumes:
+
+```bash
+pnpm infra:down
+```
+
+Remove the local MySQL, Redis and MinIO volumes only when their data is no
+longer needed:
+
+```bash
+pnpm infra:reset
+```
+
+`infra:reset` is destructive for local infrastructure data and is not needed
+for normal development.
+
+## Database migrations
+
+TypeORM migrations are the source of schema changes. `synchronize` is disabled.
+After MySQL is healthy, inspect and apply migrations from the repository root:
+
+```bash
+pnpm migration:show
+pnpm migration:run
+pnpm migration:check
+```
+
+`migration:check` exits with a failure status when pending migrations remain.
+Run a migration revert only when its data impact is understood and only against
+a development database:
+
+```bash
+pnpm migration:revert
+```
+
+Do not run development credentials against production. The current foundation
+contains no business entities or business tables.
+
+## Run the applications
+
+Run the web and API together:
+
+```bash
+pnpm dev
+```
+
+Default URLs:
+
+- Web: <http://localhost:3000>
+- API: <http://localhost:3001>
+- API health: <http://localhost:3001/health>
+- MinIO console: <http://localhost:9001>
+
+The health endpoint returns HTTP 200 when the API, MySQL and Redis checks are
+healthy, and HTTP 503 when a dependency is unavailable. Business API routes
+are not implemented yet, so they may return HTTP 404.
+
+Run one application separately when needed:
+
+```bash
+pnpm --filter @skyroute/web dev
+pnpm --filter @skyroute/api dev
+```
+
+## Quality checks
+
+Run the repository checks from the root:
+
+```bash
+pnpm format
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:ci
+pnpm test:coverage
+pnpm build
+```
+
+`format` writes Prettier formatting. `format:check`, `lint` and `typecheck`
+validate source quality. `test`, `test:ci` and `test:coverage` run the Vitest
+suites in the workspace. `build` verifies production builds for both apps.
+
+## CI
+
+GitHub Actions runs for pull requests and pushes to `main`. The workflow
+checks frozen dependency installation, formatting, lint, TypeScript, tests and
+production builds. A separate MySQL 8 job runs migrations, verifies that no
+migrations are pending and runs the migration command again to check
+idempotency.
+
+The workflow is defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+Its successful execution must be confirmed on GitHub after a push or pull
+request; local validation alone is not a GitHub runner result.
+
+## Troubleshooting
+
+### Docker is not running
+
+Start Docker Desktop or Docker Engine, then run `pnpm infra:up` again. Use
+`pnpm infra:ps` and `pnpm infra:logs` to inspect service health.
+
+### MySQL is not healthy or migrations fail
+
+Confirm that the MySQL container is healthy, that `.env` matches
+`.env.docker`, and that `DB_PORT` is available. Then run
+`pnpm migration:show` followed by `pnpm migration:run`.
+
+### Environment validation fails
+
+Ensure `.env` exists and contains the required values from `.env.example`.
+Ports must be numeric, boolean values must use the accepted `true`/`false`
+forms, and production must provide non-empty database and object-storage
+credentials.
+
+### `/health` returns 503
+
+Check MySQL and Redis with `pnpm infra:ps`. A 503 indicates that one of those
+dependencies is unavailable or timed out; inspect the service logs before
+retrying.

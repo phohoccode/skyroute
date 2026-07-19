@@ -1,0 +1,17 @@
+node_modules/
+.pnpm-store/
+
+.next/
+dist/
+coverage/
+*.tsbuildinfo
+**/next-env.d.ts
+
+pnpm-lock.yaml
+.env
+.env.*
+!.env.example
+
+# Specifications keep their authored Markdown layout.
+AGENTS.md
+docs/

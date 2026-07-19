@@ -1,0 +1,46 @@
+{
+  "name": "skyroute",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.14.0",
+  "engines": {
+    "node": ">=20.9.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --stream --filter \"./apps/*\" run dev",
+    "build": "pnpm -r --if-present run build",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "test": "pnpm -r --if-present run test",
+    "test:watch": "pnpm --parallel -r --if-present run test:watch",
+    "test:coverage": "pnpm -r --if-present run test:coverage",
+    "test:ci": "pnpm -r --if-present run test:ci",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "migration:create": "pnpm --filter @skyroute/api migration:create",
+    "migration:generate": "pnpm --filter @skyroute/api migration:generate",
+    "migration:run": "pnpm --filter @skyroute/api migration:run",
+    "migration:revert": "pnpm --filter @skyroute/api migration:revert",
+    "migration:show": "pnpm --filter @skyroute/api migration:show",
+    "migration:check": "pnpm --filter @skyroute/api migration:check",
+    "infra:up": "docker compose --env-file .env.docker up -d --wait mysql redis object-storage && docker compose --env-file .env.docker run --rm object-storage-init",
+    "infra:down": "docker compose --env-file .env.docker down",
+    "infra:logs": "docker compose --env-file .env.docker logs --follow",
+    "infra:ps": "docker compose --env-file .env.docker ps",
+    "infra:reset": "docker compose --env-file .env.docker down --volumes --remove-orphans"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.2",
+    "@vitest/coverage-v8": "^4.1.10",
+    "eslint": "9.39.2",
+    "eslint-config-next": "16.2.10",
+    "eslint-config-prettier": "10.1.8",
+    "globals": "17.7.0",
+    "next": "16.2.10",
+    "prettier": "3.9.5",
+    "typescript-eslint": "8.64.0",
+    "vitest": "^4.1.10"
+  }
+}

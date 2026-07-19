@@ -1,0 +1,328 @@
+# SKYROUTE MVP IMPLEMENTATION TASKS
+
+> Checklist này chỉ chứa phạm vi MVP được xác định trong `spec.md` và `constitution.md`. Không chứa task Giai đoạn 2, sau MVP hoặc nghiên cứu.
+
+## Quy ước
+
+- `[P0]`: bắt buộc để luồng MVP hoạt động và đạt tiêu chí nghiệm thu.
+- `[P1]`: bắt buộc để hoàn thiện MVP theo constitution, vận hành được hoặc đạt Definition of Done.
+- `Depends on`: task/nhóm task phải hoàn thành trước khi bắt đầu phần nghiệp vụ phụ thuộc.
+- Mỗi task chỉ hoàn thành khi validation, RBAC/ownership, UI states, test và tài liệu liên quan đã đạt.
+
+## Dependency map
+
+```text
+M0 Repository foundation
+  -> M1 Identity and access
+    -> M2 Drone catalog, user drone and battery
+      -> M3 Flight Plan domain
+        -> M4 Waypoint editor and route calculations
+          -> M5 Analysis platform
+            -> M6 Restricted zones
+            -> M7 Weather snapshots
+            -> M8 Terrain (MVP limited)
+              -> M9 Battery prediction
+                -> M10 Safety engine and Risk Report
+                  -> M11 Flight Log and prediction metrics
+
+M1 + M2 + M6 + M10 -> M12 Admin and audit
+M1 + M2 + M3 + M10 -> M13 Dashboard and navigation
+M0-M13             -> M14 Hardening and observability
+M0-M14             -> M15 MVP acceptance and release
+```
+
+`M6`, `M7` và `M8` có thể triển khai song song sau `M5`. `M9` phải chờ distance/time từ `M4` và weather normalization từ `M7`. `M10` chỉ tích hợp khi các nguồn finding bắt buộc đã có contract ổn định.
+
+# M0 — Repository và nền tảng kỹ thuật
+
+**Depends on:** Không có.
+
+- [x] [P0] `M0.1` Khởi tạo workspace cho `apps/web` (Next.js) và `apps/api` (NestJS), cùng cấu hình package manager tại root.
+- [x] [P0] `M0.2` Bật TypeScript strict, ESLint, Prettier, import aliases và cấu hình dùng chung.
+- [x] [P0] `M0.3` Thiết lập Tailwind CSS, shadcn/ui, React Hook Form, Zod và TanStack Query cho web.
+- [x] [P0] `M0.4` Thiết lập MySQL 8 + InnoDB, TypeORM, driver `mysql2` và migration nền.
+- [x] [P0] `M0.5` Tạo Docker Compose cho MySQL 8, Redis và object storage local-compatible.
+- [x] [P0] `M0.6` Tạo `.env.example`, cấu hình theo môi trường và validation biến môi trường; không chứa secret thật.
+- [x] [P0] `M0.7` Chuẩn hóa API error response, structured logging và request correlation ID.
+- [x] [P0] `M0.8` Tạo health check cho API, database và Redis.
+- [x] [P0] `M0.9` Tạo test setup và CI chạy lint, type-check, test, build và migration check.
+- [x] [P0] `M0.10` Viết README tối thiểu cho setup, run, test và build local.
+
+**Hoàn thành khi:** workspace khởi động được theo một hướng dẫn thống nhất, migration chạy trên MySQL 8 và CI pass trên code nền.
+
+# M1 — Authentication, User và RBAC
+
+**Depends on:** `M0`.
+
+- [ ] [P0] `M1.1` Thiết kế schema `User`, `RefreshTokenSession`, role/status và unique constraint cho email.
+- [ ] [P0] `M1.2` Implement đăng ký, password hash, validation và lỗi chuẩn hóa.
+- [ ] [P0] `M1.3` Implement đăng nhập, access token ngắn hạn và refresh token rotation.
+- [ ] [P0] `M1.4` Implement logout/revoke session và revoke khi đổi mật khẩu.
+- [ ] [P0] `M1.5` Implement `GET /auth/me`, cập nhật hồ sơ và đổi mật khẩu.
+- [ ] [P0] `M1.6` Tạo auth guard, role guard và ownership policy foundation ở backend.
+- [ ] [P0] `M1.7` Tạo app shell, route protection và navigation theo role ở Next.js; không chỉ ẩn menu.
+- [ ] [P0] `M1.8` Tạo trang login, register và forgot/change password trong đúng phạm vi spec.
+- [ ] [P0] `M1.9` Hiển thị field error, account locked, token expired, loading và error states.
+- [ ] [P0] `M1.10` Áp dụng rate limit cho auth endpoint.
+- [ ] [P0] `M1.11` Viết unit/integration test cho auth, refresh, revoke, role guard và ownership policy.
+- [ ] [P0] `M1.12` Viết E2E User không truy cập route/API Admin.
+
+**Hoàn thành khi:** User và Admin đăng nhập đúng, token thu hồi được và mọi quyền đều được kiểm tra server-side.
+
+# M2 — Drone Model, User Drone và Battery
+
+**Depends on:** `M1`.
+
+- [ ] [P0] `M2.1` Tạo schema `DroneModel`, `UserDrone`, `Battery`, version/status và archive fields.
+- [ ] [P0] `M2.2` Seed một số drone model có version phục vụ MVP/demo.
+- [ ] [P0] `M2.3` Implement API đọc drone model active.
+- [ ] [P0] `M2.4` Implement CRUD/archive User Drone có ownership check.
+- [ ] [P0] `M2.5` Hỗ trợ chọn model chuẩn hoặc cấu hình tùy chỉnh có nhãn dữ liệu do user khai báo.
+- [ ] [P0] `M2.6` Implement CRUD/archive Battery có ownership check.
+- [ ] [P0] `M2.7` Validate battery health 0-100, mặc định 100 nếu chưa khai báo và trả thông số pin hiệu dụng.
+- [ ] [P0] `M2.8` Chặn xóa cứng drone/pin đã được Flight Plan hoặc analysis tham chiếu.
+- [ ] [P0] `M2.9` Tạo `/drones` và luồng thêm/sửa/archive drone, pin.
+- [ ] [P0] `M2.10` Thêm loading, empty, error và archive states.
+- [ ] [P0] `M2.11` Test ownership, validation, custom specs và archive behavior.
+
+**Hoàn thành khi:** User quản lý được drone/pin của mình và không đọc/sửa dữ liệu của user khác.
+
+# M3 — Flight Plan domain và state machine
+
+**Depends on:** `M2`.
+
+- [ ] [P0] `M3.1` Tạo schema `FlightPlan`, `Waypoint`, enum trạng thái và foreign keys.
+- [ ] [P0] `M3.2` Tạo unique constraint `(flightPlanId, order)` và MySQL `POINT NOT NULL SRID 4326` cho waypoint.
+- [ ] [P0] `M3.3` Implement state transition service đúng constitution.
+- [ ] [P0] `M3.4` Implement API list/detail/create/update/archive/clone plan có ownership check.
+- [ ] [P0] `M3.5` Implement `PUT /flight-plans/:id/waypoints` trong transaction.
+- [ ] [P0] `M3.6` Thêm `routeVersion` và optimistic concurrency với `expectedRouteVersion`.
+- [ ] [P0] `M3.7` Mọi thay đổi route hoặc input phân tích phải tăng version/làm analysis cũ outdated.
+- [ ] [P0] `M3.8` Validate Home Point, tối thiểu một waypoint, coordinate, altitude, speed, hover và order.
+- [ ] [P0] `M3.9` Chặn tốc độ vượt giới hạn model drone.
+- [ ] [P0] `M3.10` Tạo `/flight-plans`, filter MVP, clone và archive.
+- [ ] [P0] `M3.11` Tạo wizard `/flight-plans/new`: drone → battery/time → map.
+- [ ] [P0] `M3.12` Test state machine, ownership, constraints, concurrency và outdated behavior.
+
+**Hoàn thành khi:** CRUD plan ổn định, routeVersion chính xác và backend không cho chuyển trạng thái sai.
+
+# M4 — Waypoint Editor, route geometry, distance và time
+
+**Depends on:** `M3`.
+
+- [ ] [P0] `M4.1` Tích hợp MapLibre GL và bản đồ nền hợp lệ.
+- [ ] [P0] `M4.2` Hiển thị Home Point, waypoint, route line và thứ tự.
+- [ ] [P0] `M4.3` Hỗ trợ thêm, kéo, sửa, xóa, reorder và đồng bộ focus với waypoint panel.
+- [ ] [P0] `M4.4` Tạo inline form cho altitude, speed và hover với validation.
+- [ ] [P0] `M4.5` Hiển thị unsaved, saving, save error và outdated states.
+- [ ] [P0] `M4.6` Tạo layout desktop/tablet gồm sidebar, top bar, map, waypoint panel và analysis drawer không che nội dung chính.
+- [ ] [P0] `M4.7` Giữ state khi đóng/mở drawer hoặc đổi tab; hỗ trợ keyboard focus và status không phụ thuộc màu.
+- [ ] [P0] `M4.8` Tạo service sinh MySQL `LINESTRING SRID 4326` từ waypoint có thứ tự.
+- [ ] [P0] `M4.9` Tính distance từng segment bằng MySQL `ST_Distance(..., 'metre')` hoặc geodesic đã kiểm thử.
+- [ ] [P0] `M4.10` Xác định return-to-home rule MVP và tính travel, hover, reserve/return time.
+- [ ] [P0] `M4.11` Trả timeline từng waypoint/segment và cập nhật KPI khi route/speed đổi.
+- [ ] [P0] `M4.12` Xử lý speed bằng 0, coordinate lỗi, route tự cắt bất thường và route vượt giới hạn.
+- [ ] [P0] `M4.13` Unit test calculation, integration test MySQL 8 Spatial/SRID/axis order và E2E thêm/sửa/xóa/reorder/lưu waypoint.
+
+**Hoàn thành khi:** tiêu chí nghiệm thu Tạo route, Tính toán và UI Flight Planner đạt.
+
+# M5 — Analysis platform và progress
+
+**Depends on:** `M4`.
+
+- [ ] [P0] `M5.1` Tạo schema `FlightAnalysis`, `AnalysisSegment`, `RiskFinding` và provider metadata.
+- [ ] [P0] `M5.2` Tạo immutable input snapshot với `inputHash`, `routeVersion`, `ruleVersion` và timestamps.
+- [ ] [P0] `M5.3` Thiết lập Redis + BullMQ analysis queue và worker.
+- [ ] [P0] `M5.4` Implement `POST /flight-plans/:id/analyses` có auth, ownership và input validation trước enqueue.
+- [ ] [P0] `M5.5` Tạo idempotency key chống enqueue/running trùng.
+- [ ] [P0] `M5.6` Implement trạng thái QUEUED/RUNNING/COMPLETED/FAILED và progress stages.
+- [ ] [P0] `M5.7` Implement SSE endpoint; frontend fallback polling.
+- [ ] [P0] `M5.8` Khi job lỗi, giữ report cũ, đưa plan về trạng thái hợp lệ và hiển thị retry rõ ràng.
+- [ ] [P0] `M5.9` Integration test snapshot immutability, queue lifecycle, idempotency và duplicate job.
+
+**Hoàn thành khi:** User có thể Analyze, theo dõi tiến độ và nhận kết quả hoặc lỗi truy vết được.
+
+# M6 — Restricted Zones
+
+**Depends on:** `M5`.
+
+- [ ] [P0] `M6.1` Tạo schema MySQL `RestrictedZone` với `MULTIPOLYGON NOT NULL SRID 4326`, spatial index, type, severity, validity, source, version và status.
+- [ ] [P0] `M6.2` Seed/import vùng mẫu hợp lệ cho MVP/demo.
+- [ ] [P0] `M6.3` Query zone active theo `scheduledAt`.
+- [ ] [P0] `M6.4` Implement `ST_Intersects` và nearest distance bằng `ST_Distance`.
+- [ ] [P0] `M6.5` Map absolute prohibition thành blocker và warning zone thành finding có recommendation.
+- [ ] [P0] `M6.6` Lưu vị trí/segment giao cắt, source và freshness metadata.
+- [ ] [P0] `M6.7` Hiển thị polygon/layer, pattern, legend và detail popup; không dùng màu là tín hiệu duy nhất.
+- [ ] [P0] `M6.8` Test invalid geometry, expired zone, intersection và distance threshold.
+
+**Hoàn thành khi:** route giao polygon tạo Blocked/Warning đúng rule, có vị trí và nguồn.
+
+# M7 — Weather Snapshot
+
+**Depends on:** `M5`, `M2`.
+
+- [ ] [P0] `M7.1` Định nghĩa weather provider interface và normalized DTO.
+- [ ] [P0] `M7.2` Implement một weather provider cho MVP.
+- [ ] [P0] `M7.3` Lấy snapshot tại Home Point và representative route points.
+- [ ] [P0] `M7.4` Cache theo location/time/provider trong Redis.
+- [ ] [P0] `M7.5` Lưu forecastAt, fetchedAt, expiresAt, source và provider quality metadata.
+- [ ] [P0] `M7.6` So sánh gió/gust với giới hạn model; xử lý mưa, nhiệt độ, visibility và thiếu dữ liệu.
+- [ ] [P0] `M7.7` Áp dụng timeout/retry giới hạn và partial result; dữ liệu stale không được coi là hiện hành.
+- [ ] [P0] `M7.8` Hạ confidence cho dự báo xa hoặc coverage thấp.
+- [ ] [P0] `M7.9` Tạo weather cards, wind direction, freshness badge và refresh action.
+- [ ] [P0] `M7.10` Test cache, stale data, timeout, missing data và wind blocker.
+
+**Hoàn thành khi:** report hiển thị nguồn/thời điểm và xử lý provider thiếu dữ liệu mà không kết luận sai.
+
+# M8 — Terrain ở mức MVP giới hạn
+
+**Depends on:** `M5`. Có thể thực hiện song song với `M6` và `M7`.
+
+- [ ] [P1] `M8.1` Định nghĩa elevation provider interface.
+- [ ] [P1] `M8.2` Sample elevation tại waypoint và một số điểm giữa segment; không triển khai terrain profile nâng cao.
+- [ ] [P1] `M8.3` Tính estimated ground clearance theo quy ước altitude của MVP.
+- [ ] [P1] `M8.4` Tạo warning cho clearance thấp, thay đổi địa hình lớn hoặc coverage thấp.
+- [ ] [P1] `M8.5` Hiển thị profile cơ bản, đoạn thiếu dữ liệu dạng nét đứt và disclaimer về chướng ngại vật.
+- [ ] [P1] `M8.6` Test provider unavailable và low-resolution data.
+
+**Hoàn thành khi:** terrain chỉ cung cấp ước tính có confidence/disclaimer, không mang tính năng nâng cao của Giai đoạn 2 vào MVP.
+
+# M9 — Battery Prediction
+
+**Depends on:** `M2`, `M4`, `M7`; tích hợp qua analysis platform `M5`.
+
+- [ ] [P0] `M9.1` Định nghĩa battery formula version và factor config.
+- [ ] [P0] `M9.2` Tính usable capacity từ battery health và base consumption từ nominal flight time.
+- [ ] [P0] `M9.3` Áp dụng wind, temperature, payload và climb factors ở mức MVP.
+- [ ] [P0] `M9.4` Tính lower/expected/upper consumption.
+- [ ] [P0] `M9.5` Tính remaining battery tại từng waypoint và khi quay về.
+- [ ] [P0] `M9.6` Áp dụng reserve mặc định 20-25% và validate phạm vi cấu hình.
+- [ ] [P0] `M9.7` Tạo blocker nếu upper consumption vượt khả năng pin hoặc return reserve không đạt.
+- [ ] [P0] `M9.8` Trả factor breakdown và confidence; không mô tả kết quả là bảo đảm an toàn.
+- [ ] [P0] `M9.9` Tạo Battery Timeline và tooltip giải thích.
+- [ ] [P0] `M9.10` Unit test normal, low health, strong wind, missing weather và insufficient battery.
+
+**Hoàn thành khi:** report có pin tại từng waypoint, pin khi về, khoảng dự đoán, reserve và confidence.
+
+# M10 — Safety Rule Engine và Risk Report
+
+**Depends on:** `M5`, `M6`, `M7`, `M8`, `M9`.
+
+- [ ] [P0] `M10.1` Tạo schema/version cho Safety Rule và seed rule MVP.
+- [ ] [P0] `M10.2` Implement hard-rule evaluation trước scoring.
+- [ ] [P0] `M10.3` Implement scoring 0-100 cho non-blocking factors và confidence độc lập với score.
+- [ ] [P0] `M10.4` Chuẩn hóa finding code, severity, blocker, message, recommendation, source và vị trí.
+- [ ] [P0] `M10.5` Bảo đảm mọi blocker/điểm trừ có reason code và dữ liệu nguồn.
+- [ ] [P0] `M10.6` Tạo safety status `BLOCKED`, `WARNING`, `READY_CANDIDATE` mà không để score che blocker.
+- [ ] [P0] `M10.7` Implement action chuyển plan sang READY chỉ khi analysis mới nhất, dữ liệu còn hiệu lực và không blocker.
+- [ ] [P0] `M10.8` Tạo `/flight-plans/[id]/report` với Safety Status Header, findings, confidence, freshness và disclaimer.
+- [ ] [P0] `M10.9` Tạo CTA sửa kế hoạch focus tới waypoint/segment liên quan và print-friendly report cơ bản.
+- [ ] [P0] `M10.10` Unit test blocker precedence, penalties, missing data, confidence và rule version.
+- [ ] [P0] `M10.11` E2E blocked plan không thể READY và report outdated không được dùng để READY.
+
+**Hoàn thành khi:** mọi blocker/điểm trừ có giải thích, report truy vết được và trạng thái READY tuân thủ constitution.
+
+# M11 — Flight Log và Prediction Metrics
+
+**Depends on:** `M10`; CSV import còn phụ thuộc BullMQ từ `M5`.
+
+- [ ] [P1] `M11.1` Tạo schema `FlightLog`, `PredictionMetric` và quality status.
+- [ ] [P1] `M11.2` Implement nhập log thủ công liên kết với Flight Plan thuộc sở hữu user.
+- [ ] [P1] `M11.3` Định nghĩa CSV template/schema version và S3-compatible storage abstraction cho file gốc.
+- [ ] [P1] `M11.4` Implement upload có giới hạn kích thước và quyền sở hữu.
+- [ ] [P1] `M11.5` Validate MIME, header, timestamp, numeric ranges và row limit.
+- [ ] [P1] `M11.6` Enqueue parse/normalize CSV job và lưu validation summary.
+- [ ] [P1] `M11.7` Tính actual distance/time/battery summary và predicted vs actual.
+- [ ] [P1] `M11.8` Tính absolute/percentage error và cho phép đánh dấu INVALID/INCOMPLETE/CONFIRMED.
+- [ ] [P1] `M11.9` Không dùng log bất thường để tự động hiệu chỉnh model.
+- [ ] [P1] `M11.10` Tạo `/flight-logs` và detail predicted vs actual.
+- [ ] [P1] `M11.11` Test CSV sai format, thiếu timestamp, GPS bất thường, ownership và quality status.
+
+**Hoàn thành khi:** nhập được log mẫu và tính được sai số predicted vs actual theo tiêu chí nghiệm thu.
+
+# M12 — Admin và Audit
+
+**Depends on:** `M1`, `M2`, `M6`, `M10`.
+
+- [ ] [P1] `M12.1` Tạo schema `AuditLog` và cơ chế ghi actor, action, entity, before/after, timestamp, request ID.
+- [ ] [P1] `M12.2` Tạo Admin shell/navigation chỉ cho Admin.
+- [ ] [P1] `M12.3` Implement quản lý user status active/locked/archived.
+- [ ] [P1] `M12.4` Implement drone model CRUD theo version/archive.
+- [ ] [P1] `M12.5` Implement restricted zone table, map editor/import, geometry validation và preview.
+- [ ] [P1] `M12.6` Implement safety rule draft, preview diff, publish version và archive.
+- [ ] [P1] `M12.7` Bảo đảm rule mới chỉ áp dụng cho analysis mới và không sửa lịch sử report.
+- [ ] [P1] `M12.8` Ghi audit tự động cho mọi admin action nhạy cảm.
+- [ ] [P1] `M12.9` Tạo audit list/filter/detail before-after và provider status cơ bản.
+- [ ] [P1] `M12.10` Test Admin permission, versioning, archive và audit completeness.
+
+**Hoàn thành khi:** Admin quản lý đủ user/model/zone/rule, mọi mutation nhạy cảm có audit và User không truy cập được.
+
+# M13 — Dashboard và điều hướng nghiệp vụ
+
+**Depends on:** `M1`, `M2`, `M3`, `M10`.
+
+- [ ] [P0] `M13.1` Tạo dashboard với recent plans, drones, quick actions và stale/outdated alerts.
+- [ ] [P0] `M13.2` Hoàn thiện navigation theo role và trạng thái đăng nhập.
+- [ ] [P0] `M13.3` Tạo 403, 404 và generic error pages.
+- [ ] [P1] `M13.4` Tạo landing page nêu đúng giá trị và giới hạn trách nhiệm.
+- [ ] [P1] `M13.5` Tạo skeleton đúng layout, tránh layout shift và responsive table/card mode.
+
+**Hoàn thành khi:** User đi được xuyên suốt luồng nghiệp vụ chính và luôn nhận đúng trạng thái quyền/lỗi.
+
+# M14 — Security, reliability, accessibility và observability
+
+**Depends on:** Các module liên quan từ `M0-M13`; các kiểm tra phải được áp dụng dần trong từng task, nhóm này là vòng rà soát cuối.
+
+- [ ] [P0] `M14.1` Kiểm tra không có secret/token trong client bundle hoặc logs; cấu hình CORS/cookie/CSRF và security headers.
+- [ ] [P0] `M14.2` Kiểm tra rate limit cho auth, analysis, upload; mass assignment allowlist và ownership trên mọi private resource.
+- [ ] [P1] `M14.3` Tạo quarantine/malware scanning flow phù hợp cho CSV upload.
+- [ ] [P1] `M14.4` Viết security test cho IDOR, privilege escalation và token reuse.
+- [ ] [P1] `M14.5` Thêm index ownerId/status/scheduledAt và MySQL spatial index; benchmark spatial query với dữ liệu mẫu.
+- [ ] [P1] `M14.6` Cấu hình provider timeout/retry và BullMQ retry/backoff/dead-letter; xác minh job idempotent.
+- [ ] [P1] `M14.7` Lazy-load MapLibre/chart, pagination/filter server-side cho list lớn.
+- [ ] [P0] `M14.8` Kiểm tra form labels/errors, keyboard focus, tab order, touch target và status không phụ thuộc màu.
+- [ ] [P0] `M14.9` Kiểm tra Flight Planner trên desktop/tablet; mobile hỗ trợ xem report và chỉnh sửa cơ bản.
+- [ ] [P1] `M14.10` Hoàn thiện request/job correlation, metrics API/provider/job/queue/cache và error tracking.
+- [ ] [P1] `M14.11` Tạo health/readiness, alert cơ bản và runbook cho provider outage, failed job, migration failure.
+
+**Hoàn thành khi:** các yêu cầu phi chức năng và Definition of Done trong constitution được đáp ứng cho toàn bộ MVP.
+
+# M15 — Test, nghiệm thu, tài liệu và release MVP
+
+**Depends on:** `M0-M14`.
+
+- [ ] [P0] `M15.1` Chạy đủ unit test state machine, distance/time, battery, safety rules và confidence.
+- [ ] [P0] `M15.2` Chạy integration test MySQL 8 Spatial, TypeORM migration/constraints/transaction, queue, provider fallback, RBAC và ownership.
+- [ ] [P0] `M15.3` E2E đăng nhập → tạo drone/pin → tạo plan → waypoint → analyze → report.
+- [ ] [P0] `M15.4` E2E route update → report outdated; restricted zone blocker; missing weather; insufficient battery.
+- [ ] [P1] `M15.5` E2E flight log import → prediction metrics và Admin/audit.
+- [ ] [P0] `M15.6` Đối chiếu toàn bộ tiêu chí nghiệm thu MVP tại `spec.md` mục 11.
+- [ ] [P0] `M15.7` Chạy lint, type-check, tests, production build và migration check; không còn lỗi P0 hoặc lỗ hổng quyền đã biết.
+- [ ] [P0] `M15.8` Hoàn thiện README, environment variables, migration/seed và OpenAPI.
+- [ ] [P1] `M15.9` Viết provider fallback, admin, deployment và rollback guide.
+- [ ] [P0] `M15.10` Kiểm tra disclaimer tại landing/report, tạo release checklist và tag MVP.
+
+**Hoàn thành khi:** toàn bộ tiêu chí nghiệm thu MVP đạt, E2E chính pass và tài liệu đủ để chạy/deploy/rollback.
+
+# Task đầu tiên đề xuất
+
+`M0.1 — Khởi tạo workspace cho apps/web và apps/api` là task đầu tiên.
+
+Task này chỉ tạo khung workspace và package scripts tối thiểu, chưa dựng domain hay UI nghiệp vụ. Acceptance criteria:
+
+- root workspace nhận diện được `apps/web` và `apps/api`;
+- cả hai app chạy ở chế độ development bằng lệnh được ghi trong README;
+- chưa thêm Redis, MySQL 8, TypeORM, auth hoặc module nghiệp vụ trước các task tương ứng;
+- không có secret hoặc `.env` thật trong repository.
+
+# Checklist áp dụng cho mỗi task
+
+- [ ] Đọc lại section liên quan trong `spec.md`, `constitution.md`, `plan.md` và task này.
+- [ ] Kiểm tra code hiện tại, dependency và database liên quan trước khi sửa.
+- [ ] Xác định rõ file tạo/sửa; không thay đổi ngoài phạm vi task.
+- [ ] Kiểm tra validation, RBAC và ownership ở backend.
+- [ ] Thêm loading/error/empty/unsaved/outdated state khi task có UI.
+- [ ] Thêm hoặc cập nhật test tương xứng với rủi ro.
+- [ ] Chạy formatter, lint, type-check và test liên quan.
+- [ ] Cập nhật docs/schema/OpenAPI khi hành vi thay đổi.
+- [ ] Ghi rõ phần chưa hoàn thành; không giả lập dữ liệu như tính năng thật.

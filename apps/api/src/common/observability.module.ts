@@ -1,0 +1,26 @@
+import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+
+import { CorrelationContextService } from './context/correlation-context.service';
+import { ApiExceptionFilter } from './http/api-exception.filter';
+import { CorrelationIdMiddleware } from './http/correlation-id.middleware';
+import { RequestLoggingInterceptor } from './http/request-logging.interceptor';
+import { StructuredLoggerService } from './logging/structured-logger.service';
+
+@Module({
+  providers: [
+    CorrelationContextService,
+    CorrelationIdMiddleware,
+    StructuredLoggerService,
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: RequestLoggingInterceptor,
+    },
+    {
+      provide: APP_FILTER,
+      useClass: ApiExceptionFilter,
+    },
+  ],
+  exports: [CorrelationContextService, CorrelationIdMiddleware, StructuredLoggerService],
+})
+export class ObservabilityModule {}

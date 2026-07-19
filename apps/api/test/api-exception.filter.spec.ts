@@ -1,0 +1,104 @@
+import { BadRequestException, NotFoundException, type ArgumentsHost } from '@nestjs/common';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { CorrelationContextService } from '@api/common/context/correlation-context.service';
+import type { ApiErrorResponse } from '@api/common/http/api-error-response';
+import { ApiExceptionFilter } from '@api/common/http/api-exception.filter';
+import type { HttpRequest, HttpResponse } from '@api/common/http/http.types';
+import { StructuredLoggerService } from '@api/common/logging/structured-logger.service';
+
+function createResponse(): Readonly<{
+  getBody: () => unknown;
+  response: HttpResponse;
+}> {
+  let body: unknown;
+  const response: HttpResponse = {
+    statusCode: 200,
+    json: (value) => {
+      body = value;
+    },
+    once: () => undefined,
+    setHeader: () => undefined,
+    status: (statusCode) => {
+      response.statusCode = statusCode;
+      return response;
+    },
+  };
+
+  return { getBody: () => body, response };
+}
+
+function createHost(request: HttpRequest, response: HttpResponse): ArgumentsHost {
+  return {
+    switchToHttp: () => ({
+      getNext: <T>() => undefined as T,
+      getRequest: <T>() => request as T,
+      getResponse: <T>() => response as T,
+    }),
+  } as unknown as ArgumentsHost;
+}
+
+describe('ApiExceptionFilter', () => {
+  beforeEach(() => {
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function execute(exception: unknown): Readonly<{ body: ApiErrorResponse; statusCode: number }> {
+    const context = new CorrelationContextService();
+    const logger = new StructuredLoggerService(context);
+    const filter = new ApiExceptionFilter(context, logger);
+    const { getBody, response } = createResponse();
+    const request: HttpRequest = {
+      headers: {},
+      method: 'GET',
+      url: '/missing?token=not-for-response',
+    };
+
+    context.run('filter-test-id', () => {
+      filter.catch(exception, createHost(request, response));
+    });
+
+    return {
+      body: getBody() as ApiErrorResponse,
+      statusCode: response.statusCode,
+    };
+  }
+
+  it('normalizes NestJS 404 responses without exposing the request query', () => {
+    const result = execute(new NotFoundException('Cannot GET /missing'));
+
+    expect(result.statusCode).toBe(404);
+    expect(result.body.error.code).toBe('NOT_FOUND');
+    expect(result.body.error.message).toBe('Resource was not found');
+    expect(result.body.error.correlationId).toBe('filter-test-id');
+    expect(result.body.path).toBe('/missing');
+    expect(JSON.stringify(result.body)).not.toContain('not-for-response');
+  });
+
+  it('returns safe validation details', () => {
+    const result = execute(
+      new BadRequestException({
+        message: ['name must be a string', 'password=validation-value'],
+      }),
+    );
+
+    expect(result.statusCode).toBe(400);
+    expect(result.body.error.code).toBe('VALIDATION_ERROR');
+    expect(result.body.error.details).toEqual(['name must be a string', 'password=[REDACTED]']);
+  });
+
+  it('normalizes unexpected errors without returning stack traces', () => {
+    const result = execute(new Error('password=internal-value'));
+
+    expect(result.statusCode).toBe(500);
+    expect(result.body.error.code).toBe('INTERNAL_SERVER_ERROR');
+    expect(result.body.error.message).toBe('An unexpected error occurred');
+    expect(JSON.stringify(result.body)).not.toContain('internal-value');
+    expect(JSON.stringify(result.body)).not.toContain('stack');
+  });
+});

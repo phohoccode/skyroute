@@ -1,0 +1,530 @@
+# SKYROUTE IMPLEMENTATION PLAN
+
+> Kế hoạch kỹ thuật được dẫn xuất từ `spec.md` phiên bản 1.0 và chỉ áp dụng cho phạm vi MVP. Mục tiêu là triển khai một hệ thống có thể kiểm thử, truy vết và nghiệm thu theo `spec.md` mục 11.
+
+## 1. Phạm vi kế hoạch
+
+Kế hoạch này bao phủ:
+
+- nền tảng tài khoản, RBAC và dashboard;
+- drone, model drone và battery profile;
+- Flight Plan và map-first waypoint editor;
+- analysis pipeline cho distance/time, battery, restricted zone, weather và terrain giới hạn;
+- rule-based Safety Score và Risk Report;
+- Flight Log nhập tay/CSV, predicted vs actual;
+- Admin, audit, test, observability và deployment.
+
+Kế hoạch hiện tại không chứa hạng mục Giai đoạn 2, sau MVP hoặc nghiên cứu. Terrain chỉ được triển khai ở mức MVP giới hạn được mô tả trong `spec.md` mục 4.8.
+
+## 2. Kiến trúc tổng thể
+
+```text
+Browser / Next.js
+    |
+    | HTTPS REST + SSE
+    v
+NestJS API
+    |-- Auth & RBAC
+    |-- Drone/Battery
+    |-- Flight Plan/Waypoint
+    |-- Analysis Orchestrator
+    |-- Safety Rule Engine
+    |-- Flight Log
+    |-- Admin/Audit
+    |
+    +--> MySQL 8 + InnoDB + Spatial
+    +--> Redis + BullMQ
+    +--> S3-compatible Storage
+    +--> Weather/Elevation/Map providers
+```
+
+### 2.1 Frontend
+
+- Next.js App Router, TypeScript strict.
+- Feature-oriented structure.
+- shadcn/ui làm component foundation; Tailwind cho layout/tokens.
+- MapLibre GL được lazy-load ở màn Flight Planner.
+- TanStack Query quản lý server state; form state dùng React Hook Form.
+- Zod dùng cho client validation và chia sẻ schema khi phù hợp.
+- SSE hiển thị tiến độ analysis; fallback polling nếu kết nối bị ngắt.
+
+### 2.2 Backend
+
+NestJS module đề xuất:
+
+```text
+src/modules/
+  auth/
+  users/
+  drone-models/
+  drones/
+  batteries/
+  flight-plans/
+  waypoints/
+  analyses/
+  weather/
+  restricted-zones/
+  terrain/
+  safety-rules/
+  flight-logs/
+  admin/
+  audit/
+  health/
+```
+
+Mỗi module gồm controller, service/use-case, repository adapter, DTO, policy/guard và test.
+
+### 2.3 Data và background processing
+
+- MySQL 8 với InnoDB lưu dữ liệu nghiệp vụ; TypeORM kết nối qua driver `mysql2`.
+- MySQL 8 Spatial lưu Point/LineString/MultiPolygon theo SRID 4326 và xử lý intersection/distance.
+- Redis dùng cache weather/elevation, rate limit và job state.
+- BullMQ chạy analysis pipeline và import CSV.
+- Object storage lưu file log gốc; metadata và trạng thái xử lý lưu trong DB.
+
+## 3. Mô hình dữ liệu đề xuất
+
+### 3.1 Identity
+
+- `User`: id `BIGINT UNSIGNED AUTO_INCREMENT`, email `VARCHAR(320)`, passwordHash `VARCHAR(255)`, displayName `VARCHAR(120)`, role/status `ENUM`, lastLoginAt `DATETIME(3)` nullable.
+- `RefreshTokenSession`: id/userId `BIGINT UNSIGNED`, tokenHash `VARCHAR(255)`, expiresAt/revokedAt `DATETIME(3)`, deviceMetadata `JSON`.
+- Unique: `User.email`, `RefreshTokenSession.tokenHash`; index session theo `userId`, `expiresAt`.
+
+### 3.2 Drone domain
+
+- `DroneModel`: id `BIGINT UNSIGNED AUTO_INCREMENT`, manufacturer/modelName `VARCHAR(120)`, weight/cruiseSpeed/maxSpeed/maxWindSpeed `DECIMAL(10,3)`, nominalFlightMinutes `DECIMAL(10,2)`, version `INT UNSIGNED`, status `ENUM`.
+- `UserDrone`: id/ownerId/droneModelId `BIGINT UNSIGNED`, customSpecs `JSON`, displayName `VARCHAR(120)`, archivedAt `DATETIME(3)` nullable.
+- `Battery`: id/userDroneId `BIGINT UNSIGNED`, name/alias `VARCHAR(120)`, capacity `DECIMAL(12,3)`, healthPercent `DECIMAL(5,2)`, cycleCount `INT UNSIGNED` nullable, archivedAt `DATETIME(3)` nullable.
+- Unique: `(manufacturer, modelName, version)`; index theo `UserDrone.ownerId`, `Battery.userDroneId` và `archivedAt`.
+
+### 3.3 Flight planning
+
+- `FlightPlan`: id/ownerId/userDroneId/batteryId/latestAnalysisId `BIGINT UNSIGNED`, name `VARCHAR(160)`, status `ENUM`, scheduledAt/archivedAt `DATETIME(3)`, reservePercent `DECIMAL(5,2)`, routeVersion `INT UNSIGNED`.
+- `Waypoint`: id/flightPlanId `BIGINT UNSIGNED`, order `INT UNSIGNED`, geometry `POINT NOT NULL SRID 4326`, altitudeMeters/speedMps `DECIMAL(10,3)`, hoverSeconds `DECIMAL(10,2)`, type `ENUM('HOME','WAYPOINT')`.
+- Unique: `(flightPlanId, order)`; index plan theo `(ownerId, status)`, `scheduledAt`. Waypoint được đọc theo plan/order nên chưa cần spatial index trong MVP.
+
+### 3.4 External data và risk
+
+- `RestrictedZone`: id `BIGINT UNSIGNED AUTO_INCREMENT`, geometry `MULTIPOLYGON NOT NULL SRID 4326`, zoneType/severity/status `ENUM`, validFrom/validTo/fetchedAt `DATETIME(3)`, sourceName `VARCHAR(160)`, sourceReference `VARCHAR(2048)`, version `INT UNSIGNED`. Polygon input được chuẩn hóa thành MultiPolygon.
+- `WeatherSnapshot`: id `BIGINT UNSIGNED AUTO_INCREMENT`, coordinate `POINT NOT NULL SRID 4326`, provider `VARCHAR(80)`, forecastAt/fetchedAt/expiresAt `DATETIME(3)`, normalizedPayload `JSON`, rawPayloadReference `VARCHAR(2048)` nullable.
+- `TerrainSample`: id `BIGINT UNSIGNED AUTO_INCREMENT`, coordinate `POINT NOT NULL SRID 4326`, provider `VARCHAR(80)`, elevationMeters `DECIMAL(10,3)`, fetchedAt `DATETIME(3)`, resolution/confidence metadata `JSON`.
+- `SafetyRuleVersion`: id `BIGINT UNSIGNED AUTO_INCREMENT`, version `INT UNSIGNED`, status `ENUM('DRAFT','PUBLISHED','ARCHIVED')`, rules `JSON` hoặc bảng quan hệ chuẩn hóa, publishedAt `DATETIME(3)` nullable.
+- Spatial index bắt buộc cho `RestrictedZone.geometry`; index zone theo `(status, validFrom, validTo)`; unique cho safety rule version. Weather/Terrain Point dùng cache key theo vị trí-thời gian nên chưa cần spatial index trong MVP.
+
+### 3.5 Analysis
+
+- `FlightAnalysis`: id/planId/safetyRuleVersionId `BIGINT UNSIGNED`, routeVersion/ruleVersion `INT UNSIGNED`, inputHash/idempotencyKey `CHAR(64)`, status/safetyStatus/confidence `ENUM`, score `DECIMAL(5,2)`, startedAt/completedAt `DATETIME(3)`, providerMetadata `JSON`.
+- `AnalysisSegment`: id/analysisId/fromWaypointId/toWaypointId `BIGINT UNSIGNED`, distanceMeters/travelSeconds `DECIMAL(14,3)`, battery range `DECIMAL(5,2)`, weather/terrain summary `JSON`.
+- `RiskFinding`: id/analysisId/waypointId `BIGINT UNSIGNED`, code `VARCHAR(100)`, category `VARCHAR(50)`, severity `ENUM`, blocker `BOOLEAN`, message/recommendation `TEXT`, segmentIndex `INT UNSIGNED`, sourceMetadata `JSON`.
+- Index analysis theo `(planId, routeVersion, inputHash)`; `idempotencyKey` unique cho một lần enqueue; index finding theo `analysisId`, `severity`, `blocker`.
+
+Analysis đã hoàn thành là immutable; chạy lại tạo record mới.
+
+### 3.6 Flight log và audit
+
+- `FlightLog`: id/ownerId/planId `BIGINT UNSIGNED`, sourceType/qualityStatus `ENUM`, fileUrl `VARCHAR(2048)`, importedAt/archivedAt `DATETIME(3)`, validationSummary `JSON`.
+- `FlightLogPoint` chỉ thêm nếu MVP cần dữ liệu GPS theo thời gian; nếu không, lưu normalized summary trước.
+- `PredictionMetric`: id/logId `BIGINT UNSIGNED`, metricType `ENUM`, predictedValue/actualValue/absoluteError `DECIMAL(14,3)`, percentageError `DECIMAL(8,3)`.
+- `AuditLog`: id/actorId/entityId `BIGINT UNSIGNED`, action/entityType `VARCHAR(100)`, requestId `VARCHAR(64)`, beforeJson/afterJson `JSON`, createdAt `DATETIME(3)`; bảng append-only.
+
+### 3.7 Quy ước MySQL 8
+
+- Tất cả table dùng InnoDB, charset `utf8mb4` và collation thống nhất theo môi trường.
+- Primary key dùng nhất quán `BIGINT UNSIGNED AUTO_INCREMENT`; mọi foreign key tương ứng dùng `BIGINT UNSIGNED`. API biểu diễn ID dạng string để không phụ thuộc giới hạn số nguyên an toàn của JavaScript.
+- Foreign key mặc định `ON DELETE RESTRICT`; dùng archive/soft delete cho dữ liệu nghiệp vụ. Chỉ dùng `CASCADE` cho child không có ý nghĩa độc lập và không được analysis/report/audit tham chiếu.
+- Timestamp nghiệp vụ dùng `DATETIME(3)`, lưu UTC và trả ISO 8601 có timezone ở API. `createdAt`/`updatedAt` bắt buộc; `archivedAt` nullable cho soft delete.
+- Dữ liệu tài liệu dùng MySQL `JSON`. Collection cần query/join dùng bảng quan hệ; JSON chỉ dùng cho snapshot, metadata hoặc cấu hình có schema/version.
+- Khóa chính dùng `BIGINT UNSIGNED AUTO_INCREMENT`. Danh sách dùng `JSON` hoặc bảng quan hệ riêng. Boolean khai báo `BOOLEAN` trong TypeORM và được MySQL lưu tương thích `TINYINT(1)`.
+- Enum hữu hạn và ổn định dùng MySQL `ENUM`; giá trị thay đổi theo dữ liệu nghiệp vụ dùng bảng tham chiếu/versioned table.
+- Geometry có spatial index bắt buộc `NOT NULL SRID 4326`. Boundary API dùng GeoJSON `[longitude, latitude]`; persistence adapter phải xử lý axis order rõ ràng và có integration test.
+- Index tối thiểu cho mọi foreign key, cột ownership/status/time thường lọc, unique constraint nghiệp vụ và `RestrictedZone.geometry`. Không tạo index cho JSON nếu chưa có access pattern; khi cần dùng generated column có index và migration riêng.
+
+### 3.8 Quan hệ và ràng buộc
+
+- `User` 1-N `RefreshTokenSession`, `UserDrone`, `FlightPlan`, `FlightLog`; `AuditLog.actorId` tham chiếu `User`.
+- `DroneModel` 1-N `UserDrone`; `UserDrone` 1-N `Battery` và `FlightPlan`; `Battery` 1-N `FlightPlan`.
+- `FlightPlan` 1-N `Waypoint`, `FlightAnalysis`, `FlightLog`; `latestAnalysisId` nullable tham chiếu analysis mới nhất của chính plan.
+- `SafetyRuleVersion` 1-N `FlightAnalysis`; analysis lưu thêm `ruleVersion` trong snapshot để truy vết.
+- `FlightAnalysis` 1-N `AnalysisSegment`, `RiskFinding`; finding có thể tham chiếu waypoint hoặc segment liên quan.
+- `FlightLog` 1-N `PredictionMetric`; CSV point chỉ dùng bảng `FlightLogPoint` khi task MVP thực sự cần dữ liệu theo thời gian.
+- Foreign key dùng `ON UPDATE RESTRICT` và `ON DELETE RESTRICT` theo mặc định. Không cascade qua analysis, report, audit hoặc dữ liệu đã công bố.
+- CHECK constraint tối thiểu: health/reserve/score trong 0-100; distance, duration, speed, altitude range nghiệp vụ và cycle count không âm; `validTo >= validFrom` khi cả hai có giá trị.
+- Email được normalize trước khi lưu và unique theo collation đã chọn. Geometry được validate, đúng type và SRID trước mutation; transaction bảo vệ reorder waypoint và publish version.
+
+## 4. Luồng analysis
+
+### 4.1 Tạo analysis
+
+1. API xác thực user và ownership của plan.
+2. Validate plan có drone, battery, Home Point và ít nhất một waypoint.
+3. Tạo snapshot input gồm routeVersion, waypoint, drone/battery specs, reserve, scheduledAt.
+4. Tính `inputHash`.
+5. Tạo `FlightAnalysis(status=QUEUED)` và đổi plan sang `ANALYZING`.
+6. Enqueue BullMQ job với analysisId; không truyền toàn bộ dữ liệu nhạy cảm qua queue nếu có thể đọc lại theo snapshot.
+7. Frontend nhận analysisId và theo dõi SSE/polling.
+
+### 4.2 Analysis worker
+
+Các bước có thể chạy song song sau khi chuẩn hóa route:
+
+- Geometry/distance/time engine.
+- Restricted zone intersection/distance.
+- Weather snapshots cho Home Point và representative points.
+- Terrain sampling giới hạn.
+- Battery prediction dựa trên output distance/time và weather.
+
+Sau đó:
+
+1. Hard rules xác định blocker.
+2. Scoring rules tính điểm phần còn lại.
+3. Tạo findings và recommendations.
+4. Tính confidence từ freshness, completeness và provider quality.
+5. Persist toàn bộ result trong transaction phù hợp.
+6. Cập nhật plan `ANALYZED`; chỉ user action mới chuyển `READY`.
+7. Phát event tiến độ/kết quả.
+
+### 4.3 Stale/outdated handling
+
+- Mỗi update waypoint hoặc input ảnh hưởng analysis tăng `routeVersion`.
+- Nếu `latestAnalysis.routeVersion !== flightPlan.routeVersion`, UI hiển thị `OUTDATED`.
+- Report cũ vẫn xem được nhưng không được dùng để chuyển plan sang READY.
+
+## 5. Thiết kế calculation engine
+
+### 5.1 Distance/time
+
+- Dùng MySQL 8 `ST_Length(route, 'metre')` trên geometry SRID 4326 hoặc tính tổng `ST_Distance(..., 'metre')` theo segment.
+- Tách từng segment để tạo timeline.
+- `travelSeconds = distance / min(requestedSpeed, modelMaxSpeed)`.
+- Tổng thời gian gồm travel, hover và reserve/return assumptions.
+- Return-to-home mode phải được định nghĩa rõ trong input snapshot.
+
+### 5.2 Battery prediction MVP
+
+Mô hình rule-based, có version:
+
+```text
+usableCapacity = nominalCapacity * healthPercent
+baseConsumption = flightDuration / nominalFlightDuration
+adjustedConsumption = baseConsumption
+  * windFactor
+  * temperatureFactor
+  * payloadFactor
+  * climbFactor
+```
+
+Yêu cầu output:
+
+- lower/expected/upper consumption;
+- remaining battery tại từng waypoint và khi quay về;
+- reserve threshold;
+- confidence;
+- factor breakdown.
+
+Các hệ số phải nằm trong rule/config version, không hard-code trong UI.
+
+### 5.3 Restricted zones
+
+- Tạo LineString từ waypoint có thứ tự.
+- Dùng `ST_Intersects` để tìm giao cắt.
+- Dùng `ST_Distance(..., 'metre')` để tính khoảng cách gần nhất; `ST_Distance_Sphere` chỉ dùng cho trường hợp Point được kiểm thử rõ.
+- Lọc theo `validFrom`, `validTo`, `status` và scheduledAt.
+- Absolute prohibition => blocker; warning zone => finding và yêu cầu xác nhận.
+
+### 5.4 Weather
+
+- Adapter interface để thay provider.
+- Cache key dựa trên geohash/coordinate bucket + forecast time bucket + provider.
+- Lưu normalized fields: wind speed/direction, gust, rain, temperature, visibility.
+- Snapshot có `fetchedAt`, `forecastAt`, `expiresAt`.
+- Dự báo xa hoặc thiếu điểm dọc route làm giảm confidence.
+
+### 5.5 Terrain MVP giới hạn
+
+- Sampling tại waypoint và một số điểm giữa segment.
+- Tính estimated ground clearance từ waypoint altitude và terrain elevation theo quy ước altitude được chọn.
+- Khi không đủ dữ liệu, tạo warning và nét đứt trên profile; không suy đoán vật cản.
+
+### 5.6 Safety Score
+
+Thứ tự:
+
+1. Validate dữ liệu bắt buộc.
+2. Evaluate blockers.
+3. Evaluate warnings và penalties.
+4. Tính score 0-100.
+5. Xác định status `BLOCKED`, `WARNING`, `READY_CANDIDATE`.
+6. Tính confidence độc lập với score.
+
+Score và confidence không được gộp thành một đại lượng.
+
+## 6. API design
+
+### 6.1 Auth
+
+- `POST /auth/register`
+- `POST /auth/login`
+- `POST /auth/refresh`
+- `POST /auth/logout`
+- `GET /auth/me`
+- `PATCH /users/me`
+
+JWT access token ngắn hạn; refresh token rotation và revoke.
+
+### 6.2 Drone/Battery
+
+- `GET/POST /drones`
+- `GET/PATCH/DELETE /drones/:id` (`DELETE` thực hiện archive)
+- `POST /drones/:id/batteries`
+- `PATCH/DELETE /batteries/:id`
+- `GET /drone-models`
+
+### 6.3 Flight Plan
+
+- `GET/POST /flight-plans`
+- `GET/PATCH /flight-plans/:id`
+- `POST /flight-plans/:id/clone`
+- `PUT /flight-plans/:id/waypoints`
+- `POST /flight-plans/:id/analyses`
+- `POST /flight-plans/:id/ready`
+- `POST /flight-plans/:id/complete`
+- `POST /flight-plans/:id/cancel`
+
+Waypoint update gửi `expectedRouteVersion` để chống ghi đè dữ liệu cũ.
+
+### 6.4 Analysis/Report
+
+- `GET /analyses/:id`
+- `GET /analyses/:id/findings`
+- `GET /flight-plans/:id/analyses`
+- `POST /analyses/:id/refresh-weather` hoặc tạo analysis mới với snapshot mới.
+- SSE: `GET /analyses/:id/events`
+
+### 6.5 Flight Log
+
+- `POST /flight-logs/manual`
+- `POST /flight-logs/import`
+- `GET /flight-logs`
+- `GET /flight-logs/:id`
+- `GET /flight-logs/:id/metrics`
+- `PATCH /flight-logs/:id/quality-status`
+
+### 6.6 Admin
+
+- User status management.
+- Versioned drone model management.
+- Restricted zone CRUD/import/validation.
+- Safety rule draft, preview, publish và archive.
+- Audit log read-only search/filter.
+
+## 7. Frontend structure
+
+```text
+src/
+  app/
+    (public)/
+    (auth)/
+    (app)/dashboard/
+    (app)/drones/
+    (app)/flight-plans/
+    (app)/flight-logs/
+    (admin)/admin/
+  components/
+    ui/
+    shared/
+  features/
+    auth/
+    drones/
+    flight-plans/
+    map-editor/
+    analyses/
+    reports/
+    flight-logs/
+    admin/
+  lib/
+    api/
+    auth/
+    map/
+    validation/
+  types/
+```
+
+### 7.1 Cấu trúc workspace ban đầu
+
+Chỉ tạo các thư mục nền cần cho task khởi tạo; module nghiệp vụ được thêm khi task tương ứng bắt đầu.
+
+```text
+.
+├─ apps/
+│  ├─ web/
+│  │  ├─ src/app/
+│  │  ├─ src/components/ui/
+│  │  ├─ src/features/
+│  │  └─ src/lib/
+│  └─ api/
+│     ├─ src/common/
+│     ├─ src/config/
+│     ├─ src/modules/
+│     ├─ src/database/migrations/
+│     └─ test/
+├─ packages/
+│  ├─ contracts/src/
+│  └─ config/
+├─ infra/
+│  └─ docker/
+├─ docs/
+├─ .github/workflows/
+├─ package.json
+├─ pnpm-workspace.yaml
+├─ tsconfig.base.json
+├─ docker-compose.yml
+└─ .env.example
+```
+
+`packages/contracts` chỉ chứa contract/schema thực sự dùng chung giữa web và API; không đặt domain logic hoặc tạo package dùng chung chung.
+
+### 7.2 Flight Planner layout
+
+- Sidebar 220-250px, collapsible.
+- Top bar 56-64px với plan name, save state, outdated state và Analyze CTA.
+- Map canvas chiếm phần chính.
+- Waypoint panel có reorder, focus map và inline validation.
+- Analysis drawer 340-420px với tabs Overview/Battery/Weather/Zones/Terrain.
+- Bottom profile tùy chọn.
+
+### 7.3 Required UI states
+
+- Loading/skeleton phù hợp từng page.
+- Empty state có CTA.
+- Provider timeout/partial data.
+- Analysis queued/running/failed/completed.
+- Unsaved changes và outdated analysis.
+- Permission denied và not found tách biệt.
+
+## 8. Security plan
+
+- Argon2 hoặc bcrypt cost phù hợp cho password hash.
+- JWT access + refresh rotation; refresh token lưu hash.
+- RBAC guard và ownership policy ở backend.
+- Rate limit auth, analysis creation và upload.
+- Zod/class-validator tại boundary; TypeORM repository/query builder phải dùng parameter binding.
+- Upload scanning/validation, giới hạn kích thước và signed URL.
+- CORS, secure cookie strategy nếu token dùng cookie, CSRF protection phù hợp.
+- Audit admin action.
+- Secret qua environment/secret manager; không expose service credentials cho frontend.
+
+## 9. Testing plan
+
+### Unit
+
+- State machine.
+- Distance/time helpers.
+- Battery factor engine.
+- Safety rule evaluation.
+- Confidence calculation.
+- CSV parser/normalizer.
+
+### Integration
+
+- TypeORM migration, constraints và transaction trên MySQL 8.
+- MySQL 8 Spatial route-zone intersection/distance với SRID 4326.
+- BullMQ job lifecycle/idempotency.
+- Weather adapter cache/fallback.
+- RBAC và ownership.
+
+### E2E
+
+- User đăng ký/đăng nhập.
+- Tạo drone và battery.
+- Tạo plan, thêm/reorder waypoint, lưu.
+- Analyze, theo dõi tiến độ, xem report.
+- Sửa route làm report outdated.
+- Blocker không cho READY.
+- Import flight log và xem predicted vs actual.
+- User bị chặn khỏi admin và dữ liệu người khác.
+
+## 10. Observability plan
+
+- Request ID và analysis/job ID xuyên suốt API → queue → provider.
+- Metrics: API p95, provider latency/error, job duration/failure, queue depth, cache hit rate.
+- Structured logs không chứa credential/token.
+- Health endpoints cho API, DB, Redis và queue.
+- Dashboard vận hành tối thiểu cho Admin hoặc external monitoring.
+
+## 11. Deployment plan
+
+### Development
+
+- Docker Compose: MySQL 8, Redis, object storage local-compatible, API và web tùy nhu cầu.
+- Seed drone models, safety rules và restricted zones mẫu.
+
+Biến môi trường database cho local:
+
+```env
+DB_HOST=localhost
+DB_PORT=3306
+DB_USERNAME=root
+DB_PASSWORD=
+DB_DATABASE=skyroute_db
+```
+
+### Production MVP
+
+- Web và API deploy riêng.
+- Managed MySQL 8 phải hỗ trợ InnoDB, JSON, spatial types/functions và spatial index.
+- Managed Redis hoặc Redis ổn định cho BullMQ.
+- S3-compatible storage.
+- Nginx/reverse proxy nếu hạ tầng yêu cầu.
+- CI: install → lint → type-check → unit/integration → build → migration check.
+
+## 12. Thứ tự triển khai
+
+Các chặng dưới đây đều thuộc MVP; ký hiệu `M` tránh nhầm với “Giai đoạn 2” là phạm vi sản phẩm sau MVP trong `spec.md`.
+
+1. `M0 — Repository foundation`: workspace, strict TypeScript, CI, Docker, MySQL 8/TypeORM/`mysql2`, Redis, config, logging và health check.
+2. `M1 — Identity`: Authentication, User, refresh session, RBAC, ownership foundation và app shell được bảo vệ.
+3. `M2 — Device data`: Drone Model seed/read, User Drone, Battery và archive rules.
+4. `M3 — Flight Plan domain`: schema, state machine, waypoint transaction, routeVersion, clone và ownership.
+5. `M4 — Route workspace`: MapLibre editor, MySQL 8 Spatial LineString, distance/time, return-to-home rule và route timeline.
+6. `M5 — Analysis platform`: immutable snapshot, BullMQ, idempotency, SSE/polling và error handling.
+7. `M6-M8 — Risk inputs`: Restricted Zones, Weather Snapshot và Terrain ở mức MVP giới hạn. Ba nhóm có thể triển khai song song sau `M5`.
+8. `M9 — Battery Prediction`: phụ thuộc route calculation, drone/battery profile và weather normalization.
+9. `M10 — Safety and Report`: hard rules, scoring, findings, confidence, READY guard và Risk Report.
+10. `M11 — Flight Log`: nhập tay/CSV, object storage, normalization và predicted vs actual.
+11. `M12-M13 — Operations`: Admin/Audit và dashboard/điều hướng nghiệp vụ.
+12. `M14-M15 — Completion`: security, reliability, accessibility, observability, E2E, tài liệu và release.
+
+### 12.1 Dependency chính
+
+```text
+M0 -> M1 -> M2 -> M3 -> M4 -> M5
+                         M5 -> M6/M7/M8
+M2 + M4 + M7 + M5 -> M9
+M5 + M6 + M7 + M8 + M9 -> M10
+M10 -> M11
+M1 + M2 + M6 + M10 -> M12
+M0-M13 -> M14 -> M15
+```
+
+Không bắt đầu Safety Rule Engine trước khi contract finding của zones, weather, terrain giới hạn và battery ổn định. Không bắt đầu predicted vs actual trước khi analysis snapshot và metric dự đoán đã bất biến.
+
+### 12.2 Task đầu tiên
+
+Task đầu tiên là `M0.1 — Khởi tạo workspace cho apps/web và apps/api` trong `tasks.md`. Đây là dependency trực tiếp của toàn bộ phần còn lại và chỉ tạo khung chạy tối thiểu, chưa triển khai nghiệp vụ.
+
+## 13. Rủi ro kỹ thuật và giảm thiểu
+
+| Rủi ro | Giảm thiểu |
+|---|---|
+| Dữ liệu vùng hạn chế không đầy đủ | Hiển thị nguồn/freshness/disclaimer; hỗ trợ version/import admin. |
+| Weather API timeout hoặc chi phí cao | Cache theo location-time, timeout, retry, provider adapter và partial result. |
+| Battery prediction thiếu chính xác | Range + confidence + factor breakdown; lưu formula version; kiểm chứng bằng log. |
+| Route/report không nhất quán | routeVersion + inputHash + immutable analysis snapshot. |
+| Map editor phức tạp | Triển khai waypoint cơ bản trước; giới hạn feature drawing trong MVP. |
+| Job chạy trùng | Idempotency key theo planId + routeVersion + inputHash. |
+| Admin sửa rule làm thay đổi lịch sử | Versioned publish; report gắn ruleVersion. |
+| Scope creep | Chỉ thực hiện task có trong `tasks.md`; mọi đề xuất ngoài MVP phải quay lại quy trình quản lý thay đổi. |
+
+## 14. Điều kiện hoàn tất MVP
+
+MVP hoàn tất khi toàn bộ tiêu chí nghiệm thu trong `spec.md` mục 11 đạt, E2E chính pass, không có lỗ hổng RBAC/ownership đã biết, report có truy vết dữ liệu và hệ thống xử lý được provider thiếu dữ liệu mà không đưa ra kết luận sai.
