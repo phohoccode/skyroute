@@ -3,13 +3,18 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { CorrelationIdMiddleware } from '@api/common/http/correlation-id.middleware';
+import { AuthorizationModule } from '@api/common/auth/authorization.module';
 import { ObservabilityModule } from '@api/common/observability.module';
 import { appConfig } from '@api/config/app.config';
+import { authRateLimitConfig } from '@api/config/auth-rate-limit.config';
 import { environmentFilePaths, validateEnvironment } from '@api/config/environment';
 import { healthConfig } from '@api/config/health.config';
+import { jwtConfig } from '@api/config/jwt.config';
 import { objectStorageConfig } from '@api/config/object-storage.config';
+import { passwordHashConfig } from '@api/config/password-hash.config';
 import { redisConfig } from '@api/config/redis.config';
 import { databaseConfig } from '@api/database/database.config';
+import { AuthModule } from '@api/modules/auth/auth.module';
 import { HealthModule } from '@api/modules/health/health.module';
 
 @Module({
@@ -18,12 +23,22 @@ import { HealthModule } from '@api/modules/health/health.module';
       cache: true,
       envFilePath: environmentFilePaths,
       isGlobal: true,
-      load: [appConfig, healthConfig, redisConfig, objectStorageConfig],
+      load: [
+        appConfig,
+        authRateLimitConfig,
+        healthConfig,
+        redisConfig,
+        objectStorageConfig,
+        passwordHashConfig,
+        jwtConfig,
+      ],
       validate: validateEnvironment,
     }),
     ObservabilityModule,
     TypeOrmModule.forRootAsync(databaseConfig.asProvider()),
     HealthModule,
+    AuthModule,
+    AuthorizationModule,
   ],
 })
 export class AppModule implements NestModule {

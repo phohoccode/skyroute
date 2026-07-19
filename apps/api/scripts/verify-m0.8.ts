@@ -32,6 +32,7 @@ const closedLocalPort = 1;
 const timeoutMs = 500;
 
 loadEnvironmentFiles({ path: environmentFilePaths, override: false, quiet: true });
+process.env.JWT_ACCESS_SECRET ??= 'm0.8-health-verification-jwt-secret-at-least-32-characters';
 
 const environment = parseApplicationEnvironment(process.env);
 

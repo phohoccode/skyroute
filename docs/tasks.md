@@ -54,18 +54,18 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Depends on:** `M0`.
 
-- [ ] [P0] `M1.1` Thiết kế schema `User`, `RefreshTokenSession`, role/status và unique constraint cho email.
-- [ ] [P0] `M1.2` Implement đăng ký, password hash, validation và lỗi chuẩn hóa.
-- [ ] [P0] `M1.3` Implement đăng nhập, access token ngắn hạn và refresh token rotation.
-- [ ] [P0] `M1.4` Implement logout/revoke session và revoke khi đổi mật khẩu.
-- [ ] [P0] `M1.5` Implement `GET /auth/me`, cập nhật hồ sơ và đổi mật khẩu.
-- [ ] [P0] `M1.6` Tạo auth guard, role guard và ownership policy foundation ở backend.
-- [ ] [P0] `M1.7` Tạo app shell, route protection và navigation theo role ở Next.js; không chỉ ẩn menu.
-- [ ] [P0] `M1.8` Tạo trang login, register và forgot/change password trong đúng phạm vi spec.
-- [ ] [P0] `M1.9` Hiển thị field error, account locked, token expired, loading và error states.
-- [ ] [P0] `M1.10` Áp dụng rate limit cho auth endpoint.
-- [ ] [P0] `M1.11` Viết unit/integration test cho auth, refresh, revoke, role guard và ownership policy.
-- [ ] [P0] `M1.12` Viết E2E User không truy cập route/API Admin.
+- [x] [P0] `M1.1` Thiết kế schema `User`, `RefreshTokenSession`, role/status và unique constraint cho email.
+- [x] [P0] `M1.2` Implement đăng ký, password hash, validation và lỗi chuẩn hóa.
+- [x] [P0] `M1.3` Implement đăng nhập, access token ngắn hạn và refresh token rotation.
+- [x] [P0] `M1.4` Implement logout/revoke session và revoke khi đổi mật khẩu.
+- [x] [P0] `M1.5` Implement `GET /auth/me`, cập nhật hồ sơ và đổi mật khẩu.
+- [x] [P0] `M1.6` Tạo auth guard, role guard và ownership policy foundation ở backend.
+- [x] [P0] `M1.7` Tạo app shell, route protection và navigation theo role ở Next.js; không chỉ ẩn menu.
+- [x] [P0] `M1.8` Tạo trang login, register và forgot/change password trong đúng phạm vi spec.
+- [x] [P0] `M1.9` Hiển thị field error, account locked, token expired, loading và error states.
+- [x] [P0] `M1.10` Áp dụng rate limit cho auth endpoint.
+- [x] [P0] `M1.11` Viết unit/integration test cho auth, refresh, revoke, role guard và ownership policy.
+- [x] [P0] `M1.12` Viết E2E User không truy cập route/API Admin.
 
 **Hoàn thành khi:** User và Admin đăng nhập đúng, token thu hồi được và mọi quyền đều được kiểm tra server-side.
 

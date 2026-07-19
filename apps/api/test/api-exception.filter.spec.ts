@@ -1,4 +1,10 @@
-import { BadRequestException, NotFoundException, type ArgumentsHost } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  NotFoundException,
+  type ArgumentsHost,
+} from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CorrelationContextService } from '@api/common/context/correlation-context.service';
@@ -100,5 +106,19 @@ describe('ApiExceptionFilter', () => {
     expect(result.body.error.message).toBe('An unexpected error occurred');
     expect(JSON.stringify(result.body)).not.toContain('internal-value');
     expect(JSON.stringify(result.body)).not.toContain('stack');
+  });
+
+  it('normalizes rate-limit errors without exposing request credentials', () => {
+    const result = execute(
+      new HttpException(
+        { code: 'TOO_MANY_REQUESTS', message: 'Too many requests. password=hidden-value' },
+        HttpStatus.TOO_MANY_REQUESTS,
+      ),
+    );
+
+    expect(result.statusCode).toBe(429);
+    expect(result.body.error.code).toBe('TOO_MANY_REQUESTS');
+    expect(result.body.error.message).toBe('Too many requests. password=[REDACTED]');
+    expect(JSON.stringify(result.body)).not.toContain('hidden-value');
   });
 });

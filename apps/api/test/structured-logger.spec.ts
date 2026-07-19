@@ -44,4 +44,26 @@ describe('structured logging redaction', () => {
     expect(chunk).not.toContain('logger-secret');
     expect(chunk).not.toContain('logger-token');
   });
+
+  it('redacts refresh tokens from error metadata and serialized exceptions', () => {
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const context = new CorrelationContextService();
+    const logger = new StructuredLoggerService(context);
+    const refreshToken = 'refresh-token-value-that-must-not-be-logged';
+
+    context.run('refresh-token-redaction-test', () => {
+      logger.logException(new Error(`refreshToken=${refreshToken}`), {
+        correlationId: 'refresh-token-redaction-test',
+        path: '/auth/refresh',
+        refreshToken,
+        statusCode: 401,
+      });
+    });
+
+    const chunk = write.mock.calls[0]?.[0];
+
+    expect(typeof chunk).toBe('string');
+    expect(chunk).not.toContain(refreshToken);
+    expect(chunk).toContain('[REDACTED]');
+  });
 });

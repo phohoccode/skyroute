@@ -8,5 +8,6 @@ export const appConfig = registerAs('app', () => {
   return {
     nodeEnvironment: environment.NODE_ENV,
     port: environment.API_PORT,
+    webOrigin: environment.WEB_ORIGIN,
   } as const;
 });

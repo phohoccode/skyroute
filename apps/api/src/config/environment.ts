@@ -18,6 +18,32 @@ const timeoutSchema = z.coerce
   .max(30_000, 'must be between 100 and 30000 milliseconds')
   .default(2_000);
 
+const passwordHashRoundsSchema = z.coerce
+  .number()
+  .int()
+  .min(10, 'must be between 10 and 15')
+  .max(15, 'must be between 10 and 15')
+  .default(12);
+
+const jwtAccessSecretSchema = z.string().trim().min(32, 'must be at least 32 characters long');
+
+const jwtAccessTtlSchema = z.coerce
+  .number()
+  .int()
+  .min(60, 'must be between 60 and 3600 seconds')
+  .max(3_600, 'must be between 60 and 3600 seconds')
+  .default(900);
+
+const refreshTokenTtlSchema = z.coerce
+  .number()
+  .int()
+  .min(3_600, 'must be between 3600 and 7776000 seconds')
+  .max(7_776_000, 'must be between 3600 and 7776000 seconds')
+  .default(2_592_000);
+
+const rateLimitValueSchema = z.coerce.number().int().min(1).max(10_000);
+const rateLimitTtlSchema = z.coerce.number().int().min(1).max(86_400);
+
 const booleanSchema = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 const databaseEnvironmentSchema = z.object({
@@ -33,7 +59,27 @@ const applicationEnvironmentSchema = z
   .object({
     NODE_ENV: nodeEnvironmentSchema.default('development'),
     API_PORT: portSchema,
+    WEB_ORIGIN: z.string().trim().url().optional(),
     HEALTH_CHECK_TIMEOUT_MS: timeoutSchema,
+    PASSWORD_HASH_ROUNDS: passwordHashRoundsSchema,
+    JWT_ACCESS_SECRET: jwtAccessSecretSchema,
+    JWT_ACCESS_TTL_SECONDS: jwtAccessTtlSchema,
+    REFRESH_TOKEN_TTL_SECONDS: refreshTokenTtlSchema,
+    AUTH_RATE_LIMIT_KEY_PREFIX: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .regex(/^[A-Za-z0-9:_-]+$/)
+      .default('skyroute:auth-rate-limit'),
+    AUTH_RATE_LIMIT_REGISTER_LIMIT: rateLimitValueSchema.default(5),
+    AUTH_RATE_LIMIT_REGISTER_TTL_SECONDS: rateLimitTtlSchema.default(3_600),
+    AUTH_RATE_LIMIT_LOGIN_LIMIT: rateLimitValueSchema.default(10),
+    AUTH_RATE_LIMIT_LOGIN_TTL_SECONDS: rateLimitTtlSchema.default(900),
+    AUTH_RATE_LIMIT_REFRESH_LIMIT: rateLimitValueSchema.default(30),
+    AUTH_RATE_LIMIT_REFRESH_TTL_SECONDS: rateLimitTtlSchema.default(900),
+    AUTH_RATE_LIMIT_CHANGE_PASSWORD_LIMIT: rateLimitValueSchema.default(5),
+    AUTH_RATE_LIMIT_CHANGE_PASSWORD_TTL_SECONDS: rateLimitTtlSchema.default(900),
     ...databaseEnvironmentSchema.shape,
     REDIS_HOST: z.string().trim().min(1),
     REDIS_PORT: portSchema,

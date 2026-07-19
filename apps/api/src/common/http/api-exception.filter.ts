@@ -37,6 +37,10 @@ const errorByStatus = new Map<number, Readonly<{ code: ApiErrorCode; message: st
     { code: API_ERROR_CODES.REQUEST_TIMEOUT, message: 'Request timed out' },
   ],
   [
+    HttpStatus.SERVICE_UNAVAILABLE,
+    { code: API_ERROR_CODES.SERVICE_UNAVAILABLE, message: 'Service is temporarily unavailable' },
+  ],
+  [
     HttpStatus.CONFLICT,
     { code: API_ERROR_CODES.CONFLICT, message: 'Request conflicts with current state' },
   ],

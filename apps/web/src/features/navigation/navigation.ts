@@ -1,0 +1,30 @@
+import { LayoutDashboard, ShieldCheck } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+
+import type { UserRole } from '@web/features/auth/types';
+
+export type NavigationItem = Readonly<{
+  href: string;
+  icon: LucideIcon;
+  label: string;
+  roles: readonly UserRole[];
+}>;
+
+export const navigationItems: readonly NavigationItem[] = [
+  {
+    href: '/dashboard',
+    icon: LayoutDashboard,
+    label: 'Workspace',
+    roles: ['USER', 'ADMIN'],
+  },
+  {
+    href: '/settings/security',
+    icon: ShieldCheck,
+    label: 'Security',
+    roles: ['USER', 'ADMIN'],
+  },
+];
+
+export function getNavigationForRole(role: UserRole): readonly NavigationItem[] {
+  return navigationItems.filter((item) => item.roles.includes(role));
+}

@@ -51,6 +51,7 @@ Create local environment files. In Windows PowerShell:
 ```powershell
 Copy-Item .env.docker.example .env.docker
 Copy-Item .env.example .env
+Copy-Item apps/web/.env.example apps/web/.env.local
 ```
 
 On macOS or Linux:
@@ -58,11 +59,13 @@ On macOS or Linux:
 ```bash
 cp .env.docker.example .env.docker
 cp .env.example .env
+cp apps/web/.env.example apps/web/.env.local
 ```
 
 The files have different purposes:
 
-- `.env.example` is the application configuration template for the API.
+- `.env.example` is the application configuration template for the API and local CORS origin.
+- `apps/web/.env.example` configures the browser-visible API base URL for Next.js.
 - `.env.docker.example` is the Docker Compose infrastructure template.
 - `.env` and `.env.docker` are local files and must not be committed.
 - Environment-specific files such as `.env.local` or `.env.development` are

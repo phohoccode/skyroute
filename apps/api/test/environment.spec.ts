@@ -5,6 +5,8 @@ import { getEnvironmentFilePaths, parseApplicationEnvironment } from '@api/confi
 const validEnvironment = {
   NODE_ENV: 'test',
   API_PORT: '3001',
+  WEB_ORIGIN: 'http://localhost:3000',
+  JWT_ACCESS_SECRET: 'test-jwt-access-secret-with-at-least-32-characters',
   DB_HOST: 'localhost',
   DB_PORT: '3306',
   DB_USERNAME: 'root',
@@ -29,6 +31,10 @@ describe('environment validation', () => {
     expect(environment.DB_PORT).toBe(3306);
     expect(environment.DB_LOGGING).toBe(false);
     expect(environment.HEALTH_CHECK_TIMEOUT_MS).toBe(2000);
+    expect(environment.JWT_ACCESS_TTL_SECONDS).toBe(900);
+    expect(environment.REFRESH_TOKEN_TTL_SECONDS).toBe(2_592_000);
+    expect(environment.AUTH_RATE_LIMIT_LOGIN_LIMIT).toBe(10);
+    expect(environment.AUTH_RATE_LIMIT_LOGIN_TTL_SECONDS).toBe(900);
   });
 
   it('rejects invalid ports', () => {
@@ -37,10 +43,31 @@ describe('environment validation', () => {
     );
   });
 
+  it('rejects invalid auth rate-limit configuration', () => {
+    expect(() =>
+      parseApplicationEnvironment({ ...validEnvironment, AUTH_RATE_LIMIT_LOGIN_LIMIT: '0' }),
+    ).toThrow('AUTH_RATE_LIMIT_LOGIN_LIMIT');
+    expect(() =>
+      parseApplicationEnvironment({
+        ...validEnvironment,
+        AUTH_RATE_LIMIT_KEY_PREFIX: 'has spaces',
+      }),
+    ).toThrow('AUTH_RATE_LIMIT_KEY_PREFIX');
+  });
+
   it('requires production secrets without weakening non-production validation', () => {
     expect(() =>
       parseApplicationEnvironment({ ...validEnvironment, NODE_ENV: 'production' }),
     ).toThrow('DB_PASSWORD');
+  });
+
+  it('rejects missing and weak JWT access secrets', () => {
+    expect(() =>
+      parseApplicationEnvironment({ ...validEnvironment, JWT_ACCESS_SECRET: '' }),
+    ).toThrow('JWT_ACCESS_SECRET');
+    expect(() =>
+      parseApplicationEnvironment({ ...validEnvironment, JWT_ACCESS_SECRET: 'too-short' }),
+    ).toThrow('JWT_ACCESS_SECRET');
   });
 
   it('selects test environment files before shared files', () => {

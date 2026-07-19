@@ -1,0 +1,123 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { CircleCheck } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import type { z } from 'zod';
+
+import { getAuthErrorMessage } from '../errors/auth-error-messages';
+import { useAuth } from '../hooks/use-auth';
+import { getSafeReturnTo } from '../redirects';
+import { loginSchema } from '../validation/auth-schemas';
+import { FormErrorAlert, PasswordInput, SubmitButton } from './auth-form-elements';
+
+type LoginFormValues = z.input<typeof loginSchema>;
+
+export { getSafeReturnTo } from '../redirects';
+
+export function LoginForm() {
+  const { login, state } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const returnTo = getSafeReturnTo(searchParams.get('returnTo'));
+  const form = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
+  });
+
+  useEffect(() => {
+    if (state.status === 'authenticated') {
+      router.replace(returnTo);
+    }
+  }, [returnTo, router, state.status]);
+
+  const onSubmit = form.handleSubmit(async (input) => {
+    setSubmitError(null);
+
+    try {
+      await login(loginSchema.parse(input));
+      router.replace(returnTo);
+    } catch (error) {
+      setSubmitError(getAuthErrorMessage(error, 'login'));
+    }
+  });
+
+  if (state.status === 'loading') {
+    return <p className="text-sm text-muted-foreground">Checking your session...</p>;
+  }
+
+  const statusMessage =
+    searchParams.get('passwordChanged') === '1'
+      ? 'Your password was changed. Sign in with your new password.'
+      : searchParams.get('registered') === '1'
+        ? 'Your account is ready. Sign in to continue.'
+        : searchParams.get('sessionExpired') === '1'
+          ? 'Your session ended. Sign in again to continue.'
+          : null;
+
+  return (
+    <form className="space-y-5" noValidate onSubmit={onSubmit}>
+      {statusMessage === null ? null : (
+        <p className="flex gap-2 text-sm text-success" role="status">
+          <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {statusMessage}
+        </p>
+      )}
+      <div className="space-y-2">
+        <label className="text-sm font-medium" htmlFor="email">
+          Email
+        </label>
+        <input
+          autoComplete="email"
+          className="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
+          id="email"
+          inputMode="email"
+          type="email"
+          aria-describedby={form.formState.errors.email === undefined ? undefined : 'email-error'}
+          aria-invalid={form.formState.errors.email === undefined ? undefined : true}
+          {...form.register('email')}
+        />
+        {form.formState.errors.email === undefined ? null : (
+          <p className="text-sm text-destructive" id="email-error">
+            {form.formState.errors.email.message}
+          </p>
+        )}
+      </div>
+      <div className="space-y-2">
+        <label className="text-sm font-medium" htmlFor="password">
+          Password
+        </label>
+        <PasswordInput
+          autoComplete="current-password"
+          id="password"
+          aria-describedby={
+            form.formState.errors.password === undefined ? undefined : 'password-error'
+          }
+          aria-invalid={form.formState.errors.password === undefined ? undefined : true}
+          {...form.register('password')}
+        />
+        {form.formState.errors.password === undefined ? null : (
+          <p className="text-sm text-destructive" id="password-error">
+            {form.formState.errors.password.message}
+          </p>
+        )}
+      </div>
+      {submitError === null ? null : <FormErrorAlert>{submitError}</FormErrorAlert>}
+      <SubmitButton
+        idleLabel="Sign in"
+        isSubmitting={form.formState.isSubmitting}
+        loadingLabel="Signing in..."
+      />
+      <p className="text-center text-sm text-muted-foreground">
+        New to SkyRoute?{' '}
+        <Link className="font-medium text-primary hover:underline" href="/register">
+          Create an account
+        </Link>
+      </p>
+    </form>
+  );
+}
