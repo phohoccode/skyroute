@@ -25,6 +25,7 @@
     "migration:run:prod": "typeorm migration:run -d dist/database/data-source.js",
     "migration:revert:prod": "typeorm migration:revert -d dist/database/data-source.js",
     "migration:show:prod": "typeorm migration:show -d dist/database/data-source.js",
+    "seed:drone-models": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/seed-drone-models.ts",
     "verify:m0.7": "ts-node --project scripts/tsconfig.json scripts/verify-m0.7.ts",
     "verify:m0.8": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m0.8.ts",
     "verify:m1.1": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m1.1.ts",

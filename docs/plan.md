@@ -146,6 +146,7 @@ Analysis đã hoàn thành là immutable; chạy lại tạo record mới.
 - `FlightPlan` 1-N `Waypoint`, `FlightAnalysis`, `FlightLog`; `latestAnalysisId` nullable tham chiếu analysis mới nhất của chính plan.
 - `SafetyRuleVersion` 1-N `FlightAnalysis`; analysis lưu thêm `ruleVersion` trong snapshot để truy vết.
 - `FlightAnalysis` 1-N `AnalysisSegment`, `RiskFinding`; finding có thể tham chiếu waypoint hoặc segment liên quan.
+- Foreign key `Battery -> UserDrone` dùng `ON DELETE RESTRICT`; các foreign key `FlightPlan`/analysis tạo ở M3/M5 cũng phải dùng `RESTRICT` để archive là cơ chế thay thế hard delete. M2 chỉ xác minh được ràng buộc Battery hiện hữu; các quan hệ tương lai được kiểm tra lại cùng migration M3/M5.
 - `FlightLog` 1-N `PredictionMetric`; CSV point chỉ dùng bảng `FlightLogPoint` khi task MVP thực sự cần dữ liệu theo thời gian.
 - Foreign key dùng `ON UPDATE RESTRICT` và `ON DELETE RESTRICT` theo mặc định. Không cascade qua analysis, report, audit hoặc dữ liệu đã công bố.
 - CHECK constraint tối thiểu: health/reserve/score trong 0-100; distance, duration, speed, altitude range nghiệp vụ và cycle count không âm; `validTo >= validFrom` khi cả hai có giá trị.

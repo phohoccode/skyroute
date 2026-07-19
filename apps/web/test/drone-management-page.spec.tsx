@@ -1,0 +1,286 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiClientError } from '@web/features/auth/api/api-client';
+import { DroneManagementPage } from '@web/features/drones/components/drone-management-page';
+import type { Battery, DroneModel, UserDrone } from '@web/features/drones/types';
+
+const request = vi.fn();
+
+vi.mock('@web/features/auth/hooks/use-auth', () => ({
+  useAuth: () => ({
+    request,
+    state: {
+      status: 'authenticated',
+      user: {
+        id: '1',
+        displayName: 'Pilot',
+        email: 'pilot@example.com',
+        role: 'USER',
+        status: 'ACTIVE',
+        createdAt: '2026-07-19T00:00:00.000Z',
+        updatedAt: '2026-07-19T00:00:00.000Z',
+        lastLoginAt: null,
+      },
+    },
+  }),
+}));
+
+const model: DroneModel = {
+  id: '10',
+  manufacturer: 'DJI',
+  modelName: 'Mavic 3',
+  version: 2,
+  weightKg: '0.895',
+  cruiseSpeedMps: '10.000',
+  maxSpeedMps: '21.000',
+  maxWindSpeedMps: '12.000',
+  nominalFlightMinutes: '46.000',
+};
+
+const drone: UserDrone = {
+  id: '1',
+  displayName: 'Survey drone',
+  archived: false,
+  createdAt: '2026-07-19T00:00:00.000Z',
+  updatedAt: '2026-07-19T00:00:00.000Z',
+  configuration: { type: 'STANDARD', droneModel: model },
+};
+
+const battery: Battery = {
+  id: '20',
+  userDroneId: '1',
+  name: 'Main battery',
+  archived: false,
+  cycleCount: null,
+  createdAt: '2026-07-19T00:00:00.000Z',
+  updatedAt: '2026-07-19T00:00:00.000Z',
+  effectiveSpecifications: {
+    healthPercent: '80.00',
+    formula: 'nominalValue × healthPercent ÷ 100',
+    capacity: { nominalMilliampHours: '5000.000', effectiveMilliampHours: '4000.000', unit: 'mAh' },
+    flightTimeBasis: {
+      nominalMinutes: '46.000',
+      effectiveMinutes: '36.800',
+      source: 'STANDARD_MODEL',
+      sourceLabel: 'DJI Mavic 3 v2',
+      unit: 'minutes',
+    },
+  },
+};
+
+function renderPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <DroneManagementPage />
+    </QueryClientProvider>,
+  );
+}
+
+function submitButton(name: string): HTMLButtonElement {
+  const button = screen
+    .getAllByRole('button', { name })
+    .find((candidate) => candidate.getAttribute('type') === 'submit');
+
+  if (!(button instanceof HTMLButtonElement)) {
+    throw new Error(`Expected submit button named ${name}`);
+  }
+
+  return button;
+}
+
+function actionButton(name: string): HTMLButtonElement {
+  const button = screen
+    .getAllByRole('button', { name })
+    .find((candidate) => candidate.getAttribute('type') === 'button');
+
+  if (!(button instanceof HTMLButtonElement)) {
+    throw new Error(`Expected action button named ${name}`);
+  }
+
+  return button;
+}
+
+function respondWith(drones: readonly UserDrone[], batteries: readonly Battery[]) {
+  request.mockImplementation((path: string, init?: RequestInit) => {
+    if (path === '/drone-models') return Promise.resolve([model]);
+    if (path === '/drones' && init?.method === undefined) return Promise.resolve(drones);
+    if (path === '/batteries') return Promise.resolve(batteries);
+    if (path === '/drones' && init?.method === 'POST') return Promise.resolve(drone);
+    if (path === '/drones/1' && init?.method === 'DELETE')
+      return Promise.resolve({ ...drone, archived: true });
+    if (path === '/drones/1/batteries' && init?.method === 'POST') return Promise.resolve(battery);
+    if (path === '/batteries/20' && init?.method === 'PATCH') return Promise.resolve(battery);
+    if (path === '/batteries/20' && init?.method === 'DELETE')
+      return Promise.resolve({ ...battery, archived: true });
+    return Promise.resolve(undefined);
+  });
+}
+
+describe('DroneManagementPage', () => {
+  beforeEach(() => {
+    request.mockReset();
+  });
+
+  it('shows loading then an empty active-drone state with an explicit action', async () => {
+    let resolveDrones: ((value: readonly UserDrone[]) => void) | undefined;
+    request.mockImplementation((path: string) => {
+      if (path === '/drones')
+        return new Promise((resolve) => {
+          resolveDrones = resolve;
+        });
+      return Promise.resolve(path === '/drone-models' ? [model] : []);
+    });
+    renderPage();
+
+    expect(screen.getByRole('status', { name: 'Loading drones' })).toBeInTheDocument();
+    resolveDrones?.([]);
+
+    expect(await screen.findByText('No active drones')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Add drone' })).not.toHaveLength(0);
+  });
+
+  it('renders an actionable retry after a safe list error', async () => {
+    request.mockImplementation((path: string) => {
+      if (path === '/drones') {
+        return Promise.reject(
+          new ApiClientError('raw server message', {
+            code: 'SERVER_ERROR',
+            correlationId: null,
+            status: 500,
+          }),
+        );
+      }
+      return Promise.resolve(path === '/drone-models' ? [model] : []);
+    });
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The service is temporarily unavailable.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/drones'));
+    expect(screen.queryByText('raw server message')).not.toBeInTheDocument();
+  });
+
+  it('submits a standard drone payload without owner data and prevents a duplicate save', async () => {
+    respondWith([], []);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add drone' }));
+    fireEvent.change(screen.getByLabelText('Drone name'), { target: { value: '  Field unit  ' } });
+    fireEvent.change(screen.getByLabelText('Active catalog model'), { target: { value: '10' } });
+    fireEvent.click(submitButton('Add drone'));
+    fireEvent.click(submitButton('Add drone'));
+
+    await waitFor(() => {
+      const calls = request.mock.calls.filter(
+        ([path, init]) =>
+          path === '/drones' && (init as RequestInit | undefined)?.method === 'POST',
+      );
+      expect(calls).toHaveLength(1);
+      expect(JSON.parse(String((calls[0]?.[1] as RequestInit).body))).toEqual({
+        displayName: 'Field unit',
+        droneModelId: '10',
+      });
+    });
+  });
+
+  it('submits custom specifications without a catalog model and validates speed relationship', async () => {
+    respondWith([], []);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add drone' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Custom configuration' }));
+    fireEvent.change(screen.getByLabelText('Drone name'), { target: { value: 'Custom unit' } });
+    fireEvent.change(screen.getByLabelText('Cruise speed (m/s)'), { target: { value: '15' } });
+    fireEvent.change(screen.getByLabelText('Maximum speed (m/s)'), { target: { value: '10' } });
+    fireEvent.click(submitButton('Add drone'));
+    expect(
+      await screen.findByText('Maximum speed must be greater than or equal to cruise speed.'),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Maximum speed (m/s)'), { target: { value: '20' } });
+    fireEvent.click(submitButton('Add drone'));
+    await waitFor(() => {
+      const call = request.mock.calls.find(
+        ([path, init]) =>
+          path === '/drones' && (init as RequestInit | undefined)?.method === 'POST',
+      );
+      const payload = JSON.parse(String((call?.[1] as RequestInit).body));
+      expect(payload).toMatchObject({
+        displayName: 'Custom unit',
+        customSpecs: { cruiseSpeedMps: 15, maxSpeedMps: 20 },
+      });
+      expect(payload).not.toHaveProperty('droneModelId');
+      expect(payload).not.toHaveProperty('ownerId');
+    });
+  });
+
+  it('shows effective values and supports default and explicit zero battery health', async () => {
+    respondWith([drone], [battery]);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Batteries' }));
+    expect(await screen.findByText('STANDARD_MODEL: DJI Mavic 3 v2')).toBeInTheDocument();
+    fireEvent.click(actionButton('Add battery'));
+    fireEvent.change(screen.getByLabelText('Battery name'), { target: { value: 'New battery' } });
+    fireEvent.change(screen.getByLabelText('Nominal capacity (mAh)'), {
+      target: { value: '5000' },
+    });
+    fireEvent.click(submitButton('Add battery'));
+    await waitFor(() => {
+      const call = request.mock.calls.find(
+        ([path, init]) =>
+          path === '/drones/1/batteries' && (init as RequestInit | undefined)?.method === 'POST',
+      );
+      expect(JSON.parse(String((call?.[1] as RequestInit).body))).toMatchObject({
+        healthPercent: 100,
+      });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Main battery' }));
+    fireEvent.change(screen.getByLabelText('Battery health (%)'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save battery' }));
+    await waitFor(() => {
+      const call = request.mock.calls.find(
+        ([path, init]) =>
+          path === '/batteries/20' && (init as RequestInit | undefined)?.method === 'PATCH',
+      );
+      expect(JSON.parse(String((call?.[1] as RequestInit).body))).toMatchObject({
+        healthPercent: 0,
+      });
+    });
+  });
+
+  it('requires confirmation before archive and removes the active drone selection after archive', async () => {
+    let archived = false;
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/drone-models') return Promise.resolve([model]);
+      if (path === '/drones' && init?.method === undefined)
+        return Promise.resolve(archived ? [] : [drone]);
+      if (path === '/batteries') return Promise.resolve(archived ? [] : [battery]);
+      if (path === '/drones/1' && init?.method === 'DELETE') {
+        archived = true;
+        return Promise.resolve({ ...drone, archived: true });
+      }
+      return Promise.resolve(undefined);
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Archive Survey drone' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Archive Survey drone?');
+    expect(
+      request.mock.calls.some(
+        ([path, init]) =>
+          path === '/drones/1' && (init as RequestInit | undefined)?.method === 'DELETE',
+      ),
+    ).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Archive drone' }));
+    expect(await screen.findByText('No active drones')).toBeInTheDocument();
+    expect(screen.getByText('Select a drone to view its batteries.')).toBeInTheDocument();
+  });
+});

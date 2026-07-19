@@ -15,7 +15,9 @@ import { passwordHashConfig } from '@api/config/password-hash.config';
 import { redisConfig } from '@api/config/redis.config';
 import { databaseConfig } from '@api/database/database.config';
 import { AuthModule } from '@api/modules/auth/auth.module';
+import { DroneCatalogModule } from '@api/modules/drone-catalog/drone-catalog.module';
 import { HealthModule } from '@api/modules/health/health.module';
+import { UserDronesModule } from '@api/modules/user-drones/user-drones.module';
 
 @Module({
   imports: [
@@ -39,6 +41,8 @@ import { HealthModule } from '@api/modules/health/health.module';
     HealthModule,
     AuthModule,
     AuthorizationModule,
+    DroneCatalogModule,
+    UserDronesModule,
   ],
 })
 export class AppModule implements NestModule {

@@ -6,6 +6,7 @@ import {
   type ArgumentsHost,
 } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryFailedError } from 'typeorm';
 
 import { CorrelationContextService } from '@api/common/context/correlation-context.service';
 import type { ApiErrorResponse } from '@api/common/http/api-error-response';
@@ -106,6 +107,21 @@ describe('ApiExceptionFilter', () => {
     expect(result.body.error.message).toBe('An unexpected error occurred');
     expect(JSON.stringify(result.body)).not.toContain('internal-value');
     expect(JSON.stringify(result.body)).not.toContain('stack');
+  });
+
+  it('does not expose a database reference constraint failure', () => {
+    const result = execute(
+      new QueryFailedError(
+        'DELETE FROM user_drones WHERE id = 1',
+        [],
+        new Error('ER_ROW_IS_REFERENCED: cannot delete parent row'),
+      ),
+    );
+
+    expect(result.statusCode).toBe(500);
+    expect(result.body.error.code).toBe('INTERNAL_SERVER_ERROR');
+    expect(JSON.stringify(result.body)).not.toContain('ER_ROW_IS_REFERENCED');
+    expect(JSON.stringify(result.body)).not.toContain('DELETE FROM user_drones');
   });
 
   it('normalizes rate-limit errors without exposing request credentials', () => {

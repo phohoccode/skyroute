@@ -67,4 +67,12 @@ describe('identity schema metadata', () => {
   it('exposes the identity migration for TypeORM discovery', () => {
     expect(new CreateIdentitySchema1784440450287().name).toBe('CreateIdentitySchema1784440450287');
   });
+
+  it('keeps the user-to-drone relationship available for future ownership checks', () => {
+    const relation = metadata
+      .filterRelations(User)
+      .find((item) => item.propertyName === 'userDrones');
+
+    expect(relation).toMatchObject({ relationType: 'one-to-many' });
+  });
 });

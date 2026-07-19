@@ -1,4 +1,4 @@
-import { LayoutDashboard, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, Plane, ShieldCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import type { UserRole } from '@web/features/auth/types';
@@ -11,6 +11,12 @@ export type NavigationItem = Readonly<{
 }>;
 
 export const navigationItems: readonly NavigationItem[] = [
+  {
+    href: '/drones',
+    icon: Plane,
+    label: 'Drones',
+    roles: ['USER', 'ADMIN'],
+  },
   {
     href: '/dashboard',
     icon: LayoutDashboard,

@@ -73,17 +73,17 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Depends on:** `M1`.
 
-- [ ] [P0] `M2.1` Tạo schema `DroneModel`, `UserDrone`, `Battery`, version/status và archive fields.
-- [ ] [P0] `M2.2` Seed một số drone model có version phục vụ MVP/demo.
-- [ ] [P0] `M2.3` Implement API đọc drone model active.
-- [ ] [P0] `M2.4` Implement CRUD/archive User Drone có ownership check.
-- [ ] [P0] `M2.5` Hỗ trợ chọn model chuẩn hoặc cấu hình tùy chỉnh có nhãn dữ liệu do user khai báo.
-- [ ] [P0] `M2.6` Implement CRUD/archive Battery có ownership check.
-- [ ] [P0] `M2.7` Validate battery health 0-100, mặc định 100 nếu chưa khai báo và trả thông số pin hiệu dụng.
-- [ ] [P0] `M2.8` Chặn xóa cứng drone/pin đã được Flight Plan hoặc analysis tham chiếu.
-- [ ] [P0] `M2.9` Tạo `/drones` và luồng thêm/sửa/archive drone, pin.
-- [ ] [P0] `M2.10` Thêm loading, empty, error và archive states.
-- [ ] [P0] `M2.11` Test ownership, validation, custom specs và archive behavior.
+- [x] [P0] `M2.1` Tạo schema `DroneModel`, `UserDrone`, `Battery`, version/status và archive fields.
+- [x] [P0] `M2.2` Seed một số drone model có version phục vụ MVP/demo.
+- [x] [P0] `M2.3` Implement API đọc drone model active.
+- [x] [P0] `M2.4` Implement CRUD/archive User Drone có ownership check.
+- [x] [P0] `M2.5` Hỗ trợ chọn model chuẩn hoặc cấu hình tùy chỉnh có nhãn dữ liệu do user khai báo.
+- [x] [P0] `M2.6` Implement CRUD/archive Battery có ownership check.
+- [x] [P0] `M2.7` Validate battery health 0-100, mặc định 100 nếu chưa khai báo và trả thông số pin hiệu dụng.
+- [x] [P0] `M2.8` Chặn xóa cứng drone/pin đã được Flight Plan hoặc analysis tham chiếu.
+- [x] [P0] `M2.9` Tạo `/drones` và luồng thêm/sửa/archive drone, pin.
+- [x] [P0] `M2.10` Thêm loading, empty, error và archive states.
+- [x] [P0] `M2.11` Test ownership, validation, custom specs và archive behavior.
 
 **Hoàn thành khi:** User quản lý được drone/pin của mình và không đọc/sửa dữ liệu của user khác.
 

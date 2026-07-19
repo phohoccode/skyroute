@@ -133,6 +133,7 @@ After MySQL is healthy, inspect and apply migrations from the repository root:
 pnpm migration:show
 pnpm migration:run
 pnpm migration:check
+pnpm seed:drone-models
 ```
 
 `migration:check` exits with a failure status when pending migrations remain.
@@ -143,8 +144,11 @@ a development database:
 pnpm migration:revert
 ```
 
-Do not run development credentials against production. The current foundation
-contains no business entities or business tables.
+`seed:drone-models` is idempotent: it creates only missing `SkyRoute Demo`
+drone-model versions and never overwrites existing records. The profiles are
+demo data, not manufacturer specifications.
+
+Do not run development credentials against production.
 
 ## Run the applications
 

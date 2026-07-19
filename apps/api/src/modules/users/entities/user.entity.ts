@@ -10,6 +10,7 @@ import {
 } from 'typeorm';
 
 import { RefreshTokenSession } from '@api/modules/auth/entities/refresh-token-session.entity';
+import { UserDrone } from '@api/modules/user-drones/entities/user-drone.entity';
 
 import { UserRole, UserStatus } from './user.enums';
 
@@ -63,4 +64,7 @@ export class User {
 
   @OneToMany(() => RefreshTokenSession, (session) => session.user)
   public refreshTokenSessions!: RefreshTokenSession[];
+
+  @OneToMany(() => UserDrone, (userDrone) => userDrone.owner)
+  public userDrones!: UserDrone[];
 }
