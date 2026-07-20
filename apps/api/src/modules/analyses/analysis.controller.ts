@@ -22,6 +22,10 @@ import {
 import { AnalysisSubmissionService } from './analysis-submission.service';
 import { AnalysisEventsService } from './analysis-events.service';
 import { AnalysisReadService, type AnalysisDetailResponse } from './analysis-read.service';
+import {
+  RestrictedZoneAnalysisReadService,
+  type RestrictedZoneAnalysisResponse,
+} from './restricted-zone-analysis-read.service';
 import type { PublishedAnalysisEvent } from '@api/common/analysis-events/analysis-event.contract';
 import { analysisRequestSchema, type AnalysisRequestDto } from './dto/analysis-request.dto';
 import {
@@ -53,6 +57,7 @@ export class AnalysisReadController {
   public constructor(
     private readonly submissions: AnalysisSubmissionService,
     private readonly reads: AnalysisReadService,
+    private readonly restrictedZones: RestrictedZoneAnalysisReadService,
     private readonly events: AnalysisEventsService,
   ) {}
 
@@ -62,6 +67,14 @@ export class AnalysisReadController {
     @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
   ): Promise<AnalysisDetailResponse> {
     return this.reads.getOwned(principal, id);
+  }
+
+  @Get(':id/restricted-zones')
+  public restrictedZonesForAnalysis(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
+  ): Promise<RestrictedZoneAnalysisResponse> {
+    return this.restrictedZones.getOwned(principal, id);
   }
 
   @Post(':id/retry')

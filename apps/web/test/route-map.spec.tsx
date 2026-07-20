@@ -127,6 +127,17 @@ describe('RouteMap', () => {
     await waitFor(() =>
       expect(map.addSource).toHaveBeenCalledWith('flight-plan-route', expect.anything()),
     );
+    const layerIds = map.addLayer.mock.calls.map(([layer]) => {
+      const candidate = layer as Readonly<{ id?: unknown }>;
+      return candidate.id;
+    });
+    expect(layerIds).toContain('restricted-zone-prohibited-fill');
+    expect(layerIds.indexOf('restricted-zone-prohibited-fill')).toBeLessThan(
+      layerIds.indexOf('flight-plan-route-line'),
+    );
+    expect(layerIds.indexOf('flight-plan-route-line')).toBeLessThan(
+      layerIds.indexOf('restricted-zone-selected-segment-line'),
+    );
 
     rerender(
       <RouteMap
@@ -141,11 +152,66 @@ describe('RouteMap', () => {
           { clientId: 'home', latitude: 16.2, longitude: 108.2, type: 'HOME' },
           { clientId: 'waypoint-1', latitude: 16.1, longitude: 108.1, type: 'WAYPOINT' },
         ]}
+        restrictedZones={[
+          {
+            affectedSegmentIndexes: [0],
+            dataQuality: 'DEMO',
+            description: null,
+            findings: [
+              {
+                code: 'RESTRICTED_ZONE_INTERSECTION_PROHIBITED',
+                distanceMeters: 0,
+                isBlocker: true,
+                key: 'finding-1',
+                location: { latitude: 16.1, longitude: 108.1 },
+                recommendation: 'Reroute.',
+                relationship: 'INTERSECTION',
+                segment: {
+                  fromWaypointOrder: 0,
+                  fromWaypointType: 'HOME',
+                  index: 0,
+                  isReturnHome: false,
+                  toWaypointOrder: 1,
+                  toWaypointType: 'WAYPOINT',
+                },
+                severity: 'CRITICAL',
+              },
+            ],
+            freshness: {
+              fetchedAt: '2030-01-01T00:00:00.000Z',
+              importedAt: '2030-01-01T00:00:00.000Z',
+              sourceIssuedAt: null,
+            },
+            geometry: {
+              coordinates: [
+                [
+                  [
+                    [108, 16],
+                    [108.2, 16],
+                    [108.2, 16.2],
+                    [108, 16],
+                  ],
+                ],
+              ],
+              type: 'MultiPolygon',
+            },
+            id: 'demo:zone:1',
+            name: 'Demo zone',
+            severity: 'CRITICAL',
+            source: { name: 'Demo', reference: null, version: 1, zoneId: 'zone' },
+            type: 'PROHIBITED',
+            validity: { from: '2029-01-01T00:00:00.000Z', until: null },
+          },
+        ]}
+        selectedRestrictedZoneFindingKey="finding-1"
+        selectedRestrictedZoneId="demo:zone:1"
         selectedClientId="home"
       />,
     );
 
     await waitFor(() => expect(map.sources.get('flight-plan-route')?.setData).toHaveBeenCalled());
+    expect(map.sources.get('restricted-zone-analysis-zones')?.setData).toHaveBeenCalled();
+    expect(map.sources.get('restricted-zone-selected-segment')?.setData).toHaveBeenCalled();
     expect(mapHarness.maps).toHaveLength(1);
     await waitFor(() => expect(map.resize).toHaveBeenCalled());
     unmount();

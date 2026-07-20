@@ -146,14 +146,14 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Depends on:** `M5`.
 
-- [ ] [P0] `M6.1` Tạo schema MySQL `RestrictedZone` với `MULTIPOLYGON NOT NULL SRID 4326`, spatial index, type, severity, validity, source, version và status.
-- [ ] [P0] `M6.2` Seed/import vùng mẫu hợp lệ cho MVP/demo.
-- [ ] [P0] `M6.3` Query zone active theo `scheduledAt`.
-- [ ] [P0] `M6.4` Implement `ST_Intersects` và nearest distance bằng `ST_Distance`.
-- [ ] [P0] `M6.5` Map absolute prohibition thành blocker và warning zone thành finding có recommendation.
-- [ ] [P0] `M6.6` Lưu vị trí/segment giao cắt, source và freshness metadata.
-- [ ] [P0] `M6.7` Hiển thị polygon/layer, pattern, legend và detail popup; không dùng màu là tín hiệu duy nhất.
-- [ ] [P0] `M6.8` Test invalid geometry, expired zone, intersection và distance threshold.
+- [x] [P0] `M6.1` Tạo schema MySQL `RestrictedZone` với `MULTIPOLYGON NOT NULL SRID 4326`, spatial index, type, severity, validity, source, version và status.
+- [x] [P0] `M6.2` Seed/import vùng mẫu hợp lệ cho MVP/demo.
+- [x] [P0] `M6.3` Query zone active theo `scheduledAt`.
+- [x] [P0] `M6.4` Implement `ST_Intersects` và nearest distance bằng `ST_Distance`.
+- [x] [P0] `M6.5` Map absolute prohibition thành blocker và warning zone thành finding có recommendation.
+- [x] [P0] `M6.6` Lưu vị trí/segment giao cắt, source và freshness metadata.
+- [x] [P0] `M6.7` Hiển thị polygon/layer, pattern, legend và detail popup; không dùng màu là tín hiệu duy nhất.
+- [x] [P0] `M6.8` Test invalid geometry, expired zone, intersection và distance threshold.
 
 **Hoàn thành khi:** route giao polygon tạo Blocked/Warning đúng rule, có vị trí và nguồn.
 

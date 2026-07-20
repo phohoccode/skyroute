@@ -19,10 +19,16 @@ import { AnalysisJobInvalidException, AnalysisStateConflictException } from './a
 import { type AnalysisJobPayload, type AnalysisJobResult } from './analysis-job.contract';
 import { AnalysisLifecycleService } from './analysis-lifecycle.service';
 import { AnalysisQueueService } from './analysis-queue.service';
+import {
+  RestrictedZoneAnalysisError,
+  RestrictedZoneAnalysisProviderService,
+} from './restricted-zone-analysis-provider.service';
 
 function isNonRetryable(error: unknown): boolean {
   return (
-    error instanceof AnalysisJobInvalidException || error instanceof AnalysisStateConflictException
+    error instanceof AnalysisJobInvalidException ||
+    error instanceof AnalysisStateConflictException ||
+    (error instanceof RestrictedZoneAnalysisError && !error.retryable)
   );
 }
 
@@ -36,6 +42,13 @@ function toFailure(error: unknown): Readonly<{ code: string; message: string }> 
 
   if (error instanceof AnalysisStateConflictException) {
     return { code: 'ANALYSIS_STATE_CONFLICT', message: 'The analysis can no longer be processed.' };
+  }
+
+  if (error instanceof RestrictedZoneAnalysisError) {
+    return {
+      code: error.code,
+      message: 'Restricted-zone analysis could not be completed. Try again later.',
+    };
   }
 
   return {
@@ -52,6 +65,7 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
     private readonly dataSource: DataSource,
     private readonly lifecycle: AnalysisLifecycleService,
     private readonly queue: AnalysisQueueService,
+    private readonly restrictedZones: RestrictedZoneAnalysisProviderService,
     private readonly logger: StructuredLoggerService,
     @Inject(analysisQueueConfig.KEY)
     private readonly queueConfig: ConfigType<typeof analysisQueueConfig>,
@@ -108,17 +122,26 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
       await this.assertPayloadMatchesAnalysis(job, start.analysis);
       await this.assertSegmentsMatch(start.analysis);
       await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.ROUTE_PREPARATION, 35);
-      await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.SEGMENT_PROCESSING, 65);
+      await this.lifecycle.advance(
+        start.analysis.id,
+        AnalysisProgressStage.RESTRICTED_ZONE_ANALYSIS,
+        65,
+      );
+      const restrictedZoneSummary = await this.restrictedZones.analyze(start.analysis);
       await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.FINALIZING, 90);
       await this.lifecycle.complete(start.analysis.id);
       this.logger.log(
-        'Analysis foundation job completed',
+        'Analysis job completed',
         {
           analysisId: start.analysis.id,
           attempt: job.attemptsMade + 1,
           flightPlanId: start.analysis.flightPlanId,
           inputHashPrefix: start.analysis.inputHash.slice(0, 12),
           jobId: job.id,
+          restrictedZoneCandidates: restrictedZoneSummary.candidateCount,
+          restrictedZoneFindings: restrictedZoneSummary.findingCount,
+          restrictedZoneIntersections: restrictedZoneSummary.intersectedCount,
+          restrictedZoneNearby: restrictedZoneSummary.nearbyCount,
         },
         AnalysisWorkerService.name,
       );

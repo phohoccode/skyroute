@@ -67,7 +67,7 @@ export type AnalysisInputSnapshot = Readonly<{
 
 export type AnalysisExecutionCapabilities = Readonly<{
   batteryPrediction: 'NOT_IMPLEMENTED';
-  restrictedZones: 'NOT_IMPLEMENTED';
+  restrictedZones: 'AVAILABLE' | 'NOT_IMPLEMENTED';
   routeCalculation: 'AVAILABLE';
   safetyEvaluation: 'NOT_IMPLEMENTED';
   terrain: 'NOT_IMPLEMENTED';
@@ -76,6 +76,13 @@ export type AnalysisExecutionCapabilities = Readonly<{
 }>;
 
 export type RiskFindingLocationMetadata = Readonly<{
+  fromWaypointOrder?: number;
+  fromWaypointType?: WaypointType;
+  intersectionGeometryType?: string | null;
+  locationKind?: 'INTERSECTION_FIRST_COORDINATE' | 'SEGMENT_MIDPOINT';
+  segmentIndex?: number;
+  toWaypointOrder?: number;
+  toWaypointType?: WaypointType;
   waypointOrder?: number;
 }>;
 
@@ -83,15 +90,43 @@ export type RiskFindingSourceMetadata = Readonly<{
   dataVersion?: string;
   providerName?: string;
   providerVersion?: string;
+  restrictedZone?: Readonly<{
+    evaluatedAt: string;
+    findingMetadataVersion: string;
+    scheduledAt: string;
+    sourceIssuedAt: string | null;
+    sourceName: string;
+    sourceReference: string | null;
+    sourceVersion: number;
+    sourceZoneId: string;
+    validFrom: string;
+    validUntil: string | null;
+    zoneId: string;
+    zoneName: string;
+    zoneSeverity: string;
+    zoneType: string;
+  }>;
+  thresholdMeters?: number;
 }>;
 
 export type ProviderCoverageMetadata = Readonly<{
   areaDescription?: string;
+  candidateCount?: number;
   coordinateCount?: number;
+  evaluatedAt?: string;
+  intersectedCount?: number;
+  nearbyCount?: number;
   radiusMeters?: number;
+  scheduledAt?: string;
+  status?: 'SUCCEEDED';
+  validForScheduledAt?: boolean;
+  zoneCountConsidered?: number;
 }>;
 
 export type ProviderQualityMetadata = Readonly<{
   confidence?: number;
   flags?: readonly string[];
+  importedAt?: string;
+  sourceIssuedAt?: string | null;
+  sourceQuality?: 'DEMO' | 'UNKNOWN';
 }>;

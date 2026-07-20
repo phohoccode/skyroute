@@ -44,6 +44,12 @@ const refreshTokenTtlSchema = z.coerce
 const rateLimitValueSchema = z.coerce.number().int().min(1).max(10_000);
 const rateLimitTtlSchema = z.coerce.number().int().min(1).max(86_400);
 const analysisWorkerConcurrencySchema = z.coerce.number().int().min(1).max(4).default(1);
+const restrictedZoneWarningDistanceSchema = z.coerce
+  .number()
+  .finite()
+  .min(0)
+  .max(100_000)
+  .default(100);
 
 const booleanSchema = z.enum(['true', 'false']).transform((value) => value === 'true');
 
@@ -83,6 +89,7 @@ const applicationEnvironmentSchema = z
     AUTH_RATE_LIMIT_CHANGE_PASSWORD_TTL_SECONDS: rateLimitTtlSchema.default(900),
     ANALYSIS_WORKER_ENABLED: booleanSchema.optional(),
     ANALYSIS_WORKER_CONCURRENCY: analysisWorkerConcurrencySchema,
+    RESTRICTED_ZONE_WARNING_DISTANCE_METERS: restrictedZoneWarningDistanceSchema,
     ...databaseEnvironmentSchema.shape,
     REDIS_HOST: z.string().trim().min(1),
     REDIS_PORT: portSchema,

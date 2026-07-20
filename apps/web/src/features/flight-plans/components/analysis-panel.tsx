@@ -1,16 +1,24 @@
 'use client';
 
 import { LoaderCircle, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 
 import { useAuth } from '@web/features/auth/hooks/use-auth';
-import { retryAnalysis, submitAnalysis, type AnalysisSubmission } from '../api/analysis-api';
+import {
+  retryAnalysis,
+  submitAnalysis,
+  type AnalysisState,
+  type AnalysisSubmission,
+} from '../api/analysis-api';
 import { useAnalysisProgress } from '../hooks/use-analysis-progress';
 
 type AnalysisPanelProps = Readonly<{
+  analysisId: string | null;
   flightPlanId: string | undefined;
   isRouteDirty: boolean;
+  onAnalysisIdChange(analysisId: string): void;
+  onAnalysisStateChange(state: AnalysisState | null): void;
   routeVersion: number | undefined;
 }>;
 
@@ -20,26 +28,33 @@ function messageFor(error: unknown): string {
     : 'Analysis is unavailable.';
 }
 
-export function AnalysisPanel({ flightPlanId, isRouteDirty, routeVersion }: AnalysisPanelProps) {
+export function AnalysisPanel({
+  analysisId,
+  flightPlanId,
+  isRouteDirty,
+  onAnalysisIdChange,
+  onAnalysisStateChange,
+  routeVersion,
+}: AnalysisPanelProps) {
   const { request, stream } = useAuth();
-  const [analysisId, setAnalysisId] = useState<string | null>(null);
   const submission = useMutation({
     mutationFn: async (): Promise<AnalysisSubmission> => {
       if (flightPlanId === undefined || routeVersion === undefined)
         throw new Error('PLAN_NOT_SAVED');
       return submitAnalysis(request, flightPlanId, routeVersion);
     },
-    onSuccess: (result) => setAnalysisId(result.id),
+    onSuccess: (result) => onAnalysisIdChange(result.id),
   });
   const retry = useMutation({
     mutationFn: async (): Promise<AnalysisSubmission> => {
       if (analysisId === null) throw new Error('ANALYSIS_NOT_SELECTED');
       return retryAnalysis(request, analysisId);
     },
-    onSuccess: (result) => setAnalysisId(result.id),
+    onSuccess: (result) => onAnalysisIdChange(result.id),
   });
   const progress = useAnalysisProgress(analysisId, request, stream);
   const state = progress.state;
+  useEffect(() => onAnalysisStateChange(state), [onAnalysisStateChange, state]);
   const canAnalyze = flightPlanId !== undefined && routeVersion !== undefined && !isRouteDirty;
   const canRetry = state?.status === 'FAILED' && state.retryable === true && !state.outdated;
 

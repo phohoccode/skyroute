@@ -14,18 +14,32 @@ import type {
 } from '@api/modules/analyses/analysis-snapshot.contract';
 
 import { ProviderFreshnessStatus } from './analysis.enums';
+import { AnalysisProviderType } from './analysis.enums';
 import { FlightAnalysis } from './flight-analysis.entity';
 
 @Entity({ name: 'analysis_provider_snapshots' })
 @Index('idx_analysis_provider_snapshots_flight_analysis_id', ['flightAnalysisId'])
 @Index('idx_analysis_provider_snapshots_provider_name', ['providerName'])
 @Index('idx_analysis_provider_snapshots_expires_at', ['expiresAt'])
+@Index(
+  'uq_analysis_provider_snapshots_analysis_provider_source',
+  ['flightAnalysisId', 'providerType', 'sourceKey'],
+  { unique: true },
+)
 export class AnalysisProviderSnapshot {
   @PrimaryGeneratedColumn({ type: 'bigint', unsigned: true })
   public id!: string;
 
   @Column({ name: 'flight_analysis_id', type: 'bigint', unsigned: true })
   public flightAnalysisId!: string;
+
+  @Column({
+    name: 'provider_type',
+    type: 'enum',
+    enum: AnalysisProviderType,
+    default: AnalysisProviderType.FOUNDATION,
+  })
+  public providerType!: AnalysisProviderType;
 
   @Column({ name: 'provider_name', type: 'varchar', length: 80 })
   public providerName!: string;
@@ -35,6 +49,9 @@ export class AnalysisProviderSnapshot {
 
   @Column({ name: 'source_version', type: 'varchar', length: 160, nullable: true })
   public sourceVersion!: string | null;
+
+  @Column({ name: 'source_key', type: 'char', length: 64, nullable: true })
+  public sourceKey!: string | null;
 
   @Column({ name: 'data_version', type: 'varchar', length: 160, nullable: true })
   public dataVersion!: string | null;

@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ObservabilityModule } from '@api/common/observability.module';
 import { AnalysisEventsModule } from '@api/common/analysis-events/analysis-events.module';
 import { FlightPlansModule } from '@api/modules/flight-plans/flight-plans.module';
+import { RestrictedZonesModule } from '@api/modules/restricted-zones/restricted-zones.module';
 
 import { AnalysisController, AnalysisReadController } from './analysis.controller';
 import { AnalysisEventsService } from './analysis-events.service';
@@ -13,6 +14,8 @@ import { AnalysisQueueService } from './analysis-queue.service';
 import { AnalysisSnapshotService } from './analysis-snapshot.service';
 import { AnalysisSubmissionService } from './analysis-submission.service';
 import { AnalysisWorkerService } from './analysis-worker.service';
+import { RestrictedZoneAnalysisProviderService } from './restricted-zone-analysis-provider.service';
+import { RestrictedZoneAnalysisReadService } from './restricted-zone-analysis-read.service';
 import { AnalysisProviderSnapshot } from './entities/analysis-provider-snapshot.entity';
 import { AnalysisSegment } from './entities/analysis-segment.entity';
 import { FlightAnalysis } from './entities/flight-analysis.entity';
@@ -29,6 +32,7 @@ import { RiskFinding } from './entities/risk-finding.entity';
       AnalysisProviderSnapshot,
     ]),
     FlightPlansModule,
+    RestrictedZonesModule,
   ],
   controllers: [AnalysisController, AnalysisReadController],
   providers: [
@@ -39,6 +43,8 @@ import { RiskFinding } from './entities/risk-finding.entity';
     AnalysisWorkerService,
     AnalysisReadService,
     AnalysisEventsService,
+    RestrictedZoneAnalysisProviderService,
+    RestrictedZoneAnalysisReadService,
   ],
   exports: [AnalysisSnapshotService, AnalysisLifecycleService, AnalysisQueueService],
 })

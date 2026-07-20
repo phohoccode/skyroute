@@ -21,15 +21,16 @@ const stageRank: Readonly<Record<AnalysisProgressStage, number>> = {
   [AnalysisProgressStage.QUEUED]: 0,
   [AnalysisProgressStage.SNAPSHOT_VALIDATION]: 1,
   [AnalysisProgressStage.ROUTE_PREPARATION]: 2,
-  [AnalysisProgressStage.SEGMENT_PROCESSING]: 3,
-  [AnalysisProgressStage.FINALIZING]: 4,
-  [AnalysisProgressStage.COMPLETED]: 5,
-  [AnalysisProgressStage.FAILED]: 5,
+  [AnalysisProgressStage.RESTRICTED_ZONE_ANALYSIS]: 3,
+  [AnalysisProgressStage.SEGMENT_PROCESSING]: 4,
+  [AnalysisProgressStage.FINALIZING]: 5,
+  [AnalysisProgressStage.COMPLETED]: 6,
+  [AnalysisProgressStage.FAILED]: 6,
 };
 
 export const ANALYSIS_FOUNDATION_CAPABILITIES: AnalysisExecutionCapabilities = {
   batteryPrediction: 'NOT_IMPLEMENTED',
-  restrictedZones: 'NOT_IMPLEMENTED',
+  restrictedZones: 'AVAILABLE',
   routeCalculation: 'AVAILABLE',
   safetyEvaluation: 'NOT_IMPLEMENTED',
   terrain: 'NOT_IMPLEMENTED',

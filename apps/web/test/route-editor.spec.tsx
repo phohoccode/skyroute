@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { RouteEditor } from '@web/features/flight-plans/components/route-editor';
 import type { FlightPlanFormValues } from '@web/features/flight-plans/validation/flight-plan-schemas';
@@ -34,6 +35,10 @@ vi.mock('@web/features/flight-plans/components/route-map', () => ({
   ),
 }));
 
+vi.mock('@web/features/auth/hooks/use-auth', () => ({
+  useAuth: () => ({ request: vi.fn() }),
+}));
+
 function point(
   clientId: string,
   type: 'HOME' | 'WAYPOINT',
@@ -50,6 +55,12 @@ function point(
 }
 
 function RouteEditorHarness() {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      }),
+  );
   const form = useForm<FlightPlanFormValues>({
     defaultValues: {
       batteryId: '1',
@@ -68,43 +79,45 @@ function RouteEditorHarness() {
   const [layoutVersion, setLayoutVersion] = useState(0);
 
   return (
-    <RouteEditor
-      activeTab={activeTab}
-      analysisOpen={analysisOpen}
-      append={waypoints.append}
-      calculation={undefined}
-      calculationError={undefined}
-      control={form.control}
-      errors={form.formState.errors}
-      fields={waypoints.fields}
-      fitInitialRoute={false}
-      isCalculationLoading={false}
-      isCalculationOutdated={false}
-      isSaving={false}
-      layoutVersion={layoutVersion}
-      maximumSpeedMps={5}
-      move={waypoints.move}
-      onActiveTabChange={(tab) => {
-        setActiveTab(tab);
-        setLayoutVersion((version) => version + 1);
-      }}
-      onAnalysisOpenChange={(open) => {
-        setAnalysisOpen(open);
-        setLayoutVersion((version) => version + 1);
-      }}
-      onCreatePoint={(type, longitude = 0, latitude = 0) => ({
-        ...point(`new-${waypoints.fields.length}`, type),
-        latitude,
-        longitude,
-      })}
-      onRetryCalculation={() => undefined}
-      onSelectedClientIdChange={setSelectedClientId}
-      register={form.register}
-      remove={waypoints.remove}
-      selectedClientId={selectedClientId}
-      setValue={form.setValue}
-      speedSource="Test configuration"
-    />
+    <QueryClientProvider client={queryClient}>
+      <RouteEditor
+        activeTab={activeTab}
+        analysisOpen={analysisOpen}
+        append={waypoints.append}
+        calculation={undefined}
+        calculationError={undefined}
+        control={form.control}
+        errors={form.formState.errors}
+        fields={waypoints.fields}
+        fitInitialRoute={false}
+        isCalculationLoading={false}
+        isCalculationOutdated={false}
+        isSaving={false}
+        layoutVersion={layoutVersion}
+        maximumSpeedMps={5}
+        move={waypoints.move}
+        onActiveTabChange={(tab) => {
+          setActiveTab(tab);
+          setLayoutVersion((version) => version + 1);
+        }}
+        onAnalysisOpenChange={(open) => {
+          setAnalysisOpen(open);
+          setLayoutVersion((version) => version + 1);
+        }}
+        onCreatePoint={(type, longitude = 0, latitude = 0) => ({
+          ...point(`new-${waypoints.fields.length}`, type),
+          latitude,
+          longitude,
+        })}
+        onRetryCalculation={() => undefined}
+        onSelectedClientIdChange={setSelectedClientId}
+        register={form.register}
+        remove={waypoints.remove}
+        selectedClientId={selectedClientId}
+        setValue={form.setValue}
+        speedSource="Test configuration"
+      />
+    </QueryClientProvider>
   );
 }
 

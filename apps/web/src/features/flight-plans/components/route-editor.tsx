@@ -2,6 +2,7 @@
 
 import { House, MapPin, Minus, MoveDown, MoveUp, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import type {
   Control,
   FieldArrayWithId,
@@ -18,8 +19,12 @@ import { useWatch } from 'react-hook-form';
 import { RouteMap } from './route-map';
 import { RouteCalculationPanel } from './route-calculation-panel';
 import { AnalysisPanel } from './analysis-panel';
+import { RestrictedZoneResults } from './restricted-zone-results';
 import type { RouteCalculation } from '../types';
 import type { FlightPlanFormValues } from '../validation/flight-plan-schemas';
+import { getRestrictedZones, type AnalysisState } from '../api/analysis-api';
+import { ApiClientError } from '@web/features/auth/api/api-client';
+import { useAuth } from '@web/features/auth/hooks/use-auth';
 
 export type PlannerTab = 'ANALYSIS' | 'MAP' | 'WAYPOINTS';
 
@@ -104,8 +109,15 @@ export function RouteEditor({
   setValue,
   speedSource,
 }: RouteEditorProps) {
+  const { request } = useAuth();
   const points = useWatch({ control, name: 'waypoints' });
   const [interactionMode, setInteractionMode] = useState<InteractionMode>(null);
+  const [analysisId, setAnalysisId] = useState<string | null>(null);
+  const [analysisState, setAnalysisState] = useState<AnalysisState | null>(null);
+  const [selectedRestrictedZoneId, setSelectedRestrictedZoneId] = useState<string | null>(null);
+  const [selectedRestrictedZoneFindingKey, setSelectedRestrictedZoneFindingKey] = useState<
+    string | null
+  >(null);
   const [announcement, setAnnouncement] = useState('');
   const cardRefs = useRef(new Map<string, HTMLFieldSetElement>());
   const actionRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -113,6 +125,29 @@ export function RouteEditor({
   const analysisHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const focusClientIdRef = useRef<string | null>(null);
   const focusActionRef = useRef<string | null>(null);
+  const restrictedZonesQuery = useQuery({
+    enabled:
+      analysisId !== null &&
+      analysisState?.status === 'COMPLETED' &&
+      !analysisState.outdated &&
+      !isRouteDirty,
+    queryFn: () => {
+      if (analysisId === null) throw new Error('ANALYSIS_NOT_SELECTED');
+      return getRestrictedZones(request, analysisId);
+    },
+    queryKey: ['analysis', 'restricted-zones', analysisId],
+    retry: (failureCount, error) =>
+      !(error instanceof ApiClientError && error.options.status === 401) && failureCount < 2,
+    staleTime: 60_000,
+  });
+  const restrictedZones = restrictedZonesQuery.data?.zones ?? [];
+
+  const selectAnalysis = (nextAnalysisId: string): void => {
+    setAnalysisId(nextAnalysisId);
+    setAnalysisState(null);
+    setSelectedRestrictedZoneId(null);
+    setSelectedRestrictedZoneFindingKey(null);
+  };
 
   useEffect(() => {
     if (selectedClientId === null) return;
@@ -309,12 +344,25 @@ export function RouteEditor({
             layoutVersion={layoutVersion}
             onMapClick={handleMapClick}
             onPointDragEnd={updateCoordinates}
+            onClearRestrictedZoneSelection={() => {
+              setSelectedRestrictedZoneId(null);
+              setSelectedRestrictedZoneFindingKey(null);
+            }}
             onSelectPoint={(clientId) => {
               selectPoint(clientId);
               onActiveTabChange('WAYPOINTS');
             }}
+            onSelectRestrictedZone={(zoneId, findingKey) => {
+              const zone = restrictedZones.find((candidate) => candidate.id === zoneId);
+              setSelectedRestrictedZoneId(zoneId);
+              setSelectedRestrictedZoneFindingKey(findingKey ?? zone?.findings[0]?.key ?? null);
+            }}
             points={points}
             selectedClientId={selectedClientId}
+            selectedRestrictedZoneFindingKey={selectedRestrictedZoneFindingKey}
+            selectedRestrictedZoneId={selectedRestrictedZoneId}
+            restrictedZoneScheduledAt={restrictedZonesQuery.data?.scheduledAt ?? null}
+            restrictedZones={restrictedZones}
           />
         </section>
         <aside
@@ -509,11 +557,31 @@ export function RouteEditor({
             </div>
             <div className="mt-6">
               {flightPlanId === undefined ? null : (
-                <AnalysisPanel
-                  flightPlanId={flightPlanId}
-                  isRouteDirty={isRouteDirty}
-                  routeVersion={routeVersion}
-                />
+                <>
+                  <AnalysisPanel
+                    analysisId={analysisId}
+                    flightPlanId={flightPlanId}
+                    isRouteDirty={isRouteDirty}
+                    onAnalysisIdChange={selectAnalysis}
+                    onAnalysisStateChange={setAnalysisState}
+                    routeVersion={routeVersion}
+                  />
+                  <div className="mt-6 border-t pt-6">
+                    <RestrictedZoneResults
+                      analysis={restrictedZonesQuery.data}
+                      error={restrictedZonesQuery.isError}
+                      isLoading={restrictedZonesQuery.isLoading}
+                      isOutdated={analysisState?.outdated === true}
+                      isRouteDirty={isRouteDirty}
+                      onRetry={() => void restrictedZonesQuery.refetch()}
+                      onSelect={(zoneId, findingKey) => {
+                        setSelectedRestrictedZoneId(zoneId);
+                        setSelectedRestrictedZoneFindingKey(findingKey);
+                      }}
+                      selectedFindingKey={selectedRestrictedZoneFindingKey}
+                    />
+                  </div>
+                </>
               )}
             </div>
             <div className="mt-6 border-t pt-6">

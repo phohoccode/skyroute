@@ -134,6 +134,7 @@ pnpm migration:show
 pnpm migration:run
 pnpm migration:check
 pnpm seed:drone-models
+pnpm seed:restricted-zones
 ```
 
 `migration:check` exits with a failure status when pending migrations remain.
@@ -147,6 +148,15 @@ pnpm migration:revert
 `seed:drone-models` is idempotent: it creates only missing `SkyRoute Demo`
 drone-model versions and never overwrites existing records. The profiles are
 demo data, not manufacturer specifications.
+
+`seed:restricted-zones` is also idempotent. It imports only missing
+`SkyRoute Demo` source ID/version pairs, normalizes GeoJSON `Polygon` input to
+`MultiPolygon`, and never overwrites, unarchives, or silently changes an
+existing zone. The fixtures are fictional demo data, not official aviation or
+legal airspace data. GeoJSON coordinates are always `[longitude, latitude]`;
+database geometry uses MySQL SRID 4326 with explicit `long-lat` axis order.
+Zone validity follows `[validFrom, validUntil)`: the start is inclusive and a
+non-null end is exclusive.
 
 Do not run development credentials against production.
 

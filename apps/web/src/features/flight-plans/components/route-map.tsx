@@ -1,6 +1,15 @@
 'use client';
 
-import { LocateFixed, MapPin, MousePointer2, RefreshCw, Route } from 'lucide-react';
+import {
+  AlertTriangle,
+  LocateFixed,
+  MapPin,
+  MousePointer2,
+  RefreshCw,
+  Route,
+  ShieldBan,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { GeoJSONSource, Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl';
 
@@ -14,6 +23,22 @@ import {
   routeSourceId,
   type EditableRoutePoint,
 } from './route-geojson';
+import {
+  getEmptyRestrictedZoneGeoJson,
+  getRestrictedZoneGeoJson,
+  getSelectedSegmentGeoJson,
+  getSelectedZoneGeoJson,
+  getZoneBounds,
+  restrictedZoneLabelLayerId,
+  restrictedZoneOutlineLayerId,
+  restrictedZoneProhibitedFillLayerId,
+  restrictedZoneSelectedLayerId,
+  restrictedZoneSelectedSegmentLayerId,
+  restrictedZoneSelectedSegmentSourceId,
+  restrictedZoneSourceId,
+  restrictedZoneWarningFillLayerId,
+} from './restricted-zone-map';
+import type { RestrictedZoneAnalysisZone } from '../api/analysis-api';
 
 type MapInteractionMode = 'ADD_WAYPOINT' | 'SET_HOME' | null;
 
@@ -24,9 +49,15 @@ type RouteMapProps = Readonly<{
   layoutVersion: number;
   onMapClick(longitude: number, latitude: number): void;
   onPointDragEnd(clientId: string, longitude: number, latitude: number): void;
+  onClearRestrictedZoneSelection?(): void;
   onSelectPoint(clientId: string): void;
+  onSelectRestrictedZone?(zoneId: string, findingKey: string | null): void;
   points: readonly EditableRoutePoint[];
   selectedClientId: string | null;
+  selectedRestrictedZoneId?: string | null;
+  selectedRestrictedZoneFindingKey?: string | null;
+  restrictedZoneScheduledAt?: string | null;
+  restrictedZones?: readonly RestrictedZoneAnalysisZone[];
 }>;
 
 type MarkerRecord = Readonly<{
@@ -36,6 +67,10 @@ type MarkerRecord = Readonly<{
 
 const defaultCenter: [number, number] = [108.2772, 16.0544];
 const defaultStyleUrl = 'https://demotiles.maplibre.org/style.json';
+const prohibitedPatternImageId = 'restricted-zone-prohibited-pattern';
+const warningPatternImageId = 'restricted-zone-warning-pattern';
+const noopClearRestrictedZoneSelection = (): void => undefined;
+const noopSelectRestrictedZone = (): void => undefined;
 
 function isCoordinate(point: EditableRoutePoint): boolean {
   return (
@@ -69,6 +104,154 @@ function updateMarkerElement(
   element.textContent = point.type === 'HOME' ? 'H' : String(index);
 }
 
+function setGeoJsonSourceData(map: MapLibreMap, sourceId: string, data: unknown): void {
+  const source = map.getSource(sourceId);
+  if (source !== undefined && source.type === 'geojson') {
+    (source as GeoJSONSource).setData(data as Parameters<GeoJSONSource['setData']>[0]);
+  }
+}
+
+function createPatternImage(kind: 'PROHIBITED' | 'WARNING'): ImageData | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 8;
+  canvas.height = 8;
+  const context = canvas.getContext('2d');
+  if (context === null) return null;
+
+  const image = context.createImageData(8, 8);
+  const [red, green, blue] = kind === 'PROHIBITED' ? [127, 29, 29] : [146, 64, 14];
+  for (let y = 0; y < 8; y += 1) {
+    for (let x = 0; x < 8; x += 1) {
+      if ((x + y) % 5 > 1) continue;
+      const offset = (y * 8 + x) * 4;
+      image.data[offset] = red;
+      image.data[offset + 1] = green;
+      image.data[offset + 2] = blue;
+      image.data[offset + 3] = 220;
+    }
+  }
+  return image;
+}
+
+function registerPattern(
+  map: MapLibreMap,
+  imageId: string,
+  kind: 'PROHIBITED' | 'WARNING',
+): boolean {
+  if (typeof map.hasImage !== 'function' || typeof map.addImage !== 'function') return false;
+  if (map.hasImage(imageId)) return true;
+  const image = createPatternImage(kind);
+  if (image === null) return false;
+  try {
+    map.addImage(imageId, image, { pixelRatio: 1 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function ensureRestrictedZoneLayers(map: MapLibreMap): void {
+  if (map.getSource(restrictedZoneSourceId) === undefined) {
+    map.addSource(restrictedZoneSourceId, {
+      data: getEmptyRestrictedZoneGeoJson(),
+      type: 'geojson',
+    });
+  }
+  if (map.getSource(restrictedZoneSelectedSegmentSourceId) === undefined) {
+    map.addSource(restrictedZoneSelectedSegmentSourceId, {
+      data: getSelectedSegmentGeoJson([], undefined),
+      type: 'geojson',
+    });
+  }
+  if (map.getSource('restricted-zone-selected') === undefined) {
+    map.addSource('restricted-zone-selected', {
+      data: getEmptyRestrictedZoneGeoJson(),
+      type: 'geojson',
+    });
+  }
+
+  const prohibitedPatternAvailable = registerPattern(map, prohibitedPatternImageId, 'PROHIBITED');
+  const warningPatternAvailable = registerPattern(map, warningPatternImageId, 'WARNING');
+  if (map.getLayer(restrictedZoneProhibitedFillLayerId) === undefined) {
+    map.addLayer({
+      filter: ['==', ['get', 'type'], 'PROHIBITED'],
+      id: restrictedZoneProhibitedFillLayerId,
+      paint: {
+        'fill-color': '#b91c1c',
+        'fill-opacity': prohibitedPatternAvailable ? 0.22 : 0.34,
+        ...(prohibitedPatternAvailable ? { 'fill-pattern': prohibitedPatternImageId } : {}),
+      },
+      source: restrictedZoneSourceId,
+      type: 'fill',
+    });
+  }
+  if (map.getLayer(restrictedZoneWarningFillLayerId) === undefined) {
+    map.addLayer({
+      filter: ['==', ['get', 'type'], 'WARNING'],
+      id: restrictedZoneWarningFillLayerId,
+      paint: {
+        'fill-color': '#d97706',
+        'fill-opacity': warningPatternAvailable ? 0.2 : 0.32,
+        ...(warningPatternAvailable ? { 'fill-pattern': warningPatternImageId } : {}),
+      },
+      source: restrictedZoneSourceId,
+      type: 'fill',
+    });
+  }
+  if (map.getLayer(restrictedZoneOutlineLayerId) === undefined) {
+    map.addLayer({
+      id: restrictedZoneOutlineLayerId,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': ['case', ['==', ['get', 'type'], 'PROHIBITED'], '#7f1d1d', '#92400e'],
+        'line-dasharray': [
+          'case',
+          ['==', ['get', 'type'], 'PROHIBITED'],
+          ['literal', [2, 1]],
+          ['literal', [1, 2]],
+        ],
+        'line-width': 2,
+      },
+      source: restrictedZoneSourceId,
+      type: 'line',
+    });
+  }
+  if (map.getLayer(restrictedZoneLabelLayerId) === undefined) {
+    map.addLayer({
+      id: restrictedZoneLabelLayerId,
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-max-width': 12,
+        'text-size': 11,
+      },
+      paint: { 'text-color': '#111827', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+      source: restrictedZoneSourceId,
+      type: 'symbol',
+    });
+  }
+}
+
+function ensureRestrictedZoneSelectionLayers(map: MapLibreMap): void {
+  if (map.getLayer(restrictedZoneSelectedLayerId) === undefined) {
+    map.addLayer({
+      id: restrictedZoneSelectedLayerId,
+      paint: { 'line-color': '#111827', 'line-width': 4 },
+      source: 'restricted-zone-selected',
+      type: 'line',
+    });
+  }
+  if (map.getLayer(restrictedZoneSelectedSegmentLayerId) === undefined) {
+    map.addLayer({
+      id: restrictedZoneSelectedSegmentLayerId,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#0f172a', 'line-dasharray': [1, 1], 'line-width': 6 },
+      source: restrictedZoneSelectedSegmentSourceId,
+      type: 'line',
+    });
+  }
+}
+
 export function RouteMap({
   fitInitialRoute,
   isEditable,
@@ -76,9 +259,15 @@ export function RouteMap({
   layoutVersion,
   onMapClick,
   onPointDragEnd,
+  onClearRestrictedZoneSelection = noopClearRestrictedZoneSelection,
   onSelectPoint,
+  onSelectRestrictedZone = noopSelectRestrictedZone,
   points,
   selectedClientId,
+  selectedRestrictedZoneFindingKey = null,
+  selectedRestrictedZoneId = null,
+  restrictedZoneScheduledAt = null,
+  restrictedZones = [],
 }: RouteMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -87,7 +276,14 @@ export function RouteMap({
   const loadedRef = useRef(false);
   const routeWasFittedRef = useRef(false);
   const lastRouteSignatureRef = useRef<string | null>(null);
-  const latestPropsRef = useRef({ interactionMode, onMapClick, onPointDragEnd, onSelectPoint });
+  const lastSelectedZoneIdRef = useRef<string | null>(null);
+  const latestPropsRef = useRef({
+    interactionMode,
+    onMapClick,
+    onPointDragEnd,
+    onSelectPoint,
+    onSelectRestrictedZone,
+  });
   const [retryVersion, setRetryVersion] = useState(0);
   const [renderVersion, setRenderVersion] = useState(0);
   const [mapError, setMapError] = useState<string | null>(null);
@@ -95,8 +291,14 @@ export function RouteMap({
   const styleUrl = process.env.NEXT_PUBLIC_MAP_STYLE_URL?.trim() || defaultStyleUrl;
 
   useEffect(() => {
-    latestPropsRef.current = { interactionMode, onMapClick, onPointDragEnd, onSelectPoint };
-  }, [interactionMode, onMapClick, onPointDragEnd, onSelectPoint]);
+    latestPropsRef.current = {
+      interactionMode,
+      onMapClick,
+      onPointDragEnd,
+      onSelectPoint,
+      onSelectRestrictedZone,
+    };
+  }, [interactionMode, onMapClick, onPointDragEnd, onSelectPoint, onSelectRestrictedZone]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -124,6 +326,7 @@ export function RouteMap({
 
         const onLoad = (): void => {
           if (!active) return;
+          ensureRestrictedZoneLayers(mapInstance);
           if (mapInstance.getSource(routeSourceId) === undefined) {
             mapInstance.addSource(routeSourceId, {
               data: getRouteLineGeoJson([]),
@@ -139,6 +342,7 @@ export function RouteMap({
               type: 'line',
             });
           }
+          ensureRestrictedZoneSelectionLayers(mapInstance);
           loadedRef.current = true;
           setMapError(null);
           setRenderVersion((version) => version + 1);
@@ -147,13 +351,32 @@ export function RouteMap({
           if (!active) return;
           setMapError('The map could not load. Check the map connection and try again.');
         };
-        const onClick = (event: { lngLat: Readonly<{ lat: number; lng: number }> }): void => {
+        const onClick = (event: {
+          lngLat: Readonly<{ lat: number; lng: number }>;
+          point?: unknown;
+        }): void => {
           const mode = latestPropsRef.current.interactionMode;
-          if (mode === null) return;
-          latestPropsRef.current.onMapClick(event.lngLat.lng, event.lngLat.lat);
+          if (mode !== null) {
+            latestPropsRef.current.onMapClick(event.lngLat.lng, event.lngLat.lat);
+            return;
+          }
+          if (event.point === undefined) return;
+          const feature = mapInstance
+            .queryRenderedFeatures(event.point as never, {
+              layers: [
+                restrictedZoneProhibitedFillLayerId,
+                restrictedZoneWarningFillLayerId,
+                restrictedZoneOutlineLayerId,
+              ],
+            })
+            .find((candidate) => typeof candidate.properties?.zoneId === 'string');
+          if (typeof feature?.properties?.zoneId === 'string') {
+            latestPropsRef.current.onSelectRestrictedZone(feature.properties.zoneId, null);
+          }
         };
 
         mapInstance.on('load', onLoad);
+        mapInstance.on('style.load', onLoad);
         mapInstance.on('error', onError);
         mapInstance.on('click', onClick);
         mapInstance.addControl(new mapLibre.NavigationControl(), 'top-right');
@@ -179,6 +402,7 @@ export function RouteMap({
       markers.clear();
       loadedRef.current = false;
       lastRouteSignatureRef.current = null;
+      lastSelectedZoneIdRef.current = null;
       mapRef.current = null;
       map?.remove();
     };
@@ -256,6 +480,36 @@ export function RouteMap({
     }
   }, [fitInitialRoute, isEditable, points, selectedClientId, renderVersion]);
 
+  const selectedZone = restrictedZones.find((zone) => zone.id === selectedRestrictedZoneId);
+  const selectedFinding = selectedZone?.findings.find(
+    (finding) => finding.key === selectedRestrictedZoneFindingKey,
+  );
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const mapLibre = mapLibreRef.current;
+    if (map === null || mapLibre === null || !loadedRef.current) return;
+
+    setGeoJsonSourceData(map, restrictedZoneSourceId, getRestrictedZoneGeoJson(restrictedZones));
+    setGeoJsonSourceData(map, 'restricted-zone-selected', getSelectedZoneGeoJson(selectedZone));
+    setGeoJsonSourceData(
+      map,
+      restrictedZoneSelectedSegmentSourceId,
+      getSelectedSegmentGeoJson(points, selectedFinding),
+    );
+
+    if (selectedZone === undefined || lastSelectedZoneIdRef.current === selectedZone.id) return;
+    const coordinates = getZoneBounds(selectedZone);
+    const first = coordinates[0];
+    if (first === undefined) return;
+    const bounds = coordinates.reduce(
+      (currentBounds, coordinate) => currentBounds.extend(coordinate),
+      new mapLibre.LngLatBounds(first, first),
+    );
+    map.fitBounds(bounds, { duration: 0, maxZoom: 14, padding: 48 });
+    lastSelectedZoneIdRef.current = selectedZone.id;
+  }, [points, renderVersion, restrictedZones, selectedFinding, selectedZone]);
+
   const cursorClassName = interactionMode === null ? '' : 'cursor-crosshair';
   const modeMessage =
     interactionMode === 'SET_HOME'
@@ -282,6 +536,113 @@ export function RouteMap({
       </div>
       <div className="relative min-h-80 overflow-hidden border bg-muted" role="application">
         <div className={`absolute inset-0 ${cursorClassName}`} ref={containerRef} />
+        <details
+          className="absolute left-3 top-3 z-10 max-w-64 border bg-background/95 p-2 text-xs"
+          open
+        >
+          <summary className="cursor-pointer font-medium">Map legend</summary>
+          <ul className="mt-2 space-y-1" aria-label="Restricted-zone map legend">
+            <li className="flex items-center gap-2">
+              <span aria-hidden="true" className="border-2 border-dashed border-destructive px-1">
+                |||
+              </span>{' '}
+              Prohibited zone
+            </li>
+            <li className="flex items-center gap-2">
+              <span aria-hidden="true" className="border border-dotted border-warning px-1">
+                |||
+              </span>{' '}
+              Warning zone
+            </li>
+            <li className="flex items-center gap-2">
+              <span aria-hidden="true" className="border-b-4 border-primary w-5" /> Route
+            </li>
+            <li className="flex items-center gap-2">
+              <span aria-hidden="true" className="route-map-marker scale-75">
+                H
+              </span>{' '}
+              Home Point
+            </li>
+          </ul>
+          <p className="mt-2 text-muted-foreground">
+            Demo zone data supports planning only; verify current local requirements.
+          </p>
+        </details>
+        {selectedZone === undefined ? null : (
+          <aside
+            aria-label="Restricted-zone detail"
+            className="absolute bottom-3 left-3 z-10 max-h-[calc(100%-7rem)] max-w-sm overflow-y-auto border bg-background/95 p-3 text-sm"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <p className="flex gap-2 font-medium">
+                {selectedZone.type === 'PROHIBITED' ? (
+                  <ShieldBan aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                ) : (
+                  <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                )}
+                {selectedZone.name}
+              </p>
+              <button
+                aria-label="Close restricted-zone detail"
+                className="inline-flex size-8 items-center justify-center border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={onClearRestrictedZoneSelection}
+                type="button"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            <p className="mt-2 text-muted-foreground">
+              {selectedZone.type === 'PROHIBITED' ? 'Prohibited zone' : 'Warning zone'} |{' '}
+              {selectedZone.severity}
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              Source: {selectedZone.source.name} v{selectedZone.source.version}; valid from{' '}
+              {new Date(selectedZone.validity.from).toLocaleString()}
+              {selectedZone.validity.until === null
+                ? '.'
+                : ` until ${new Date(selectedZone.validity.until).toLocaleString()}.`}
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              Scheduled for{' '}
+              {restrictedZoneScheduledAt === null
+                ? 'the analyzed flight time'
+                : new Date(restrictedZoneScheduledAt).toLocaleString()}
+              . Fetched {new Date(selectedZone.freshness.fetchedAt).toLocaleString()}; data quality:{' '}
+              {selectedZone.dataQuality.toLowerCase()}.
+            </p>
+            {selectedZone.source.reference === null ? null : (
+              <p className="mt-1 text-muted-foreground">
+                Source reference: {selectedZone.source.reference}
+              </p>
+            )}
+            {selectedFinding === undefined ? null : (
+              <div className="mt-3 border-t pt-3">
+                <p>
+                  {selectedFinding.isBlocker ? 'Blocker' : 'Finding'}: {selectedFinding.code}
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  {selectedFinding.relationship === 'INTERSECTION'
+                    ? 'Route intersection'
+                    : 'Proximity'}
+                  {selectedFinding.distanceMeters === null
+                    ? ''
+                    : `, ${selectedFinding.distanceMeters.toFixed(1)} m`}
+                  .
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  {selectedFinding.segment?.isReturnHome
+                    ? 'Return to Home'
+                    : selectedFinding.segment === null
+                      ? 'Route context unavailable'
+                      : `Segment ${selectedFinding.segment.index + 1}`}
+                </p>
+                {selectedFinding.recommendation === null ? null : (
+                  <p className="mt-1">{selectedFinding.recommendation}</p>
+                )}
+              </div>
+            )}
+          </aside>
+        )}
         {mapError === null ? null : (
           <div className="absolute inset-0 z-10 grid place-items-center bg-background/95 p-5">
             <div className="max-w-md space-y-3 text-center">
