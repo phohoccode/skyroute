@@ -13,6 +13,7 @@ import {
 import { Battery } from '@api/modules/user-drones/entities/battery.entity';
 import { UserDrone } from '@api/modules/user-drones/entities/user-drone.entity';
 import { User } from '@api/modules/users/entities/user.entity';
+import { FlightAnalysis } from '@api/modules/analyses/entities/flight-analysis.entity';
 
 import { FlightPlanStatus } from './flight-plan.enums';
 import { Waypoint } from './waypoint.entity';
@@ -92,4 +93,7 @@ export class FlightPlan {
 
   @OneToMany(() => Waypoint, (waypoint) => waypoint.flightPlan)
   public waypoints!: Waypoint[];
+
+  @OneToMany(() => FlightAnalysis, (analysis) => analysis.flightPlan)
+  public analyses!: FlightAnalysis[];
 }

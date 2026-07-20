@@ -696,9 +696,11 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
             fitInitialRoute={activePlan !== null && activePlan.waypoints.length > 0}
             isCalculationLoading={calculationQuery.isLoading}
             isCalculationOutdated={isCalculationOutdated}
+            isRouteDirty={isDirty}
             isSaving={isSaving}
             layoutVersion={layoutVersion}
             maximumSpeedMps={speedSpecification?.maximumSpeedMps}
+            flightPlanId={activePlan?.id}
             move={waypoints.move}
             onActiveTabChange={setActivePlannerTab}
             onAnalysisOpenChange={setAnalysisDrawerOpen}
@@ -708,6 +710,7 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
             register={form.register}
             remove={waypoints.remove}
             selectedClientId={selectedClientId}
+            routeVersion={activePlan?.routeVersion}
             setValue={form.setValue}
             speedSource={speedSpecification?.source}
           />

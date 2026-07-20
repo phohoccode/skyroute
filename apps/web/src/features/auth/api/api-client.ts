@@ -110,3 +110,27 @@ export async function requestJson<T>(
 
   return payload as T;
 }
+
+export async function requestStream(
+  path: string,
+  { accessToken, fetcher = fetch, init }: RequestJsonOptions = {},
+): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  headers.set('accept', 'text/event-stream');
+  if (accessToken !== undefined) headers.set('authorization', `Bearer ${accessToken}`);
+  const response = await fetcher(`${getApiBaseUrl()}${path}`, { ...init, headers });
+  if (response.ok) return response;
+  const payload: unknown = await response.json().catch(() => null);
+  if (isApiErrorEnvelope(payload)) {
+    throw new ApiClientError(payload.error.message, {
+      code: payload.error.code,
+      correlationId: payload.error.correlationId ?? response.headers.get('x-correlation-id'),
+      status: response.status,
+    });
+  }
+  throw new ApiClientError('The analysis stream could not be opened', {
+    code: 'API_REQUEST_FAILED',
+    correlationId: response.headers.get('x-correlation-id'),
+    status: response.status,
+  });
+}

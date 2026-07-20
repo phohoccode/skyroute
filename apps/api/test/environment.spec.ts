@@ -35,6 +35,7 @@ describe('environment validation', () => {
     expect(environment.REFRESH_TOKEN_TTL_SECONDS).toBe(2_592_000);
     expect(environment.AUTH_RATE_LIMIT_LOGIN_LIMIT).toBe(10);
     expect(environment.AUTH_RATE_LIMIT_LOGIN_TTL_SECONDS).toBe(900);
+    expect(environment.ANALYSIS_WORKER_CONCURRENCY).toBe(1);
   });
 
   it('rejects invalid ports', () => {

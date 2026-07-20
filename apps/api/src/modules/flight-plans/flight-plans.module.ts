@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { AnalysisEventsModule } from '@api/common/analysis-events/analysis-events.module';
+
 import { FlightPlan } from './entities/flight-plan.entity';
 import { Waypoint } from './entities/waypoint.entity';
 import { FlightPlansController } from './flight-plans.controller';
@@ -9,9 +11,9 @@ import { FlightPlanStateTransitionService } from './flight-plan-state-transition
 import { RouteCalculationService } from './route-calculation.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([FlightPlan, Waypoint])],
+  imports: [AnalysisEventsModule, TypeOrmModule.forFeature([FlightPlan, Waypoint])],
   controllers: [FlightPlansController],
   providers: [FlightPlansService, FlightPlanStateTransitionService, RouteCalculationService],
-  exports: [FlightPlansService, FlightPlanStateTransitionService],
+  exports: [FlightPlansService, FlightPlanStateTransitionService, RouteCalculationService],
 })
 export class FlightPlansModule {}

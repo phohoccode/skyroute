@@ -9,6 +9,7 @@ const service = new FlightPlanStateTransitionService();
 describe('FlightPlanStateTransitionService', () => {
   it.each([
     [FlightPlanStatus.DRAFT, FlightPlanStatus.ANALYZING, { analysisRequested: true }],
+    [FlightPlanStatus.ANALYZING, FlightPlanStatus.DRAFT, {}],
     [FlightPlanStatus.ANALYZING, FlightPlanStatus.ANALYZED, { analysisOutcome: 'SUCCEEDED' }],
     [FlightPlanStatus.ANALYZING, FlightPlanStatus.ANALYSIS_FAILED, { analysisOutcome: 'FAILED' }],
     [FlightPlanStatus.ANALYSIS_FAILED, FlightPlanStatus.DRAFT, {}],
@@ -86,8 +87,8 @@ describe('FlightPlanStateTransitionService', () => {
     expect(service.resetAfterAnalysisInputChange(FlightPlanStatus.READY)).toBe(
       FlightPlanStatus.DRAFT,
     );
-    expect(() => service.resetAfterAnalysisInputChange(FlightPlanStatus.ANALYZING)).toThrow(
-      FlightPlanTransitionException,
+    expect(service.resetAfterAnalysisInputChange(FlightPlanStatus.ANALYZING)).toBe(
+      FlightPlanStatus.DRAFT,
     );
   });
 });

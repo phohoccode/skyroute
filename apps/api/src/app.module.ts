@@ -6,6 +6,7 @@ import { CorrelationIdMiddleware } from '@api/common/http/correlation-id.middlew
 import { AuthorizationModule } from '@api/common/auth/authorization.module';
 import { ObservabilityModule } from '@api/common/observability.module';
 import { appConfig } from '@api/config/app.config';
+import { analysisQueueConfig } from '@api/config/analysis-queue.config';
 import { authRateLimitConfig } from '@api/config/auth-rate-limit.config';
 import { environmentFilePaths, validateEnvironment } from '@api/config/environment';
 import { healthConfig } from '@api/config/health.config';
@@ -15,6 +16,7 @@ import { passwordHashConfig } from '@api/config/password-hash.config';
 import { redisConfig } from '@api/config/redis.config';
 import { databaseConfig } from '@api/database/database.config';
 import { AuthModule } from '@api/modules/auth/auth.module';
+import { AnalysesModule } from '@api/modules/analyses/analyses.module';
 import { DroneCatalogModule } from '@api/modules/drone-catalog/drone-catalog.module';
 import { FlightPlansModule } from '@api/modules/flight-plans/flight-plans.module';
 import { HealthModule } from '@api/modules/health/health.module';
@@ -28,6 +30,7 @@ import { UserDronesModule } from '@api/modules/user-drones/user-drones.module';
       isGlobal: true,
       load: [
         appConfig,
+        analysisQueueConfig,
         authRateLimitConfig,
         healthConfig,
         redisConfig,
@@ -45,6 +48,7 @@ import { UserDronesModule } from '@api/modules/user-drones/user-drones.module';
     DroneCatalogModule,
     UserDronesModule,
     FlightPlansModule,
+    AnalysesModule,
   ],
 })
 export class AppModule implements NestModule {

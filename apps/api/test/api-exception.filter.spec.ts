@@ -3,6 +3,7 @@ import {
   HttpException,
   HttpStatus,
   NotFoundException,
+  ServiceUnavailableException,
   type ArgumentsHost,
 } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -136,5 +137,20 @@ describe('ApiExceptionFilter', () => {
     expect(result.body.error.code).toBe('TOO_MANY_REQUESTS');
     expect(result.body.error.message).toBe('Too many requests. password=[REDACTED]');
     expect(JSON.stringify(result.body)).not.toContain('hidden-value');
+  });
+
+  it('preserves an explicit safe service-unavailable error envelope', () => {
+    const result = execute(
+      new ServiceUnavailableException({
+        code: 'ANALYSIS_QUEUE_UNAVAILABLE',
+        message: 'Analysis is temporarily unavailable. Try again shortly.',
+      }),
+    );
+
+    expect(result.statusCode).toBe(503);
+    expect(result.body.error.code).toBe('ANALYSIS_QUEUE_UNAVAILABLE');
+    expect(result.body.error.message).toBe(
+      'Analysis is temporarily unavailable. Try again shortly.',
+    );
   });
 });

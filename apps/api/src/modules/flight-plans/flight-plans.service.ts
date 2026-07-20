@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 
+import { AnalysisEventBusService } from '@api/common/analysis-events/analysis-event-bus.service';
+import type { PublishedAnalysisEvent } from '@api/common/analysis-events/analysis-event.contract';
+import { FlightAnalysis } from '@api/modules/analyses/entities/flight-analysis.entity';
+
 import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-principal';
 import { parseWithZodSchema } from '@api/common/http/zod-validation.pipe';
 import { Battery } from '@api/modules/user-drones/entities/battery.entity';
@@ -76,6 +80,7 @@ export class FlightPlansService {
     private readonly dataSource: DataSource,
     private readonly routeCalculation: RouteCalculationService,
     private readonly transitions: FlightPlanStateTransitionService,
+    private readonly analysisEvents: AnalysisEventBusService,
   ) {}
 
   public async create(
@@ -161,7 +166,7 @@ export class FlightPlansService {
     id: FlightPlanId,
     input: UpdateFlightPlanDto,
   ): Promise<FlightPlanResponse> {
-    return this.dataSource.transaction(async (manager) => {
+    const response = await this.dataSource.transaction(async (manager) => {
       const flightPlan = await this.loadOwnedPlan(manager, id, principal.userId, true, true);
       const changesAnalysisInput = hasAnalysisInputUpdate(input);
 
@@ -217,6 +222,8 @@ export class FlightPlansService {
 
       return this.toResponse(manager, saved);
     });
+    await this.publishOutdatedAnalyses(response.id);
+    return response;
   }
 
   public async archive(
@@ -445,5 +452,41 @@ export class FlightPlansService {
     }
 
     return drone;
+  }
+
+  private async publishOutdatedAnalyses(flightPlanId: string): Promise<void> {
+    const analyses = await this.dataSource
+      .getRepository(FlightAnalysis)
+      .createQueryBuilder('analysis')
+      .innerJoinAndSelect('analysis.flightPlan', 'flightPlan')
+      .where('analysis.flight_plan_id = :flightPlanId', { flightPlanId })
+      .andWhere('analysis.route_version <> flightPlan.route_version')
+      .getMany();
+    await Promise.all(
+      analyses.map(async (analysis) => {
+        const event: PublishedAnalysisEvent = {
+          type: 'analysis.outdated',
+          payload: {
+            analysisId: analysis.id,
+            completedAt: analysis.completedAt?.toISOString() ?? null,
+            createdAt: analysis.createdAt.toISOString(),
+            failure:
+              analysis.failureCode === null || analysis.failureMessage === null
+                ? null
+                : { code: analysis.failureCode, message: analysis.failureMessage },
+            flightPlanId: analysis.flightPlanId,
+            inputHashPrefix: analysis.inputHash.slice(0, 12),
+            lifecycleVersion: analysis.lifecycleVersion,
+            outdated: true,
+            progressPercent: analysis.progressPercent,
+            progressStage: analysis.progressStage,
+            routeVersion: analysis.routeVersion,
+            status: analysis.status,
+            updatedAt: analysis.updatedAt.toISOString(),
+          },
+        };
+        await this.analysisEvents.publish(event);
+      }),
+    );
   }
 }

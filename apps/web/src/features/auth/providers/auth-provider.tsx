@@ -11,7 +11,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 
-import { ApiClientError, requestJson } from '../api/api-client';
+import { ApiClientError, requestJson, requestStream } from '../api/api-client';
 import { authTokenStorage } from '../storage/auth-token-storage';
 import type {
   AuthenticationResponse,
@@ -27,6 +27,7 @@ type AuthContextValue = Readonly<{
   logout(): Promise<void>;
   refreshSession(): Promise<void>;
   request<T>(path: string, init?: RequestInit): Promise<T>;
+  stream(path: string, init?: RequestInit): Promise<Response>;
   state: AuthState;
 }>;
 
@@ -198,6 +199,32 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [clearSession, loadCurrentUser, refreshTokens]);
 
+  const stream = useCallback(
+    async (path: string, init?: RequestInit): Promise<Response> => {
+      const execute = async (retried: boolean): Promise<Response> => {
+        const activeTokens = tokensRef.current;
+        if (activeTokens === null) {
+          throw new ApiClientError('Authentication is required', {
+            code: 'AUTHENTICATION_REQUIRED',
+            correlationId: null,
+            status: 401,
+          });
+        }
+        try {
+          return await requestStream(path, { accessToken: activeTokens.accessToken, init });
+        } catch (error) {
+          if (!(error instanceof ApiClientError) || error.options.status !== 401 || retried) {
+            throw error;
+          }
+          await refreshTokens();
+          return execute(true);
+        }
+      };
+      return execute(false);
+    },
+    [refreshTokens],
+  );
+
   const login = useCallback(
     async (input: LoginInput): Promise<void> => {
       const response = await requestJson<AuthenticationResponse>('/auth/login', {
@@ -272,8 +299,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [clearSession, request]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ clearAfterPasswordChange, login, logout, refreshSession, request, state }),
-    [clearAfterPasswordChange, login, logout, refreshSession, request, state],
+    () => ({ clearAfterPasswordChange, login, logout, refreshSession, request, state, stream }),
+    [clearAfterPasswordChange, login, logout, refreshSession, request, state, stream],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

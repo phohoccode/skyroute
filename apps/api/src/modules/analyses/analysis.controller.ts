@@ -1,0 +1,89 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  MessageEvent,
+  Param,
+  Post,
+  Sse,
+} from '@nestjs/common';
+import { Observable, map } from 'rxjs';
+
+import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-principal';
+import { CurrentPrincipal } from '@api/common/auth/current-principal.decorator';
+import { ZodValidationPipe } from '@api/common/http/zod-validation.pipe';
+import {
+  flightPlanIdSchema,
+  type FlightPlanId,
+} from '@api/modules/flight-plans/dto/flight-plan-id.dto';
+
+import { AnalysisSubmissionService } from './analysis-submission.service';
+import { AnalysisEventsService } from './analysis-events.service';
+import { AnalysisReadService, type AnalysisDetailResponse } from './analysis-read.service';
+import type { PublishedAnalysisEvent } from '@api/common/analysis-events/analysis-event.contract';
+import { analysisRequestSchema, type AnalysisRequestDto } from './dto/analysis-request.dto';
+import {
+  toAnalysisSubmissionResponse,
+  type AnalysisSubmissionResponse,
+} from './dto/analysis.response';
+
+@Controller('flight-plans')
+export class AnalysisController {
+  public constructor(
+    private readonly submissions: AnalysisSubmissionService,
+    private readonly reads: AnalysisReadService,
+    private readonly events: AnalysisEventsService,
+  ) {}
+
+  @Post(':id/analyses')
+  @HttpCode(HttpStatus.ACCEPTED)
+  public async submit(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
+    @Body(new ZodValidationPipe(analysisRequestSchema)) input: AnalysisRequestDto,
+  ): Promise<AnalysisSubmissionResponse> {
+    return toAnalysisSubmissionResponse(await this.submissions.submit(principal, id, input));
+  }
+}
+
+@Controller('analyses')
+export class AnalysisReadController {
+  public constructor(
+    private readonly submissions: AnalysisSubmissionService,
+    private readonly reads: AnalysisReadService,
+    private readonly events: AnalysisEventsService,
+  ) {}
+
+  @Get(':id')
+  public get(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
+  ): Promise<AnalysisDetailResponse> {
+    return this.reads.getOwned(principal, id);
+  }
+
+  @Post(':id/retry')
+  @HttpCode(HttpStatus.ACCEPTED)
+  public async retry(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
+  ): Promise<AnalysisSubmissionResponse> {
+    return toAnalysisSubmissionResponse(await this.submissions.retry(principal, id));
+  }
+
+  @Sse(':id/events')
+  public stream(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
+  ): Observable<MessageEvent> {
+    return this.events.stream(principal, id).pipe(
+      map((event: PublishedAnalysisEvent) => ({
+        data: event.payload,
+        id: String(event.payload.lifecycleVersion),
+        type: event.type,
+      })),
+    );
+  }
+}

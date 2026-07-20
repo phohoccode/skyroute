@@ -136,9 +136,9 @@ M0-M14             -> M15 MVP acceptance and release
 - [ ] [P0] `M5.4` Implement `POST /flight-plans/:id/analyses` có auth, ownership và input validation trước enqueue.
 - [ ] [P0] `M5.5` Tạo idempotency key chống enqueue/running trùng.
 - [ ] [P0] `M5.6` Implement trạng thái QUEUED/RUNNING/COMPLETED/FAILED và progress stages.
-- [ ] [P0] `M5.7` Implement SSE endpoint; frontend fallback polling.
-- [ ] [P0] `M5.8` Khi job lỗi, giữ report cũ, đưa plan về trạng thái hợp lệ và hiển thị retry rõ ràng.
-- [ ] [P0] `M5.9` Integration test snapshot immutability, queue lifecycle, idempotency và duplicate job.
+- [x] [P0] `M5.7` Implement SSE endpoint; frontend fallback polling.
+- [x] [P0] `M5.8` Khi job lỗi, giữ report cũ, đưa plan về trạng thái hợp lệ và hiển thị retry rõ ràng.
+- [x] [P0] `M5.9` Integration test snapshot immutability, queue lifecycle, idempotency và duplicate job.
 
 **Hoàn thành khi:** User có thể Analyze, theo dõi tiến độ và nhận kết quả hoặc lỗi truy vết được.
 

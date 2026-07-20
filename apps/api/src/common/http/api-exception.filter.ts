@@ -124,7 +124,18 @@ function normalizeException(exception: unknown): NormalizedError {
     };
   }
 
+  const explicit = getExplicitError(response);
+
   if (statusCode >= Number(HttpStatus.INTERNAL_SERVER_ERROR)) {
+    if (statusCode === Number(HttpStatus.SERVICE_UNAVAILABLE) && explicit.code !== undefined) {
+      return {
+        code: explicit.code,
+        details: [],
+        message: explicit.message ?? 'Service is temporarily unavailable',
+        statusCode,
+      };
+    }
+
     return {
       code: API_ERROR_CODES.INTERNAL_SERVER_ERROR,
       details: [],
@@ -137,8 +148,6 @@ function normalizeException(exception: unknown): NormalizedError {
     code: API_ERROR_CODES.BAD_REQUEST,
     message: 'Request could not be processed',
   };
-  const explicit = getExplicitError(response);
-
   return {
     code: explicit.code ?? fallback.code,
     details: [],

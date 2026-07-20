@@ -1,0 +1,136 @@
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+
+import type {
+  AnalysisExecutionCapabilities,
+  AnalysisInputSnapshot,
+} from '@api/modules/analyses/analysis-snapshot.contract';
+import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
+
+import { AnalysisProviderSnapshot } from './analysis-provider-snapshot.entity';
+import { AnalysisSegment } from './analysis-segment.entity';
+import { AnalysisProgressStage, FlightAnalysisStatus } from './analysis.enums';
+import { RiskFinding } from './risk-finding.entity';
+
+@Entity({ name: 'flight_analyses' })
+@Index('idx_flight_analyses_flight_plan_id_created_at', ['flightPlanId', 'createdAt'])
+@Index('idx_flight_analyses_status', ['status'])
+@Index('idx_flight_analyses_input_hash', ['inputHash'])
+@Index('idx_flight_analyses_flight_plan_status_created_at', ['flightPlanId', 'status', 'createdAt'])
+@Index('uq_flight_analyses_idempotency_key', ['idempotencyKey'], { unique: true })
+@Index('uq_flight_analyses_job_id', ['jobId'], { unique: true })
+export class FlightAnalysis {
+  @PrimaryGeneratedColumn({ type: 'bigint', unsigned: true })
+  public id!: string;
+
+  @Column({ name: 'flight_plan_id', type: 'bigint', unsigned: true })
+  public flightPlanId!: string;
+
+  @Column({ name: 'retry_of_analysis_id', type: 'bigint', unsigned: true, nullable: true })
+  public retryOfAnalysisId!: string | null;
+
+  @Column({ name: 'attempt_number', type: 'int', unsigned: true, default: 1 })
+  public attemptNumber!: number;
+
+  @Column({ name: 'lifecycle_version', type: 'int', unsigned: true, default: 0 })
+  public lifecycleVersion!: number;
+
+  @Column({ type: 'enum', enum: FlightAnalysisStatus, default: FlightAnalysisStatus.QUEUED })
+  public status!: FlightAnalysisStatus;
+
+  @Column({ name: 'route_version', type: 'int', unsigned: true })
+  public routeVersion!: number;
+
+  @Column({ name: 'input_hash', type: 'char', length: 64 })
+  public inputHash!: string;
+
+  @Column({ name: 'idempotency_key', type: 'char', length: 64 })
+  public idempotencyKey!: string;
+
+  @Column({ name: 'job_id', type: 'varchar', length: 80, nullable: true })
+  public jobId!: string | null;
+
+  @Column({ name: 'job_contract_version', type: 'varchar', length: 32 })
+  public jobContractVersion!: string;
+
+  @Column({ name: 'rule_version', type: 'varchar', length: 80 })
+  public ruleVersion!: string;
+
+  @Column({ name: 'route_calculation_version', type: 'varchar', length: 80 })
+  public routeCalculationVersion!: string;
+
+  @Column({ name: 'input_snapshot', type: 'json' })
+  public inputSnapshot!: AnalysisInputSnapshot;
+
+  @Column({ name: 'execution_capabilities', type: 'json', nullable: true })
+  public executionCapabilities!: AnalysisExecutionCapabilities | null;
+
+  @Column({ name: 'progress_percent', type: 'tinyint', unsigned: true, default: 0 })
+  public progressPercent!: number;
+
+  @Column({ name: 'progress_stage', type: 'enum', enum: AnalysisProgressStage })
+  public progressStage!: AnalysisProgressStage;
+
+  @Column({ name: 'attempt_count', type: 'int', unsigned: true, default: 0 })
+  public attemptCount!: number;
+
+  @Column({ name: 'queued_at', type: 'datetime', precision: 3 })
+  public queuedAt!: Date;
+
+  @Column({ name: 'started_at', type: 'datetime', precision: 3, nullable: true })
+  public startedAt!: Date | null;
+
+  @Column({ name: 'completed_at', type: 'datetime', precision: 3, nullable: true })
+  public completedAt!: Date | null;
+
+  @Column({ name: 'failed_at', type: 'datetime', precision: 3, nullable: true })
+  public failedAt!: Date | null;
+
+  @Column({ name: 'failure_code', type: 'varchar', length: 80, nullable: true })
+  public failureCode!: string | null;
+
+  @Column({ name: 'failure_message', type: 'varchar', length: 500, nullable: true })
+  public failureMessage!: string | null;
+
+  @CreateDateColumn({ name: 'created_at', type: 'datetime', precision: 3 })
+  public createdAt!: Date;
+
+  @UpdateDateColumn({ name: 'updated_at', type: 'datetime', precision: 3 })
+  public updatedAt!: Date;
+
+  @ManyToOne(() => FlightPlan, (flightPlan) => flightPlan.analyses, {
+    onDelete: 'RESTRICT',
+    onUpdate: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'flight_plan_id', referencedColumnName: 'id' })
+  public flightPlan!: FlightPlan;
+
+  @ManyToOne(() => FlightAnalysis, (analysis) => analysis.retries, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+    onUpdate: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'retry_of_analysis_id', referencedColumnName: 'id' })
+  public retryOfAnalysis!: FlightAnalysis | null;
+
+  @OneToMany(() => FlightAnalysis, (analysis) => analysis.retryOfAnalysis)
+  public retries!: FlightAnalysis[];
+
+  @OneToMany(() => AnalysisSegment, (segment) => segment.flightAnalysis)
+  public segments!: AnalysisSegment[];
+
+  @OneToMany(() => RiskFinding, (finding) => finding.flightAnalysis)
+  public findings!: RiskFinding[];
+
+  @OneToMany(() => AnalysisProviderSnapshot, (providerSnapshot) => providerSnapshot.flightAnalysis)
+  public providerSnapshots!: AnalysisProviderSnapshot[];
+}

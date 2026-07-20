@@ -14,7 +14,11 @@ const validStatuses = new Set<string>(Object.values(FlightPlanStatus));
 
 const allowedTargets: Readonly<Record<FlightPlanStatus, readonly FlightPlanStatus[]>> = {
   [FlightPlanStatus.DRAFT]: [FlightPlanStatus.ANALYZING, FlightPlanStatus.CANCELLED],
-  [FlightPlanStatus.ANALYZING]: [FlightPlanStatus.ANALYZED, FlightPlanStatus.ANALYSIS_FAILED],
+  [FlightPlanStatus.ANALYZING]: [
+    FlightPlanStatus.DRAFT,
+    FlightPlanStatus.ANALYZED,
+    FlightPlanStatus.ANALYSIS_FAILED,
+  ],
   [FlightPlanStatus.ANALYZED]: [
     FlightPlanStatus.DRAFT,
     FlightPlanStatus.READY,

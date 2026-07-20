@@ -36,7 +36,10 @@
     "verify:m1.6": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m1.6.ts",
     "verify:m3": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m3.ts",
     "verify:m3.4": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m3.4.ts",
-    "verify:m4": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m4.ts"
+    "verify:m4": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m4.ts",
+    "verify:m5-foundation": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m5-foundation.ts",
+    "verify:m5-queue": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m5-foundation.ts",
+    "verify:m5-streaming": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m5-foundation.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.28",
@@ -45,6 +48,7 @@
     "@nestjs/platform-express": "^11.1.28",
     "@nestjs/typeorm": "11.0.3",
     "bcryptjs": "^3.0.3",
+    "bullmq": "^5.80.9",
     "dotenv": "17.4.2",
     "ioredis": "^5.11.1",
     "jsonwebtoken": "^9.0.3",

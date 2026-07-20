@@ -17,6 +17,7 @@ import { useWatch } from 'react-hook-form';
 
 import { RouteMap } from './route-map';
 import { RouteCalculationPanel } from './route-calculation-panel';
+import { AnalysisPanel } from './analysis-panel';
 import type { RouteCalculation } from '../types';
 import type { FlightPlanFormValues } from '../validation/flight-plan-schemas';
 
@@ -37,9 +38,12 @@ type RouteEditorProps = Readonly<{
   fitInitialRoute: boolean;
   isCalculationLoading: boolean;
   isCalculationOutdated: boolean;
+  isRouteDirty?: boolean;
   isSaving: boolean;
   layoutVersion: number;
   maximumSpeedMps: number | undefined;
+  flightPlanId?: string;
+  routeVersion?: number;
   move: UseFieldArrayMove;
   onActiveTabChange(tab: PlannerTab): void;
   onAnalysisOpenChange(open: boolean): void;
@@ -82,9 +86,12 @@ export function RouteEditor({
   fitInitialRoute,
   isCalculationLoading,
   isCalculationOutdated,
+  isRouteDirty = false,
   isSaving,
   layoutVersion,
   maximumSpeedMps,
+  flightPlanId,
+  routeVersion,
   move,
   onActiveTabChange,
   onAnalysisOpenChange,
@@ -501,6 +508,15 @@ export function RouteEditor({
               </button>
             </div>
             <div className="mt-6">
+              {flightPlanId === undefined ? null : (
+                <AnalysisPanel
+                  flightPlanId={flightPlanId}
+                  isRouteDirty={isRouteDirty}
+                  routeVersion={routeVersion}
+                />
+              )}
+            </div>
+            <div className="mt-6 border-t pt-6">
               <RouteCalculationPanel
                 calculation={calculation}
                 error={calculationError}
