@@ -244,14 +244,14 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Depends on:** `M1`, `M2`, `M6`, `M10`.
 
-- [ ] [P1] `M12.1` Tạo schema `AuditLog` và cơ chế ghi actor, action, entity, before/after, timestamp, request ID.
-- [ ] [P1] `M12.2` Tạo Admin shell/navigation chỉ cho Admin.
+- [x] [P1] `M12.1` Tạo schema `AuditLog` và cơ chế ghi actor, action, entity, before/after, timestamp, request ID.
+- [x] [P1] `M12.2` Tạo Admin shell/navigation chỉ cho Admin.
 - [ ] [P1] `M12.3` Implement quản lý user status active/locked/archived.
 - [ ] [P1] `M12.4` Implement drone model CRUD theo version/archive.
 - [ ] [P1] `M12.5` Implement restricted zone table, map editor/import, geometry validation và preview.
 - [ ] [P1] `M12.6` Implement safety rule draft, preview diff, publish version và archive.
 - [ ] [P1] `M12.7` Bảo đảm rule mới chỉ áp dụng cho analysis mới và không sửa lịch sử report.
-- [ ] [P1] `M12.8` Ghi audit tự động cho mọi admin action nhạy cảm.
+- [x] [P1] `M12.8` Ghi audit tự động cho mọi admin action nhạy cảm.
 - [ ] [P1] `M12.9` Tạo audit list/filter/detail before-after và provider status cơ bản.
 - [ ] [P1] `M12.10` Test Admin permission, versioning, archive và audit completeness.
 

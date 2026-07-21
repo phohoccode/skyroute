@@ -1,4 +1,11 @@
-import { ClipboardList, FileText, LayoutDashboard, Plane, ShieldCheck } from 'lucide-react';
+import {
+  ClipboardList,
+  FileText,
+  LayoutDashboard,
+  Plane,
+  ShieldCheck,
+  ShieldUser,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import type { UserRole } from '@web/features/auth/types';
@@ -40,6 +47,12 @@ export const navigationItems: readonly NavigationItem[] = [
     icon: ShieldCheck,
     label: 'Security',
     roles: ['USER', 'ADMIN'],
+  },
+  {
+    href: '/admin',
+    icon: ShieldUser,
+    label: 'Administration',
+    roles: ['ADMIN'],
   },
 ];
 

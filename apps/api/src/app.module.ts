@@ -30,6 +30,8 @@ import { RestrictedZonesModule } from '@api/modules/restricted-zones/restricted-
 import { UserDronesModule } from '@api/modules/user-drones/user-drones.module';
 import { WeatherModule } from '@api/modules/weather/weather.module';
 import { TerrainModule } from '@api/modules/terrain/terrain.module';
+import { AuditModule } from '@api/modules/audit/audit.module';
+import { AdminModule } from '@api/modules/admin/admin.module';
 
 @Module({
   imports: [
@@ -67,6 +69,8 @@ import { TerrainModule } from '@api/modules/terrain/terrain.module';
     RestrictedZonesModule,
     WeatherModule,
     TerrainModule,
+    AuditModule,
+    AdminModule,
   ],
 })
 export class AppModule implements NestModule {

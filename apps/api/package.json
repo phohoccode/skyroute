@@ -58,7 +58,8 @@
     "verify:m11-storage": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m11-storage.ts",
     "verify:m11-upload-validation": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m11-upload-validation.ts",
     "verify:m11-processing": "pnpm run verify:m11-upload-validation",
-    "verify:m11-complete": "pnpm run verify:m11-processing && pnpm run verify:m11-processing"
+    "verify:m11-complete": "pnpm run verify:m11-processing && pnpm run verify:m11-processing",
+    "verify:m12-admin-audit-foundation": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m12-admin-audit-foundation.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.990.0",

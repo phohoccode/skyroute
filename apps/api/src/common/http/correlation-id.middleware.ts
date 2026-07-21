@@ -30,22 +30,25 @@ export class CorrelationIdMiddleware implements NestMiddleware<HttpRequest, Http
     const startedAt = performance.now();
 
     response.setHeader(CORRELATION_ID_HEADER, correlationId);
-    this.correlationContext.run(correlationId, () => {
-      response.once('finish', () => {
-        if (request.requestLogHandled === true) {
-          return;
-        }
+    this.correlationContext.runRequest(
+      { correlationId, method: request.method, path: getRequestPath(request) },
+      () => {
+        response.once('finish', () => {
+          if (request.requestLogHandled === true) {
+            return;
+          }
 
-        this.logger.logRequest({
-          correlationId,
-          durationMs: Number((performance.now() - startedAt).toFixed(3)),
-          method: request.method,
-          path: getRequestPath(request),
-          statusCode: response.statusCode,
+          this.logger.logRequest({
+            correlationId,
+            durationMs: Number((performance.now() - startedAt).toFixed(3)),
+            method: request.method,
+            path: getRequestPath(request),
+            statusCode: response.statusCode,
+          });
         });
-      });
 
-      next();
-    });
+        next();
+      },
+    );
   }
 }

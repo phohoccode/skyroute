@@ -81,6 +81,7 @@ describe('navigation and route boundaries', () => {
       '/flight-logs',
       '/dashboard',
       '/settings/security',
+      '/admin',
     ]);
   });
 
