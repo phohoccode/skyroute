@@ -32,6 +32,32 @@ type AnalysisSubmissionResponse = Readonly<{
   status: string;
 }>;
 
+type BatteryAnalysisResponse = Readonly<{
+  estimate: Readonly<{
+    confidence: Readonly<{ level: string; reasons: readonly string[]; score: number | null }>;
+    factorBreakdown: Readonly<Record<string, unknown>>;
+    formulaVersion: string;
+    reserve: Readonly<{
+      expectedMarginPercent: number | null;
+      percent: number;
+      thresholdPercent: number;
+      upperMarginPercent: number | null;
+    }>;
+  }> | null;
+  timeline: readonly Readonly<{
+    eventOrder: number;
+    eventType: string;
+    expectedRemainingPercent: number;
+    expectedReserveMarginPercent: number;
+    expectedRemainingFraction: number;
+    timelineKey: string;
+    upperRemainingFraction: number;
+    upperRemainingPercent: number;
+    upperReserveMarginPercent: number;
+    waypointOrder: number | null;
+  }>[];
+}>;
+
 type ApiErrorResponse = Readonly<{
   error: Readonly<{ code: string; message: string }>;
   success: false;
@@ -233,6 +259,7 @@ async function run(): Promise<void> {
     assert.doesNotMatch(providerSchema, /raw_payload|secret|api_key/i);
 
     await migration.undoLastMigration();
+    await migration.undoLastMigration();
     assert.equal(await migration.showMigrations(), true);
     await migration.runMigrations();
     assert.equal(await migration.showMigrations(), false);
@@ -258,6 +285,10 @@ async function run(): Promise<void> {
     const { AnalysisQueueService } = await import('../src/modules/analyses/analysis-queue.service');
     const { AnalysisWorkerService } =
       await import('../src/modules/analyses/analysis-worker.service');
+    const { BatteryAnalysisPersistenceService } =
+      await import('../src/modules/battery-estimation/battery-analysis-persistence.service');
+    const { BatteryEstimationService } =
+      await import('../src/modules/battery-estimation/battery-estimation.service');
     const { AnalysisProviderSnapshot } =
       await import('../src/modules/analyses/entities/analysis-provider-snapshot.entity');
     const { AnalysisWeatherSnapshot } =
@@ -289,7 +320,7 @@ async function run(): Promise<void> {
     const server = app.getHttpServer() as unknown as { address(): string | AddressInfo | null };
     const endpoint = `http://127.0.0.1:${getAddress(server.address()).port}`;
     const request = async <T>(
-      method: 'DELETE' | 'GET' | 'POST' | 'PUT',
+      method: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT',
       path: string,
       body: Readonly<Record<string, unknown>> | undefined,
       accessToken: string | undefined,
@@ -1037,10 +1068,359 @@ async function run(): Promise<void> {
     }, 'the current analysis job to complete');
     assert.equal(successfulAnalysis.executionCapabilities?.routeCalculation, 'AVAILABLE');
     assert.equal(successfulAnalysis.executionCapabilities?.weather, 'AVAILABLE');
+    assert.equal(successfulAnalysis.executionCapabilities?.batteryPrediction, 'AVAILABLE');
     const successfulWeather = await dataSource.getRepository(AnalysisWeatherSnapshot).find({
       where: { flightAnalysisId: successfulAnalysis.id },
     });
     assert.ok(successfulWeather.some((sample) => sample.cacheHit));
+    const batteryResponse = await request<BatteryAnalysisResponse>(
+      'GET',
+      `/analyses/${successfulAnalysis.id}/battery`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(batteryResponse.status, 200);
+    const batteryTimeline = batteryResponse.body.timeline;
+    assert.ok(batteryTimeline.some((point) => point.eventType === 'MISSION_START'));
+    assert.ok(batteryTimeline.some((point) => point.eventType === 'WAYPOINT_ARRIVAL'));
+    assert.ok(batteryTimeline.some((point) => point.eventType === 'RETURN_HOME_COMPLETE'));
+    assert.ok(batteryTimeline.some((point) => point.eventType === 'MISSION_COMPLETE'));
+    assert.deepEqual(
+      batteryTimeline.map((point) => point.eventOrder),
+      batteryTimeline.map((point) => point.eventOrder).toSorted((left, right) => left - right),
+    );
+    assert.equal(batteryTimeline[0]?.expectedRemainingFraction, 1);
+    assert.equal(batteryTimeline[0]?.expectedRemainingPercent, 100);
+    assert.ok(
+      batteryTimeline.some(
+        (point) => point.eventType === 'WAYPOINT_ARRIVAL' && point.waypointOrder === 1,
+      ),
+    );
+    const returnHomePoint = batteryTimeline.find(
+      (point) => point.eventType === 'RETURN_HOME_COMPLETE',
+    );
+    const missionCompletePoint = batteryTimeline.find(
+      (point) => point.eventType === 'MISSION_COMPLETE',
+    );
+    assert.ok(returnHomePoint !== undefined);
+    assert.equal(
+      returnHomePoint.expectedRemainingFraction,
+      missionCompletePoint?.expectedRemainingFraction,
+    );
+    assert.ok(
+      batteryTimeline.every(
+        (point, index) =>
+          index === 0 ||
+          point.expectedRemainingFraction <=
+            (batteryTimeline[index - 1]?.expectedRemainingFraction ?? Number.POSITIVE_INFINITY),
+      ),
+    );
+    const batteryEstimate = batteryResponse.body.estimate;
+    if (typeof batteryEstimate !== 'object' || batteryEstimate === null) {
+      throw new Error('Expected persisted battery estimate');
+    }
+    const reserve = (batteryEstimate as Readonly<Record<string, unknown>>).reserve;
+    if (typeof reserve !== 'object' || reserve === null) throw new Error('Expected reserve result');
+    assert.ok(Number((reserve as Readonly<Record<string, unknown>>).percent) >= 20);
+    assert.ok(Number((reserve as Readonly<Record<string, unknown>>).percent) <= 25);
+    assert.equal(Number((reserve as Readonly<Record<string, unknown>>).thresholdPercent), 20);
+    assert.ok(
+      batteryTimeline.every(
+        (point) =>
+          Number.isFinite(point.expectedReserveMarginPercent) &&
+          Number.isFinite(point.upperReserveMarginPercent),
+      ),
+    );
+    assert.equal(batteryEstimate.formulaVersion, 'battery-formula-mvp-v1');
+    assert.ok(batteryEstimate.confidence.score !== null);
+    assert.ok(['HIGH', 'MEDIUM', 'LOW'].includes(batteryEstimate.confidence.level));
+    assert.ok(Object.keys(batteryEstimate.factorBreakdown).length >= 4);
+    const crossOwnerBattery = await request<ApiErrorResponse>(
+      'GET',
+      `/analyses/${successfulAnalysis.id}/battery`,
+      undefined,
+      other.accessToken,
+    );
+    assert.equal(crossOwnerBattery.status, 404);
+    const estimateRows = asRows(
+      await dataSource.query(
+        'SELECT COUNT(*) AS `count` FROM `analysis_battery_estimates` WHERE `flight_analysis_id` = ?',
+        [successfulAnalysis.id],
+      ),
+    );
+    assert.equal(Number(estimateRows[0]?.['count']), 1);
+    const timelineRows = asRows(
+      await dataSource.query(
+        'SELECT COUNT(*) AS `count`, COUNT(DISTINCT `timeline_key`) AS `unique_count` FROM `analysis_battery_timeline_points` WHERE `flight_analysis_id` = ?',
+        [successfulAnalysis.id],
+      ),
+    );
+    const timelineCount = Number(timelineRows[0]?.['count']);
+    assert.ok(timelineCount >= 4);
+    assert.equal(Number(timelineRows[0]?.['unique_count']), timelineCount);
+
+    const batteryEstimator = app.get(BatteryEstimationService);
+    const batteryPersistence = app.get(BatteryAnalysisPersistenceService);
+    const idempotentEstimate = batteryEstimator.estimate({
+      analysisId: successfulAnalysis.id,
+      inputSnapshot: successfulAnalysis.inputSnapshot,
+      payload: null,
+      weather: null,
+    });
+    assert.ok(idempotentEstimate.confidence.reasons.includes('WEATHER_UNAVAILABLE'));
+    assert.ok(idempotentEstimate.confidence.reasons.includes('PAYLOAD_UNAVAILABLE'));
+
+    const lowHealthSnapshot = {
+      ...successfulAnalysis.inputSnapshot,
+      battery: {
+        ...successfulAnalysis.inputSnapshot.battery,
+        effectiveSpecifications: {
+          ...successfulAnalysis.inputSnapshot.battery.effectiveSpecifications,
+          healthPercent: '5.00',
+        },
+        healthPercent: 5,
+      },
+    };
+    const lowHealthEstimate = batteryEstimator.estimate({
+      analysisId: successfulAnalysis.id,
+      inputSnapshot: lowHealthSnapshot,
+      payload: null,
+      weather: null,
+    });
+    assert.ok(
+      lowHealthEstimate.blockers.some(
+        (blocker) => blocker.code === 'BATTERY_UPPER_CONSUMPTION_EXCEEDS_CAPACITY',
+      ),
+    );
+    assert.ok((lowHealthEstimate.timeline.at(-1)?.upperRemainingFraction ?? 0) < 0);
+
+    const strongWindEstimate = batteryEstimator.estimate({
+      analysisId: successfulAnalysis.id,
+      inputSnapshot: successfulAnalysis.inputSnapshot,
+      payload: null,
+      weather: {
+        confidenceScore: 100,
+        coverageStatus: 'COMPLETE',
+        freshnessStatus: 'FRESH',
+        samples: [
+          {
+            durationSeconds: successfulAnalysis.inputSnapshot.calculation.kpis.totalMissionSeconds,
+            gustMetersPerSecond: 20,
+            segmentIndex: 0,
+            sustainedWindMetersPerSecond: 15,
+            temperatureCelsius: 20,
+          },
+        ],
+        sourceAnalysisId: successfulAnalysis.id,
+      },
+    });
+    assert.ok(strongWindEstimate.factors.wind.expectedMultiplier > 1);
+    assert.ok(
+      (strongWindEstimate.scenarios?.upper.consumptionFraction ?? 0) >
+        (idempotentEstimate.scenarios?.upper.consumptionFraction ?? 0),
+    );
+
+    const highClimbSnapshot = {
+      ...successfulAnalysis.inputSnapshot,
+      calculation: {
+        ...successfulAnalysis.inputSnapshot.calculation,
+        segments: successfulAnalysis.inputSnapshot.calculation.segments.map((segment, index) =>
+          index === 0 ? { ...segment, to: { ...segment.to, altitudeMeters: 5_000 } } : segment,
+        ),
+      },
+    };
+    const highClimbEstimate = batteryEstimator.estimate({
+      analysisId: successfulAnalysis.id,
+      inputSnapshot: highClimbSnapshot,
+      payload: null,
+      weather: null,
+    });
+    assert.ok(
+      highClimbEstimate.factors.climb.expectedMultiplier >
+        idempotentEstimate.factors.climb.expectedMultiplier,
+    );
+
+    const missionSeconds = successfulAnalysis.inputSnapshot.calculation.kpis.totalMissionSeconds;
+    const healthFraction = successfulAnalysis.inputSnapshot.battery.healthPercent / 100;
+    const upperMultiplier = idempotentEstimate.scenarios?.upper.combinedMultiplier;
+    if (upperMultiplier === undefined) throw new Error('Expected upper battery multiplier');
+    const snapshotForUpperConsumption = (targetConsumption: number) => {
+      const nominalMinutes =
+        (missionSeconds * upperMultiplier) / (targetConsumption * 60 * healthFraction);
+      return {
+        ...successfulAnalysis.inputSnapshot,
+        battery: {
+          ...successfulAnalysis.inputSnapshot.battery,
+          effectiveSpecifications: {
+            ...successfulAnalysis.inputSnapshot.battery.effectiveSpecifications,
+            flightTimeBasis: {
+              ...successfulAnalysis.inputSnapshot.battery.effectiveSpecifications.flightTimeBasis,
+              nominalMinutes: String(nominalMinutes),
+            },
+          },
+        },
+        route: { ...successfulAnalysis.inputSnapshot.route, reservePercent: 20 },
+      };
+    };
+    const exactReserveEstimate = batteryEstimator.estimate({
+      analysisId: successfulAnalysis.id,
+      inputSnapshot: snapshotForUpperConsumption(0.8),
+      payload: null,
+      weather: null,
+    });
+    assert.ok(
+      Math.abs((exactReserveEstimate.scenarios?.upper.consumptionFraction ?? 0) - 0.8) < 1e-9,
+    );
+    assert.equal(exactReserveEstimate.reserve.upperPasses, true);
+    assert.ok(
+      !exactReserveEstimate.blockers.some(
+        (blocker) => blocker.code === 'BATTERY_RETURN_RESERVE_NOT_MET',
+      ),
+    );
+    const reserveOnlyEstimate = batteryEstimator.estimate({
+      analysisId: successfulAnalysis.id,
+      inputSnapshot: snapshotForUpperConsumption(0.81),
+      payload: null,
+      weather: null,
+    });
+    assert.ok((reserveOnlyEstimate.scenarios?.upper.consumptionFraction ?? 1) < 1);
+    assert.equal(reserveOnlyEstimate.reserve.upperPasses, false);
+    assert.ok(
+      reserveOnlyEstimate.blockers.some(
+        (blocker) => blocker.code === 'BATTERY_RETURN_RESERVE_NOT_MET',
+      ),
+    );
+    assert.ok(
+      !reserveOnlyEstimate.blockers.some(
+        (blocker) => blocker.code === 'BATTERY_UPPER_CONSUMPTION_EXCEEDS_CAPACITY',
+      ),
+    );
+
+    const highConfidenceDangerousEstimate = batteryEstimator.estimate({
+      analysisId: successfulAnalysis.id,
+      inputSnapshot: lowHealthSnapshot,
+      payload: { massGrams: 0, referencePayloadGrams: 1_000 },
+      weather: {
+        confidenceScore: 100,
+        coverageStatus: 'COMPLETE',
+        freshnessStatus: 'FRESH',
+        samples: [
+          {
+            durationSeconds: missionSeconds,
+            gustMetersPerSecond: 2,
+            segmentIndex: 0,
+            sustainedWindMetersPerSecond: 2,
+            temperatureCelsius: 20,
+          },
+        ],
+        sourceAnalysisId: successfulAnalysis.id,
+      },
+    });
+    assert.equal(highConfidenceDangerousEstimate.confidence.level, 'HIGH');
+    assert.ok(highConfidenceDangerousEstimate.blockers.length > 0);
+    const lowConfidenceEstimate = batteryEstimator.estimate({
+      analysisId: successfulAnalysis.id,
+      inputSnapshot: {
+        ...successfulAnalysis.inputSnapshot,
+        battery: {
+          ...successfulAnalysis.inputSnapshot.battery,
+          nominalCapacityMilliampHours: null,
+        },
+      },
+      payload: null,
+      weather: {
+        confidenceScore: 0,
+        coverageStatus: 'PARTIAL',
+        freshnessStatus: 'STALE',
+        samples: [
+          {
+            durationSeconds: missionSeconds,
+            gustMetersPerSecond: null,
+            segmentIndex: 0,
+            sustainedWindMetersPerSecond: null,
+            temperatureCelsius: null,
+          },
+        ],
+        sourceAnalysisId: successfulAnalysis.id,
+      },
+    });
+    assert.equal(lowConfidenceEstimate.confidence.level, 'LOW');
+    assert.ok(lowConfidenceEstimate.confidence.reasons.includes('WEATHER_STALE'));
+    assert.ok(lowConfidenceEstimate.confidence.reasons.includes('NOMINAL_CAPACITY_UNAVAILABLE'));
+
+    await batteryPersistence.persist(successfulAnalysis.id, idempotentEstimate);
+    await batteryPersistence.persist(successfulAnalysis.id, idempotentEstimate);
+    const idempotentEstimateRows = asRows(
+      await dataSource.query(
+        'SELECT COUNT(*) AS `count` FROM `analysis_battery_estimates` WHERE `flight_analysis_id` = ?',
+        [successfulAnalysis.id],
+      ),
+    );
+    const idempotentTimelineRows = asRows(
+      await dataSource.query(
+        'SELECT COUNT(*) AS `count` FROM `analysis_battery_timeline_points` WHERE `flight_analysis_id` = ?',
+        [successfulAnalysis.id],
+      ),
+    );
+    assert.equal(Number(idempotentEstimateRows[0]?.['count']), 1);
+    assert.equal(Number(idempotentTimelineRows[0]?.['count']), timelineCount);
+
+    const historicalBatteryResponse = JSON.stringify(batteryResponse.body);
+    const batteryUpdate = await request<unknown>(
+      'PATCH',
+      `/batteries/${standardBattery.id}`,
+      { healthPercent: 90 },
+      owner.accessToken,
+    );
+    assert.equal(batteryUpdate.status, 200);
+    const unchangedBatteryResponse = await request<BatteryAnalysisResponse>(
+      'GET',
+      `/analyses/${successfulAnalysis.id}/battery`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(unchangedBatteryResponse.status, 200);
+    assert.equal(JSON.stringify(unchangedBatteryResponse.body), historicalBatteryResponse);
+
+    const rollbackInputSnapshot = {
+      ...firstAnalysis.inputSnapshot,
+      battery: {
+        ...firstAnalysis.inputSnapshot.battery,
+        healthPercent: 1,
+      },
+    };
+    const rollbackEstimate = batteryEstimator.estimate({
+      analysisId: firstAnalysis.id,
+      inputSnapshot: rollbackInputSnapshot,
+      payload: null,
+      weather: null,
+    });
+    assert.ok(rollbackEstimate.blockers.length > 0);
+    await dataSource.query('DROP TRIGGER IF EXISTS `m9_reject_battery_finding`');
+    await dataSource.query(`
+      CREATE TRIGGER \`m9_reject_battery_finding\`
+      BEFORE INSERT ON \`risk_findings\`
+      FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'm9 verifier rollback'
+    `);
+    try {
+      await assert.rejects(batteryPersistence.persist(firstAnalysis.id, rollbackEstimate));
+    } finally {
+      await dataSource.query('DROP TRIGGER IF EXISTS `m9_reject_battery_finding`');
+    }
+    const rolledBackEstimateRows = asRows(
+      await dataSource.query(
+        'SELECT COUNT(*) AS `count` FROM `analysis_battery_estimates` WHERE `flight_analysis_id` = ?',
+        [firstAnalysis.id],
+      ),
+    );
+    const rolledBackTimelineRows = asRows(
+      await dataSource.query(
+        'SELECT COUNT(*) AS `count` FROM `analysis_battery_timeline_points` WHERE `flight_analysis_id` = ?',
+        [firstAnalysis.id],
+      ),
+    );
+    assert.equal(Number(rolledBackEstimateRows[0]?.['count']), 0);
+    assert.equal(Number(rolledBackTimelineRows[0]?.['count']), 0);
     assert.equal(
       (await dataSource.getRepository(FlightPlan).findOneByOrFail({ id: successfulPlan.body.id }))
         .status,

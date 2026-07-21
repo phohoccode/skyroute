@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { ConfigType } from '@nestjs/config';
 
+import type { terrainConfig } from '../src/config/terrain.config';
 import { OpenMeteoElevationProvider } from '../src/modules/terrain/open-meteo-elevation.provider';
 import { ElevationProviderError } from '../src/modules/terrain/elevation-provider.error';
 import { TerrainSamplingService } from '../src/modules/terrain/terrain-sampling.service';
@@ -44,11 +46,15 @@ async function run(): Promise<void> {
   const provider = new OpenMeteoElevationProvider(
     {
       apiBaseUrl: `http://127.0.0.1:${port}/v1/elevation`,
+      maxHorizontalResolutionMeters: 100,
       maxSamplePoints: 500,
+      minimumClearanceMeters: 30,
+      minimumCoverageRatio: 0.8,
       provider: 'OPEN_METEO',
       requestTimeoutMs: 100,
       sampleIntervalMeters: 250,
-    },
+      terrainElevationChangeWarningMeters: 50,
+    } satisfies ConfigType<typeof terrainConfig>,
     fetch,
   );
   const request = {

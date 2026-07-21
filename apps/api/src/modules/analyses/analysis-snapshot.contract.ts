@@ -44,7 +44,7 @@ export type AnalysisBatterySnapshot = Readonly<{
   effectiveSpecifications: BatteryEffectiveSpecifications;
   healthPercent: number;
   id: string;
-  nominalCapacityMilliampHours: number;
+  nominalCapacityMilliampHours: number | null;
 }>;
 
 export type AnalysisInputSnapshot = Readonly<{
@@ -66,7 +66,7 @@ export type AnalysisInputSnapshot = Readonly<{
 }>;
 
 export type AnalysisExecutionCapabilities = Readonly<{
-  batteryPrediction: 'NOT_IMPLEMENTED';
+  batteryPrediction: 'AVAILABLE' | 'NOT_IMPLEMENTED';
   restrictedZones: 'AVAILABLE' | 'NOT_IMPLEMENTED';
   routeCalculation: 'AVAILABLE';
   safetyEvaluation: 'NOT_IMPLEMENTED';
@@ -79,8 +79,10 @@ export type RiskFindingLocationMetadata = Readonly<{
   fromWaypointOrder?: number;
   fromWaypointType?: WaypointType;
   intersectionGeometryType?: string | null;
-  locationKind?: 'INTERSECTION_FIRST_COORDINATE' | 'SEGMENT_MIDPOINT' | 'WEATHER_SAMPLE';
+  locationKind?:
+    'INTERSECTION_FIRST_COORDINATE' | 'SEGMENT_MIDPOINT' | 'WEATHER_SAMPLE' | 'BATTERY_TIMELINE';
   segmentIndex?: number;
+  timelineKey?: string;
   toWaypointOrder?: number;
   toWaypointType?: WaypointType;
   waypointOrder?: number;
@@ -124,6 +126,17 @@ export type RiskFindingSourceMetadata = Readonly<{
     sampleKey?: string;
     sourceDataset?: string | null;
     verticalDatum?: string;
+  }>;
+  battery?: Readonly<{
+    confidenceLevel: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNAVAILABLE';
+    confidenceScore: number | null;
+    factorConfigVersion: string;
+    formulaVersion: string;
+    reserveMargin: number | null;
+    reservePercent: number;
+    timelineKey: string;
+    upperConsumptionFraction: number | null;
+    upperRemainingFraction: number | null;
   }>;
 }>;
 

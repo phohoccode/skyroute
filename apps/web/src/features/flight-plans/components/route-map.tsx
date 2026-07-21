@@ -48,6 +48,12 @@ type WeatherMapSample = Pick<
 >;
 type WeatherMapPoint = WeatherMapSample & Readonly<{ latitude: number; longitude: number }>;
 type TerrainFocusLocation = Readonly<{ latitude: number; longitude: number; sampleKey: string }>;
+type BatteryFocusLocation = Readonly<{
+  latitude: number;
+  longitude: number;
+  segmentType: 'OUTBOUND' | 'RETURN_HOME' | null;
+  timelineKey: string;
+}>;
 
 type RouteMapProps = Readonly<{
   fitInitialRoute: boolean;
@@ -59,6 +65,7 @@ type RouteMapProps = Readonly<{
   onClearRestrictedZoneSelection?(): void;
   onSelectPoint(clientId: string): void;
   onSelectRestrictedZone?(zoneId: string, findingKey: string | null): void;
+  onSelectBatteryTimeline?(timelineKey: string): void;
   onSelectWeatherSample?(sampleKey: string): void;
   points: readonly EditableRoutePoint[];
   selectedClientId: string | null;
@@ -68,6 +75,7 @@ type RouteMapProps = Readonly<{
   restrictedZones?: readonly RestrictedZoneAnalysisZone[];
   selectedWeatherSampleKey?: string | null;
   selectedTerrainLocation?: TerrainFocusLocation | null;
+  selectedBatteryLocation?: BatteryFocusLocation | null;
   weatherSamples?: readonly WeatherMapSample[];
 }>;
 
@@ -87,6 +95,7 @@ const warningPatternImageId = 'restricted-zone-warning-pattern';
 const noopClearRestrictedZoneSelection = (): void => undefined;
 const noopSelectRestrictedZone = (): void => undefined;
 const noopSelectWeatherSample = (): void => undefined;
+const noopSelectBatteryTimeline = (): void => undefined;
 
 function isCoordinate(point: EditableRoutePoint): boolean {
   return (
@@ -110,6 +119,13 @@ function createWeatherMarkerElement(): HTMLButtonElement {
   const element = document.createElement('button');
   element.type = 'button';
   element.className = 'weather-map-marker';
+  return element;
+}
+
+function createBatteryMarkerElement(): HTMLButtonElement {
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.className = 'battery-map-marker';
   return element;
 }
 
@@ -317,6 +333,7 @@ export function RouteMap({
   onClearRestrictedZoneSelection = noopClearRestrictedZoneSelection,
   onSelectPoint,
   onSelectRestrictedZone = noopSelectRestrictedZone,
+  onSelectBatteryTimeline = noopSelectBatteryTimeline,
   onSelectWeatherSample = noopSelectWeatherSample,
   points,
   selectedClientId,
@@ -326,6 +343,7 @@ export function RouteMap({
   restrictedZones = [],
   selectedWeatherSampleKey = null,
   selectedTerrainLocation = null,
+  selectedBatteryLocation = null,
   weatherSamples = [],
 }: RouteMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -333,6 +351,7 @@ export function RouteMap({
   const mapLibreRef = useRef<MapLibreModule | null>(null);
   const markersRef = useRef(new Map<string, MarkerRecord>());
   const weatherMarkersRef = useRef(new Map<string, WeatherMarkerRecord>());
+  const batteryMarkerRef = useRef<MarkerRecord | null>(null);
   const loadedRef = useRef(false);
   const routeWasFittedRef = useRef(false);
   const lastRouteSignatureRef = useRef<string | null>(null);
@@ -344,6 +363,7 @@ export function RouteMap({
     onPointDragEnd,
     onSelectPoint,
     onSelectRestrictedZone,
+    onSelectBatteryTimeline,
     onSelectWeatherSample,
   });
   const [retryVersion, setRetryVersion] = useState(0);
@@ -359,6 +379,7 @@ export function RouteMap({
       onPointDragEnd,
       onSelectPoint,
       onSelectRestrictedZone,
+      onSelectBatteryTimeline,
       onSelectWeatherSample,
     };
   }, [
@@ -367,6 +388,7 @@ export function RouteMap({
     onPointDragEnd,
     onSelectPoint,
     onSelectRestrictedZone,
+    onSelectBatteryTimeline,
     onSelectWeatherSample,
   ]);
 
@@ -473,6 +495,8 @@ export function RouteMap({
       markers.clear();
       for (const { marker } of weatherMarkers.values()) marker.remove();
       weatherMarkers.clear();
+      batteryMarkerRef.current?.marker.remove();
+      batteryMarkerRef.current = null;
       loadedRef.current = false;
       lastRouteSignatureRef.current = null;
       lastSelectedZoneIdRef.current = null;
@@ -616,6 +640,54 @@ export function RouteMap({
     });
   }, [selectedTerrainLocation]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    const mapLibre = mapLibreRef.current;
+    if (map === null || mapLibre === null || !loadedRef.current) return;
+
+    if (selectedBatteryLocation === null) {
+      batteryMarkerRef.current?.marker.remove();
+      batteryMarkerRef.current = null;
+      return;
+    }
+
+    const label =
+      selectedBatteryLocation.segmentType === 'RETURN_HOME'
+        ? 'Selected Battery Timeline event on Return Home'
+        : 'Selected Battery Timeline event';
+    const existing = batteryMarkerRef.current;
+    if (existing === null) {
+      const element = createBatteryMarkerElement();
+      const marker = new mapLibre.Marker({ element })
+        .setLngLat([selectedBatteryLocation.longitude, selectedBatteryLocation.latitude])
+        .addTo(map);
+      element.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const timelineKey = element.dataset.timelineKey;
+        if (timelineKey !== undefined) latestPropsRef.current.onSelectBatteryTimeline(timelineKey);
+      });
+      batteryMarkerRef.current = { element, marker };
+    } else {
+      existing.marker.setLngLat([
+        selectedBatteryLocation.longitude,
+        selectedBatteryLocation.latitude,
+      ]);
+    }
+
+    const record = batteryMarkerRef.current;
+    if (record === null) return;
+    record.element.dataset.timelineKey = selectedBatteryLocation.timelineKey;
+    record.element.setAttribute('aria-label', label);
+    record.element.setAttribute('title', label);
+    record.element.textContent = selectedBatteryLocation.segmentType === 'RETURN_HOME' ? 'R' : 'B';
+    map.easeTo({
+      center: [selectedBatteryLocation.longitude, selectedBatteryLocation.latitude],
+      duration: 250,
+      zoom: Math.max(map.getZoom(), 12),
+    });
+  }, [renderVersion, selectedBatteryLocation]);
+
   const selectedZone = restrictedZones.find((zone) => zone.id === selectedRestrictedZoneId);
   const selectedFinding = selectedZone?.findings.find(
     (finding) => finding.key === selectedRestrictedZoneFindingKey,
@@ -704,6 +776,12 @@ export function RouteMap({
                 {'\u2191'}
               </span>{' '}
               Weather sample; text states the reported wind source direction
+            </li>
+            <li className="flex items-center gap-2">
+              <span aria-hidden="true" className="battery-map-marker scale-75">
+                B
+              </span>{' '}
+              Selected Battery Timeline event
             </li>
           </ul>
           <p className="mt-2 text-muted-foreground">

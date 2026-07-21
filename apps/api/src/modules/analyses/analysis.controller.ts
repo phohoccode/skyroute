@@ -37,6 +37,10 @@ import {
   type TerrainAnalysisResponse,
 } from '@api/modules/terrain/terrain-analysis-read.service';
 import {
+  BatteryAnalysisReadService,
+  type BatteryAnalysisResponse,
+} from '@api/modules/battery-estimation/battery-analysis-read.service';
+import {
   toAnalysisSubmissionResponse,
   type AnalysisSubmissionResponse,
 } from './dto/analysis.response';
@@ -68,6 +72,7 @@ export class AnalysisReadController {
     private readonly restrictedZones: RestrictedZoneAnalysisReadService,
     private readonly weather: WeatherAnalysisReadService,
     private readonly terrain: TerrainAnalysisReadService,
+    private readonly battery: BatteryAnalysisReadService,
     private readonly events: AnalysisEventsService,
   ) {}
 
@@ -101,6 +106,14 @@ export class AnalysisReadController {
     @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
   ): Promise<TerrainAnalysisResponse> {
     return this.terrain.getOwned(principal, id);
+  }
+
+  @Get(':id/battery')
+  public batteryForAnalysis(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
+  ): Promise<BatteryAnalysisResponse> {
+    return this.battery.getOwned(principal, id);
   }
 
   @Post(':id/weather/refresh')

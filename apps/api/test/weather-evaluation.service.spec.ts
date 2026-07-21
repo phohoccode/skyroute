@@ -1,20 +1,29 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { ConfigType } from '@nestjs/config';
 
+import type { weatherConfig } from '@api/config/weather.config';
 import { AnalysisProviderType } from '@api/modules/analyses/entities/analysis.enums';
 import {
   WeatherSampleStatus,
   WeatherSampleType,
-  type AnalysisWeatherSnapshot,
 } from '@api/modules/analyses/entities/analysis-weather-snapshot.entity';
 import type { FlightAnalysis } from '@api/modules/analyses/entities/flight-analysis.entity';
 import { WeatherEvaluationService } from '@api/modules/weather/weather-evaluation.service';
 
 const config = {
+  apiBaseUrl: 'https://api.open-meteo.com/v1/forecast',
+  cacheTtlSeconds: 900,
+  fetchConcurrency: 2,
   lowVisibilityWarningMeters: 1_000,
+  maxSamplePoints: 6,
+  maxStaleAgeSeconds: 3_600,
+  minSampleCoverageRatio: 0.5,
   precipitationWarningMillimeters: 1,
   precipitationWarningProbabilityPercent: 50,
+  provider: 'OPEN_METEO',
+  requestTimeoutMs: 5_000,
   windWarningRatio: 0.8,
-};
+} satisfies ConfigType<typeof weatherConfig>;
 
 describe('WeatherEvaluationService', () => {
   it('persists a wind blocker when an immutable sample exceeds the analysis wind limit', async () => {
@@ -36,7 +45,7 @@ describe('WeatherEvaluationService', () => {
           status: WeatherSampleStatus.SUCCESS,
           targetAt: new Date('2030-01-01T10:30:00.000Z'),
           waypointOrder: 0,
-        } as unknown as AnalysisWeatherSnapshot,
+        },
       ]),
     };
     const provider = {
@@ -53,7 +62,7 @@ describe('WeatherEvaluationService', () => {
     const query = vi.fn().mockResolvedValue(undefined);
     const manager = {
       getRepository: vi.fn((entity: unknown) => {
-        const name = (entity as Readonly<{ name: string }>).name;
+        const name = typeof entity === 'function' ? entity.name : '';
         if (name === 'AnalysisWeatherSnapshot') return snapshotsRepository;
         if (name === 'AnalysisProviderSnapshot') return providerRepository;
         if (name === 'RiskFinding') return findingsRepository;

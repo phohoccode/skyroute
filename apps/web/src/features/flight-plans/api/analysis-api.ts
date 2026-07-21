@@ -191,7 +191,88 @@ export type TerrainAnalysis = Readonly<{
   }>;
 }>;
 
+export type BatteryAnalysis = Readonly<{
+  analysisId: string;
+  estimate: Readonly<{
+    assumptions: readonly string[];
+    basisType: string;
+    confidence: Readonly<{
+      components: Readonly<Record<string, number | null>>;
+      level: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNAVAILABLE';
+      reasons: readonly string[];
+      score: number | null;
+      version: string;
+    }>;
+    distributionStrategyVersion: string;
+    factorBreakdown: Readonly<Record<string, unknown>>;
+    factorConfigHash: string;
+    factorConfigVersion: string;
+    formulaVersion: string;
+    nominalCapacityMilliampHours: number | null;
+    nominalFlightTimeSeconds: number | null;
+    reasonCodes: readonly string[];
+    reserve: Readonly<{
+      capacityBreachTimelineKey: string | null;
+      expectedMarginPercent: number | null;
+      expectedPasses: boolean | null;
+      firstBreachTimelineKey: string | null;
+      percent: number;
+      policyVersion: string;
+      thresholdPercent: number;
+      upperMarginPercent: number | null;
+      upperPasses: boolean | null;
+    }>;
+    scenarios: Readonly<{
+      expected: Readonly<{
+        consumptionPercent: number | null;
+        finalRemainingPercent: number | null;
+      }>;
+      lower: Readonly<{ consumptionPercent: number | null; finalRemainingPercent: number | null }>;
+      upper: Readonly<{ consumptionPercent: number | null; finalRemainingPercent: number | null }>;
+    }>;
+    totalMissionSeconds: number;
+    usableCapacityMilliampHours: number | null;
+    usableFlightTimeSeconds: number | null;
+  }> | null;
+  findings: readonly Readonly<{
+    code: string;
+    isBlocker: boolean;
+    message: string;
+    recommendation: string | null;
+    severity: string;
+    timelineKey: string | null;
+  }>[];
+  outdated: boolean;
+  routeVersion: number;
+  status: AnalysisState['status'];
+  timeline: readonly Readonly<{
+    cumulativeDistanceMeters: number;
+    cumulativeElapsedSeconds: number;
+    eventOrder: number;
+    eventType: string;
+    expectedCumulativeConsumptionPercent: number;
+    expectedRemainingMilliampHours: number | null;
+    expectedRemainingPercent: number;
+    expectedReserveMarginPercent: number;
+    latitude: number | null;
+    longitude: number | null;
+    lowerRemainingMilliampHours: number | null;
+    lowerCumulativeConsumptionPercent: number;
+    lowerRemainingPercent: number;
+    segmentIndex: number | null;
+    segmentType: 'OUTBOUND' | 'RETURN_HOME' | null;
+    timelineKey: string;
+    upperRemainingMilliampHours: number | null;
+    upperCumulativeConsumptionPercent: number;
+    upperRemainingPercent: number;
+    upperReserveMarginPercent: number;
+    waypointOrder: number | null;
+    waypointType: string | null;
+  }>[];
+}>;
+
 export const analysisQueryKeys = {
+  battery: (analysisId: string) => ['analysis', 'battery', analysisId] as const,
   weather: (analysisId: string) => ['analysis', 'weather', analysisId] as const,
   terrain: (analysisId: string) => ['analysis', 'terrain', analysisId] as const,
 };
@@ -219,6 +300,13 @@ export function getAnalysisTerrain(
   id: string,
 ): Promise<TerrainAnalysis> {
   return request<TerrainAnalysis>(`/analyses/${id}/terrain`);
+}
+
+export function getAnalysisBattery(
+  request: RequestWithSession,
+  id: string,
+): Promise<BatteryAnalysis> {
+  return request<BatteryAnalysis>(`/analyses/${id}/battery`);
 }
 
 export function refreshAnalysisWeather(

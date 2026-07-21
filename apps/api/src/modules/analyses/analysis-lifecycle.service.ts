@@ -26,14 +26,15 @@ const stageRank: Readonly<Record<AnalysisProgressStage, number>> = {
   [AnalysisProgressStage.WEATHER_EVALUATION]: 5,
   [AnalysisProgressStage.TERRAIN_DATA_COLLECTION]: 6,
   [AnalysisProgressStage.TERRAIN_EVALUATION]: 7,
-  [AnalysisProgressStage.SEGMENT_PROCESSING]: 8,
-  [AnalysisProgressStage.FINALIZING]: 9,
-  [AnalysisProgressStage.COMPLETED]: 10,
-  [AnalysisProgressStage.FAILED]: 10,
+  [AnalysisProgressStage.BATTERY_ESTIMATION]: 8,
+  [AnalysisProgressStage.SEGMENT_PROCESSING]: 9,
+  [AnalysisProgressStage.FINALIZING]: 10,
+  [AnalysisProgressStage.COMPLETED]: 11,
+  [AnalysisProgressStage.FAILED]: 11,
 };
 
 export const ANALYSIS_FOUNDATION_CAPABILITIES: AnalysisExecutionCapabilities = {
-  batteryPrediction: 'NOT_IMPLEMENTED',
+  batteryPrediction: 'AVAILABLE',
   restrictedZones: 'AVAILABLE',
   routeCalculation: 'AVAILABLE',
   safetyEvaluation: 'NOT_IMPLEMENTED',

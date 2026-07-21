@@ -22,10 +22,12 @@ import { AnalysisPanel } from './analysis-panel';
 import { RestrictedZoneResults } from './restricted-zone-results';
 import { WeatherResults } from './weather-results';
 import { TerrainResults } from './terrain-results';
+import { BatteryResults } from './battery-results';
 import type { RouteCalculation } from '../types';
 import type { FlightPlanFormValues } from '../validation/flight-plan-schemas';
 import {
   analysisQueryKeys,
+  getAnalysisBattery,
   getAnalysisWeather,
   getAnalysisTerrain,
   getRestrictedZones,
@@ -131,6 +133,7 @@ export function RouteEditor({
   >(null);
   const [selectedWeatherSampleKey, setSelectedWeatherSampleKey] = useState<string | null>(null);
   const [selectedTerrainSampleKey, setSelectedTerrainSampleKey] = useState<string | null>(null);
+  const [selectedBatteryTimelineKey, setSelectedBatteryTimelineKey] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const cardRefs = useRef(new Map<string, HTMLFieldSetElement>());
   const actionRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -155,6 +158,18 @@ export function RouteEditor({
   });
   const analysisIsTerminal =
     analysisState?.status === 'COMPLETED' || analysisState?.status === 'FAILED';
+  const batteryStageReached = analysisState?.progressStage === 'BATTERY_ESTIMATION';
+  const batteryQuery = useQuery({
+    enabled: analysisId !== null && (analysisIsTerminal || batteryStageReached),
+    queryFn: () => {
+      if (analysisId === null) throw new Error('ANALYSIS_NOT_SELECTED');
+      return getAnalysisBattery(request, analysisId);
+    },
+    queryKey: analysisQueryKeys.battery(analysisId ?? 'none'),
+    retry: (failureCount, error) =>
+      !(error instanceof ApiClientError && error.options.status === 401) && failureCount < 2,
+    staleTime: 60_000,
+  });
   const weatherQuery = useQuery({
     enabled: analysisId !== null && analysisIsTerminal,
     queryFn: () => {
@@ -186,6 +201,15 @@ export function RouteEditor({
     queryKey: analysisQueryKeys.weather(previousAnalysisId ?? 'none'),
     staleTime: Infinity,
   });
+  const previousBatteryQuery = useQuery({
+    enabled: previousAnalysisId !== null && !analysisIsTerminal,
+    queryFn: () => {
+      if (previousAnalysisId === null) throw new Error('ANALYSIS_NOT_SELECTED');
+      return getAnalysisBattery(request, previousAnalysisId);
+    },
+    queryKey: analysisQueryKeys.battery(previousAnalysisId ?? 'none'),
+    staleTime: Infinity,
+  });
   const weatherRefreshMutation = useMutation({
     mutationFn: () => {
       if (analysisId === null) throw new Error('ANALYSIS_NOT_SELECTED');
@@ -200,6 +224,9 @@ export function RouteEditor({
   const visibleWeather = weatherQuery.data ?? previousWeatherQuery.data;
   const weatherShowsPrevious =
     weatherQuery.data === undefined && previousWeatherQuery.data !== undefined;
+  const visibleBattery = batteryQuery.data ?? previousBatteryQuery.data;
+  const batteryShowsPrevious =
+    batteryQuery.data === undefined && previousBatteryQuery.data !== undefined;
 
   const selectAnalysis = (nextAnalysisId: string): void => {
     if (analysisId !== null && analysisId !== nextAnalysisId) setPreviousAnalysisId(analysisId);
@@ -209,7 +236,25 @@ export function RouteEditor({
     setSelectedRestrictedZoneFindingKey(null);
     setSelectedWeatherSampleKey(null);
     setSelectedTerrainSampleKey(null);
+    setSelectedBatteryTimelineKey(null);
   };
+
+  useEffect(() => {
+    const refreshSignal = batteryStageReached
+      ? 'BATTERY_ESTIMATION'
+      : analysisIsTerminal
+        ? `TERMINAL:${analysisState?.status ?? 'UNKNOWN'}`
+        : null;
+    if (analysisId === null || refreshSignal === null) return;
+    void queryClient.invalidateQueries({ queryKey: analysisQueryKeys.battery(analysisId) });
+  }, [analysisId, analysisIsTerminal, analysisState?.status, batteryStageReached, queryClient]);
+
+  useEffect(() => {
+    if (activeTab !== 'ANALYSIS' || selectedBatteryTimelineKey === null) return;
+    document.getElementById(`battery-timeline-${selectedBatteryTimelineKey}`)?.focus({
+      preventScroll: false,
+    });
+  }, [activeTab, selectedBatteryTimelineKey]);
 
   useEffect(() => {
     if (selectedClientId === null) return;
@@ -412,6 +457,16 @@ export function RouteEditor({
             }}
             onSelectPoint={(clientId) => {
               selectPoint(clientId);
+              const pointIndex = points.findIndex((point) => point.clientId === clientId);
+              const timelinePoint = visibleBattery?.timeline.find(
+                (point) =>
+                  point.waypointOrder === pointIndex && point.eventType === 'WAYPOINT_ARRIVAL',
+              );
+              if (timelinePoint !== undefined) {
+                setSelectedBatteryTimelineKey(timelinePoint.timelineKey);
+                onActiveTabChange('ANALYSIS');
+                return;
+              }
               onActiveTabChange('WAYPOINTS');
             }}
             onSelectRestrictedZone={(zoneId, findingKey) => {
@@ -435,6 +490,26 @@ export function RouteEditor({
                 (sample) => sample.sampleKey === selectedTerrainSampleKey,
               ) ?? null
             }
+            onSelectBatteryTimeline={(timelineKey) => {
+              setSelectedBatteryTimelineKey(timelineKey);
+              onActiveTabChange('ANALYSIS');
+            }}
+            selectedBatteryLocation={(() => {
+              const point = visibleBattery?.timeline.find(
+                (candidate) => candidate.timelineKey === selectedBatteryTimelineKey,
+              );
+              return point?.latitude === null ||
+                point?.latitude === undefined ||
+                point.longitude === null ||
+                point.longitude === undefined
+                ? null
+                : {
+                    latitude: point.latitude,
+                    longitude: point.longitude,
+                    segmentType: point.segmentType,
+                    timelineKey: point.timelineKey,
+                  };
+            })()}
             weatherSamples={visibleWeather?.samples ?? []}
           />
         </section>
@@ -652,6 +727,28 @@ export function RouteEditor({
                         setSelectedRestrictedZoneFindingKey(findingKey);
                       }}
                       selectedFindingKey={selectedRestrictedZoneFindingKey}
+                    />
+                  </div>
+                  <div className="mt-6 border-t pt-6">
+                    <BatteryResults
+                      analysis={batteryQuery.data}
+                      error={batteryQuery.isError && previousBatteryQuery.data === undefined}
+                      isLoading={
+                        analysisId !== null &&
+                        (analysisIsTerminal || batteryStageReached) &&
+                        batteryQuery.isLoading &&
+                        previousBatteryQuery.data === undefined
+                      }
+                      isPreviousResult={batteryShowsPrevious}
+                      isRouteDirty={isRouteDirty}
+                      isRunning={analysisId !== null && !analysisIsTerminal}
+                      onRetry={() => void batteryQuery.refetch()}
+                      onSelectTimelinePoint={(timelineKey) => {
+                        setSelectedBatteryTimelineKey(timelineKey);
+                        onActiveTabChange('MAP');
+                      }}
+                      previousAnalysis={previousBatteryQuery.data}
+                      selectedTimelineKey={selectedBatteryTimelineKey}
                     />
                   </div>
                   <div className="mt-6 border-t pt-6">

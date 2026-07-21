@@ -191,16 +191,16 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Depends on:** `M2`, `M4`, `M7`; tích hợp qua analysis platform `M5`.
 
-- [ ] [P0] `M9.1` Định nghĩa battery formula version và factor config.
-- [ ] [P0] `M9.2` Tính usable capacity từ battery health và base consumption từ nominal flight time.
-- [ ] [P0] `M9.3` Áp dụng wind, temperature, payload và climb factors ở mức MVP.
-- [ ] [P0] `M9.4` Tính lower/expected/upper consumption.
-- [ ] [P0] `M9.5` Tính remaining battery tại từng waypoint và khi quay về.
-- [ ] [P0] `M9.6` Áp dụng reserve mặc định 20-25% và validate phạm vi cấu hình.
-- [ ] [P0] `M9.7` Tạo blocker nếu upper consumption vượt khả năng pin hoặc return reserve không đạt.
-- [ ] [P0] `M9.8` Trả factor breakdown và confidence; không mô tả kết quả là bảo đảm an toàn.
-- [ ] [P0] `M9.9` Tạo Battery Timeline và tooltip giải thích.
-- [ ] [P0] `M9.10` Unit test normal, low health, strong wind, missing weather và insufficient battery.
+- [x] [P0] `M9.1` Định nghĩa battery formula version và factor config.
+- [x] [P0] `M9.2` Tính usable capacity từ battery health và base consumption từ nominal flight time.
+- [x] [P0] `M9.3` Áp dụng wind, temperature, payload và climb factors ở mức MVP.
+- [x] [P0] `M9.4` Tính lower/expected/upper consumption.
+- [x] [P0] `M9.5` Tính remaining battery tại từng waypoint và khi quay về.
+- [x] [P0] `M9.6` Áp dụng reserve mặc định 20-25% và validate phạm vi cấu hình.
+- [x] [P0] `M9.7` Tạo blocker nếu upper consumption vượt khả năng pin hoặc return reserve không đạt.
+- [x] [P0] `M9.8` Trả factor breakdown và confidence; không mô tả kết quả là bảo đảm an toàn.
+- [x] [P0] `M9.9` Tạo Battery Timeline và tooltip giải thích.
+- [x] [P0] `M9.10` Unit test normal, low health, strong wind, missing weather và insufficient battery.
 
 **Hoàn thành khi:** report có pin tại từng waypoint, pin khi về, khoảng dự đoán, reserve và confidence.
 

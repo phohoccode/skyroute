@@ -20,6 +20,16 @@ import {
 } from '@api/modules/weather/weather-analysis.service';
 import { WeatherEvaluationService } from '@api/modules/weather/weather-evaluation.service';
 import { TerrainAnalysisService } from '@api/modules/terrain/terrain-analysis.service';
+import { BatteryAnalysisPersistenceService } from '@api/modules/battery-estimation/battery-analysis-persistence.service';
+import { BatteryEstimationError } from '@api/modules/battery-estimation/battery-estimation.errors';
+import { BatteryEstimationService } from '@api/modules/battery-estimation/battery-estimation.service';
+import type { BatteryWeatherInput } from '@api/modules/battery-estimation/battery-estimation.types';
+import { AnalysisProviderSnapshot } from './entities/analysis-provider-snapshot.entity';
+import { AnalysisProviderType, ProviderFreshnessStatus } from './entities/analysis.enums';
+import {
+  AnalysisWeatherSnapshot,
+  WeatherSampleStatus,
+} from './entities/analysis-weather-snapshot.entity';
 
 import { AnalysisJobInvalidException, AnalysisStateConflictException } from './analysis.exceptions';
 import { type AnalysisJobPayload, type AnalysisJobResult } from './analysis-job.contract';
@@ -35,7 +45,8 @@ function isNonRetryable(error: unknown): boolean {
     error instanceof AnalysisJobInvalidException ||
     error instanceof AnalysisStateConflictException ||
     (error instanceof WeatherAnalysisError && !error.retryable) ||
-    (error instanceof RestrictedZoneAnalysisError && !error.retryable)
+    (error instanceof RestrictedZoneAnalysisError && !error.retryable) ||
+    error instanceof BatteryEstimationError
   );
 }
 
@@ -62,6 +73,13 @@ function toFailure(error: unknown): Readonly<{ code: string; message: string }> 
     return { code: error.code, message: 'Weather data could not be collected for this analysis.' };
   }
 
+  if (error instanceof BatteryEstimationError) {
+    return {
+      code: error.code,
+      message: 'Battery estimation could not be completed for this analysis.',
+    };
+  }
+
   return {
     code: 'ANALYSIS_PROCESSING_FAILED',
     message: 'Analysis processing could not be completed. Try again later.',
@@ -80,6 +98,8 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
     private readonly weather: WeatherAnalysisService,
     private readonly weatherEvaluation: WeatherEvaluationService,
     private readonly terrain: TerrainAnalysisService,
+    private readonly batteryEstimation: BatteryEstimationService,
+    private readonly batteryPersistence: BatteryAnalysisPersistenceService,
     private readonly logger: StructuredLoggerService,
     @Inject(analysisQueueConfig.KEY)
     private readonly queueConfig: ConfigType<typeof analysisQueueConfig>,
@@ -160,7 +180,21 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
       );
       const terrain = await this.terrain.analyze(start.analysis);
       await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.TERRAIN_EVALUATION, 94);
-      await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.FINALIZING, 96);
+      await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.BATTERY_ESTIMATION, 96);
+      const batteryEstimate = this.batteryEstimation.estimate({
+        analysisId: start.analysis.id,
+        inputSnapshot: start.analysis.inputSnapshot,
+        payload: null,
+        weather: await this.batteryWeather(start.analysis),
+      });
+      if (batteryEstimate.status === 'UNAVAILABLE') {
+        throw new BatteryEstimationError(
+          'BATTERY_ESTIMATION_UNAVAILABLE',
+          'Battery estimation basis is unavailable.',
+        );
+      }
+      await this.batteryPersistence.persist(start.analysis.id, batteryEstimate);
+      await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.FINALIZING, 98);
       await this.lifecycle.complete(start.analysis.id);
       this.logger.log(
         'Analysis job completed',
@@ -182,6 +216,9 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
           terrainFindings: terrain.findingCount,
           terrainSamples: terrain.sampleCount,
           terrainStatus: terrain.status,
+          batteryConfidence: batteryEstimate.confidence.score,
+          batteryFindings: batteryEstimate.blockers.length,
+          batteryUpperReserveMargin: batteryEstimate.reserve.upperFinalMargin,
         },
         AnalysisWorkerService.name,
       );
@@ -231,6 +268,70 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
     if (segmentCount !== analysis.inputSnapshot.calculation.segments.length) {
       throw new AnalysisJobInvalidException('SEGMENT_COUNT_MISMATCH');
     }
+  }
+
+  private async batteryWeather(analysis: FlightAnalysis): Promise<BatteryWeatherInput | null> {
+    const provider = await this.dataSource.getRepository(AnalysisProviderSnapshot).findOne({
+      where: { flightAnalysisId: analysis.id, providerType: AnalysisProviderType.WEATHER },
+    });
+    const snapshots = await this.dataSource.getRepository(AnalysisWeatherSnapshot).find({
+      order: { targetAt: 'ASC', id: 'ASC' },
+      where: { flightAnalysisId: analysis.id },
+    });
+    if (provider === null || snapshots.length === 0) return null;
+
+    const coverage = provider.coverageMetadata?.status;
+    const coverageStatus =
+      coverage === 'SUCCEEDED' ? 'COMPLETE' : coverage === 'PARTIAL' ? 'PARTIAL' : 'UNAVAILABLE';
+    const freshnessStatus =
+      provider.freshnessStatus === ProviderFreshnessStatus.FRESH
+        ? 'FRESH'
+        : provider.freshnessStatus === ProviderFreshnessStatus.STALE
+          ? 'STALE'
+          : 'UNAVAILABLE';
+    const segments = new Map(
+      analysis.inputSnapshot.calculation.segments.map((segment) => [segment.index, segment]),
+    );
+    const sampleCounts = new Map<number, number>();
+    for (const snapshot of snapshots) {
+      if (snapshot.segmentIndex !== null) {
+        sampleCounts.set(snapshot.segmentIndex, (sampleCounts.get(snapshot.segmentIndex) ?? 0) + 1);
+      }
+    }
+    const value = (snapshot: AnalysisWeatherSnapshot, key: string): number | null => {
+      const conditions = snapshot.normalizedPayload?.conditions;
+      if (typeof conditions !== 'object' || conditions === null) return null;
+      const candidate = (conditions as Record<string, unknown>)[key];
+      return typeof candidate === 'number' && Number.isFinite(candidate) ? candidate : null;
+    };
+    return {
+      confidenceScore: provider.qualityMetadata?.confidence ?? null,
+      coverageStatus,
+      freshnessStatus,
+      samples: snapshots.map((snapshot) => {
+        const segment =
+          snapshot.segmentIndex === null ? undefined : segments.get(snapshot.segmentIndex);
+        const count =
+          snapshot.segmentIndex === null ? 1 : (sampleCounts.get(snapshot.segmentIndex) ?? 1);
+        const unavailable =
+          snapshot.status === WeatherSampleStatus.FAILED ||
+          snapshot.status === WeatherSampleStatus.UNSUPPORTED;
+        return {
+          durationSeconds: Math.max(
+            0,
+            (segment?.travelSeconds ??
+              analysis.inputSnapshot.calculation.kpis.totalMissionSeconds) / count,
+          ),
+          gustMetersPerSecond: unavailable ? null : value(snapshot, 'windGustMetersPerSecond'),
+          segmentIndex: snapshot.segmentIndex,
+          sustainedWindMetersPerSecond: unavailable
+            ? null
+            : value(snapshot, 'windSpeedMetersPerSecond'),
+          temperatureCelsius: unavailable ? null : value(snapshot, 'temperatureCelsius'),
+        };
+      }),
+      sourceAnalysisId: analysis.id,
+    };
   }
 
   private async assertPayloadMatchesAnalysis(

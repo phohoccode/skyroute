@@ -7,6 +7,7 @@ import {
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
+  OneToOne,
   UpdateDateColumn,
 } from 'typeorm';
 
@@ -22,6 +23,8 @@ import { AnalysisWeatherSnapshot } from './analysis-weather-snapshot.entity';
 import { AnalysisTerrainSample } from './analysis-terrain-sample.entity';
 import { AnalysisProgressStage, FlightAnalysisStatus } from './analysis.enums';
 import { RiskFinding } from './risk-finding.entity';
+import { AnalysisBatteryEstimate } from '@api/modules/battery-estimation/entities/analysis-battery-estimate.entity';
+import { AnalysisBatteryTimelinePoint } from '@api/modules/battery-estimation/entities/analysis-battery-timeline-point.entity';
 
 @Entity({ name: 'flight_analyses' })
 @Index('idx_flight_analyses_flight_plan_id_created_at', ['flightPlanId', 'createdAt'])
@@ -141,4 +144,10 @@ export class FlightAnalysis {
 
   @OneToMany(() => AnalysisTerrainSample, (sample) => sample.flightAnalysis)
   public terrainSamples!: AnalysisTerrainSample[];
+
+  @OneToMany(() => AnalysisBatteryTimelinePoint, (point) => point.flightAnalysis)
+  public batteryTimelinePoints!: AnalysisBatteryTimelinePoint[];
+
+  @OneToOne(() => AnalysisBatteryEstimate, (estimate) => estimate.flightAnalysis)
+  public batteryEstimate!: AnalysisBatteryEstimate | null;
 }

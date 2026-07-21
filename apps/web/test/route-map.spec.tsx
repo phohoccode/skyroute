@@ -320,4 +320,66 @@ describe('RouteMap', () => {
     );
     expect(mapHarness.maps).toHaveLength(1);
   });
+
+  it('focuses a selected battery timeline location without recreating the map', async () => {
+    const onSelectBatteryTimeline = vi.fn();
+    const { rerender } = render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectBatteryTimeline={onSelectBatteryTimeline}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedBatteryLocation={{
+          latitude: 16,
+          longitude: 108,
+          segmentType: 'RETURN_HOME',
+          timelineKey: 'battery-return-home',
+        }}
+        selectedClientId={null}
+      />,
+    );
+
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    mapHarness.maps[0]?.emit('load');
+    const marker = await waitFor(() => {
+      const candidate = mapHarness.markers.find(
+        (record) =>
+          record.element?.getAttribute('aria-label') ===
+          'Selected Battery Timeline event on Return Home',
+      );
+      expect(candidate).toBeDefined();
+      return candidate;
+    });
+    if (marker === undefined) throw new Error('Expected a Battery Timeline marker.');
+    fireEvent.click(marker.element as HTMLButtonElement);
+    expect(onSelectBatteryTimeline).toHaveBeenCalledWith('battery-return-home');
+    expect(mapHarness.maps[0]?.easeTo).toHaveBeenCalled();
+
+    rerender(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={1}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectBatteryTimeline={onSelectBatteryTimeline}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedBatteryLocation={{
+          latitude: 16.01,
+          longitude: 108.01,
+          segmentType: 'OUTBOUND',
+          timelineKey: 'battery-waypoint-1',
+        }}
+        selectedClientId={null}
+      />,
+    );
+    expect(mapHarness.maps).toHaveLength(1);
+  });
 });

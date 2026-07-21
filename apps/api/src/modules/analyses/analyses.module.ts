@@ -7,6 +7,7 @@ import { FlightPlansModule } from '@api/modules/flight-plans/flight-plans.module
 import { RestrictedZonesModule } from '@api/modules/restricted-zones/restricted-zones.module';
 import { WeatherModule } from '@api/modules/weather/weather.module';
 import { TerrainModule } from '@api/modules/terrain/terrain.module';
+import { BatteryEstimationModule } from '@api/modules/battery-estimation/battery-estimation.module';
 
 import { AnalysisController, AnalysisReadController } from './analysis.controller';
 import { AnalysisEventsService } from './analysis-events.service';
@@ -41,6 +42,7 @@ import { RiskFinding } from './entities/risk-finding.entity';
     RestrictedZonesModule,
     WeatherModule,
     TerrainModule,
+    BatteryEstimationModule,
   ],
   controllers: [AnalysisController, AnalysisReadController],
   providers: [
