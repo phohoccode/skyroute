@@ -208,17 +208,17 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Depends on:** `M5`, `M6`, `M7`, `M8`, `M9`.
 
-- [ ] [P0] `M10.1` Tạo schema/version cho Safety Rule và seed rule MVP.
-- [ ] [P0] `M10.2` Implement hard-rule evaluation trước scoring.
-- [ ] [P0] `M10.3` Implement scoring 0-100 cho non-blocking factors và confidence độc lập với score.
-- [ ] [P0] `M10.4` Chuẩn hóa finding code, severity, blocker, message, recommendation, source và vị trí.
-- [ ] [P0] `M10.5` Bảo đảm mọi blocker/điểm trừ có reason code và dữ liệu nguồn.
-- [ ] [P0] `M10.6` Tạo safety status `BLOCKED`, `WARNING`, `READY_CANDIDATE` mà không để score che blocker.
-- [ ] [P0] `M10.7` Implement action chuyển plan sang READY chỉ khi analysis mới nhất, dữ liệu còn hiệu lực và không blocker.
-- [ ] [P0] `M10.8` Tạo `/flight-plans/[id]/report` với Safety Status Header, findings, confidence, freshness và disclaimer.
-- [ ] [P0] `M10.9` Tạo CTA sửa kế hoạch focus tới waypoint/segment liên quan và print-friendly report cơ bản.
-- [ ] [P0] `M10.10` Unit test blocker precedence, penalties, missing data, confidence và rule version.
-- [ ] [P0] `M10.11` E2E blocked plan không thể READY và report outdated không được dùng để READY.
+- [x] [P0] `M10.1` Tạo schema/version cho Safety Rule và seed rule MVP.
+- [x] [P0] `M10.2` Implement hard-rule evaluation trước scoring.
+- [x] [P0] `M10.3` Implement scoring 0-100 cho non-blocking factors và confidence độc lập với score.
+- [x] [P0] `M10.4` Chuẩn hóa finding code, severity, blocker, message, recommendation, source và vị trí.
+- [x] [P0] `M10.5` Bảo đảm mọi blocker/điểm trừ có reason code và dữ liệu nguồn.
+- [x] [P0] `M10.6` Tạo safety status `BLOCKED`, `WARNING`, `READY_CANDIDATE` mà không để score che blocker.
+- [x] [P0] `M10.7` Implement action chuyển plan sang READY chỉ khi analysis mới nhất, dữ liệu còn hiệu lực và không blocker.
+- [x] [P0] `M10.8` Tạo `/flight-plans/[id]/report` với Safety Status Header, findings, confidence, freshness và disclaimer.
+- [x] [P0] `M10.9` Tạo CTA sửa kế hoạch focus tới waypoint/segment liên quan và print-friendly report cơ bản.
+- [x] [P0] `M10.10` Unit test blocker precedence, penalties, missing data, confidence và rule version.
+- [x] [P0] `M10.11` E2E blocked plan không thể READY và report outdated không được dùng để READY.
 
 **Hoàn thành khi:** mọi blocker/điểm trừ có giải thích, report truy vết được và trạng thái READY tuân thủ constitution.
 

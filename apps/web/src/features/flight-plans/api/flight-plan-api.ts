@@ -6,7 +6,9 @@ import type {
   FlightPlanListItem,
   FlightPlanMetadataInput,
   FlightPlanRouteInput,
+  FlightPlanReport,
   RouteCalculation,
+  MarkFlightPlanReadyInput,
 } from '../types';
 
 export const flightPlanQueryKeys = {
@@ -47,6 +49,28 @@ export function getRouteCalculation(
   id: string,
 ): Promise<RouteCalculation> {
   return request<RouteCalculation>(`/flight-plans/${id}/route-calculation`);
+}
+
+export function getFlightPlanReport(
+  request: RequestWithSession,
+  id: string,
+  analysisId?: string,
+): Promise<FlightPlanReport> {
+  const query = analysisId === undefined ? '' : `?analysisId=${encodeURIComponent(analysisId)}`;
+
+  return request<FlightPlanReport>(`/flight-plans/${id}/report${query}`);
+}
+
+export function markFlightPlanReady(
+  request: RequestWithSession,
+  id: string,
+  input: MarkFlightPlanReadyInput,
+): Promise<FlightPlan> {
+  return request<FlightPlan>(`/flight-plans/${id}/ready`, {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify(input),
+  });
 }
 
 export function createFlightPlan(

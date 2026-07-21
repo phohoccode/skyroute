@@ -49,7 +49,9 @@ export type AnalysisBatterySnapshot = Readonly<{
 
 export type AnalysisInputSnapshot = Readonly<{
   analysisConfig: Readonly<{
-    ruleVersion: typeof ANALYSIS_RULE_VERSION_UNASSIGNED;
+    ruleSetHash?: string;
+    ruleSetId?: string;
+    ruleVersion: string;
     version: typeof ANALYSIS_CONFIG_VERSION;
   }>;
   battery: AnalysisBatterySnapshot;
@@ -69,7 +71,7 @@ export type AnalysisExecutionCapabilities = Readonly<{
   batteryPrediction: 'AVAILABLE' | 'NOT_IMPLEMENTED';
   restrictedZones: 'AVAILABLE' | 'NOT_IMPLEMENTED';
   routeCalculation: 'AVAILABLE';
-  safetyEvaluation: 'NOT_IMPLEMENTED';
+  safetyEvaluation: 'AVAILABLE' | 'NOT_IMPLEMENTED';
   terrain: 'AVAILABLE' | 'NOT_IMPLEMENTED';
   version: typeof ANALYSIS_EXECUTION_CAPABILITIES_VERSION;
   weather: 'AVAILABLE' | 'NOT_IMPLEMENTED';

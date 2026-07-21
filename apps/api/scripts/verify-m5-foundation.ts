@@ -10,6 +10,8 @@ import { DataSource } from 'typeorm';
 
 import { environmentFilePaths } from '../src/config/environment';
 import { createDatabaseOptions } from '../src/database/database.config';
+import { SAFETY_RULE_SET_VERSION_MVP_SCORING } from '../src/modules/safety-rules/safety-rule.types';
+import { seedSafetyRules } from '../src/modules/safety-rules/safety-rule.seed';
 
 type AuthResponse = Readonly<{
   accessToken: string;
@@ -233,6 +235,7 @@ async function run(): Promise<void> {
     migration = new DataSource(createDatabaseOptions({ ...process.env, DB_DATABASE: database }));
     await migration.initialize();
     await migration.runMigrations();
+    await seedSafetyRules(migration);
     assert.equal(await migration.showMigrations(), false);
 
     const analysisSchema = schema(
@@ -262,6 +265,7 @@ async function run(): Promise<void> {
     await migration.undoLastMigration();
     assert.equal(await migration.showMigrations(), true);
     await migration.runMigrations();
+    await seedSafetyRules(migration);
     assert.equal(await migration.showMigrations(), false);
     await migration.query(`ALTER TABLE \`flight_analyses\` AUTO_INCREMENT = ${analysisIdBase}`);
     await migration.destroy();
@@ -488,7 +492,12 @@ async function run(): Promise<void> {
       createPlan.body.id,
     );
     assert.equal(beforeNameChange.snapshot.snapshotVersion, 'mvp-v1');
-    assert.equal(beforeNameChange.snapshot.analysisConfig.ruleVersion, 'mvp-unassigned');
+    assert.equal(
+      beforeNameChange.snapshot.analysisConfig.ruleVersion,
+      SAFETY_RULE_SET_VERSION_MVP_SCORING,
+    );
+    assert.ok(beforeNameChange.snapshot.analysisConfig.ruleSetId);
+    assert.ok(beforeNameChange.snapshot.analysisConfig.ruleSetHash);
     assert.equal(beforeNameChange.snapshot.route.routeVersion, 1);
     assert.equal(beforeNameChange.snapshot.route.waypoints[0]?.type, 'HOME');
     assert.equal(beforeNameChange.snapshot.calculation.segments.at(-1)?.type, 'RETURN_HOME');

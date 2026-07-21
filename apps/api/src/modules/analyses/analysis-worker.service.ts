@@ -24,6 +24,9 @@ import { BatteryAnalysisPersistenceService } from '@api/modules/battery-estimati
 import { BatteryEstimationError } from '@api/modules/battery-estimation/battery-estimation.errors';
 import { BatteryEstimationService } from '@api/modules/battery-estimation/battery-estimation.service';
 import type { BatteryWeatherInput } from '@api/modules/battery-estimation/battery-estimation.types';
+import { SafetyHardRuleEvaluator } from '@api/modules/safety-rules/safety-hard-rule-evaluator.service';
+import { SafetyScoringService } from '@api/modules/safety-rules/safety-scoring.service';
+import { SafetyRuleEvaluationError } from '@api/modules/safety-rules/safety-rule.errors';
 import { AnalysisProviderSnapshot } from './entities/analysis-provider-snapshot.entity';
 import { AnalysisProviderType, ProviderFreshnessStatus } from './entities/analysis.enums';
 import {
@@ -44,6 +47,7 @@ function isNonRetryable(error: unknown): boolean {
   return (
     error instanceof AnalysisJobInvalidException ||
     error instanceof AnalysisStateConflictException ||
+    error instanceof SafetyRuleEvaluationError ||
     (error instanceof WeatherAnalysisError && !error.retryable) ||
     (error instanceof RestrictedZoneAnalysisError && !error.retryable) ||
     error instanceof BatteryEstimationError
@@ -80,6 +84,13 @@ function toFailure(error: unknown): Readonly<{ code: string; message: string }> 
     };
   }
 
+  if (error instanceof SafetyRuleEvaluationError) {
+    return {
+      code: error.code,
+      message: 'Safety-rule evaluation could not be completed for this analysis.',
+    };
+  }
+
   return {
     code: 'ANALYSIS_PROCESSING_FAILED',
     message: 'Analysis processing could not be completed. Try again later.',
@@ -100,6 +111,8 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
     private readonly terrain: TerrainAnalysisService,
     private readonly batteryEstimation: BatteryEstimationService,
     private readonly batteryPersistence: BatteryAnalysisPersistenceService,
+    private readonly safetyRules: SafetyHardRuleEvaluator,
+    private readonly safetyScoring: SafetyScoringService,
     private readonly logger: StructuredLoggerService,
     @Inject(analysisQueueConfig.KEY)
     private readonly queueConfig: ConfigType<typeof analysisQueueConfig>,
@@ -194,7 +207,15 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
         );
       }
       await this.batteryPersistence.persist(start.analysis.id, batteryEstimate);
-      await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.FINALIZING, 98);
+      await this.lifecycle.advance(
+        start.analysis.id,
+        AnalysisProgressStage.HARD_RULE_EVALUATION,
+        98,
+      );
+      const safetyEvaluation = await this.safetyRules.evaluate(start.analysis);
+      await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.SAFETY_SCORING, 99);
+      const safetyScore = await this.safetyScoring.evaluate(start.analysis);
+      await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.FINALIZING, 99);
       await this.lifecycle.complete(start.analysis.id);
       this.logger.log(
         'Analysis job completed',
@@ -219,6 +240,10 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
           batteryConfidence: batteryEstimate.confidence.score,
           batteryFindings: batteryEstimate.blockers.length,
           batteryUpperReserveMargin: batteryEstimate.reserve.upperFinalMargin,
+          hardRuleBlockers: safetyEvaluation.blockerCount,
+          hardRuleSetVersion: safetyEvaluation.ruleSetVersion,
+          safetyScore: safetyScore.safetyScore,
+          safetyStatus: safetyScore.safetyStatus,
         },
         AnalysisWorkerService.name,
       );

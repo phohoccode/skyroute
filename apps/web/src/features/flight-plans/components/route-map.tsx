@@ -580,6 +580,18 @@ export function RouteMap({
 
   useEffect(() => {
     const map = mapRef.current;
+    if (map === null || selectedClientId === null) return;
+    const point = points.find((candidate) => candidate.clientId === selectedClientId);
+    if (point === undefined) return;
+    map.easeTo({
+      center: [point.longitude, point.latitude],
+      duration: 250,
+      zoom: Math.max(map.getZoom(), 12),
+    });
+  }, [points, selectedClientId]);
+
+  useEffect(() => {
+    const map = mapRef.current;
     const mapLibre = mapLibreRef.current;
     if (map === null || mapLibre === null || !loadedRef.current) return;
 

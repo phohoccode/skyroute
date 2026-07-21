@@ -9,11 +9,25 @@ import { FlightPlansController } from './flight-plans.controller';
 import { FlightPlansService } from './flight-plans.service';
 import { FlightPlanStateTransitionService } from './flight-plan-state-transition.service';
 import { RouteCalculationService } from './route-calculation.service';
+import { ReadyEligibilityService } from './ready-eligibility.service';
+import { FlightPlanReportService } from './flight-plan-report.service';
 
 @Module({
   imports: [AnalysisEventsModule, TypeOrmModule.forFeature([FlightPlan, Waypoint])],
   controllers: [FlightPlansController],
-  providers: [FlightPlansService, FlightPlanStateTransitionService, RouteCalculationService],
-  exports: [FlightPlansService, FlightPlanStateTransitionService, RouteCalculationService],
+  providers: [
+    FlightPlansService,
+    FlightPlanStateTransitionService,
+    RouteCalculationService,
+    ReadyEligibilityService,
+    FlightPlanReportService,
+  ],
+  exports: [
+    FlightPlansService,
+    FlightPlanStateTransitionService,
+    RouteCalculationService,
+    ReadyEligibilityService,
+    FlightPlanReportService,
+  ],
 })
 export class FlightPlansModule {}

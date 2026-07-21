@@ -14,6 +14,7 @@ import { UserDrone } from '@api/modules/user-drones/entities/user-drone.entity';
 import type {
   CreateFlightPlanDto,
   ListFlightPlansDto,
+  MarkFlightPlanReadyDto,
   UpdateFlightPlanDto,
 } from './dto/flight-plan.dto';
 import {
@@ -34,6 +35,7 @@ import {
   BatteryDroneMismatchException,
   BatteryUnavailableException,
   FlightPlanArchivedException,
+  FlightPlanReadyEligibilityException,
   FlightPlanNotFoundException,
   RouteIncompleteException,
   RouteVersionConflictException,
@@ -47,6 +49,7 @@ import { assertCompleteFlightPlanRoute } from './flight-plan-route-validation.se
 import { FlightPlanStateTransitionService } from './flight-plan-state-transition.service';
 import { FlightPlanWaypointStore } from './flight-plan-waypoint.store';
 import { RouteCalculationService } from './route-calculation.service';
+import { ReadyEligibilityService } from './ready-eligibility.service';
 
 type PlanDependencies = Readonly<{
   battery: Battery;
@@ -81,6 +84,7 @@ export class FlightPlansService {
     private readonly routeCalculation: RouteCalculationService,
     private readonly transitions: FlightPlanStateTransitionService,
     private readonly analysisEvents: AnalysisEventBusService,
+    private readonly readyEligibility: ReadyEligibilityService,
   ) {}
 
   public async create(
@@ -215,6 +219,7 @@ export class FlightPlansService {
         if (inputChanged) {
           flightPlan.status = this.transitions.resetAfterAnalysisInputChange(flightPlan.status);
           flightPlan.routeVersion += 1;
+          this.clearReadyProvenance(flightPlan);
         }
       }
 
@@ -296,6 +301,7 @@ export class FlightPlansService {
       const nextStatus = this.transitions.resetAfterAnalysisInputChange(flightPlan.status);
       flightPlan.status = nextStatus;
       flightPlan.routeVersion += 1;
+      this.clearReadyProvenance(flightPlan);
       const saved = await manager.getRepository(FlightPlan).save(flightPlan);
       await this.waypointStore.replace(manager, flightPlan.id, route.waypoints);
 
@@ -326,6 +332,64 @@ export class FlightPlansService {
     });
   }
 
+  public async markReady(
+    principal: AuthenticatedPrincipal,
+    id: FlightPlanId,
+    input: MarkFlightPlanReadyDto,
+  ): Promise<FlightPlanResponse> {
+    return this.dataSource.transaction(async (manager) => {
+      const flightPlan = await this.loadOwnedPlan(manager, id, principal.userId, true, true);
+      if (input.expectedRouteVersion !== flightPlan.routeVersion) {
+        throw new RouteVersionConflictException();
+      }
+
+      if (
+        flightPlan.status === FlightPlanStatus.READY &&
+        flightPlan.readyAnalysisId === input.analysisId &&
+        flightPlan.readyRouteVersion === flightPlan.routeVersion &&
+        (input.expectedInputHash === undefined ||
+          flightPlan.readyInputHash === input.expectedInputHash)
+      ) {
+        return this.toResponse(manager, flightPlan);
+      }
+
+      if (flightPlan.status !== FlightPlanStatus.ANALYZED) {
+        throw new FlightPlanReadyEligibilityException(
+          'ANALYSIS_NOT_READY_CANDIDATE',
+          'A current completed analysis is required before marking this plan ready.',
+        );
+      }
+
+      const eligibility = await this.readyEligibility.evaluate(
+        manager,
+        flightPlan,
+        input.analysisId,
+        input.expectedInputHash,
+      );
+      if (
+        !eligibility.eligible ||
+        eligibility.analysis === null ||
+        eligibility.evaluation === null
+      ) {
+        throw this.toReadyEligibilityException(eligibility.reasons);
+      }
+
+      flightPlan.status = this.transitions.transition(flightPlan.status, FlightPlanStatus.READY, {
+        hasBlockingFindings: false,
+        requiredDataCurrent: true,
+      });
+      flightPlan.readyAnalysisId = eligibility.analysis.id;
+      flightPlan.readySafetyEvaluationId = eligibility.evaluation.id;
+      flightPlan.readyAt = new Date();
+      flightPlan.readyRouteVersion = flightPlan.routeVersion;
+      flightPlan.readyInputHash = eligibility.analysis.inputHash;
+      flightPlan.readyRuleSetVersion = eligibility.evaluation.ruleSetVersion;
+      flightPlan.readySafetyStatus = eligibility.evaluation.safetyStatus;
+
+      return this.toResponse(manager, await manager.getRepository(FlightPlan).save(flightPlan));
+    });
+  }
+
   private async toResponse(
     manager: EntityManager,
     flightPlan: FlightPlan,
@@ -341,6 +405,66 @@ export class FlightPlansService {
     return toFlightPlanResponse(
       planWithDependencies,
       await this.waypointStore.list(manager, flightPlan.id),
+    );
+  }
+
+  private clearReadyProvenance(flightPlan: FlightPlan): void {
+    flightPlan.readyAnalysisId = null;
+    flightPlan.readySafetyEvaluationId = null;
+    flightPlan.readyAt = null;
+    flightPlan.readyRouteVersion = null;
+    flightPlan.readyInputHash = null;
+    flightPlan.readyRuleSetVersion = null;
+    flightPlan.readySafetyStatus = null;
+  }
+
+  private toReadyEligibilityException(
+    reasons: readonly string[],
+  ): FlightPlanReadyEligibilityException {
+    if (
+      reasons.includes('BLOCKING_FINDINGS_PRESENT') ||
+      reasons.includes('UNRESOLVED_RULE_RESULTS')
+    ) {
+      return new FlightPlanReadyEligibilityException(
+        'ANALYSIS_HAS_BLOCKERS',
+        'Resolve blocking safety findings before marking this plan ready.',
+      );
+    }
+    if (reasons.includes('ANALYSIS_NOT_LATEST')) {
+      return new FlightPlanReadyEligibilityException(
+        'ANALYSIS_NOT_LATEST',
+        'Use the latest current analysis before marking this plan ready.',
+      );
+    }
+    if (reasons.includes('ANALYSIS_RULE_VERSION_INVALID')) {
+      return new FlightPlanReadyEligibilityException(
+        'ANALYSIS_RULE_VERSION_INVALID',
+        'The analysis rule version is not valid for this transition.',
+      );
+    }
+    if (
+      reasons.includes('SAFETY_CONFIDENCE_TOO_LOW') ||
+      reasons.includes('BATTERY_CONFIDENCE_TOO_LOW')
+    ) {
+      return new FlightPlanReadyEligibilityException(
+        'ANALYSIS_CONFIDENCE_TOO_LOW',
+        'Analysis confidence is too low to mark this plan ready.',
+      );
+    }
+    if (
+      reasons.includes('PROVIDER_DATA_EXPIRED') ||
+      reasons.includes('PROVIDER_DATA_STALE') ||
+      reasons.includes('PROVIDER_DATA_MISSING') ||
+      reasons.includes('PROVIDER_COVERAGE_INCOMPLETE')
+    ) {
+      return new FlightPlanReadyEligibilityException(
+        'ANALYSIS_PROVIDER_DATA_INCOMPLETE',
+        'Current provider data is required before marking this plan ready.',
+      );
+    }
+    return new FlightPlanReadyEligibilityException(
+      'ANALYSIS_NOT_READY_CANDIDATE',
+      'This analysis is not currently eligible to mark the plan ready.',
     );
   }
 

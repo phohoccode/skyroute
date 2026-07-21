@@ -8,6 +8,7 @@ import { RestrictedZonesModule } from '@api/modules/restricted-zones/restricted-
 import { WeatherModule } from '@api/modules/weather/weather.module';
 import { TerrainModule } from '@api/modules/terrain/terrain.module';
 import { BatteryEstimationModule } from '@api/modules/battery-estimation/battery-estimation.module';
+import { SafetyRulesModule } from '@api/modules/safety-rules/safety-rules.module';
 
 import { AnalysisController, AnalysisReadController } from './analysis.controller';
 import { AnalysisEventsService } from './analysis-events.service';
@@ -43,6 +44,7 @@ import { RiskFinding } from './entities/risk-finding.entity';
     WeatherModule,
     TerrainModule,
     BatteryEstimationModule,
+    SafetyRulesModule,
   ],
   controllers: [AnalysisController, AnalysisReadController],
   providers: [

@@ -59,6 +59,7 @@ type RouteEditorProps = Readonly<{
   layoutVersion: number;
   maximumSpeedMps: number | undefined;
   flightPlanId?: string;
+  focusTimelineKey?: string;
   routeVersion?: number;
   move: UseFieldArrayMove;
   onActiveTabChange(tab: PlannerTab): void;
@@ -107,6 +108,7 @@ export function RouteEditor({
   layoutVersion,
   maximumSpeedMps,
   flightPlanId,
+  focusTimelineKey,
   routeVersion,
   move,
   onActiveTabChange,
@@ -133,7 +135,9 @@ export function RouteEditor({
   >(null);
   const [selectedWeatherSampleKey, setSelectedWeatherSampleKey] = useState<string | null>(null);
   const [selectedTerrainSampleKey, setSelectedTerrainSampleKey] = useState<string | null>(null);
-  const [selectedBatteryTimelineKey, setSelectedBatteryTimelineKey] = useState<string | null>(null);
+  const [selectedBatteryTimelineKey, setSelectedBatteryTimelineKey] = useState<string | null>(
+    focusTimelineKey ?? null,
+  );
   const [announcement, setAnnouncement] = useState('');
   const cardRefs = useRef(new Map<string, HTMLFieldSetElement>());
   const actionRefs = useRef(new Map<string, HTMLButtonElement>());

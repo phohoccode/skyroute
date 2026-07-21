@@ -18,20 +18,29 @@ import { ZodValidationPipe } from '@api/common/http/zod-validation.pipe';
 
 import {
   createFlightPlanSchema,
+  flightPlanReportQuerySchema,
+  markFlightPlanReadySchema,
   type CreateFlightPlanDto,
+  type FlightPlanReportQueryDto,
   listFlightPlansSchema,
   type ListFlightPlansDto,
+  type MarkFlightPlanReadyDto,
   type UpdateFlightPlanDto,
   updateFlightPlanSchema,
 } from './dto/flight-plan.dto';
 import { flightPlanIdSchema, type FlightPlanId } from './dto/flight-plan-id.dto';
 import type { FlightPlanListResponse, FlightPlanResponse } from './dto/flight-plan.response';
 import type { RouteCalculationResponse } from './dto/route-calculation.response';
+import type { FlightPlanReportResponse } from './dto/flight-plan-report.response';
+import { FlightPlanReportService } from './flight-plan-report.service';
 import { FlightPlansService } from './flight-plans.service';
 
 @Controller('flight-plans')
 export class FlightPlansController {
-  public constructor(private readonly flightPlans: FlightPlansService) {}
+  public constructor(
+    private readonly flightPlans: FlightPlansService,
+    private readonly reports: FlightPlanReportService,
+  ) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -64,6 +73,26 @@ export class FlightPlansController {
     @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
   ): Promise<RouteCalculationResponse> {
     return this.flightPlans.getRouteCalculation(principal, id);
+  }
+
+  @Get(':id/report')
+  public getReport(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
+    @Query(new ZodValidationPipe(flightPlanReportQuerySchema))
+    query: FlightPlanReportQueryDto,
+  ): Promise<FlightPlanReportResponse> {
+    return this.reports.get(principal, id, query);
+  }
+
+  @Post(':id/ready')
+  public markReady(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
+    @Body(new ZodValidationPipe(markFlightPlanReadySchema))
+    input: MarkFlightPlanReadyDto,
+  ): Promise<FlightPlanResponse> {
+    return this.flightPlans.markReady(principal, id, input);
   }
 
   @Patch(':id')

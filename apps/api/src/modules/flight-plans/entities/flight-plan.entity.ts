@@ -52,6 +52,27 @@ export class FlightPlan {
   @Column({ name: 'route_version', type: 'int', unsigned: true, default: 0 })
   public routeVersion!: number;
 
+  @Column({ name: 'ready_analysis_id', type: 'bigint', unsigned: true, nullable: true })
+  public readyAnalysisId!: string | null;
+
+  @Column({ name: 'ready_safety_evaluation_id', type: 'bigint', unsigned: true, nullable: true })
+  public readySafetyEvaluationId!: string | null;
+
+  @Column({ name: 'ready_at', type: 'datetime', precision: 3, nullable: true })
+  public readyAt!: Date | null;
+
+  @Column({ name: 'ready_route_version', type: 'int', unsigned: true, nullable: true })
+  public readyRouteVersion!: number | null;
+
+  @Column({ name: 'ready_input_hash', type: 'char', length: 64, nullable: true })
+  public readyInputHash!: string | null;
+
+  @Column({ name: 'ready_rule_set_version', type: 'varchar', length: 80, nullable: true })
+  public readyRuleSetVersion!: string | null;
+
+  @Column({ name: 'ready_safety_status', type: 'varchar', length: 32, nullable: true })
+  public readySafetyStatus!: string | null;
+
   @Column({
     name: 'route_geometry',
     type: 'linestring',

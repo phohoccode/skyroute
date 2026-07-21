@@ -1,0 +1,226 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, CheckCircle2, Printer, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+
+import {
+  flightPlanQueryKeys,
+  getFlightPlanReport,
+  markFlightPlanReady,
+} from '../api/flight-plan-api';
+import { getFindingActionHref } from '../report-actions';
+import { useAuth } from '@web/features/auth/hooks/use-auth';
+
+function formatDate(value: string | null): string {
+  return value === null ? 'Not available' : new Date(value).toLocaleString();
+}
+
+export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
+  const { request } = useAuth();
+  const queryClient = useQueryClient();
+  const reportQuery = useQuery({
+    queryFn: () => getFlightPlanReport(request, planId),
+    queryKey: [...flightPlanQueryKeys.detail(planId), 'report'],
+  });
+  const readyMutation = useMutation({
+    mutationFn: () => {
+      const report = reportQuery.data;
+      if (report?.analysis === null || report === undefined) {
+        throw new Error('ANALYSIS_REQUIRED');
+      }
+      return markFlightPlanReady(request, planId, {
+        analysisId: report.analysis.id,
+        expectedRouteVersion: report.plan.routeVersion,
+      });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: flightPlanQueryKeys.detail(planId) });
+      await queryClient.invalidateQueries({
+        queryKey: [...flightPlanQueryKeys.detail(planId), 'report'],
+      });
+    },
+  });
+
+  if (reportQuery.isLoading) return <main className="p-6">Loading safety report...</main>;
+  if (reportQuery.isError || reportQuery.data === undefined) {
+    return (
+      <main className="p-6">
+        <p role="alert">The safety report could not be loaded.</p>
+        <button
+          className="mt-4 inline-flex h-10 items-center gap-2 border px-3 text-sm"
+          onClick={() => void reportQuery.refetch()}
+          type="button"
+        >
+          <RefreshCw aria-hidden="true" className="size-4" /> Retry
+        </button>
+      </main>
+    );
+  }
+  const report = reportQuery.data;
+  const canMarkReady = report.analysis !== null && report.readyEligibility.eligible;
+
+  return (
+    <main className="mx-auto max-w-6xl space-y-6 p-6 print:max-w-none print:p-0">
+      <header className="border-b pb-5 print:border-black">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-sm text-muted-foreground">Flight plan safety report</p>
+            <h1 className="text-2xl font-semibold">{report.plan.name}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {report.plan.userDroneName} / {report.plan.batteryName} /{' '}
+              {formatDate(report.plan.scheduledAt)}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 print:hidden">
+            <Link
+              className="inline-flex h-10 items-center border px-3 text-sm"
+              href={`/flight-plans/${planId}`}
+            >
+              Edit plan
+            </Link>
+            <button
+              className="inline-flex h-10 items-center gap-2 border px-3 text-sm"
+              onClick={() => window.print()}
+              type="button"
+            >
+              <Printer aria-hidden="true" className="size-4" /> Print
+            </button>
+            <button
+              className="inline-flex h-10 items-center gap-2 bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"
+              disabled={!canMarkReady || readyMutation.isPending}
+              onClick={() => void readyMutation.mutate()}
+              type="button"
+            >
+              <CheckCircle2 aria-hidden="true" className="size-4" /> Mark ready
+            </button>
+          </div>
+        </div>
+        {readyMutation.isError ? (
+          <p className="mt-3 flex gap-2 text-sm text-destructive" role="alert">
+            <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
+            This plan could not be marked ready. Refresh the report and resolve the listed
+            conditions.
+          </p>
+        ) : null}
+      </header>
+      <section aria-labelledby="safety-status" className="border p-5">
+        <h2 className="font-semibold" id="safety-status">
+          Safety status
+        </h2>
+        {report.analysis === null ? (
+          <p className="mt-2 text-sm">No completed analysis is available.</p>
+        ) : (
+          <div className="mt-3 grid gap-3 sm:grid-cols-4">
+            <p>
+              <span className="block text-sm text-muted-foreground">Status</span>
+              <strong>{report.analysis.safetyStatus ?? 'Unavailable'}</strong>
+            </p>
+            <p>
+              <span className="block text-sm text-muted-foreground">Safety score</span>
+              <strong>{report.analysis.safetyScore ?? 'Unavailable'}</strong>
+            </p>
+            <p>
+              <span className="block text-sm text-muted-foreground">Confidence</span>
+              <strong>
+                {report.analysis.confidenceScore ?? 'Unavailable'}{' '}
+                {report.analysis.confidenceLevel === null
+                  ? ''
+                  : `(${report.analysis.confidenceLevel})`}
+              </strong>
+            </p>
+            <p>
+              <span className="block text-sm text-muted-foreground">Analysis</span>
+              <strong>
+                {report.analysis.isOutdated
+                  ? 'Outdated'
+                  : report.analysis.isLatestApplicable
+                    ? 'Current'
+                    : 'Not latest'}
+              </strong>
+            </p>
+          </div>
+        )}
+        {!canMarkReady ? (
+          <p className="mt-4 text-sm" role="status">
+            Cannot mark ready:{' '}
+            {report.readyEligibility.reasons.join(', ') ||
+              'an eligible current analysis is required'}
+            .
+          </p>
+        ) : null}
+      </section>
+      <section aria-labelledby="findings" className="border p-5">
+        <h2 className="font-semibold" id="findings">
+          Findings
+        </h2>
+        {report.findings.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            No findings were recorded for this analysis.
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {report.findings.map((finding, index) => {
+              const href = getFindingActionHref(planId, finding);
+              return (
+                <li className="border p-4" key={`${finding.code}-${index}`}>
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <strong>
+                      {finding.isBlocker ? 'Blocker' : finding.severity}: {finding.code}
+                    </strong>
+                    {href === null ? null : (
+                      <Link className="text-sm underline print:hidden" href={href}>
+                        Review route location
+                      </Link>
+                    )}
+                  </div>
+                  <p className="mt-2 text-sm">{finding.message}</p>
+                  {finding.recommendation === null ? null : (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Next step: {finding.recommendation}
+                    </p>
+                  )}
+                  {finding.source === null ? null : (
+                    <p className="mt-2 text-xs text-muted-foreground">Source: {finding.source}</p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      <section aria-labelledby="freshness" className="border p-5">
+        <h2 className="font-semibold" id="freshness">
+          Data freshness
+        </h2>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b">
+                <th className="p-2">Source</th>
+                <th className="p-2">Freshness</th>
+                <th className="p-2">Fetched</th>
+                <th className="p-2">Expires</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.providers.map((provider) => (
+                <tr className="border-b" key={`${provider.type}-${provider.name}`}>
+                  <td className="p-2">{provider.name}</td>
+                  <td className="p-2">{provider.freshnessStatus}</td>
+                  <td className="p-2">{formatDate(provider.fetchedAt)}</td>
+                  <td className="p-2">{formatDate(provider.expiresAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <footer className="space-y-1 border-t pt-4 text-xs text-muted-foreground">
+        {report.disclaimers.map((disclaimer) => (
+          <p key={disclaimer}>{disclaimer}</p>
+        ))}
+      </footer>
+    </main>
+  );
+}

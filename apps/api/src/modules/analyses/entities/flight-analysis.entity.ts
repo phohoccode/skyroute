@@ -25,6 +25,7 @@ import { AnalysisProgressStage, FlightAnalysisStatus } from './analysis.enums';
 import { RiskFinding } from './risk-finding.entity';
 import { AnalysisBatteryEstimate } from '@api/modules/battery-estimation/entities/analysis-battery-estimate.entity';
 import { AnalysisBatteryTimelinePoint } from '@api/modules/battery-estimation/entities/analysis-battery-timeline-point.entity';
+import { SafetyRuleSet } from '@api/modules/safety-rules/entities/safety-rule-set.entity';
 
 @Entity({ name: 'flight_analyses' })
 @Index('idx_flight_analyses_flight_plan_id_created_at', ['flightPlanId', 'createdAt'])
@@ -69,6 +70,15 @@ export class FlightAnalysis {
 
   @Column({ name: 'rule_version', type: 'varchar', length: 80 })
   public ruleVersion!: string;
+
+  @Column({ name: 'safety_rule_set_id', type: 'bigint', unsigned: true, nullable: true })
+  public safetyRuleSetId!: string | null;
+
+  @Column({ name: 'safety_rule_set_hash', type: 'char', length: 64, nullable: true })
+  public safetyRuleSetHash!: string | null;
+
+  @Column({ name: 'safety_rule_resolved_at', type: 'datetime', precision: 3, nullable: true })
+  public safetyRuleResolvedAt!: Date | null;
 
   @Column({ name: 'route_calculation_version', type: 'varchar', length: 80 })
   public routeCalculationVersion!: string;
@@ -150,4 +160,8 @@ export class FlightAnalysis {
 
   @OneToOne(() => AnalysisBatteryEstimate, (estimate) => estimate.flightAnalysis)
   public batteryEstimate!: AnalysisBatteryEstimate | null;
+
+  @ManyToOne(() => SafetyRuleSet, { nullable: true, onDelete: 'RESTRICT', onUpdate: 'RESTRICT' })
+  @JoinColumn({ name: 'safety_rule_set_id', referencedColumnName: 'id' })
+  public safetyRuleSet!: SafetyRuleSet | null;
 }

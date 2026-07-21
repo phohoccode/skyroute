@@ -61,6 +61,12 @@ export class RouteVersionConflictException extends ConflictException {
   }
 }
 
+export class FlightPlanReadyEligibilityException extends ConflictException {
+  public constructor(code: keyof typeof API_ERROR_CODES, message: string) {
+    super({ code: API_ERROR_CODES[code], message });
+  }
+}
+
 export class HomePointRequiredException extends BadRequestException {
   public constructor() {
     super({

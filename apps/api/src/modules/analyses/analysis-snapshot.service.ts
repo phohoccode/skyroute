@@ -5,7 +5,6 @@ import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-prin
 import { ANALYSIS_JOB_CONTRACT_VERSION } from '@api/config/analysis-queue.config';
 import {
   ANALYSIS_CONFIG_VERSION,
-  ANALYSIS_RULE_VERSION_UNASSIGNED,
   ANALYSIS_SNAPSHOT_VERSION,
   type AnalysisDroneSnapshot,
   type AnalysisInputSnapshot,
@@ -38,6 +37,10 @@ import { getBatteryEffectiveSpecifications } from '@api/modules/user-drones/batt
 import { Battery } from '@api/modules/user-drones/entities/battery.entity';
 import { BatteryStatus, UserDroneStatus } from '@api/modules/user-drones/entities/user-drone.enums';
 import { UserDrone } from '@api/modules/user-drones/entities/user-drone.entity';
+import {
+  SafetyRuleResolutionError,
+  SafetyRuleResolver,
+} from '@api/modules/safety-rules/safety-rule-resolver.service';
 
 import {
   AnalysisBatteryUnavailableException,
@@ -199,6 +202,7 @@ export class AnalysisSnapshotService {
     private readonly dataSource: DataSource,
     private readonly routeCalculation: RouteCalculationService,
     private readonly transitions: FlightPlanStateTransitionService,
+    private readonly safetyRules: SafetyRuleResolver,
   ) {}
 
   /** Builds a snapshot under the same locks used to protect route and dependency updates. */
@@ -459,6 +463,9 @@ export class AnalysisSnapshotService {
         routeVersion: snapshot.route.routeVersion,
         retryOfAnalysisId: retry.retryOfAnalysisId,
         ruleVersion: snapshot.analysisConfig.ruleVersion,
+        safetyRuleResolvedAt: now,
+        safetyRuleSetHash: snapshot.analysisConfig.ruleSetHash,
+        safetyRuleSetId: snapshot.analysisConfig.ruleSetId,
         startedAt: null,
         status: FlightAnalysisStatus.QUEUED,
       }),
@@ -532,7 +539,7 @@ export class AnalysisSnapshotService {
     try {
       return normalizeAnalysisSnapshot({
         analysisConfig: {
-          ruleVersion: ANALYSIS_RULE_VERSION_UNASSIGNED,
+          ...(await this.safetyRuleConfig(manager, flightPlan.scheduledAt)),
           version: ANALYSIS_CONFIG_VERSION,
         },
         battery: {
@@ -557,8 +564,21 @@ export class AnalysisSnapshotService {
       });
     } catch (error: unknown) {
       if (error instanceof AnalysisSnapshotInvalidException) throw error;
+      if (error instanceof SafetyRuleResolutionError) throw error;
       throw new AnalysisSnapshotInvalidException();
     }
+  }
+
+  private async safetyRuleConfig(
+    manager: EntityManager,
+    scheduledAt: Date,
+  ): Promise<Readonly<{ ruleSetHash: string; ruleSetId: string; ruleVersion: string }>> {
+    const ruleSet = await this.safetyRules.resolveFor(scheduledAt, manager);
+    return {
+      ruleSetHash: ruleSet.configHash,
+      ruleSetId: ruleSet.id,
+      ruleVersion: ruleSet.version,
+    };
   }
 
   private async loadOwnedActivePlan(

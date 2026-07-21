@@ -78,6 +78,67 @@ export type FlightPlanReferenceData = Readonly<{
   drones: readonly UserDrone[];
 }>;
 
+export type FlightPlanReport = Readonly<{
+  analysis: Readonly<{
+    completedAt: string | null;
+    confidenceLevel: string | null;
+    confidenceReasons: readonly string[];
+    confidenceScore: number | null;
+    id: string;
+    isLatestApplicable: boolean;
+    isOutdated: boolean;
+    ruleSetVersion: string | null;
+    safetyScore: number | null;
+    safetyStatus: string | null;
+  }> | null;
+  disclaimers: readonly string[];
+  findings: readonly Readonly<{
+    actionTarget: Readonly<{
+      segmentIndex?: number;
+      timelineKey?: string;
+      waypointOrder?: number;
+    }> | null;
+    code: string;
+    isBlocker: boolean;
+    location: Readonly<{
+      segmentIndex?: number;
+      timelineKey?: string;
+      waypointOrder?: number;
+    }> | null;
+    message: string;
+    recommendation: string | null;
+    reasonCode: string;
+    severity: string;
+    source: string | null;
+  }>[];
+  plan: Readonly<{
+    batteryName: string;
+    id: string;
+    name: string;
+    readyAt: string | null;
+    routeVersion: number;
+    scheduledAt: string;
+    status: FlightPlanStatus;
+    userDroneName: string;
+  }>;
+  providers: readonly Readonly<{
+    expiresAt: string | null;
+    fetchedAt: string | null;
+    forecastAt: string | null;
+    freshnessStatus: string;
+    name: string;
+    type: string;
+    version: string | null;
+  }>[];
+  readyEligibility: Readonly<{ eligible: boolean; reasons: readonly string[] }>;
+}>;
+
+export type MarkFlightPlanReadyInput = Readonly<{
+  analysisId: string;
+  expectedInputHash?: string;
+  expectedRouteVersion: number;
+}>;
+
 export type RouteCalculationPoint = Readonly<{
   altitudeMeters: number;
   latitude: number;

@@ -2,7 +2,30 @@ import { FlightPlanWizard } from '@web/features/flight-plans/components/flight-p
 
 export default async function FlightPlanDetailPage({
   params,
-}: Readonly<{ params: Promise<{ id: string }> }>) {
+  searchParams,
+}: Readonly<{
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}>) {
   const { id } = await params;
-  return <FlightPlanWizard mode="edit" planId={id} />;
+  const query = await searchParams;
+  const asNumber = (value: string | string[] | undefined): number | undefined => {
+    if (typeof value !== 'string' || !/^\d+$/.test(value)) return undefined;
+    const parsed = Number(value);
+
+    return Number.isSafeInteger(parsed) ? parsed : undefined;
+  };
+
+  return (
+    <FlightPlanWizard
+      focus={{
+        segmentIndex: asNumber(query.focusSegmentIndex),
+        timelineKey:
+          typeof query.focusTimelineKey === 'string' ? query.focusTimelineKey : undefined,
+        waypointOrder: asNumber(query.focusWaypointOrder),
+      }}
+      mode="edit"
+      planId={id}
+    />
+  );
 }

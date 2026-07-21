@@ -160,3 +160,21 @@ export type WaypointInputDto = z.output<typeof waypointInputSchema>;
 export const replaceWaypointsExpectedRouteVersionSchema = z
   .object({ expectedRouteVersion: routeVersionSchema })
   .passthrough();
+
+export const markFlightPlanReadySchema = z
+  .object({
+    analysisId: numericIdSchema,
+    expectedInputHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    expectedRouteVersion: routeVersionSchema,
+  })
+  .strict();
+
+export const flightPlanReportQuerySchema = z
+  .object({ analysisId: numericIdSchema.optional() })
+  .strict();
+
+export type MarkFlightPlanReadyDto = z.output<typeof markFlightPlanReadySchema>;
+export type FlightPlanReportQueryDto = z.output<typeof flightPlanReportQuerySchema>;

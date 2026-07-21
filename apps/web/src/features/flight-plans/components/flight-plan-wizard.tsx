@@ -50,8 +50,14 @@ const primaryButtonClassName =
 
 type WizardStep = 1 | 2 | 3;
 type RoutePointValues = FlightPlanFormValues['waypoints'][number];
+export type FlightPlanRouteFocus = Readonly<{
+  segmentIndex?: number;
+  timelineKey?: string;
+  waypointOrder?: number;
+}>;
 type FlightPlanWizardProps =
-  Readonly<{ mode: 'create' }> | Readonly<{ mode: 'edit'; planId: string }>;
+  | Readonly<{ mode: 'create' }>
+  | Readonly<{ focus?: FlightPlanRouteFocus; mode: 'edit'; planId: string }>;
 const submittingForms = new WeakSet<HTMLFormElement>();
 let nextRouteClientId = 0;
 
@@ -158,6 +164,7 @@ function StepIndicator({ step }: Readonly<{ step: WizardStep }>) {
 export function FlightPlanWizard(props: FlightPlanWizardProps) {
   const isCreateMode = props.mode === 'create';
   const planId = isCreateMode ? undefined : props.planId;
+  const routeFocus = props.mode === 'edit' ? props.focus : undefined;
   const { request } = useAuth();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -169,6 +176,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [saveConfirmation, setSaveConfirmation] = useState(false);
   const initializedPlan = useRef(false);
+  const appliedFocus = useRef(false);
   const rootErrorRef = useRef<HTMLDivElement | null>(null);
   const conflictRef = useRef<HTMLDivElement | null>(null);
   const form = useForm<FlightPlanFormValues>({
@@ -267,6 +275,24 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
     setPersistedPlan(detailQuery.data);
     initializedPlan.current = true;
   }, [detailQuery.data, form]);
+
+  useEffect(() => {
+    if (isCreateMode || routeFocus === undefined || appliedFocus.current || activePlan === null) {
+      return;
+    }
+    const order =
+      routeFocus.waypointOrder ??
+      (routeFocus.segmentIndex === undefined ? undefined : routeFocus.segmentIndex + 1);
+    const point =
+      order === undefined
+        ? undefined
+        : form.getValues('waypoints').find((_waypoint, index) => index === order);
+    setStep(3);
+    setPlannerTab(routeFocus.timelineKey === undefined ? 'MAP' : 'ANALYSIS');
+    setAnalysisOpen(routeFocus.timelineKey !== undefined);
+    setSelectedClientId(point?.clientId ?? null);
+    appliedFocus.current = true;
+  }, [activePlan, form, isCreateMode, routeFocus]);
 
   const handleDroneChange = (event: ChangeEvent<HTMLSelectElement>): void => {
     if (event.target.value !== form.getValues('userDroneId')) {
@@ -795,6 +821,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 layoutVersion={layoutVersion}
                 maximumSpeedMps={speedSpecification?.maximumSpeedMps}
                 flightPlanId={activePlan?.id}
+                focusTimelineKey={routeFocus?.timelineKey}
                 move={waypoints.move}
                 onActiveTabChange={setActivePlannerTab}
                 onAnalysisOpenChange={setAnalysisDrawerOpen}

@@ -27,6 +27,7 @@
     "migration:show:prod": "typeorm migration:show -d dist/database/data-source.js",
     "seed:drone-models": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/seed-drone-models.ts",
     "seed:restricted-zones": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/seed-restricted-zones.ts",
+    "seed:safety-rules": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/seed-safety-rules.ts",
     "verify:m0.7": "ts-node --project scripts/tsconfig.json scripts/verify-m0.7.ts",
     "verify:m0.8": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m0.8.ts",
     "verify:m1.1": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m1.1.ts",
@@ -49,7 +50,10 @@
     "verify:m8-provider-sampling": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m8-provider-sampling.ts",
     "verify:m9-formula": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m9-formula.ts",
     "verify:m9-analysis": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m5-foundation.ts",
-    "verify:m9-complete": "pnpm run verify:m9-formula && pnpm run verify:m9-analysis"
+    "verify:m9-complete": "pnpm run verify:m9-formula && pnpm run verify:m9-analysis",
+    "verify:m10-hard-rules": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m10-hard-rules.ts",
+    "verify:m10-scoring": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m10-scoring.ts",
+    "verify:m10-complete": "pnpm exec vitest run --config test/vitest.config.ts test/m10-ready-report.e2e.spec.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.28",
