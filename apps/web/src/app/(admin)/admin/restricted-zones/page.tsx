@@ -1,10 +1,5 @@
-import { AdminPlaceholderPage } from '@web/features/admin/components/admin-placeholder-page';
+import { AdminRestrictedZonesPage as RestrictedZonesFeaturePage } from '@web/features/admin/components/admin-restricted-zones-page';
 
 export default function AdminRestrictedZonesPage() {
-  return (
-    <AdminPlaceholderPage
-      description="Restricted zone administration will be introduced in a later administration milestone."
-      title="Restricted zones"
-    />
-  );
+  return <RestrictedZonesFeaturePage />;
 }

@@ -1,0 +1,381 @@
+'use client';
+
+import { Eye, FileUp, LoaderCircle, Plus, Search } from 'lucide-react';
+import Link from 'next/link';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import {
+  adminKeys,
+  commitRestrictedZoneImport,
+  createAdminRestrictedZone,
+  getAdminErrorMessage,
+  listAdminRestrictedZones,
+  previewAdminRestrictedZone,
+  previewRestrictedZoneImport,
+  type RestrictedZoneImportPreview,
+  type RestrictedZoneInput,
+} from '@web/features/admin/api/admin-api';
+import { AdminRestrictedZoneForm } from '@web/features/admin/components/admin-restricted-zone-form';
+import {
+  AdminDialog,
+  buttonClass,
+  EmptyState,
+  ErrorState,
+  formatDate,
+  inputClass,
+  Pagination,
+  primaryButtonClass,
+  StatusBadge,
+} from '@web/features/admin/components/admin-ui';
+import { useAuth } from '@web/features/auth/hooks/use-auth';
+
+export function AdminRestrictedZonesPage() {
+  const { request, state } = useAuth();
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [restrictionType, setRestrictionType] = useState('');
+  const [source, setSource] = useState('');
+  const [page, setPage] = useState(1);
+  const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const query = new URLSearchParams({
+    page: String(page),
+    pageSize: '25',
+    ...(search.trim() ? { search: search.trim() } : {}),
+    ...(status ? { status } : {}),
+    ...(restrictionType ? { restrictionType } : {}),
+    ...(source.trim() ? { source: source.trim() } : {}),
+  }).toString();
+  const zones = useQuery({
+    queryKey: adminKeys.zoneList(query),
+    queryFn: () => listAdminRestrictedZones(request, query),
+  });
+  const create = useMutation({
+    mutationFn: (input: RestrictedZoneInput) => createAdminRestrictedZone(request, input),
+    onSuccess: async () => {
+      setCreating(false);
+      await queryClient.invalidateQueries({ queryKey: adminKeys.zones() });
+    },
+  });
+  if (state.status !== 'authenticated') return null;
+  const zonePage = zones.data;
+  return (
+    <section>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-medium text-muted-foreground">Airspace governance</p>
+          <h1 className="text-2xl font-semibold">Restricted zones</h1>
+        </div>
+        <div className="flex gap-2">
+          <button className={buttonClass} onClick={() => setImporting(true)} type="button">
+            <FileUp aria-hidden="true" className="size-4" />
+            Import GeoJSON
+          </button>
+          <button
+            className={primaryButtonClass}
+            onClick={() => {
+              create.reset();
+              setCreating(true);
+            }}
+            type="button"
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            Create zone
+          </button>
+        </div>
+      </div>
+      <div className="mt-5 grid gap-3 lg:grid-cols-[minmax(14rem,1fr)_12rem_12rem_14rem]">
+        <label className="relative">
+          <span className="sr-only">Search restricted zones</span>
+          <Search
+            aria-hidden="true"
+            className="absolute left-3 top-3 size-4 text-muted-foreground"
+          />
+          <input
+            className={`${inputClass} pl-9`}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            placeholder="Search name or code"
+            value={search}
+          />
+        </label>
+        <label>
+          <span className="sr-only">Filter by lifecycle</span>
+          <select
+            className={inputClass}
+            onChange={(event) => {
+              setStatus(event.target.value);
+              setPage(1);
+            }}
+            value={status}
+          >
+            <option value="">All lifecycles</option>
+            <option value="DRAFT">DRAFT</option>
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="ARCHIVED">ARCHIVED</option>
+          </select>
+        </label>
+        <label>
+          <span className="sr-only">Filter by restriction type</span>
+          <select
+            className={inputClass}
+            onChange={(event) => {
+              setRestrictionType(event.target.value);
+              setPage(1);
+            }}
+            value={restrictionType}
+          >
+            <option value="">All types</option>
+            <option value="PROHIBITED">PROHIBITED</option>
+            <option value="WARNING">WARNING</option>
+          </select>
+        </label>
+        <label>
+          <span className="sr-only">Filter by source</span>
+          <input
+            className={inputClass}
+            onChange={(event) => {
+              setSource(event.target.value);
+              setPage(1);
+            }}
+            placeholder="Source"
+            value={source}
+          />
+        </label>
+      </div>
+      <div className="mt-5 overflow-x-auto">
+        {zones.isLoading ? (
+          <p className="py-10 text-center text-sm" role="status">
+            <LoaderCircle aria-hidden="true" className="mr-2 inline size-4 animate-spin" />
+            Loading restricted zones...
+          </p>
+        ) : zones.isError ? (
+          <ErrorState
+            message={getAdminErrorMessage(zones.error)}
+            retry={() => void zones.refetch()}
+          />
+        ) : zonePage === undefined ? (
+          <p className="py-10 text-center text-sm" role="status">
+            Loading restricted zones...
+          </p>
+        ) : zonePage.items.length === 0 ? (
+          <EmptyState>No restricted zones match these filters.</EmptyState>
+        ) : (
+          <table className="w-full min-w-[76rem] border-collapse text-left text-sm">
+            <thead className="border-y bg-muted/50">
+              <tr>
+                <th className="p-3">Zone</th>
+                <th className="p-3">Version</th>
+                <th className="p-3">Type</th>
+                <th className="p-3">Lifecycle</th>
+                <th className="p-3">Effective window</th>
+                <th className="p-3">Altitude (m)</th>
+                <th className="p-3">Geometry</th>
+                <th className="p-3">Updated</th>
+                <th className="p-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {zonePage.items.map((zone) => (
+                <tr className="border-b" key={zone.id}>
+                  <td className="p-3">
+                    <p className="font-medium">{zone.name}</p>
+                    <p className="text-muted-foreground">{zone.code}</p>
+                  </td>
+                  <td className="p-3">v{zone.version}</td>
+                  <td className="p-3">{zone.restrictionType}</td>
+                  <td className="p-3">
+                    <StatusBadge status={zone.status} />
+                  </td>
+                  <td className="p-3">
+                    <p>{formatDate(zone.effectiveFrom)}</p>
+                    <p className="text-xs text-muted-foreground">
+                      to {formatDate(zone.effectiveTo)}
+                    </p>
+                  </td>
+                  <td className="p-3">
+                    {zone.altitudeFloorM ?? 'Unbounded'} - {zone.altitudeCeilingM ?? 'Unbounded'}
+                  </td>
+                  <td className="p-3">
+                    {zone.geometrySummary.polygonCount} polygon(s),{' '}
+                    {zone.geometrySummary.vertexCount} vertices
+                  </td>
+                  <td className="p-3">{formatDate(zone.updatedAt)}</td>
+                  <td className="p-3 text-right">
+                    <Link className={buttonClass} href={`/admin/restricted-zones/${zone.id}`}>
+                      <Eye aria-hidden="true" className="size-4" />
+                      {zone.status === 'DRAFT' ? 'View or edit' : 'View'}
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      {zonePage ? (
+        <Pagination
+          page={page}
+          pageSize={zonePage.pageSize}
+          setPage={setPage}
+          total={zonePage.total}
+        />
+      ) : null}
+      {creating ? (
+        <AdminDialog
+          close={() => {
+            if (!create.isPending) setCreating(false);
+          }}
+          title="Create restricted zone draft"
+        >
+          <p className="mb-4 text-sm text-muted-foreground">
+            Drafts do not affect flight analysis until explicitly published.
+          </p>
+          <AdminRestrictedZoneForm
+            pending={create.isPending}
+            preview={(input) => previewAdminRestrictedZone(request, input)}
+            submit={(input) => create.mutate(input)}
+          />
+          {create.isError ? (
+            <p className="mt-3 text-sm text-destructive" role="alert">
+              {getAdminErrorMessage(create.error)}
+            </p>
+          ) : null}
+        </AdminDialog>
+      ) : null}
+      {importing ? <RestrictedZoneImportDialog close={() => setImporting(false)} /> : null}
+    </section>
+  );
+}
+
+function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
+  const { request } = useAuth();
+  const queryClient = useQueryClient();
+  const [geoJson, setGeoJson] = useState<unknown>();
+  const [clientError, setClientError] = useState<string | null>(null);
+  const preview = useMutation({
+    mutationFn: (value: unknown) => previewRestrictedZoneImport(request, value),
+  });
+  const commit = useMutation({
+    mutationFn: ({
+      value,
+      result,
+    }: Readonly<{ value: unknown; result: RestrictedZoneImportPreview }>) =>
+      commitRestrictedZoneImport(request, value, result.previewHash),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: adminKeys.zones() });
+      close();
+    },
+  });
+  const select = async (file: File | undefined) => {
+    setClientError(null);
+    preview.reset();
+    commit.reset();
+    setGeoJson(undefined);
+    if (!file) return;
+    const extension = file.name.toLowerCase();
+    if (
+      (!extension.endsWith('.geojson') && !extension.endsWith('.json')) ||
+      file.size > 2 * 1024 * 1024 ||
+      !['application/geo+json', 'application/json', 'text/plain', ''].includes(file.type)
+    ) {
+      setClientError('Select a .geojson or .json text file no larger than 2 MiB.');
+      return;
+    }
+    try {
+      const value = JSON.parse(await file.text()) as unknown;
+      setGeoJson(value);
+      preview.mutate(value);
+    } catch {
+      setClientError('The selected file is not valid JSON.');
+    }
+  };
+  return (
+    <AdminDialog
+      close={() => {
+        if (!commit.isPending) close();
+      }}
+      title="Import GeoJSON"
+    >
+      <p className="text-sm text-muted-foreground">
+        Import creates drafts only. Selecting a file runs preview validation and never commits
+        automatically.
+      </p>
+      <label className="mt-4 block text-sm font-medium">
+        GeoJSON file
+        <input
+          accept=".geojson,.json,application/geo+json,application/json,text/plain"
+          className={`${inputClass} mt-1 pt-2`}
+          onChange={(event) => void select(event.target.files?.[0])}
+          type="file"
+        />
+      </label>
+      {clientError ? (
+        <p className="mt-3 text-sm text-destructive" role="alert">
+          {clientError}
+        </p>
+      ) : null}
+      {preview.isPending ? (
+        <p className="mt-4 text-sm" role="status">
+          Validating import...
+        </p>
+      ) : null}
+      {preview.isError ? (
+        <p className="mt-3 text-sm text-destructive" role="alert">
+          {getAdminErrorMessage(preview.error)}
+        </p>
+      ) : null}
+      {preview.data ? (
+        <div className="mt-4">
+          <p className="font-medium">
+            {preview.data.featureCount} feature(s):{' '}
+            {preview.data.importable ? 'ready to import as drafts' : 'blocking errors found'}
+          </p>
+          <div className="mt-3 max-h-56 overflow-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr>
+                  <th className="p-2">Feature</th>
+                  <th className="p-2">Name / code</th>
+                  <th className="p-2">Validation</th>
+                </tr>
+              </thead>
+              <tbody>
+                {preview.data.results.map((result) => (
+                  <tr className="border-t" key={result.index}>
+                    <td className="p-2">#{result.index + 1}</td>
+                    <td className="p-2">
+                      {result.proposed.name}
+                      <br />
+                      <span className="text-muted-foreground">{result.proposed.code}</span>
+                    </td>
+                    <td className="p-2">{result.importable ? 'Valid draft' : 'Blocked'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <button
+            className={`${primaryButtonClass} mt-4 w-full`}
+            disabled={!preview.data.importable || commit.isPending || geoJson === undefined}
+            onClick={() => {
+              if (geoJson !== undefined) commit.mutate({ value: geoJson, result: preview.data });
+            }}
+            type="button"
+          >
+            {commit.isPending ? 'Importing...' : 'Confirm import as drafts'}
+          </button>
+        </div>
+      ) : null}
+      {commit.isError ? (
+        <p className="mt-3 text-sm text-destructive" role="alert">
+          {getAdminErrorMessage(commit.error)}
+        </p>
+      ) : null}
+    </AdminDialog>
+  );
+}

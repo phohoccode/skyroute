@@ -1,0 +1,198 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AdminRestrictedZoneDetailPage } from '@web/features/admin/components/admin-restricted-zone-detail-page';
+import { AdminRestrictedZonesPage } from '@web/features/admin/components/admin-restricted-zones-page';
+
+const request = vi.fn();
+vi.mock('@web/features/auth/hooks/use-auth', () => ({
+  useAuth: () => ({
+    request,
+    state: {
+      status: 'authenticated',
+      user: { id: '99', displayName: 'Admin', email: 'admin@example.test', role: 'ADMIN' },
+    },
+  }),
+}));
+
+vi.mock('@web/features/flight-plans/components/maplibre-loader', () => ({
+  loadMapLibre: () => Promise.reject(new Error('Map unavailable in jsdom')),
+}));
+
+const geometry = {
+  type: 'MultiPolygon' as const,
+  coordinates: [
+    [
+      [
+        [106.6, 10.7],
+        [106.7, 10.7],
+        [106.7, 10.8],
+        [106.6, 10.7],
+      ],
+    ],
+  ],
+};
+const summary = {
+  areaSquareMeters: 100,
+  bbox: [106.6, 10.7, 106.7, 10.8] as const,
+  centroid: [106.65, 10.75] as const,
+  geometryHash: 'a'.repeat(64),
+  polygonCount: 1,
+  ringCount: 1,
+  srid: 4326 as const,
+  type: 'MultiPolygon' as const,
+  validatorVersion: 'm12-v1',
+  vertexCount: 4,
+};
+const zone = {
+  id: '41',
+  name: 'Airport perimeter',
+  code: 'SGN-001',
+  version: 1,
+  description: null,
+  restrictionType: 'PROHIBITED' as const,
+  severity: 'CRITICAL' as const,
+  source: 'Civil aviation authority',
+  sourceReference: null,
+  effectiveFrom: '2026-01-01T00:00:00.000Z',
+  effectiveTo: null,
+  altitudeFloorM: null,
+  altitudeCeilingM: 120,
+  status: 'ACTIVE' as const,
+  geometry,
+  geometryHash: summary.geometryHash,
+  geometrySummary: summary,
+  metadataVersion: 'v1',
+  rowVersion: 1,
+  publishedAt: '2026-01-01T00:00:00.000Z',
+  archivedAt: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
+function renderPage(children: ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return {
+    client,
+    ...render(<QueryClientProvider client={client}>{children}</QueryClientProvider>),
+  };
+}
+
+describe('Admin restricted zone management', () => {
+  beforeEach(() => request.mockReset());
+
+  it('renders server-side list filters, lifecycle text and no full geometry in list request', async () => {
+    request.mockImplementation((path?: string) => {
+      if (typeof path === 'string' && path.startsWith('/admin/restricted-zones?'))
+        return Promise.resolve({
+          items: [{ ...zone, geometry: undefined }],
+          page: 1,
+          pageSize: 25,
+          total: 1,
+        });
+      if (path === undefined)
+        return Promise.resolve({ items: [], page: 1, pageSize: 25, total: 0 });
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<AdminRestrictedZonesPage />);
+    expect(await screen.findByText('Airport perimeter')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Geometry' })).toBeInTheDocument();
+    expect(screen.getAllByText('ACTIVE').length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText('Filter by lifecycle'), { target: { value: 'ACTIVE' } });
+    await waitFor(() =>
+      expect(request.mock.calls.some(([path]) => String(path).includes('status=ACTIVE'))).toBe(
+        true,
+      ),
+    );
+    expect(request.mock.calls.every(([, init]) => init === undefined)).toBe(true);
+  });
+
+  it('archives only after confirmation and keeps active geometry read-only', async () => {
+    request.mockImplementation((path?: string, init?: RequestInit) => {
+      if (path === '/admin/restricted-zones/41' && init?.method === undefined)
+        return Promise.resolve(zone);
+      if (typeof path === 'string' && path.endsWith('/actions/archive') && init?.method === 'POST')
+        return Promise.resolve({
+          ...zone,
+          status: 'ARCHIVED',
+          archivedAt: '2026-07-22T00:00:00.000Z',
+        });
+      if (path === undefined) return Promise.resolve(zone);
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<AdminRestrictedZoneDetailPage zoneId="41" />);
+    expect(await screen.findByText(/immutable/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    expect(request.mock.calls.some(([path]) => String(path).endsWith('/actions/archive'))).toBe(
+      false,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm archive' }));
+    await waitFor(() =>
+      expect(request.mock.calls.some(([path]) => String(path).endsWith('/actions/archive'))).toBe(
+        true,
+      ),
+    );
+  });
+
+  it('previews GeoJSON and does not import before explicit confirmation', async () => {
+    const preview = {
+      featureCount: 1,
+      importable: true,
+      previewHash: 'b'.repeat(64),
+      results: [
+        {
+          index: 0,
+          importable: true,
+          proposed: { ...zone, geometry },
+          validation: {
+            valid: true,
+            errors: [],
+            warnings: [],
+            normalizedGeometry: geometry,
+            summary,
+          },
+          overlaps: null,
+        },
+      ],
+    };
+    request.mockImplementation((path?: string, init?: RequestInit) => {
+      if (typeof path === 'string' && path.startsWith('/admin/restricted-zones?'))
+        return Promise.resolve({ items: [], page: 1, pageSize: 25, total: 0 });
+      if (path === '/admin/restricted-zones/import/preview' && init?.method === 'POST')
+        return Promise.resolve(preview);
+      if (path === '/admin/restricted-zones/import' && init?.method === 'POST')
+        return Promise.resolve({
+          createdIds: ['42'],
+          featureCount: 1,
+          previewHash: preview.previewHash,
+        });
+      if (path === undefined)
+        return Promise.resolve({ items: [], page: 1, pageSize: 25, total: 0 });
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<AdminRestrictedZonesPage />);
+    await screen.findByText('No restricted zones match these filters.');
+    fireEvent.click(screen.getByRole('button', { name: 'Import GeoJSON' }));
+    const file = new File(
+      [JSON.stringify({ type: 'Feature', geometry, properties: { name: 'Imported' } })],
+      'zone.geojson',
+      { type: 'application/geo+json' },
+    );
+    fireEvent.change(screen.getByLabelText('GeoJSON file'), { target: { files: [file] } });
+    expect(request.mock.calls.some(([path]) => path === '/admin/restricted-zones/import')).toBe(
+      false,
+    );
+    expect(await screen.findByText(/ready to import as drafts/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm import as drafts' }));
+    await waitFor(() =>
+      expect(request.mock.calls.some(([path]) => path === '/admin/restricted-zones/import')).toBe(
+        true,
+      ),
+    );
+  });
+});

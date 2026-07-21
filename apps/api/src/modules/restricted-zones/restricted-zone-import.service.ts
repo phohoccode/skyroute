@@ -11,6 +11,7 @@ import {
   RestrictedZoneStatus,
   RestrictedZoneType,
 } from './entities/restricted-zone.enums';
+import { RestrictedZoneGeometryValidator } from './restricted-zone-geometry-validator.service';
 
 export enum RestrictedZoneImportErrorCode {
   DUPLICATE_SOURCE_VERSION = 'RESTRICTED_ZONE_DUPLICATE_SOURCE_VERSION',
@@ -145,7 +146,10 @@ function validateRecord(record: RestrictedZoneImportRecord): void {
 
 @Injectable()
 export class RestrictedZoneImportService {
-  public constructor(private readonly dataSource: DataSource) {}
+  public constructor(
+    private readonly dataSource: DataSource,
+    private readonly geometryValidator: RestrictedZoneGeometryValidator = new RestrictedZoneGeometryValidator(),
+  ) {}
 
   /**
    * Import is all-or-nothing. Validity is [validFrom, validUntil): the start
@@ -166,6 +170,13 @@ export class RestrictedZoneImportService {
 
     for (const record of records) {
       validateRecord(record);
+      const validation = this.geometryValidator.validate(record.geometry);
+      if (!validation.valid || validation.summary === null) {
+        throw new RestrictedZoneImportError(
+          RestrictedZoneImportErrorCode.GEOMETRY_INVALID,
+          record.sourceZoneId,
+        );
+      }
       const geometry = this.toValidatedGeometry(record);
       await this.validateGeometryWithMySql(manager, geometry, record.sourceZoneId);
       const existingRows = asRows(
@@ -202,11 +213,12 @@ export class RestrictedZoneImportService {
           [
             'INSERT INTO `restricted_zones` (',
             '`source_name`, `source_zone_id`, `source_version`, `name`,',
-            '`description`, `geometry`, `zone_type`, `severity`, `status`,',
+            '`description`, `geometry`, `geometry_hash`, `geometry_summary`,',
+            '`metadata_version`, `zone_type`, `severity`, `status`,',
             '`valid_from`, `valid_until`, `source_reference`, `source_license`,',
             '`source_issued_at`, `fetched_at`, `imported_at`, `archived_at`',
             ') VALUES (?, ?, ?, ?, ?,',
-            `${RESTRICTED_ZONE_GEOMETRY_FROM_WKT_SQL},`,
+            `${RESTRICTED_ZONE_GEOMETRY_FROM_WKT_SQL}, ?, ?, 'v1',`,
             '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           ].join(' '),
           [
@@ -216,6 +228,8 @@ export class RestrictedZoneImportService {
             record.name,
             record.description ?? null,
             geometry,
+            validation.summary.geometryHash,
+            JSON.stringify(validation.summary),
             record.zoneType,
             record.severity,
             record.status,

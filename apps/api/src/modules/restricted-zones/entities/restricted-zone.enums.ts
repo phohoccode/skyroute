@@ -5,8 +5,8 @@ export enum RestrictedZoneSeverity {
 }
 
 export enum RestrictedZoneStatus {
+  DRAFT = 'DRAFT',
   ACTIVE = 'ACTIVE',
-  INACTIVE = 'INACTIVE',
   ARCHIVED = 'ARCHIVED',
 }
 

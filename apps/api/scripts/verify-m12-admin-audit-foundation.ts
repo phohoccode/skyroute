@@ -95,6 +95,7 @@ async function run(): Promise<void> {
     assert.ok(auditIndexes.some((row) => row.Key_name === 'idx_audit_logs_request_id'));
     await dataSource.undoLastMigration();
     await dataSource.undoLastMigration();
+    await dataSource.undoLastMigration();
     assert.equal(
       count(
         await dataSource.query(

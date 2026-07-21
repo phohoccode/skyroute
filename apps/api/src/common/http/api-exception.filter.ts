@@ -141,7 +141,30 @@ function getMultipartBoundaryError(
   return undefined;
 }
 
-function normalizeException(exception: unknown): NormalizedError {
+function isPayloadTooLargeError(exception: unknown): boolean {
+  return (
+    exception instanceof Error &&
+    'type' in exception &&
+    exception.type === 'entity.too.large' &&
+    'status' in exception &&
+    exception.status === HttpStatus.PAYLOAD_TOO_LARGE
+  );
+}
+
+function normalizeException(exception: unknown, path: string): NormalizedError {
+  if (isPayloadTooLargeError(exception)) {
+    const restrictedZoneImport = path.startsWith('/admin/restricted-zones/import');
+    return {
+      code: restrictedZoneImport
+        ? API_ERROR_CODES.RESTRICTED_ZONE_IMPORT_TOO_LARGE
+        : API_ERROR_CODES.BAD_REQUEST,
+      details: [],
+      message: restrictedZoneImport
+        ? 'The GeoJSON import is too large'
+        : 'Request body is too large',
+      statusCode: HttpStatus.PAYLOAD_TOO_LARGE,
+    };
+  }
   if (exception instanceof MulterError) {
     if (exception.code === 'LIMIT_FILE_SIZE')
       return {
@@ -235,8 +258,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const request = http.getRequest<HttpRequest>();
     const response = http.getResponse<HttpResponse>();
     const correlationId = this.correlationContext.getCorrelationId() ?? randomUUID();
-    const normalized = normalizeException(exception);
     const path = getRequestPath(request);
+    const normalized = normalizeException(exception, path);
     const body: ApiErrorResponse = {
       success: false,
       error: {

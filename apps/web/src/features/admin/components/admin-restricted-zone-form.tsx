@@ -1,0 +1,323 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
+import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+import { z } from 'zod';
+
+import type {
+  AdminRestrictedZone,
+  RestrictedZoneGeometry,
+  RestrictedZoneInput,
+  RestrictedZonePreview,
+} from '@web/features/admin/api/admin-api';
+import { getAdminErrorMessage } from '@web/features/admin/api/admin-api';
+import {
+  buttonClass,
+  inputClass,
+  primaryButtonClass,
+} from '@web/features/admin/components/admin-ui';
+import { RestrictedZoneMapEditor } from '@web/features/admin/components/restricted-zone-map-editor';
+
+const schema = z
+  .object({
+    name: z.string().trim().min(1, 'Name is required.').max(160),
+    code: z.string().trim().min(1, 'Code is required.').max(160),
+    version: z.coerce.number().int().positive(),
+    description: z.string().trim().max(10_000),
+    restrictionType: z.enum(['PROHIBITED', 'WARNING']),
+    severity: z.enum(['INFO', 'WARNING', 'CRITICAL']),
+    source: z.string().trim().min(1, 'Source is required.').max(160),
+    sourceReference: z.union([z.literal(''), z.url()]),
+    effectiveFrom: z.string().min(1, 'Effective start is required.'),
+    effectiveTo: z.string(),
+    altitudeFloorM: z.union([z.literal(''), z.coerce.number().finite().min(-1000).max(100000)]),
+    altitudeCeilingM: z.union([z.literal(''), z.coerce.number().finite().min(-1000).max(100000)]),
+  })
+  .refine(
+    (value) =>
+      value.effectiveTo === '' || new Date(value.effectiveTo) > new Date(value.effectiveFrom),
+    { message: 'Effective end must be later than start.', path: ['effectiveTo'] },
+  )
+  .refine(
+    (value) =>
+      value.altitudeFloorM === '' ||
+      value.altitudeCeilingM === '' ||
+      value.altitudeFloorM <= value.altitudeCeilingM,
+    { message: 'Ceiling must be at or above floor.', path: ['altitudeCeilingM'] },
+  );
+
+type Values = z.input<typeof schema>;
+
+function localDate(value: string | null | undefined): string {
+  if (!value) return '';
+  const date = new Date(value);
+  const offset = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function toInput(
+  values: z.output<typeof schema>,
+  geometry: RestrictedZoneGeometry,
+): RestrictedZoneInput {
+  return {
+    name: values.name,
+    code: values.code,
+    version: values.version,
+    description: values.description || null,
+    restrictionType: values.restrictionType,
+    severity: values.severity,
+    source: values.source,
+    sourceReference: values.sourceReference || null,
+    effectiveFrom: new Date(values.effectiveFrom).toISOString(),
+    effectiveTo: values.effectiveTo ? new Date(values.effectiveTo).toISOString() : null,
+    altitudeFloorM: values.altitudeFloorM === '' ? null : values.altitudeFloorM,
+    altitudeCeilingM: values.altitudeCeilingM === '' ? null : values.altitudeCeilingM,
+    geometry,
+  };
+}
+
+export function AdminRestrictedZoneForm({
+  model,
+  pending,
+  preview,
+  submit,
+}: Readonly<{
+  model?: AdminRestrictedZone;
+  pending: boolean;
+  preview(input: RestrictedZoneInput): Promise<RestrictedZonePreview>;
+  submit(input: RestrictedZoneInput): void;
+}>) {
+  const [geometry, setGeometry] = useState<RestrictedZoneGeometry | null>(model?.geometry ?? null);
+  const [previewFingerprint, setPreviewFingerprint] = useState<string | null>(null);
+  const form = useForm<Values, unknown, z.output<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: model?.name ?? '',
+      code: model?.code ?? '',
+      version: model?.version ?? 1,
+      description: model?.description ?? '',
+      restrictionType: model?.restrictionType ?? 'PROHIBITED',
+      severity: model?.severity ?? 'CRITICAL',
+      source: model?.source ?? 'SkyRoute administration',
+      sourceReference: model?.sourceReference ?? '',
+      effectiveFrom: localDate(model?.effectiveFrom ?? new Date().toISOString()),
+      effectiveTo: localDate(model?.effectiveTo),
+      altitudeFloorM: model?.altitudeFloorM ?? '',
+      altitudeCeilingM: model?.altitudeCeilingM ?? '',
+    },
+  });
+  const values = useWatch({ control: form.control });
+  const fingerprint = useMemo(() => JSON.stringify({ values, geometry }), [geometry, values]);
+  const previewMutation = useMutation({
+    mutationFn: preview,
+    onSuccess: () => setPreviewFingerprint(fingerprint),
+  });
+  const resolveInput = form.handleSubmit((parsed) => {
+    if (geometry === null) {
+      form.setError('root', { message: 'Draw or enter a polygon before preview.' });
+      return;
+    }
+    previewMutation.mutate(toInput(parsed, geometry));
+  });
+  const save = form.handleSubmit((parsed) => {
+    if (geometry === null) {
+      form.setError('root', { message: 'Geometry is required.' });
+      return;
+    }
+    if (previewFingerprint !== fingerprint || !previewMutation.data?.valid) {
+      form.setError('root', { message: 'Preview the current form before saving.' });
+      return;
+    }
+    submit(toInput(parsed, geometry));
+  });
+  const identityLocked = model !== undefined;
+  const previewResult = previewMutation.data;
+
+  return (
+    <form className="space-y-6" noValidate onSubmit={save}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field error={form.formState.errors.name?.message} label="Name">
+          <input className={inputClass} {...form.register('name')} />
+        </Field>
+        <Field error={form.formState.errors.code?.message} label="Code / identifier">
+          <input className={inputClass} disabled={identityLocked} {...form.register('code')} />
+        </Field>
+        <Field error={form.formState.errors.version?.message} label="Version">
+          <input
+            className={inputClass}
+            disabled={identityLocked}
+            min="1"
+            type="number"
+            {...form.register('version')}
+          />
+        </Field>
+        <Field error={form.formState.errors.source?.message} label="Source">
+          <input className={inputClass} disabled={identityLocked} {...form.register('source')} />
+        </Field>
+        <Field label="Restriction type">
+          <select className={inputClass} {...form.register('restrictionType')}>
+            <option value="PROHIBITED">Prohibited</option>
+            <option value="WARNING">Warning</option>
+          </select>
+        </Field>
+        <Field label="Severity">
+          <select className={inputClass} {...form.register('severity')}>
+            <option value="CRITICAL">Critical</option>
+            <option value="WARNING">Warning</option>
+            <option value="INFO">Information</option>
+          </select>
+        </Field>
+        <Field
+          error={form.formState.errors.effectiveFrom?.message}
+          label="Effective from (local time)"
+        >
+          <input className={inputClass} type="datetime-local" {...form.register('effectiveFrom')} />
+        </Field>
+        <Field
+          error={form.formState.errors.effectiveTo?.message}
+          label="Effective until (local time, optional)"
+        >
+          <input className={inputClass} type="datetime-local" {...form.register('effectiveTo')} />
+        </Field>
+        <Field label="Altitude floor (meters, optional)">
+          <input
+            className={inputClass}
+            step="any"
+            type="number"
+            {...form.register('altitudeFloorM')}
+          />
+        </Field>
+        <Field
+          error={form.formState.errors.altitudeCeilingM?.message}
+          label="Altitude ceiling (meters, optional)"
+        >
+          <input
+            className={inputClass}
+            step="any"
+            type="number"
+            {...form.register('altitudeCeilingM')}
+          />
+        </Field>
+        <Field
+          error={form.formState.errors.sourceReference?.message}
+          label="Source reference URL (optional)"
+        >
+          <input className={inputClass} type="url" {...form.register('sourceReference')} />
+        </Field>
+        <Field label="Description">
+          <textarea
+            className="min-h-24 w-full rounded-md border bg-background p-3 text-sm"
+            {...form.register('description')}
+          />
+        </Field>
+      </div>
+
+      <div>
+        <h3 className="text-sm font-semibold">Geometry (SRID 4326)</h3>
+        <RestrictedZoneMapEditor
+          geometry={geometry}
+          onChange={(next) => {
+            setGeometry(next);
+            setPreviewFingerprint(null);
+          }}
+        />
+      </div>
+
+      {previewMutation.isError ? (
+        <p className="text-sm text-destructive" role="alert">
+          {getAdminErrorMessage(previewMutation.error)}
+        </p>
+      ) : null}
+      {form.formState.errors.root ? (
+        <p className="text-sm text-destructive" role="alert">
+          {form.formState.errors.root.message}
+        </p>
+      ) : null}
+      {previewResult ? <PreviewPanel preview={previewResult} /> : null}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button
+          className={buttonClass}
+          disabled={pending || previewMutation.isPending}
+          onClick={() => void resolveInput()}
+          type="button"
+        >
+          {previewMutation.isPending ? 'Validating...' : 'Preview and validate'}
+        </button>
+        <button
+          className={primaryButtonClass}
+          disabled={pending || previewFingerprint !== fingerprint || !previewResult?.valid}
+          type="submit"
+        >
+          {pending ? 'Saving...' : model ? 'Save draft' : 'Create draft'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Field({
+  children,
+  error,
+  label,
+}: Readonly<{ children: React.ReactNode; error?: string; label: string }>) {
+  return (
+    <label className="text-sm font-medium">
+      {label}
+      <span className="mt-1 block">{children}</span>
+      {error ? <span className="mt-1 block text-xs text-destructive">{error}</span> : null}
+    </label>
+  );
+}
+
+export function PreviewPanel({ preview }: Readonly<{ preview: RestrictedZonePreview }>) {
+  const summary = preview.summary;
+  return (
+    <section aria-live="polite" className="border-y py-4">
+      <div className="flex items-center gap-2 font-medium">
+        {preview.valid ? (
+          <CheckCircle2 aria-hidden="true" className="size-4 text-emerald-700" />
+        ) : (
+          <AlertTriangle aria-hidden="true" className="size-4 text-destructive" />
+        )}
+        {preview.valid ? 'Geometry is valid' : 'Geometry has blocking errors'}
+      </div>
+      {summary ? (
+        <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-muted-foreground">Polygons / rings / vertices</dt>
+            <dd>
+              {summary.polygonCount} / {summary.ringCount} / {summary.vertexCount}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Area estimate</dt>
+            <dd>{summary.areaSquareMeters.toLocaleString()} m²</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Bbox</dt>
+            <dd>{summary.bbox.join(', ')}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Geometry hash</dt>
+            <dd className="font-mono">{summary.geometryHash.slice(0, 16)}...</dd>
+          </div>
+        </dl>
+      ) : null}
+      {[...preview.errors, ...preview.warnings].map((entry) => (
+        <p className="mt-2 text-sm" key={`${entry.code}-${entry.path}`}>
+          {entry.code}: {entry.message}
+        </p>
+      ))}
+      {preview.overlaps?.intersections.length ? (
+        <p className="mt-2 text-sm">
+          <AlertTriangle aria-hidden="true" className="mr-1 inline size-4" />
+          Intersects {preview.overlaps.intersections.length} existing active zone(s). Exact
+          duplicates block import; other overlaps are warnings.
+        </p>
+      ) : null}
+    </section>
+  );
+}

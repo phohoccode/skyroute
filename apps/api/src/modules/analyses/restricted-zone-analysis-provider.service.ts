@@ -181,6 +181,7 @@ function createSourceMetadata(
     restrictedZone: {
       evaluatedAt: evaluatedAt.toISOString(),
       findingMetadataVersion: FINDING_METADATA_VERSION,
+      ...(zone.geometryHash === null ? {} : { geometryHash: zone.geometryHash }),
       scheduledAt: scheduledAt.toISOString(),
       sourceIssuedAt: zone.sourceIssuedAt?.toISOString() ?? null,
       sourceName: zone.sourceName,

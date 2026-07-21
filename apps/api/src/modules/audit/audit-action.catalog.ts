@@ -20,7 +20,21 @@ const definitions: readonly AuditActionDefinition[] = [
   { action: AuditAction.DRONE_MODEL_ARCHIVED, entityType: AuditEntityType.DRONE_MODEL },
   { action: AuditAction.RESTRICTED_ZONE_CREATED, entityType: AuditEntityType.RESTRICTED_ZONE },
   { action: AuditAction.RESTRICTED_ZONE_UPDATED, entityType: AuditEntityType.RESTRICTED_ZONE },
+  {
+    action: AuditAction.RESTRICTED_ZONE_DRAFT_CREATED,
+    entityType: AuditEntityType.RESTRICTED_ZONE,
+  },
+  {
+    action: AuditAction.RESTRICTED_ZONE_DRAFT_UPDATED,
+    entityType: AuditEntityType.RESTRICTED_ZONE,
+  },
+  { action: AuditAction.RESTRICTED_ZONE_PUBLISHED, entityType: AuditEntityType.RESTRICTED_ZONE },
+  {
+    action: AuditAction.RESTRICTED_ZONE_VERSION_CREATED,
+    entityType: AuditEntityType.RESTRICTED_ZONE,
+  },
   { action: AuditAction.RESTRICTED_ZONE_ARCHIVED, entityType: AuditEntityType.RESTRICTED_ZONE },
+  { action: AuditAction.RESTRICTED_ZONE_IMPORTED, entityType: AuditEntityType.RESTRICTED_ZONE },
   { action: AuditAction.SAFETY_RULE_DRAFT_CREATED, entityType: AuditEntityType.SAFETY_RULE },
   { action: AuditAction.SAFETY_RULE_VERSION_PUBLISHED, entityType: AuditEntityType.SAFETY_RULE },
   { action: AuditAction.SAFETY_RULE_ARCHIVED, entityType: AuditEntityType.SAFETY_RULE },

@@ -31,6 +31,7 @@ export type RestrictedZoneEvaluation = Readonly<{
     archivedAt: Date | null;
     fetchedAt: Date;
     id: string;
+    geometryHash: string | null;
     importedAt: Date;
     name: string;
     sourceIssuedAt: Date | null;
@@ -72,6 +73,10 @@ function nullableStringValue(row: DatabaseRow, key: string): string | null {
   }
 
   return value;
+}
+
+function optionalStringValue(row: DatabaseRow, key: string): string | null {
+  return row[key] === undefined ? null : nullableStringValue(row, key);
 }
 
 function numberValue(row: DatabaseRow, key: string): number {
@@ -192,7 +197,7 @@ export class RestrictedZoneSpatialQueryService {
       rows = asRows(
         await manager.query(
           [
-            'SELECT z.`id`, z.`name`, z.`source_name`, z.`source_zone_id`, z.`source_version`,',
+            'SELECT z.`id`, z.`name`, z.`geometry_hash`, z.`source_name`, z.`source_zone_id`, z.`source_version`,',
             'z.`zone_type`, z.`severity`, z.`valid_from`, z.`valid_until`, z.`archived_at`,',
             'z.`fetched_at`, z.`imported_at`, z.`source_issued_at`, z.`source_reference`,',
             `ST_Intersects(${RESTRICTED_ZONE_GEOMETRY_FROM_WKT_SQL}, z.\`geometry\`) AS \`intersects\`,`,
@@ -276,6 +281,7 @@ export class RestrictedZoneSpatialQueryService {
         archivedAt: nullableDateValue(row, 'archived_at'),
         fetchedAt: dateValue(row, 'fetched_at'),
         id: stringValue(row, 'id'),
+        geometryHash: optionalStringValue(row, 'geometry_hash'),
         importedAt: dateValue(row, 'imported_at'),
         name: stringValue(row, 'name'),
         severity: enumValue(stringValue(row, 'severity'), Object.values(RestrictedZoneSeverity)),

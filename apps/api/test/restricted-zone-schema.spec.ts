@@ -32,7 +32,7 @@ describe('restricted zone schema metadata', () => {
     expect(table?.name).toBe('restricted_zones');
     expect(Object.values(RestrictedZoneType)).toEqual(['PROHIBITED', 'WARNING']);
     expect(Object.values(RestrictedZoneSeverity)).toEqual(['INFO', 'WARNING', 'CRITICAL']);
-    expect(Object.values(RestrictedZoneStatus)).toEqual(['ACTIVE', 'INACTIVE', 'ARCHIVED']);
+    expect(Object.values(RestrictedZoneStatus)).toEqual(['DRAFT', 'ACTIVE', 'ARCHIVED']);
     expect(geometry?.options).toMatchObject({
       spatialFeatureType: 'MultiPolygon',
       srid: 4326,

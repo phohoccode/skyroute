@@ -56,7 +56,10 @@ describe('ApiExceptionFilter', () => {
     vi.restoreAllMocks();
   });
 
-  function execute(exception: unknown): Readonly<{ body: ApiErrorResponse; statusCode: number }> {
+  function execute(
+    exception: unknown,
+    url = '/missing?token=not-for-response',
+  ): Readonly<{ body: ApiErrorResponse; statusCode: number }> {
     const context = new CorrelationContextService();
     const logger = new StructuredLoggerService(context);
     const filter = new ApiExceptionFilter(context, logger);
@@ -64,7 +67,7 @@ describe('ApiExceptionFilter', () => {
     const request: HttpRequest = {
       headers: {},
       method: 'GET',
-      url: '/missing?token=not-for-response',
+      url,
     };
 
     context.run('filter-test-id', () => {
@@ -108,6 +111,19 @@ describe('ApiExceptionFilter', () => {
     expect(result.body.error.message).toBe('An unexpected error occurred');
     expect(JSON.stringify(result.body)).not.toContain('internal-value');
     expect(JSON.stringify(result.body)).not.toContain('stack');
+  });
+
+  it('maps an oversized restricted-zone import to a safe 413 envelope', () => {
+    const error = Object.assign(new Error('request entity too large'), {
+      status: HttpStatus.PAYLOAD_TOO_LARGE,
+      type: 'entity.too.large',
+    });
+    const result = execute(error, '/admin/restricted-zones/import/preview');
+
+    expect(result.statusCode).toBe(413);
+    expect(result.body.error.code).toBe('RESTRICTED_ZONE_IMPORT_TOO_LARGE');
+    expect(result.body.error.message).toBe('The GeoJSON import is too large');
+    expect(JSON.stringify(result.body)).not.toContain('request entity too large');
   });
 
   it('does not expose a database reference constraint failure', () => {

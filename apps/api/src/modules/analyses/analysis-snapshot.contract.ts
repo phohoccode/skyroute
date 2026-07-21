@@ -97,6 +97,7 @@ export type RiskFindingSourceMetadata = Readonly<{
   restrictedZone?: Readonly<{
     evaluatedAt: string;
     findingMetadataVersion: string;
+    geometryHash?: string;
     scheduledAt: string;
     sourceIssuedAt: string | null;
     sourceName: string;

@@ -242,7 +242,8 @@ export class RestrictedZoneAnalysisReadService {
         metadata.zoneId !== zone.id ||
         metadata.sourceName !== zone.sourceName ||
         metadata.sourceZoneId !== zone.sourceZoneId ||
-        metadata.sourceVersion !== zone.sourceVersion
+        metadata.sourceVersion !== zone.sourceVersion ||
+        (metadata.geometryHash !== undefined && metadata.geometryHash !== zone.geometryHash)
       ) {
         throw unavailable();
       }

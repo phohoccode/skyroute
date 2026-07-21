@@ -50,6 +50,95 @@ export type DroneModelInput = Readonly<{
   weightKg: number;
 }>;
 
+export type RestrictedZoneGeometry = Readonly<{
+  type: 'MultiPolygon' | 'Polygon';
+  coordinates: readonly unknown[];
+}>;
+export type RestrictedZoneSummary = Readonly<{
+  areaSquareMeters: number;
+  bbox: readonly [number, number, number, number];
+  centroid: readonly [number, number];
+  geometryHash: string;
+  polygonCount: number;
+  ringCount: number;
+  srid: 4326;
+  type: 'MultiPolygon';
+  validatorVersion: string;
+  vertexCount: number;
+}>;
+export type AdminRestrictedZoneStatus = 'ACTIVE' | 'ARCHIVED' | 'DRAFT';
+export type AdminRestrictedZone = Readonly<{
+  altitudeCeilingM: number | null;
+  altitudeFloorM: number | null;
+  archivedAt: string | null;
+  code: string;
+  createdAt: string;
+  description: string | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  geometry?: RestrictedZoneGeometry;
+  geometryHash: string;
+  geometrySummary: RestrictedZoneSummary;
+  id: string;
+  metadataVersion: string;
+  name: string;
+  publishedAt: string | null;
+  restrictionType: 'PROHIBITED' | 'WARNING';
+  rowVersion: number;
+  severity: 'CRITICAL' | 'INFO' | 'WARNING';
+  source: string;
+  sourceReference: string | null;
+  status: AdminRestrictedZoneStatus;
+  updatedAt: string;
+  version: number;
+}>;
+export type RestrictedZoneInput = Readonly<{
+  altitudeCeilingM: number | null;
+  altitudeFloorM: number | null;
+  code: string;
+  description: string | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  geometry: RestrictedZoneGeometry;
+  name: string;
+  restrictionType: 'PROHIBITED' | 'WARNING';
+  severity: 'CRITICAL' | 'INFO' | 'WARNING';
+  source: string;
+  sourceReference: string | null;
+  version: number;
+}>;
+export type RestrictedZonePreview = Readonly<{
+  errors: readonly Readonly<{ code: string; message: string; path: string }>[];
+  normalizedGeometry: RestrictedZoneGeometry | null;
+  overlaps: Readonly<{
+    duplicateVersion: boolean;
+    exactGeometry: boolean;
+    intersections: readonly Readonly<{
+      code: string;
+      exact: boolean;
+      id: string;
+      name: string;
+      status: string;
+      version: number;
+    }>[];
+  }>;
+  summary: RestrictedZoneSummary | null;
+  valid: boolean;
+  warnings: readonly Readonly<{ code: string; message: string; path: string }>[];
+}>;
+export type RestrictedZoneImportPreview = Readonly<{
+  featureCount: number;
+  importable: boolean;
+  previewHash: string;
+  results: readonly Readonly<{
+    importable: boolean;
+    index: number;
+    overlaps: RestrictedZonePreview['overlaps'] | null;
+    proposed: RestrictedZoneInput;
+    validation: Omit<RestrictedZonePreview, 'overlaps'>;
+  }>[];
+}>;
+
 export const adminKeys = {
   all: ['admin'] as const,
   users: () => ['admin', 'users'] as const,
@@ -58,6 +147,9 @@ export const adminKeys = {
   models: () => ['admin', 'drone-models'] as const,
   modelList: (query: string) => ['admin', 'drone-models', 'list', query] as const,
   model: (id: string) => ['admin', 'drone-models', 'detail', id] as const,
+  zones: () => ['admin', 'restricted-zones'] as const,
+  zoneList: (query: string) => ['admin', 'restricted-zones', 'list', query] as const,
+  zone: (id: string) => ['admin', 'restricted-zones', 'detail', id] as const,
 };
 
 const jsonHeaders = { 'content-type': 'application/json' };
@@ -140,6 +232,117 @@ export function createAdminDroneModelVersion(
   });
 }
 
+export function listAdminRestrictedZones(request: RequestWithSession, query: string) {
+  return request<Page<AdminRestrictedZone>>(`/admin/restricted-zones?${query}`);
+}
+
+export function getAdminRestrictedZone(request: RequestWithSession, id: string) {
+  return request<AdminRestrictedZone>(`/admin/restricted-zones/${id}`);
+}
+
+export function previewAdminRestrictedZone(
+  request: RequestWithSession,
+  input: RestrictedZoneInput,
+) {
+  return request<RestrictedZonePreview>('/admin/restricted-zones/import/preview', {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify({
+      geoJson: {
+        type: 'Feature',
+        geometry: input.geometry,
+        properties: input,
+      },
+    }),
+  }).then((preview) => {
+    const first = preview as unknown as RestrictedZoneImportPreview;
+    const result = first.results[0];
+    if (result === undefined) throw new Error('Restricted zone preview returned no result.');
+    return { ...result.validation, overlaps: result.overlaps } as RestrictedZonePreview;
+  });
+}
+
+export function createAdminRestrictedZone(request: RequestWithSession, input: RestrictedZoneInput) {
+  return request<AdminRestrictedZone>('/admin/restricted-zones', {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateAdminRestrictedZone(
+  request: RequestWithSession,
+  zone: AdminRestrictedZone,
+  input: RestrictedZoneInput,
+) {
+  return request<AdminRestrictedZone>(`/admin/restricted-zones/${zone.id}`, {
+    method: 'PATCH',
+    headers: jsonHeaders,
+    body: JSON.stringify({
+      altitudeCeilingM: input.altitudeCeilingM,
+      altitudeFloorM: input.altitudeFloorM,
+      description: input.description,
+      effectiveFrom: input.effectiveFrom,
+      effectiveTo: input.effectiveTo,
+      geometry: input.geometry,
+      name: input.name,
+      restrictionType: input.restrictionType,
+      severity: input.severity,
+      sourceReference: input.sourceReference,
+      expectedUpdatedAt: zone.updatedAt,
+    }),
+  });
+}
+
+export function changeAdminRestrictedZone(
+  request: RequestWithSession,
+  zone: AdminRestrictedZone,
+  action: 'archive' | 'publish',
+) {
+  return request<AdminRestrictedZone>(`/admin/restricted-zones/${zone.id}/actions/${action}`, {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify({
+      expectedGeometryHash: zone.geometryHash,
+      expectedUpdatedAt: zone.updatedAt,
+    }),
+  });
+}
+
+export function createAdminRestrictedZoneVersion(
+  request: RequestWithSession,
+  zone: AdminRestrictedZone,
+  version: number,
+) {
+  return request<AdminRestrictedZone>(`/admin/restricted-zones/${zone.id}/actions/create-version`, {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify({ expectedUpdatedAt: zone.updatedAt, version }),
+  });
+}
+
+export function previewRestrictedZoneImport(request: RequestWithSession, geoJson: unknown) {
+  return request<RestrictedZoneImportPreview>('/admin/restricted-zones/import/preview', {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify({ geoJson }),
+  });
+}
+
+export function commitRestrictedZoneImport(
+  request: RequestWithSession,
+  geoJson: unknown,
+  previewHash: string,
+) {
+  return request<
+    Readonly<{ createdIds: readonly string[]; featureCount: number; previewHash: string }>
+  >('/admin/restricted-zones/import', {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify({ geoJson, previewHash }),
+  });
+}
+
 const adminErrorMessages: Readonly<Record<string, string>> = {
   ADMIN_LAST_ACTIVE_ADMIN_REQUIRED: 'At least one active administrator must remain.',
   ADMIN_USER_SELF_STATUS_CHANGE_FORBIDDEN: 'You cannot lock or archive your own account.',
@@ -150,6 +353,15 @@ const adminErrorMessages: Readonly<Record<string, string>> = {
   DRONE_MODEL_VERSION_CONFLICT: 'This model changed since the page loaded. Refresh and try again.',
   DRONE_MODEL_DRAFT_REQUIRED: 'Only draft versions can be edited.',
   DRONE_MODEL_ALREADY_ARCHIVED: 'This model version is already archived.',
+  RESTRICTED_ZONE_VERSION_ALREADY_EXISTS: 'That restricted zone code and version already exist.',
+  RESTRICTED_ZONE_VERSION_CONFLICT:
+    'This restricted zone changed since the page loaded. Refresh and try again.',
+  RESTRICTED_ZONE_DRAFT_REQUIRED: 'Only draft restricted zones can be edited or published.',
+  RESTRICTED_ZONE_GEOMETRY_INVALID: 'The geometry is invalid. Review the map validation details.',
+  RESTRICTED_ZONE_GEOMETRY_TOO_COMPLEX: 'The geometry exceeds the supported MVP limits.',
+  RESTRICTED_ZONE_IMPORT_CONFLICT:
+    'The file changed after preview. Preview it again before import.',
+  RESTRICTED_ZONE_IMPORT_INVALID: 'The GeoJSON contains blocking validation errors.',
 };
 
 export function getAdminErrorMessage(error: unknown): string {

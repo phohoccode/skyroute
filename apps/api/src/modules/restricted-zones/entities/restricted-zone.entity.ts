@@ -44,6 +44,15 @@ export class RestrictedZone {
   @Column({ type: 'multipolygon', spatialFeatureType: 'MultiPolygon', srid: 4326 })
   public geometry!: string;
 
+  @Column({ name: 'geometry_hash', type: 'char', length: 64 })
+  public geometryHash!: string;
+
+  @Column({ name: 'geometry_summary', type: 'json' })
+  public geometrySummary!: Record<string, unknown>;
+
+  @Column({ name: 'metadata_version', type: 'varchar', length: 20, default: 'v1' })
+  public metadataVersion!: string;
+
   @Column({ name: 'zone_type', type: 'enum', enum: RestrictedZoneType })
   public zoneType!: RestrictedZoneType;
 
@@ -59,6 +68,12 @@ export class RestrictedZone {
 
   @Column({ name: 'valid_until', type: 'datetime', precision: 3, nullable: true })
   public validUntil!: Date | null;
+
+  @Column({ name: 'altitude_floor_m', type: 'decimal', precision: 10, scale: 2, nullable: true })
+  public altitudeFloorM!: string | null;
+
+  @Column({ name: 'altitude_ceiling_m', type: 'decimal', precision: 10, scale: 2, nullable: true })
+  public altitudeCeilingM!: string | null;
 
   @Column({ name: 'source_reference', type: 'varchar', length: 2048, nullable: true })
   public sourceReference!: string | null;
@@ -77,6 +92,9 @@ export class RestrictedZone {
 
   @Column({ name: 'archived_at', type: 'datetime', precision: 3, nullable: true })
   public archivedAt!: Date | null;
+
+  @Column({ name: 'published_at', type: 'datetime', precision: 3, nullable: true })
+  public publishedAt!: Date | null;
 
   @VersionColumn({ name: 'row_version', type: 'int', unsigned: true, default: 1 })
   public rowVersion!: number;

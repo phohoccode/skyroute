@@ -10,10 +10,19 @@ import {
 import { AuditAction } from '../src/modules/audit/entities/audit-log.enums';
 import { AdminSensitiveActionGuard } from '../src/modules/audit/admin-sensitive-action.guard';
 import { AdminAuditWriteFailedException } from '../src/modules/audit/audit.exceptions';
+import {
+  ADMIN_READ_ONLY_OPERATION,
+  AdminReadOnlyOperation,
+} from '../src/modules/audit/admin-read-only-operation.decorator';
 
 class DecoratedFixture {
   @AdminSensitiveAction(AuditAction.USER_STATUS_CHANGED)
   public execute(this: void): void {}
+}
+
+class ReadOnlyFixture {
+  @AdminReadOnlyOperation()
+  public preview(this: void): void {}
 }
 
 describe('admin audit architecture', () => {
@@ -45,5 +54,28 @@ describe('admin audit architecture', () => {
         getHandler: () => DecoratedFixture.prototype.execute,
       } as never),
     ).toThrow(AdminAuditWriteFailedException);
+  });
+
+  it('allows only explicitly marked compute-only POST previews without mutation audit metadata', () => {
+    expect(Reflect.getMetadata(ADMIN_READ_ONLY_OPERATION, ReadOnlyFixture.prototype.preview)).toBe(
+      true,
+    );
+    const guard = new AdminSensitiveActionGuard({
+      getAllAndOverride: (key: string) => (key === ADMIN_READ_ONLY_OPERATION ? true : undefined),
+    } as never);
+    expect(
+      guard.canActivate({
+        getType: () => 'http',
+        switchToHttp: () => ({
+          getRequest: () => ({
+            method: 'POST',
+            path: '/admin/restricted-zones/import/preview',
+            url: '/admin/restricted-zones/import/preview',
+          }),
+        }),
+        getClass: () => ReadOnlyFixture,
+        getHandler: () => ReadOnlyFixture.prototype.preview,
+      } as never),
+    ).toBe(true);
   });
 });
