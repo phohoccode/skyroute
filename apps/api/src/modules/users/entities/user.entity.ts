@@ -48,6 +48,9 @@ export class User {
   @Column({ type: 'enum', enum: UserStatus, default: UserStatus.ACTIVE })
   public status!: UserStatus;
 
+  @Column({ name: 'archived_at', type: 'datetime', precision: 3, nullable: true })
+  public archivedAt!: Date | null;
+
   @Column({
     name: 'last_login_at',
     type: 'datetime',

@@ -1,0 +1,180 @@
+'use client';
+
+import { ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import {
+  adminKeys,
+  changeAdminUserStatus,
+  getAdminErrorMessage,
+  getAdminUser,
+  type AdminUser,
+} from '@web/features/admin/api/admin-api';
+import {
+  AdminDialog,
+  buttonClass,
+  destructiveButtonClass,
+  ErrorState,
+  formatDate,
+  inputClass,
+  primaryButtonClass,
+  StatusBadge,
+} from '@web/features/admin/components/admin-ui';
+import { useAuth } from '@web/features/auth/hooks/use-auth';
+
+type Action = 'archive' | 'lock' | 'unlock';
+
+export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
+  const { request, state } = useAuth();
+  const queryClient = useQueryClient();
+  const [pending, setPending] = useState<Action | null>(null);
+  const [reasonCode, setReasonCode] = useState<'POLICY' | 'SECURITY' | 'REQUESTED' | 'OTHER'>(
+    'POLICY',
+  );
+  const [note, setNote] = useState('');
+  const user = useQuery({
+    queryKey: adminKeys.user(userId),
+    queryFn: () => getAdminUser(request, userId),
+  });
+  const mutation = useMutation({
+    mutationFn: ({ action, value }: { action: Action; value: AdminUser }) =>
+      changeAdminUserStatus(request, value, action, reasonCode, note),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(adminKeys.user(userId), updated);
+      await queryClient.invalidateQueries({ queryKey: adminKeys.users() });
+      setPending(null);
+      setNote('');
+    },
+  });
+  if (state.status !== 'authenticated') return null;
+  if (user.isLoading) return <p role="status">Loading user...</p>;
+  if (user.isError)
+    return (
+      <ErrorState message={getAdminErrorMessage(user.error)} retry={() => void user.refetch()} />
+    );
+  const value = user.data;
+  if (value === undefined) return <p role="status">Loading user...</p>;
+  const self = value.id === state.user.id;
+  return (
+    <section>
+      <Link className={buttonClass} href="/admin/users">
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        Users
+      </Link>
+      <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted-foreground">User #{value.id}</p>
+          <h1 className="text-2xl font-semibold">{value.displayName}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{value.email}</p>
+        </div>
+        <StatusBadge status={value.status} />
+      </div>
+      <dl className="mt-6 grid gap-x-8 gap-y-5 border-y py-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div>
+          <dt className="text-xs font-medium uppercase text-muted-foreground">Role</dt>
+          <dd className="mt-1 text-sm">{value.role}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-medium uppercase text-muted-foreground">Created</dt>
+          <dd className="mt-1 text-sm">{formatDate(value.createdAt)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-medium uppercase text-muted-foreground">Updated</dt>
+          <dd className="mt-1 text-sm">{formatDate(value.updatedAt)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-medium uppercase text-muted-foreground">Archived</dt>
+          <dd className="mt-1 text-sm">{formatDate(value.archivedAt)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-medium uppercase text-muted-foreground">Sessions</dt>
+          <dd className="mt-1 text-sm">
+            Session secrets are never displayed. Locking or archiving revokes active sessions.
+          </dd>
+        </div>
+      </dl>
+      <div className="mt-6 flex gap-2">
+        {value.status === 'ACTIVE' ? (
+          <button className={buttonClass} disabled={self} onClick={() => setPending('lock')}>
+            Lock
+          </button>
+        ) : value.status === 'LOCKED' ? (
+          <button className={primaryButtonClass} onClick={() => setPending('unlock')}>
+            Unlock
+          </button>
+        ) : null}
+        {value.status !== 'ARCHIVED' ? (
+          <button
+            className={destructiveButtonClass}
+            disabled={self}
+            onClick={() => setPending('archive')}
+          >
+            Archive
+          </button>
+        ) : null}
+      </div>
+      {self ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          You cannot lock or archive your own account.
+        </p>
+      ) : null}
+      {pending ? (
+        <AdminDialog
+          close={() => setPending(null)}
+          title={`${pending[0].toUpperCase()}${pending.slice(1)} ${value.displayName}?`}
+        >
+          <p className="text-sm text-muted-foreground">
+            {pending === 'unlock'
+              ? 'Restores account access without restoring revoked sessions.'
+              : 'Active sessions will be revoked when this change succeeds.'}
+          </p>
+          <label className="mt-4 block text-sm font-medium">
+            Reason
+            <select
+              className={`${inputClass} mt-1`}
+              onChange={(event) => setReasonCode(event.target.value as typeof reasonCode)}
+              value={reasonCode}
+            >
+              <option value="POLICY">Policy</option>
+              <option value="SECURITY">Security</option>
+              <option value="REQUESTED">User requested</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </label>
+          <label className="mt-4 block text-sm font-medium">
+            Note (optional)
+            <textarea
+              className="mt-1 min-h-24 w-full rounded-md border p-3"
+              maxLength={500}
+              onChange={(event) => setNote(event.target.value)}
+              value={note}
+            />
+          </label>
+          {mutation.isError ? (
+            <p className="mt-3 text-sm text-destructive" role="alert">
+              {getAdminErrorMessage(mutation.error)}
+            </p>
+          ) : null}
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              className={buttonClass}
+              disabled={mutation.isPending}
+              onClick={() => setPending(null)}
+            >
+              Cancel
+            </button>
+            <button
+              className={pending === 'archive' ? destructiveButtonClass : primaryButtonClass}
+              disabled={mutation.isPending}
+              onClick={() => mutation.mutate({ action: pending, value })}
+            >
+              {mutation.isPending ? 'Saving...' : `Confirm ${pending}`}
+            </button>
+          </div>
+        </AdminDialog>
+      ) : null}
+    </section>
+  );
+}

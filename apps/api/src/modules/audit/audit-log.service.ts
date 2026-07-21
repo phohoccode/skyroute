@@ -114,4 +114,18 @@ export class AuditLogService {
       return result;
     });
   }
+
+  public async executeRequiredWithAudit<T>(
+    principal: AuthenticatedPrincipal,
+    mutation: (manager: EntityManager) => Promise<Readonly<{ audit: AuditRecordInput; result: T }>>,
+  ): Promise<T> {
+    if (principal.role !== UserRole.ADMIN) {
+      throw new AdminAuditWriteFailedException(API_ERROR_CODES.ADMIN_AUDIT_REQUIRED);
+    }
+    return this.dataSource.transaction(async (manager) => {
+      const outcome = await mutation(manager);
+      await this.recordSuccess(manager, principal, outcome.audit);
+      return outcome.result;
+    });
+  }
 }

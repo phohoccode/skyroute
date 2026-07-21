@@ -52,6 +52,7 @@
     "verify:m11-processing": "pnpm --filter @skyroute/api verify:m11-processing",
     "verify:m11-complete": "pnpm --filter @skyroute/api verify:m11-complete",
     "verify:m12-admin-audit-foundation": "pnpm --filter @skyroute/api verify:m12-admin-audit-foundation",
+    "verify:m12-admin-users-drone-models": "pnpm --filter @skyroute/api verify:m12-admin-users-drone-models",
     "infra:up": "docker compose --env-file .env.docker up -d --wait mysql redis object-storage && docker compose --env-file .env.docker run --rm object-storage-init",
     "infra:down": "docker compose --env-file .env.docker down",
     "infra:logs": "docker compose --env-file .env.docker logs --follow",

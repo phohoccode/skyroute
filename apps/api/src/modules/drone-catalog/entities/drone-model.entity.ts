@@ -52,6 +52,12 @@ export class DroneModel {
   @Column({ type: 'enum', enum: DroneModelStatus, default: DroneModelStatus.ACTIVE })
   public status!: DroneModelStatus;
 
+  @Column({ name: 'effective_at', type: 'datetime', precision: 3, nullable: true })
+  public effectiveAt!: Date | null;
+
+  @Column({ name: 'published_at', type: 'datetime', precision: 3, nullable: true })
+  public publishedAt!: Date | null;
+
   @Column({ name: 'archived_at', type: 'datetime', precision: 3, nullable: true })
   public archivedAt!: Date | null;
 

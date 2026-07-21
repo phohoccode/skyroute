@@ -47,7 +47,9 @@ function AdminNavigation({ onNavigate }: Readonly<{ onNavigate?: () => void }>) 
       <nav aria-label="Administration navigation" className="flex-1 space-y-1 p-3">
         {adminNavigation.map((item) => {
           const Icon = item.icon;
-          const active = pathname === item.href;
+          const active =
+            pathname === item.href ||
+            (item.href !== '/admin' && pathname.startsWith(`${item.href}/`));
           return (
             <Link
               aria-current={active ? 'page' : undefined}

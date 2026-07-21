@@ -9,7 +9,13 @@ export type AuditActionDefinition = Readonly<{
 
 const definitions: readonly AuditActionDefinition[] = [
   { action: AuditAction.USER_STATUS_CHANGED, entityType: AuditEntityType.USER },
+  { action: AuditAction.USER_LOCKED, entityType: AuditEntityType.USER },
+  { action: AuditAction.USER_UNLOCKED, entityType: AuditEntityType.USER },
+  { action: AuditAction.USER_ARCHIVED, entityType: AuditEntityType.USER },
+  { action: AuditAction.DRONE_MODEL_DRAFT_CREATED, entityType: AuditEntityType.DRONE_MODEL },
   { action: AuditAction.DRONE_MODEL_CREATED, entityType: AuditEntityType.DRONE_MODEL },
+  { action: AuditAction.DRONE_MODEL_DRAFT_UPDATED, entityType: AuditEntityType.DRONE_MODEL },
+  { action: AuditAction.DRONE_MODEL_VERSION_CREATED, entityType: AuditEntityType.DRONE_MODEL },
   { action: AuditAction.DRONE_MODEL_VERSION_PUBLISHED, entityType: AuditEntityType.DRONE_MODEL },
   { action: AuditAction.DRONE_MODEL_ARCHIVED, entityType: AuditEntityType.DRONE_MODEL },
   { action: AuditAction.RESTRICTED_ZONE_CREATED, entityType: AuditEntityType.RESTRICTED_ZONE },
