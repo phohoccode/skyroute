@@ -3,6 +3,7 @@ import type { ConfigType } from '@nestjs/config';
 import { Queue } from 'bullmq';
 
 import {
+  analysisQueueConfig,
   ANALYSIS_JOB_ATTEMPTS,
   ANALYSIS_JOB_BACKOFF_DELAY_MS,
   ANALYSIS_JOB_NAME,
@@ -31,11 +32,14 @@ export class AnalysisQueueService implements OnModuleInit, OnModuleDestroy {
   public constructor(
     @Inject(redisConfig.KEY)
     private readonly redis: ConfigType<typeof redisConfig>,
+    @Inject(analysisQueueConfig.KEY)
+    private readonly queueConfig: ConfigType<typeof analysisQueueConfig>,
   ) {}
 
   public onModuleInit(): void {
     this.queue = new Queue<AnalysisJobPayload>(ANALYSIS_QUEUE_NAME, {
       connection: createAnalysisQueueConnection(this.redis),
+      prefix: this.queueConfig.prefix,
     });
   }
 
@@ -43,6 +47,7 @@ export class AnalysisQueueService implements OnModuleInit, OnModuleDestroy {
     analysis: FlightAnalysis,
     ownerId: string,
     correlationId: string | null,
+    options: Readonly<{ bypassWeatherCache?: boolean }> = {},
   ): Promise<void> {
     if (analysis.jobId === null) throw new AnalysisQueueUnavailableException();
 
@@ -51,6 +56,7 @@ export class AnalysisQueueService implements OnModuleInit, OnModuleDestroy {
         ANALYSIS_JOB_NAME,
         {
           analysisId: analysis.id,
+          bypassWeatherCache: options.bypassWeatherCache === true,
           contractVersion: ANALYSIS_JOB_CONTRACT_VERSION,
           correlationId,
           flightPlanId: analysis.flightPlanId,

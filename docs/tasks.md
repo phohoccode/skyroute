@@ -161,16 +161,16 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Depends on:** `M5`, `M2`.
 
-- [ ] [P0] `M7.1` Định nghĩa weather provider interface và normalized DTO.
-- [ ] [P0] `M7.2` Implement một weather provider cho MVP.
-- [ ] [P0] `M7.3` Lấy snapshot tại Home Point và representative route points.
-- [ ] [P0] `M7.4` Cache theo location/time/provider trong Redis.
-- [ ] [P0] `M7.5` Lưu forecastAt, fetchedAt, expiresAt, source và provider quality metadata.
-- [ ] [P0] `M7.6` So sánh gió/gust với giới hạn model; xử lý mưa, nhiệt độ, visibility và thiếu dữ liệu.
-- [ ] [P0] `M7.7` Áp dụng timeout/retry giới hạn và partial result; dữ liệu stale không được coi là hiện hành.
-- [ ] [P0] `M7.8` Hạ confidence cho dự báo xa hoặc coverage thấp.
-- [ ] [P0] `M7.9` Tạo weather cards, wind direction, freshness badge và refresh action.
-- [ ] [P0] `M7.10` Test cache, stale data, timeout, missing data và wind blocker.
+- [x] [P0] `M7.1` Định nghĩa weather provider interface và normalized DTO.
+- [x] [P0] `M7.2` Implement một weather provider cho MVP.
+- [x] [P0] `M7.3` Lấy snapshot tại Home Point và representative route points.
+- [x] [P0] `M7.4` Cache theo location/time/provider trong Redis.
+- [x] [P0] `M7.5` Lưu forecastAt, fetchedAt, expiresAt, source và provider quality metadata.
+- [x] [P0] `M7.6` So sánh gió/gust với giới hạn model; xử lý mưa, nhiệt độ, visibility và thiếu dữ liệu.
+- [x] [P0] `M7.7` Áp dụng timeout/retry giới hạn và partial result; dữ liệu stale không được coi là hiện hành.
+- [x] [P0] `M7.8` Hạ confidence cho dự báo xa hoặc coverage thấp.
+- [x] [P0] `M7.9` Tạo weather cards, wind direction, freshness badge và refresh action.
+- [x] [P0] `M7.10` Test cache, stale data, timeout, missing data và wind blocker.
 
 **Hoàn thành khi:** report hiển thị nguồn/thời điểm và xử lý provider thiếu dữ liệu mà không kết luận sai.
 

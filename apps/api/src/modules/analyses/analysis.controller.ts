@@ -27,6 +27,10 @@ import {
   type RestrictedZoneAnalysisResponse,
 } from './restricted-zone-analysis-read.service';
 import type { PublishedAnalysisEvent } from '@api/common/analysis-events/analysis-event.contract';
+import {
+  WeatherAnalysisReadService,
+  type WeatherAnalysisResponse,
+} from '@api/modules/weather/weather-analysis-read.service';
 import { analysisRequestSchema, type AnalysisRequestDto } from './dto/analysis-request.dto';
 import {
   toAnalysisSubmissionResponse,
@@ -58,6 +62,7 @@ export class AnalysisReadController {
     private readonly submissions: AnalysisSubmissionService,
     private readonly reads: AnalysisReadService,
     private readonly restrictedZones: RestrictedZoneAnalysisReadService,
+    private readonly weather: WeatherAnalysisReadService,
     private readonly events: AnalysisEventsService,
   ) {}
 
@@ -75,6 +80,23 @@ export class AnalysisReadController {
     @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
   ): Promise<RestrictedZoneAnalysisResponse> {
     return this.restrictedZones.getOwned(principal, id);
+  }
+
+  @Get(':id/weather')
+  public weatherForAnalysis(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
+  ): Promise<WeatherAnalysisResponse> {
+    return this.weather.getOwned(principal, id);
+  }
+
+  @Post(':id/weather/refresh')
+  @HttpCode(HttpStatus.ACCEPTED)
+  public async refreshWeather(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
+  ): Promise<AnalysisSubmissionResponse> {
+    return toAnalysisSubmissionResponse(await this.submissions.refreshWeather(principal, id));
   }
 
   @Post(':id/retry')

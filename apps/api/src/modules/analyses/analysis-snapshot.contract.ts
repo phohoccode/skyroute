@@ -72,14 +72,14 @@ export type AnalysisExecutionCapabilities = Readonly<{
   safetyEvaluation: 'NOT_IMPLEMENTED';
   terrain: 'NOT_IMPLEMENTED';
   version: typeof ANALYSIS_EXECUTION_CAPABILITIES_VERSION;
-  weather: 'NOT_IMPLEMENTED';
+  weather: 'AVAILABLE' | 'NOT_IMPLEMENTED';
 }>;
 
 export type RiskFindingLocationMetadata = Readonly<{
   fromWaypointOrder?: number;
   fromWaypointType?: WaypointType;
   intersectionGeometryType?: string | null;
-  locationKind?: 'INTERSECTION_FIRST_COORDINATE' | 'SEGMENT_MIDPOINT';
+  locationKind?: 'INTERSECTION_FIRST_COORDINATE' | 'SEGMENT_MIDPOINT' | 'WEATHER_SAMPLE';
   segmentIndex?: number;
   toWaypointOrder?: number;
   toWaypointType?: WaypointType;
@@ -106,6 +106,16 @@ export type RiskFindingSourceMetadata = Readonly<{
     zoneSeverity: string;
     zoneType: string;
   }>;
+  weather?: Readonly<{
+    cacheStatus: 'FRESH' | 'STALE_FALLBACK';
+    conditionValue: number | string | null;
+    evaluatedAt: string;
+    forecastAt: string | null;
+    rulesVersion: string;
+    sampleKey: string;
+    targetAt: string;
+    threshold: number | null;
+  }>;
   thresholdMeters?: number;
 }>;
 
@@ -118,15 +128,40 @@ export type ProviderCoverageMetadata = Readonly<{
   nearbyCount?: number;
   radiusMeters?: number;
   scheduledAt?: string;
-  status?: 'SUCCEEDED';
+  cacheHitCount?: number;
+  cacheMissCount?: number;
+  homeAvailable?: boolean;
+  minimumCoverageRatio?: number;
+  sampleCount?: number;
+  sampleStatusCounts?: Readonly<Record<string, number>>;
+  status?: 'SUCCEEDED' | 'PARTIAL' | 'FAILED';
+  usableSampleCount?: number;
+  usableSampleRatio?: number;
   validForScheduledAt?: boolean;
   zoneCountConsidered?: number;
 }>;
 
 export type ProviderQualityMetadata = Readonly<{
   confidence?: number;
+  confidenceLevel?: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNAVAILABLE';
+  confidenceReasons?: readonly string[];
   flags?: readonly string[];
   importedAt?: string;
   sourceIssuedAt?: string | null;
-  sourceQuality?: 'DEMO' | 'UNKNOWN';
+  attributionRequired?: boolean;
+  cacheRetrievedAt?: string;
+  fieldsAvailable?: readonly string[];
+  earliestForecastAt?: string;
+  expiresAtSource?: 'SYSTEM_POLICY';
+  forecastLeadSeconds?: number;
+  latestForecastAt?: string;
+  selectionOffsetMinutes?: number;
+  strategyVersion?: string;
+  samplingStrategyVersion?: string;
+  normalizedSchemaVersion?: string;
+  sourceLicenseUrl?: string | null;
+  sourceQuality?: 'DEMO' | 'UNKNOWN' | 'PROVIDER_FORECAST';
+  sourceUrl?: string | null;
+  staleFallbackCount?: number;
+  rulesVersion?: string;
 }>;

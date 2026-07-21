@@ -9,6 +9,7 @@ export { ANALYSIS_JOB_CONTRACT_VERSION, ANALYSIS_JOB_NAME };
 
 export type AnalysisJobPayload = Readonly<{
   analysisId: string;
+  bypassWeatherCache: boolean;
   contractVersion: typeof ANALYSIS_JOB_CONTRACT_VERSION;
   correlationId: string | null;
   flightPlanId: string;

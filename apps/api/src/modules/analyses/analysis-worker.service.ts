@@ -14,6 +14,11 @@ import { AnalysisSegment } from '@api/modules/analyses/entities/analysis-segment
 import { AnalysisProgressStage } from '@api/modules/analyses/entities/analysis.enums';
 import { FlightAnalysis } from '@api/modules/analyses/entities/flight-analysis.entity';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
+import {
+  WeatherAnalysisError,
+  WeatherAnalysisService,
+} from '@api/modules/weather/weather-analysis.service';
+import { WeatherEvaluationService } from '@api/modules/weather/weather-evaluation.service';
 
 import { AnalysisJobInvalidException, AnalysisStateConflictException } from './analysis.exceptions';
 import { type AnalysisJobPayload, type AnalysisJobResult } from './analysis-job.contract';
@@ -28,6 +33,7 @@ function isNonRetryable(error: unknown): boolean {
   return (
     error instanceof AnalysisJobInvalidException ||
     error instanceof AnalysisStateConflictException ||
+    (error instanceof WeatherAnalysisError && !error.retryable) ||
     (error instanceof RestrictedZoneAnalysisError && !error.retryable)
   );
 }
@@ -51,6 +57,10 @@ function toFailure(error: unknown): Readonly<{ code: string; message: string }> 
     };
   }
 
+  if (error instanceof WeatherAnalysisError) {
+    return { code: error.code, message: 'Weather data could not be collected for this analysis.' };
+  }
+
   return {
     code: 'ANALYSIS_PROCESSING_FAILED',
     message: 'Analysis processing could not be completed. Try again later.',
@@ -66,6 +76,8 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
     private readonly lifecycle: AnalysisLifecycleService,
     private readonly queue: AnalysisQueueService,
     private readonly restrictedZones: RestrictedZoneAnalysisProviderService,
+    private readonly weather: WeatherAnalysisService,
+    private readonly weatherEvaluation: WeatherEvaluationService,
     private readonly logger: StructuredLoggerService,
     @Inject(analysisQueueConfig.KEY)
     private readonly queueConfig: ConfigType<typeof analysisQueueConfig>,
@@ -86,6 +98,7 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
       {
         connection: this.queue.getQueue().opts.connection,
         concurrency: this.queueConfig.workerConcurrency,
+        prefix: this.queue.getQueue().opts.prefix,
       },
     );
     this.worker.on('error', (error: Error) => {
@@ -128,7 +141,17 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
         65,
       );
       const restrictedZoneSummary = await this.restrictedZones.analyze(start.analysis);
-      await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.FINALIZING, 90);
+      await this.lifecycle.advance(
+        start.analysis.id,
+        AnalysisProgressStage.WEATHER_DATA_COLLECTION,
+        82,
+      );
+      const weatherSummary = await this.weather.collect(start.analysis, {
+        bypassFreshCache: job.data.bypassWeatherCache,
+      });
+      await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.WEATHER_EVALUATION, 88);
+      const weatherEvaluation = await this.weatherEvaluation.evaluate(start.analysis);
+      await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.FINALIZING, 92);
       await this.lifecycle.complete(start.analysis.id);
       this.logger.log(
         'Analysis job completed',
@@ -142,6 +165,10 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
           restrictedZoneFindings: restrictedZoneSummary.findingCount,
           restrictedZoneIntersections: restrictedZoneSummary.intersectedCount,
           restrictedZoneNearby: restrictedZoneSummary.nearbyCount,
+          weatherCacheHits: weatherSummary.cacheHits,
+          weatherConfidence: weatherEvaluation.confidence.score,
+          weatherFindings: weatherEvaluation.findingCount,
+          weatherSamples: weatherSummary.sampleCount,
         },
         AnalysisWorkerService.name,
       );

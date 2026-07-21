@@ -12,6 +12,7 @@ export const analysisQueueConfig = registerAs('analysisQueue', () => {
   const environment = parseApplicationEnvironment(process.env);
 
   return {
+    prefix: environment.ANALYSIS_QUEUE_PREFIX,
     workerConcurrency: environment.ANALYSIS_WORKER_CONCURRENCY,
     workerEnabled: environment.ANALYSIS_WORKER_ENABLED ?? environment.NODE_ENV !== 'test',
   } as const;

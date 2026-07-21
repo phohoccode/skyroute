@@ -10,6 +10,7 @@ import { RouteMap } from '@web/features/flight-plans/components/route-map';
 const mapHarness = vi.hoisted(() => {
   type Handler = () => void;
   const maps: FakeMap[] = [];
+  const markers: FakeMarker[] = [];
 
   class FakeSource {
     readonly setData = vi.fn();
@@ -22,6 +23,7 @@ const mapHarness = vi.hoisted(() => {
     readonly addSource = vi.fn((id: string) => this.sources.set(id, new FakeSource()));
     readonly easeTo = vi.fn();
     readonly fitBounds = vi.fn();
+    readonly getZoom = vi.fn(() => 10);
     readonly handlers = new Map<string, Handler>();
     readonly remove = vi.fn();
     readonly resize = vi.fn();
@@ -49,7 +51,13 @@ const mapHarness = vi.hoisted(() => {
   }
 
   class FakeMarker {
-    constructor() {}
+    readonly element: HTMLButtonElement | undefined;
+    readonly remove = vi.fn();
+
+    constructor(options?: Readonly<{ element?: HTMLButtonElement }>) {
+      this.element = options?.element;
+      markers.push(this);
+    }
 
     addTo(): this {
       return this;
@@ -60,8 +68,6 @@ const mapHarness = vi.hoisted(() => {
     }
 
     on(): void {}
-
-    remove(): void {}
 
     setLngLat(): this {
       return this;
@@ -90,6 +96,7 @@ const mapHarness = vi.hoisted(() => {
       NavigationControl: FakeNavigationControl,
     } as unknown as MapLibreModule,
     maps,
+    markers,
   };
 });
 
@@ -100,6 +107,7 @@ vi.mock('@web/features/flight-plans/components/maplibre-loader', () => ({
 describe('RouteMap', () => {
   beforeEach(() => {
     mapHarness.maps.splice(0);
+    mapHarness.markers.splice(0);
     vi.mocked(loadMapLibre).mockClear();
   });
 
@@ -241,5 +249,75 @@ describe('RouteMap', () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry map' }));
     await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+  });
+
+  it('adds selectable weather markers without recreating the map', async () => {
+    const onSelectWeatherSample = vi.fn();
+    const { rerender } = render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        onSelectWeatherSample={onSelectWeatherSample}
+        points={[]}
+        selectedClientId={null}
+        selectedWeatherSampleKey="weather-home"
+        weatherSamples={[
+          {
+            latitude: 16,
+            longitude: 108,
+            sampleKey: 'weather-home',
+            windDirectionDegrees: 45,
+            windSpeedMetersPerSecond: 5,
+          },
+        ]}
+      />,
+    );
+
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    mapHarness.maps[0]?.emit('load');
+    await waitFor(() => {
+      const weatherMarker = mapHarness.markers.find((candidate) =>
+        candidate.element?.getAttribute('aria-label')?.startsWith('Weather sample:'),
+      );
+      expect(weatherMarker).toBeDefined();
+    });
+    const marker = mapHarness.markers.find((candidate) =>
+      candidate.element?.getAttribute('aria-label')?.startsWith('Weather sample:'),
+    );
+    if (marker === undefined) throw new Error('Expected weather marker');
+    fireEvent.click(marker.element as HTMLButtonElement);
+    expect(onSelectWeatherSample).toHaveBeenCalledWith('weather-home');
+    expect(mapHarness.maps[0]?.easeTo).toHaveBeenCalled();
+
+    rerender(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={1}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        onSelectWeatherSample={onSelectWeatherSample}
+        points={[]}
+        selectedClientId={null}
+        selectedWeatherSampleKey="weather-home"
+        weatherSamples={[
+          {
+            latitude: 16.1,
+            longitude: 108.1,
+            sampleKey: 'weather-home',
+            windDirectionDegrees: null,
+            windSpeedMetersPerSecond: null,
+          },
+        ]}
+      />,
+    );
+    expect(mapHarness.maps).toHaveLength(1);
   });
 });

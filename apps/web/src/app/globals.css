@@ -60,6 +60,30 @@
   outline-offset: 2px;
 }
 
+.weather-map-marker {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border: 2px solid var(--background);
+  border-radius: 9999px;
+  background: var(--warning);
+  color: var(--warning-foreground);
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.weather-map-marker[data-selected='true'] {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.weather-map-marker:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 .dark {
   color-scheme: dark;
   --background: #0b1220;

@@ -15,6 +15,7 @@ import { objectStorageConfig } from '@api/config/object-storage.config';
 import { passwordHashConfig } from '@api/config/password-hash.config';
 import { redisConfig } from '@api/config/redis.config';
 import { restrictedZoneAnalysisConfig } from '@api/config/restricted-zone-analysis.config';
+import { weatherConfig } from '@api/config/weather.config';
 import { databaseConfig } from '@api/database/database.config';
 import { AuthModule } from '@api/modules/auth/auth.module';
 import { AnalysesModule } from '@api/modules/analyses/analyses.module';
@@ -23,6 +24,7 @@ import { FlightPlansModule } from '@api/modules/flight-plans/flight-plans.module
 import { HealthModule } from '@api/modules/health/health.module';
 import { RestrictedZonesModule } from '@api/modules/restricted-zones/restricted-zones.module';
 import { UserDronesModule } from '@api/modules/user-drones/user-drones.module';
+import { WeatherModule } from '@api/modules/weather/weather.module';
 
 @Module({
   imports: [
@@ -37,6 +39,7 @@ import { UserDronesModule } from '@api/modules/user-drones/user-drones.module';
         healthConfig,
         redisConfig,
         restrictedZoneAnalysisConfig,
+        weatherConfig,
         objectStorageConfig,
         passwordHashConfig,
         jwtConfig,
@@ -53,6 +56,7 @@ import { UserDronesModule } from '@api/modules/user-drones/user-drones.module';
     FlightPlansModule,
     AnalysesModule,
     RestrictedZonesModule,
+    WeatherModule,
   ],
 })
 export class AppModule implements NestModule {

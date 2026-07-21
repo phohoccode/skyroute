@@ -66,6 +66,77 @@ export type RestrictedZoneAnalysis = Readonly<{
   zones: readonly RestrictedZoneAnalysisZone[];
 }>;
 
+export type WeatherSampleStatus =
+  'SUCCESS' | 'FAILED' | 'STALE_FALLBACK' | 'UNSUPPORTED' | 'MISSING_FIELDS';
+
+export type WeatherAnalysis = Readonly<{
+  analysisId: string;
+  outdated: boolean;
+  refresh: Readonly<{ eligible: boolean }>;
+  routeVersion: number;
+  provider: Readonly<{
+    attribution: Readonly<{ licenseUrl: string | null; required: boolean }>;
+    confidence: number | null;
+    confidenceLevel: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNAVAILABLE' | null;
+    confidenceReasons: readonly string[];
+    effectiveWindLimitMps: number;
+    coverage: Readonly<{
+      failedSampleCount: number;
+      minimumRatio: number | null;
+      sampleCount: number;
+      staleSampleCount: number;
+      successSampleCount: number;
+      usableSampleCount: number;
+      usableSampleRatio: number | null;
+    }>;
+    freshness: 'FRESH' | 'STALE' | 'EXPIRED' | 'UNKNOWN' | null;
+    name: string | null;
+    rulesVersion: string | null;
+    samplingStrategyVersion: string | null;
+    state: 'AVAILABLE' | 'NOT_RUN' | 'UNAVAILABLE';
+    status: 'SUCCEEDED' | 'PARTIAL' | 'FAILED' | null;
+  }>;
+  findings: readonly Readonly<{
+    code: string;
+    isBlocker: boolean;
+    measuredValue: number | string | null;
+    message: string;
+    recommendation: string | null;
+    sampleKey: string | null;
+    severity: string;
+    threshold: number | null;
+  }>[];
+  samples: readonly Readonly<{
+    cacheHit: boolean;
+    condition: string | null;
+    expiresAt: string | null;
+    failureCode: string | null;
+    forecastAt: string | null;
+    fetchedAt: string | null;
+    freshness: 'FRESH' | 'STALE_FALLBACK' | 'UNAVAILABLE';
+    latitude: number | null;
+    longitude: number | null;
+    precipitationAmountMillimeters: number | null;
+    precipitationProbabilityPercent: number | null;
+    sampleKey: string;
+    sampleType: 'HOME' | 'SEGMENT_MIDPOINT' | 'WAYPOINT';
+    segmentIndex: number | null;
+    staleAgeSeconds: number | null;
+    status: WeatherSampleStatus;
+    targetAt: string;
+    temperatureCelsius: number | null;
+    visibilityMeters: number | null;
+    waypointOrder: number | null;
+    windDirectionDegrees: number | null;
+    windGustMetersPerSecond: number | null;
+    windSpeedMetersPerSecond: number | null;
+  }>[];
+}>;
+
+export const analysisQueryKeys = {
+  weather: (analysisId: string) => ['analysis', 'weather', analysisId] as const,
+};
+
 export function getAnalysis(request: RequestWithSession, id: string): Promise<AnalysisState> {
   return request<AnalysisState>(`/analyses/${id}`);
 }
@@ -75,6 +146,20 @@ export function getRestrictedZones(
   id: string,
 ): Promise<RestrictedZoneAnalysis> {
   return request<RestrictedZoneAnalysis>(`/analyses/${id}/restricted-zones`);
+}
+
+export function getAnalysisWeather(
+  request: RequestWithSession,
+  id: string,
+): Promise<WeatherAnalysis> {
+  return request<WeatherAnalysis>(`/analyses/${id}/weather`);
+}
+
+export function refreshAnalysisWeather(
+  request: RequestWithSession,
+  id: string,
+): Promise<AnalysisSubmission> {
+  return request<AnalysisSubmission>(`/analyses/${id}/weather/refresh`, { method: 'POST' });
 }
 
 export function submitAnalysis(

@@ -160,6 +160,32 @@ non-null end is exclusive.
 
 Do not run development credentials against production.
 
+## Weather provider
+
+The MVP weather adapter uses the [Open-Meteo Forecast API](https://open-meteo.com/en/docs)
+through the server-side `OPEN_METEO` provider. It requests UTC hourly forecasts only,
+never browser credentials or a user-supplied provider URL. Open-Meteo does not require
+an API key for this endpoint. Configure its allowlisted base URL and timeout in `.env`:
+
+```env
+WEATHER_PROVIDER=OPEN_METEO
+WEATHER_API_BASE_URL=https://api.open-meteo.com/v1/forecast
+WEATHER_REQUEST_TIMEOUT_MS=5000
+```
+
+The normalized contract uses metres per second for wind, degrees for wind direction,
+millimetres for precipitation, Celsius for temperature, metres for visibility, and
+UTC ISO timestamps. Missing source values remain `null`; they are never converted to
+zero. The adapter accepts a future target time up to 16 days ahead, selects the nearest
+hourly record deterministically, and records the actual forecast time and offset. It
+does not substitute current conditions or a last-known forecast.
+
+Forecast source data is subject to [Open-Meteo's license and attribution requirements](https://open-meteo.com/en/license).
+The route planner displays server-provided weather cards with required attribution,
+timestamps, freshness and confidence context. A forecast supports planning only and is
+not an aviation safety guarantee. See [the M7 weather policy](docs/m7-weather-provider.md)
+and [M7 test coverage](docs/m7-test-coverage.md).
+
 ## Run the applications
 
 Run the web and API together:
@@ -198,6 +224,7 @@ pnpm typecheck
 pnpm test
 pnpm test:ci
 pnpm test:coverage
+pnpm verify:m7-provider
 pnpm build
 ```
 

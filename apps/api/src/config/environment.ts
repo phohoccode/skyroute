@@ -44,12 +44,46 @@ const refreshTokenTtlSchema = z.coerce
 const rateLimitValueSchema = z.coerce.number().int().min(1).max(10_000);
 const rateLimitTtlSchema = z.coerce.number().int().min(1).max(86_400);
 const analysisWorkerConcurrencySchema = z.coerce.number().int().min(1).max(4).default(1);
+const analysisQueuePrefixSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(/^[A-Za-z0-9:_-]+$/)
+  .default('bull');
 const restrictedZoneWarningDistanceSchema = z.coerce
   .number()
   .finite()
   .min(0)
   .max(100_000)
   .default(100);
+const weatherRequestTimeoutSchema = z.coerce
+  .number()
+  .int()
+  .min(100, 'must be between 100 and 30000 milliseconds')
+  .max(30_000, 'must be between 100 and 30000 milliseconds')
+  .default(5_000);
+const weatherSampleLimitSchema = z.coerce.number().int().min(1).max(12).default(6);
+const weatherFetchConcurrencySchema = z.coerce.number().int().min(1).max(4).default(2);
+const weatherCacheTtlSchema = z.coerce.number().int().min(60).max(86_400).default(900);
+const weatherStaleAgeSchema = z.coerce.number().int().min(60).max(604_800).default(3_600);
+const weatherCoverageRatioSchema = z.coerce.number().finite().min(0).max(1).default(0.5);
+const weatherWindWarningRatioSchema = z.coerce.number().finite().min(0.5).max(1).default(0.8);
+const weatherPrecipitationSchema = z.coerce.number().finite().min(0).max(500).default(0.1);
+const weatherProbabilitySchema = z.coerce.number().finite().min(0).max(100).default(60);
+const weatherVisibilitySchema = z.coerce.number().finite().min(100).max(20_000).default(1_000);
+const weatherApiBaseUrlSchema = z
+  .string()
+  .trim()
+  .url()
+  .refine((value) => ['http:', 'https:'].includes(new URL(value).protocol), {
+    message: 'must use the http or https protocol',
+  })
+  .refine((value) => {
+    const url = new URL(value);
+
+    return url.username.length === 0 && url.password.length === 0 && url.search.length === 0;
+  }, 'must not contain credentials or query parameters');
 
 const booleanSchema = z.enum(['true', 'false']).transform((value) => value === 'true');
 
@@ -89,7 +123,20 @@ const applicationEnvironmentSchema = z
     AUTH_RATE_LIMIT_CHANGE_PASSWORD_TTL_SECONDS: rateLimitTtlSchema.default(900),
     ANALYSIS_WORKER_ENABLED: booleanSchema.optional(),
     ANALYSIS_WORKER_CONCURRENCY: analysisWorkerConcurrencySchema,
+    ANALYSIS_QUEUE_PREFIX: analysisQueuePrefixSchema,
     RESTRICTED_ZONE_WARNING_DISTANCE_METERS: restrictedZoneWarningDistanceSchema,
+    WEATHER_PROVIDER: z.literal('OPEN_METEO').default('OPEN_METEO'),
+    WEATHER_API_BASE_URL: weatherApiBaseUrlSchema.default('https://api.open-meteo.com/v1/forecast'),
+    WEATHER_REQUEST_TIMEOUT_MS: weatherRequestTimeoutSchema,
+    WEATHER_MAX_SAMPLE_POINTS: weatherSampleLimitSchema,
+    WEATHER_FETCH_CONCURRENCY: weatherFetchConcurrencySchema,
+    WEATHER_CACHE_TTL_SECONDS: weatherCacheTtlSchema,
+    WEATHER_MAX_STALE_AGE_SECONDS: weatherStaleAgeSchema,
+    WEATHER_MIN_SAMPLE_COVERAGE_RATIO: weatherCoverageRatioSchema,
+    WEATHER_WIND_WARNING_RATIO: weatherWindWarningRatioSchema,
+    WEATHER_PRECIPITATION_WARNING_MM: weatherPrecipitationSchema,
+    WEATHER_PRECIPITATION_WARNING_PROBABILITY_PERCENT: weatherProbabilitySchema,
+    WEATHER_LOW_VISIBILITY_WARNING_METERS: weatherVisibilitySchema,
     ...databaseEnvironmentSchema.shape,
     REDIS_HOST: z.string().trim().min(1),
     REDIS_PORT: portSchema,
@@ -109,6 +156,14 @@ const applicationEnvironmentSchema = z
   .superRefine((environment, context) => {
     if (environment.NODE_ENV !== 'production') {
       return;
+    }
+
+    if (new URL(environment.WEATHER_API_BASE_URL).protocol !== 'https:') {
+      context.addIssue({
+        code: 'custom',
+        message: 'must use HTTPS when NODE_ENV=production',
+        path: ['WEATHER_API_BASE_URL'],
+      });
     }
 
     const requiredSecrets = [

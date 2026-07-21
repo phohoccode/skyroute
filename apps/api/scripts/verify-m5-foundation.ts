@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { NestFactory } from '@nestjs/core';
@@ -40,7 +41,7 @@ type HttpResponse<T> = Readonly<{ body: T; status: number }>;
 type SqlRow = Readonly<Record<string, unknown>>;
 
 const accessSecret = 'm5-foundation-jwt-access-secret-at-least-32-characters';
-const scheduledAt = '2031-05-01T10:30:00.000Z';
+const scheduledAt = new Date(Date.now() + 2 * 60 * 60 * 1_000).toISOString();
 
 for (const path of environmentFilePaths) {
   loadEnvironmentFile({ path, override: false, quiet: true });
@@ -71,6 +72,63 @@ function schema(rows: readonly SqlRow[]): string {
   if (typeof value !== 'string') throw new Error('Expected SHOW CREATE TABLE output');
 
   return value;
+}
+
+function weatherFixturePayload(): string {
+  const firstHour = new Date();
+  firstHour.setUTCMinutes(0, 0, 0);
+  const time = Array.from({ length: 48 }, (_, index) =>
+    new Date(firstHour.getTime() + index * 3_600_000).toISOString().slice(0, 16),
+  );
+  const values = time.map(() => 1);
+
+  return JSON.stringify({
+    hourly: {
+      apparent_temperature: values,
+      cloud_cover: values,
+      precipitation: values,
+      precipitation_probability: values,
+      pressure_msl: time.map(() => 1_010),
+      rain: values.map(() => 0),
+      relative_humidity_2m: time.map(() => 50),
+      snowfall: values.map(() => 0),
+      temperature_2m: time.map(() => 25),
+      time,
+      visibility: time.map(() => 10_000),
+      weather_code: values.map(() => 0),
+      wind_direction_10m: time.map(() => 180),
+      wind_gusts_10m: time.map(() => 3),
+      wind_speed_10m: time.map(() => 2),
+    },
+    hourly_units: {
+      apparent_temperature: '°C',
+      cloud_cover: '%',
+      precipitation: 'mm',
+      precipitation_probability: '%',
+      pressure_msl: 'hPa',
+      relative_humidity_2m: '%',
+      temperature_2m: '°C',
+      visibility: 'm',
+      wind_direction_10m: '°',
+      wind_gusts_10m: 'm/s',
+      wind_speed_10m: 'm/s',
+    },
+    latitude: 10.7626,
+    longitude: 106.6602,
+    timezone: 'GMT',
+  });
+}
+
+async function startWeatherFixture(): Promise<Server> {
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(weatherFixturePayload());
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  return server;
 }
 
 async function waitFor<T>(
@@ -119,10 +177,14 @@ async function run(): Promise<void> {
   const originalDatabase = process.env.DB_DATABASE;
   const originalAccessSecret = process.env.JWT_ACCESS_SECRET;
   const originalRateLimitKeyPrefix = process.env.AUTH_RATE_LIMIT_KEY_PREFIX;
+  const originalQueuePrefix = process.env.ANALYSIS_QUEUE_PREFIX;
   const originalWorkerEnabled = process.env.ANALYSIS_WORKER_ENABLED;
+  const originalWeatherApiBaseUrl = process.env.WEATHER_API_BASE_URL;
   const rateLimitKeyPrefix = `skyroute:m5:${database}:rate-limit`;
+  const queuePrefix = `skyroute:m5:${database}:queue`;
   process.env.JWT_ACCESS_SECRET = accessSecret;
   process.env.AUTH_RATE_LIMIT_KEY_PREFIX = rateLimitKeyPrefix;
+  process.env.ANALYSIS_QUEUE_PREFIX = queuePrefix;
   process.env.ANALYSIS_WORKER_ENABLED = 'false';
   const options = createDatabaseOptions(process.env);
   const administrator = await createConnection({
@@ -134,6 +196,7 @@ async function run(): Promise<void> {
   let migration: DataSource | undefined;
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
   let redis: Redis | undefined;
+  let weatherFixture: Server | undefined;
   let databaseCreated = false;
 
   try {
@@ -185,6 +248,8 @@ async function run(): Promise<void> {
       port: Number(process.env.REDIS_PORT ?? 6379),
     });
     await redis.connect();
+    weatherFixture = await startWeatherFixture();
+    process.env.WEATHER_API_BASE_URL = `http://127.0.0.1:${getAddress(weatherFixture.address()).port}/v1/forecast`;
     const { AppModule } = await import('../src/app.module');
     const { StructuredLoggerService } =
       await import('../src/common/logging/structured-logger.service');
@@ -195,12 +260,15 @@ async function run(): Promise<void> {
       await import('../src/modules/analyses/analysis-worker.service');
     const { AnalysisProviderSnapshot } =
       await import('../src/modules/analyses/entities/analysis-provider-snapshot.entity');
+    const { AnalysisWeatherSnapshot } =
+      await import('../src/modules/analyses/entities/analysis-weather-snapshot.entity');
     const { AnalysisSegment } =
       await import('../src/modules/analyses/entities/analysis-segment.entity');
     const { FlightAnalysis } =
       await import('../src/modules/analyses/entities/flight-analysis.entity');
     const {
       AnalysisProgressStage,
+      AnalysisProviderType,
       FlightAnalysisStatus,
       ProviderFreshnessStatus,
       RiskFindingSeverity,
@@ -861,6 +929,37 @@ async function run(): Promise<void> {
     }, 'the stale analysis job to complete');
     assert.equal(staleCompleted.progressPercent, 100);
     assert.equal(staleCompleted.progressStage, AnalysisProgressStage.COMPLETED);
+    const staleWeather = await dataSource.getRepository(AnalysisWeatherSnapshot).find({
+      order: { targetAt: 'ASC' },
+      where: { flightAnalysisId: queuedAnalysis.id },
+    });
+    assert.equal(staleWeather.length, 2);
+    assert.ok(staleWeather.every((sample) => sample.targetAt >= new Date(scheduledAt)));
+    assert.ok(staleWeather.every((sample) => sample.forecastAt instanceof Date));
+    assert.ok(
+      staleWeather.every(
+        (sample) =>
+          sample.fetchedAt !== null &&
+          sample.expiresAt !== null &&
+          sample.fetchedAt <= sample.expiresAt,
+      ),
+    );
+    assert.ok(
+      staleWeather.every((sample) => !/secret|token|password/i.test(JSON.stringify(sample))),
+    );
+    const staleWeatherSummary = await dataSource
+      .getRepository(AnalysisProviderSnapshot)
+      .findOneByOrFail({
+        flightAnalysisId: queuedAnalysis.id,
+        providerType: AnalysisProviderType.WEATHER,
+      });
+    assert.ok(staleWeatherSummary.coverageMetadata !== null);
+    assert.equal(staleWeatherSummary.coverageMetadata.sampleCount, staleWeather.length);
+    assert.equal(
+      (staleWeatherSummary.coverageMetadata.cacheHitCount ?? 0) +
+        (staleWeatherSummary.coverageMetadata.cacheMissCount ?? 0),
+      staleWeather.length,
+    );
     assert.equal(
       (await dataSource.getRepository(FlightPlan).findOneByOrFail({ id: queuePlan.body.id }))
         .status,
@@ -937,7 +1036,11 @@ async function run(): Promise<void> {
       return analysis?.status === FlightAnalysisStatus.COMPLETED ? analysis : undefined;
     }, 'the current analysis job to complete');
     assert.equal(successfulAnalysis.executionCapabilities?.routeCalculation, 'AVAILABLE');
-    assert.equal(successfulAnalysis.executionCapabilities?.weather, 'NOT_IMPLEMENTED');
+    assert.equal(successfulAnalysis.executionCapabilities?.weather, 'AVAILABLE');
+    const successfulWeather = await dataSource.getRepository(AnalysisWeatherSnapshot).find({
+      where: { flightAnalysisId: successfulAnalysis.id },
+    });
+    assert.ok(successfulWeather.some((sample) => sample.cacheHit));
     assert.equal(
       (await dataSource.getRepository(FlightPlan).findOneByOrFail({ id: successfulPlan.body.id }))
         .status,
@@ -1110,6 +1213,11 @@ async function run(): Promise<void> {
     assert.equal(otherPlan.status, 201);
   } finally {
     if (app !== undefined) await app.close();
+    if (weatherFixture !== undefined) {
+      await new Promise<void>((resolve, reject) =>
+        weatherFixture?.close((error) => (error === undefined ? resolve() : reject(error))),
+      );
+    }
     if (migration?.isInitialized) await migration.destroy();
     if (redis !== undefined) {
       const keys = await redis.keys(`${rateLimitKeyPrefix}:*`);
@@ -1124,8 +1232,12 @@ async function run(): Promise<void> {
     else process.env.JWT_ACCESS_SECRET = originalAccessSecret;
     if (originalRateLimitKeyPrefix === undefined) delete process.env.AUTH_RATE_LIMIT_KEY_PREFIX;
     else process.env.AUTH_RATE_LIMIT_KEY_PREFIX = originalRateLimitKeyPrefix;
+    if (originalQueuePrefix === undefined) delete process.env.ANALYSIS_QUEUE_PREFIX;
+    else process.env.ANALYSIS_QUEUE_PREFIX = originalQueuePrefix;
     if (originalWorkerEnabled === undefined) delete process.env.ANALYSIS_WORKER_ENABLED;
     else process.env.ANALYSIS_WORKER_ENABLED = originalWorkerEnabled;
+    if (originalWeatherApiBaseUrl === undefined) delete process.env.WEATHER_API_BASE_URL;
+    else process.env.WEATHER_API_BASE_URL = originalWeatherApiBaseUrl;
   }
 }
 

@@ -36,6 +36,9 @@ describe('environment validation', () => {
     expect(environment.AUTH_RATE_LIMIT_LOGIN_LIMIT).toBe(10);
     expect(environment.AUTH_RATE_LIMIT_LOGIN_TTL_SECONDS).toBe(900);
     expect(environment.ANALYSIS_WORKER_CONCURRENCY).toBe(1);
+    expect(environment.WEATHER_PROVIDER).toBe('OPEN_METEO');
+    expect(environment.WEATHER_API_BASE_URL).toBe('https://api.open-meteo.com/v1/forecast');
+    expect(environment.WEATHER_REQUEST_TIMEOUT_MS).toBe(5000);
   });
 
   it('rejects invalid ports', () => {
@@ -60,6 +63,25 @@ describe('environment validation', () => {
     expect(() =>
       parseApplicationEnvironment({ ...validEnvironment, NODE_ENV: 'production' }),
     ).toThrow('DB_PASSWORD');
+  });
+
+  it('requires a secure weather provider URL in production', () => {
+    expect(() =>
+      parseApplicationEnvironment({
+        ...validEnvironment,
+        NODE_ENV: 'production',
+        WEATHER_API_BASE_URL: 'http://weather.example.test/v1/forecast',
+      }),
+    ).toThrow('WEATHER_API_BASE_URL');
+  });
+
+  it('rejects weather provider URLs that could contain credentials or an API key', () => {
+    expect(() =>
+      parseApplicationEnvironment({
+        ...validEnvironment,
+        WEATHER_API_BASE_URL: 'https://weather.example.test/v1/forecast?api_key=not-allowed',
+      }),
+    ).toThrow('WEATHER_API_BASE_URL');
   });
 
   it('rejects missing and weak JWT access secrets', () => {

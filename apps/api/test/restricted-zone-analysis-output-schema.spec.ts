@@ -22,7 +22,11 @@ describe('restricted-zone analysis output schema', () => {
       .filterIndices(AnalysisProviderSnapshot)
       .find((item) => item.name === 'uq_analysis_provider_snapshots_analysis_provider_source');
 
-    expect(Object.values(AnalysisProviderType)).toEqual(['FOUNDATION', 'RESTRICTED_ZONES']);
+    expect(Object.values(AnalysisProviderType)).toEqual([
+      'FOUNDATION',
+      'RESTRICTED_ZONES',
+      'WEATHER',
+    ]);
     expect(Object.values(AnalysisProgressStage)).toContain('RESTRICTED_ZONE_ANALYSIS');
     expect(
       findingColumns.find((column) => column.propertyName === 'findingKey')?.options,

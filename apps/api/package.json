@@ -42,7 +42,10 @@
     "verify:m5-queue": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m5-foundation.ts",
     "verify:m5-streaming": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m5-foundation.ts",
     "verify:m6-foundation": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m6-foundation.ts",
-    "verify:m6-analysis": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m6-analysis.ts"
+    "verify:m6-analysis": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m6-analysis.ts",
+    "verify:m7-provider": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m7-provider.ts",
+    "verify:m7-sampling-cache": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m7-sampling-cache.ts",
+    "verify:m7-complete": "pnpm run verify:m7-provider && pnpm run verify:m7-sampling-cache && pnpm exec vitest run --config test/vitest.config.ts test/weather-evaluation.service.spec.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.28",

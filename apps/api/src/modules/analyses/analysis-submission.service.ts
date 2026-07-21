@@ -107,4 +107,29 @@ export class AnalysisSubmissionService {
       throw new AnalysisQueueUnavailableException();
     }
   }
+
+  public async refreshWeather(
+    principal: AuthenticatedPrincipal,
+    analysisId: string,
+  ): Promise<FlightAnalysis> {
+    const prepared = await this.snapshots.prepareWeatherRefresh(principal, analysisId);
+    if (!prepared.created) return prepared.analysis;
+    try {
+      await this.queue.enqueue(
+        prepared.analysis,
+        principal.userId,
+        this.correlationContext.getCorrelationId() ?? null,
+        { bypassWeatherCache: true },
+      );
+      await this.events.publishCurrent(prepared.analysis.id);
+      return prepared.analysis;
+    } catch (error: unknown) {
+      await this.lifecycle.fail(prepared.analysis.id, {
+        code: 'ANALYSIS_ENQUEUE_FAILED',
+        message: 'Analysis could not be queued. Try again later.',
+      });
+      if (error instanceof AnalysisQueueUnavailableException) throw error;
+      throw new AnalysisQueueUnavailableException();
+    }
+  }
 }

@@ -39,8 +39,14 @@ import {
   restrictedZoneWarningFillLayerId,
 } from './restricted-zone-map';
 import type { RestrictedZoneAnalysisZone } from '../api/analysis-api';
+import type { WeatherAnalysis } from '../api/analysis-api';
 
 type MapInteractionMode = 'ADD_WAYPOINT' | 'SET_HOME' | null;
+type WeatherMapSample = Pick<
+  WeatherAnalysis['samples'][number],
+  'latitude' | 'longitude' | 'sampleKey' | 'windDirectionDegrees' | 'windSpeedMetersPerSecond'
+>;
+type WeatherMapPoint = WeatherMapSample & Readonly<{ latitude: number; longitude: number }>;
 
 type RouteMapProps = Readonly<{
   fitInitialRoute: boolean;
@@ -52,15 +58,22 @@ type RouteMapProps = Readonly<{
   onClearRestrictedZoneSelection?(): void;
   onSelectPoint(clientId: string): void;
   onSelectRestrictedZone?(zoneId: string, findingKey: string | null): void;
+  onSelectWeatherSample?(sampleKey: string): void;
   points: readonly EditableRoutePoint[];
   selectedClientId: string | null;
   selectedRestrictedZoneId?: string | null;
   selectedRestrictedZoneFindingKey?: string | null;
   restrictedZoneScheduledAt?: string | null;
   restrictedZones?: readonly RestrictedZoneAnalysisZone[];
+  selectedWeatherSampleKey?: string | null;
+  weatherSamples?: readonly WeatherMapSample[];
 }>;
 
 type MarkerRecord = Readonly<{
+  element: HTMLButtonElement;
+  marker: MapLibreMarker;
+}>;
+type WeatherMarkerRecord = Readonly<{
   element: HTMLButtonElement;
   marker: MapLibreMarker;
 }>;
@@ -71,6 +84,7 @@ const prohibitedPatternImageId = 'restricted-zone-prohibited-pattern';
 const warningPatternImageId = 'restricted-zone-warning-pattern';
 const noopClearRestrictedZoneSelection = (): void => undefined;
 const noopSelectRestrictedZone = (): void => undefined;
+const noopSelectWeatherSample = (): void => undefined;
 
 function isCoordinate(point: EditableRoutePoint): boolean {
   return (
@@ -88,6 +102,45 @@ function createMarkerElement(): HTMLButtonElement {
   element.type = 'button';
   element.className = 'route-map-marker';
   return element;
+}
+
+function createWeatherMarkerElement(): HTMLButtonElement {
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.className = 'weather-map-marker';
+  return element;
+}
+
+function isWeatherCoordinate(sample: WeatherMapSample): sample is WeatherMapPoint {
+  return (
+    sample.latitude !== null &&
+    sample.longitude !== null &&
+    sample.latitude >= -90 &&
+    sample.latitude <= 90 &&
+    sample.longitude >= -180 &&
+    sample.longitude <= 180
+  );
+}
+
+function updateWeatherMarkerElement(
+  element: HTMLButtonElement,
+  sample: WeatherMapSample,
+  selectedSampleKey: string | null,
+): void {
+  const wind =
+    sample.windSpeedMetersPerSecond === null
+      ? 'wind speed unavailable'
+      : `wind ${sample.windSpeedMetersPerSecond.toFixed(1)} metres per second`;
+  const direction =
+    sample.windDirectionDegrees === null
+      ? 'wind direction unavailable'
+      : `wind from ${sample.windDirectionDegrees.toFixed(0)} degrees`;
+  element.setAttribute('aria-label', `Weather sample: ${wind}; ${direction}`);
+  element.setAttribute('title', `Weather sample: ${wind}; ${direction}`);
+  element.dataset.selected = String(sample.sampleKey === selectedSampleKey);
+  element.textContent = sample.windDirectionDegrees === null ? 'WX' : '\u2191';
+  element.style.transform =
+    sample.windDirectionDegrees === null ? '' : `rotate(${sample.windDirectionDegrees + 180}deg)`;
 }
 
 function updateMarkerElement(
@@ -262,27 +315,33 @@ export function RouteMap({
   onClearRestrictedZoneSelection = noopClearRestrictedZoneSelection,
   onSelectPoint,
   onSelectRestrictedZone = noopSelectRestrictedZone,
+  onSelectWeatherSample = noopSelectWeatherSample,
   points,
   selectedClientId,
   selectedRestrictedZoneFindingKey = null,
   selectedRestrictedZoneId = null,
   restrictedZoneScheduledAt = null,
   restrictedZones = [],
+  selectedWeatherSampleKey = null,
+  weatherSamples = [],
 }: RouteMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const mapLibreRef = useRef<MapLibreModule | null>(null);
   const markersRef = useRef(new Map<string, MarkerRecord>());
+  const weatherMarkersRef = useRef(new Map<string, WeatherMarkerRecord>());
   const loadedRef = useRef(false);
   const routeWasFittedRef = useRef(false);
   const lastRouteSignatureRef = useRef<string | null>(null);
   const lastSelectedZoneIdRef = useRef<string | null>(null);
+  const lastSelectedWeatherSampleKeyRef = useRef<string | null>(null);
   const latestPropsRef = useRef({
     interactionMode,
     onMapClick,
     onPointDragEnd,
     onSelectPoint,
     onSelectRestrictedZone,
+    onSelectWeatherSample,
   });
   const [retryVersion, setRetryVersion] = useState(0);
   const [renderVersion, setRenderVersion] = useState(0);
@@ -297,8 +356,16 @@ export function RouteMap({
       onPointDragEnd,
       onSelectPoint,
       onSelectRestrictedZone,
+      onSelectWeatherSample,
     };
-  }, [interactionMode, onMapClick, onPointDragEnd, onSelectPoint, onSelectRestrictedZone]);
+  }, [
+    interactionMode,
+    onMapClick,
+    onPointDragEnd,
+    onSelectPoint,
+    onSelectRestrictedZone,
+    onSelectWeatherSample,
+  ]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -308,6 +375,7 @@ export function RouteMap({
     let map: MapLibreMap | null = null;
     let resizeObserver: ResizeObserver | undefined;
     const markers = markersRef.current;
+    const weatherMarkers = weatherMarkersRef.current;
 
     const initializeMap = async (): Promise<void> => {
       try {
@@ -400,9 +468,12 @@ export function RouteMap({
       resizeObserver?.disconnect();
       for (const { marker } of markers.values()) marker.remove();
       markers.clear();
+      for (const { marker } of weatherMarkers.values()) marker.remove();
+      weatherMarkers.clear();
       loadedRef.current = false;
       lastRouteSignatureRef.current = null;
       lastSelectedZoneIdRef.current = null;
+      lastSelectedWeatherSampleKeyRef.current = null;
       mapRef.current = null;
       map?.remove();
     };
@@ -479,6 +550,58 @@ export function RouteMap({
       routeWasFittedRef.current = true;
     }
   }, [fitInitialRoute, isEditable, points, selectedClientId, renderVersion]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const mapLibre = mapLibreRef.current;
+    if (map === null || mapLibre === null || !loadedRef.current) return;
+
+    const validSamples = weatherSamples.filter(isWeatherCoordinate);
+    const activeSampleKeys = new Set(validSamples.map((sample) => sample.sampleKey));
+    for (const [sampleKey, record] of weatherMarkersRef.current) {
+      if (!activeSampleKeys.has(sampleKey)) {
+        record.marker.remove();
+        weatherMarkersRef.current.delete(sampleKey);
+      }
+    }
+
+    validSamples.forEach((sample) => {
+      const existing = weatherMarkersRef.current.get(sample.sampleKey);
+      if (existing !== undefined) {
+        existing.marker.setLngLat([sample.longitude, sample.latitude]);
+        updateWeatherMarkerElement(existing.element, sample, selectedWeatherSampleKey);
+        return;
+      }
+
+      const element = createWeatherMarkerElement();
+      const marker = new mapLibre.Marker({ element })
+        .setLngLat([sample.longitude, sample.latitude])
+        .addTo(map);
+      updateWeatherMarkerElement(element, sample, selectedWeatherSampleKey);
+      element.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        latestPropsRef.current.onSelectWeatherSample(sample.sampleKey);
+      });
+      weatherMarkersRef.current.set(sample.sampleKey, { element, marker });
+    });
+
+    const selectedSample = validSamples.find(
+      (sample) => sample.sampleKey === selectedWeatherSampleKey,
+    );
+    if (
+      selectedSample === undefined ||
+      lastSelectedWeatherSampleKeyRef.current === selectedSample.sampleKey
+    ) {
+      return;
+    }
+    map.easeTo({
+      center: [selectedSample.longitude, selectedSample.latitude],
+      duration: 250,
+      zoom: Math.max(map.getZoom(), 12),
+    });
+    lastSelectedWeatherSampleKeyRef.current = selectedSample.sampleKey;
+  }, [renderVersion, selectedWeatherSampleKey, weatherSamples]);
 
   const selectedZone = restrictedZones.find((zone) => zone.id === selectedRestrictedZoneId);
   const selectedFinding = selectedZone?.findings.find(
@@ -562,6 +685,12 @@ export function RouteMap({
                 H
               </span>{' '}
               Home Point
+            </li>
+            <li className="flex items-center gap-2">
+              <span aria-hidden="true" className="weather-map-marker scale-75">
+                {'\u2191'}
+              </span>{' '}
+              Weather sample; text states the reported wind source direction
             </li>
           </ul>
           <p className="mt-2 text-muted-foreground">

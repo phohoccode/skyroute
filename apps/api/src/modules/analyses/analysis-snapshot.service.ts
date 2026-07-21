@@ -347,6 +347,72 @@ export class AnalysisSnapshotService {
     });
   }
 
+  /** Refreshes weather by creating a new immutable attempt; the prior result is never mutated. */
+  public async prepareWeatherRefresh(
+    principal: AuthenticatedPrincipal,
+    analysisId: string,
+  ): Promise<PreparedAnalysisRetry> {
+    return this.dataSource.transaction(async (manager) => {
+      const completed = await manager
+        .getRepository(FlightAnalysis)
+        .createQueryBuilder('analysis')
+        .innerJoin('analysis.flightPlan', 'flightPlan')
+        .where('analysis.id = :analysisId', { analysisId })
+        .andWhere('flightPlan.owner_id = :ownerId', { ownerId: principal.userId })
+        .setLock('pessimistic_write')
+        .getOne();
+      if (completed === null) throw new FlightPlanNotFoundException();
+      if (completed.status !== FlightAnalysisStatus.COMPLETED) {
+        throw new AnalysisRetryNotAllowedException();
+      }
+      const flightPlan = await this.loadOwnedActivePlan(
+        manager,
+        principal.userId,
+        completed.flightPlanId,
+      );
+      const snapshot = await this.buildSnapshot(manager, principal.userId, flightPlan);
+      const inputHash = sha256CanonicalJson(snapshot);
+      if (
+        flightPlan.routeVersion !== completed.routeVersion ||
+        inputHash !== completed.inputHash ||
+        snapshot.analysisConfig.ruleVersion !== completed.ruleVersion
+      ) {
+        throw new AnalysisRetryInputOutdatedException();
+      }
+      const existing = await manager.getRepository(FlightAnalysis).findOne({
+        where: {
+          retryOfAnalysisId: completed.id,
+          attemptNumber: completed.attemptNumber + 1,
+        },
+      });
+      if (existing !== null) return { analysis: existing, created: false };
+      if (
+        flightPlan.status !== FlightPlanStatus.ANALYZED &&
+        flightPlan.status !== FlightPlanStatus.READY
+      ) {
+        throw new AnalysisStateConflictException();
+      }
+      const analysis = await this.persistAnalysis(manager, principal.userId, flightPlan, snapshot, {
+        attemptNumber: completed.attemptNumber + 1,
+        idempotencyKey: createAnalysisRetryIdempotencyKey({
+          attemptNumber: completed.attemptNumber + 1,
+          retryOfAnalysisId: completed.id,
+        }),
+        retryOfAnalysisId: completed.id,
+      });
+      flightPlan.status = this.transitions.transition(flightPlan.status, FlightPlanStatus.DRAFT);
+      flightPlan.status = this.transitions.transition(
+        flightPlan.status,
+        FlightPlanStatus.ANALYZING,
+        {
+          analysisRequested: true,
+        },
+      );
+      await manager.getRepository(FlightPlan).save(flightPlan);
+      return { analysis, created: true };
+    });
+  }
+
   private async persistAnalysis(
     manager: EntityManager,
     ownerId: string,

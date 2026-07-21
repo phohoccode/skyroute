@@ -2,7 +2,7 @@
 
 import { House, MapPin, Minus, MoveDown, MoveUp, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   Control,
   FieldArrayWithId,
@@ -20,9 +20,16 @@ import { RouteMap } from './route-map';
 import { RouteCalculationPanel } from './route-calculation-panel';
 import { AnalysisPanel } from './analysis-panel';
 import { RestrictedZoneResults } from './restricted-zone-results';
+import { WeatherResults } from './weather-results';
 import type { RouteCalculation } from '../types';
 import type { FlightPlanFormValues } from '../validation/flight-plan-schemas';
-import { getRestrictedZones, type AnalysisState } from '../api/analysis-api';
+import {
+  analysisQueryKeys,
+  getAnalysisWeather,
+  getRestrictedZones,
+  refreshAnalysisWeather,
+  type AnalysisState,
+} from '../api/analysis-api';
 import { ApiClientError } from '@web/features/auth/api/api-client';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 
@@ -110,14 +117,17 @@ export function RouteEditor({
   speedSource,
 }: RouteEditorProps) {
   const { request } = useAuth();
+  const queryClient = useQueryClient();
   const points = useWatch({ control, name: 'waypoints' });
   const [interactionMode, setInteractionMode] = useState<InteractionMode>(null);
   const [analysisId, setAnalysisId] = useState<string | null>(null);
+  const [previousAnalysisId, setPreviousAnalysisId] = useState<string | null>(null);
   const [analysisState, setAnalysisState] = useState<AnalysisState | null>(null);
   const [selectedRestrictedZoneId, setSelectedRestrictedZoneId] = useState<string | null>(null);
   const [selectedRestrictedZoneFindingKey, setSelectedRestrictedZoneFindingKey] = useState<
     string | null
   >(null);
+  const [selectedWeatherSampleKey, setSelectedWeatherSampleKey] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const cardRefs = useRef(new Map<string, HTMLFieldSetElement>());
   const actionRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -140,13 +150,50 @@ export function RouteEditor({
       !(error instanceof ApiClientError && error.options.status === 401) && failureCount < 2,
     staleTime: 60_000,
   });
+  const analysisIsTerminal =
+    analysisState?.status === 'COMPLETED' || analysisState?.status === 'FAILED';
+  const weatherQuery = useQuery({
+    enabled: analysisId !== null && analysisIsTerminal,
+    queryFn: () => {
+      if (analysisId === null) throw new Error('ANALYSIS_NOT_SELECTED');
+      return getAnalysisWeather(request, analysisId);
+    },
+    queryKey: analysisQueryKeys.weather(analysisId ?? 'none'),
+    retry: (failureCount, error) =>
+      !(error instanceof ApiClientError && error.options.status === 401) && failureCount < 2,
+    staleTime: 60_000,
+  });
+  const previousWeatherQuery = useQuery({
+    enabled: previousAnalysisId !== null && !analysisIsTerminal,
+    queryFn: () => {
+      if (previousAnalysisId === null) throw new Error('ANALYSIS_NOT_SELECTED');
+      return getAnalysisWeather(request, previousAnalysisId);
+    },
+    queryKey: analysisQueryKeys.weather(previousAnalysisId ?? 'none'),
+    staleTime: Infinity,
+  });
+  const weatherRefreshMutation = useMutation({
+    mutationFn: () => {
+      if (analysisId === null) throw new Error('ANALYSIS_NOT_SELECTED');
+      return refreshAnalysisWeather(request, analysisId);
+    },
+    onSuccess: (submission) => {
+      queryClient.invalidateQueries({ queryKey: analysisQueryKeys.weather(submission.id) });
+      selectAnalysis(submission.id);
+    },
+  });
   const restrictedZones = restrictedZonesQuery.data?.zones ?? [];
+  const visibleWeather = weatherQuery.data ?? previousWeatherQuery.data;
+  const weatherShowsPrevious =
+    weatherQuery.data === undefined && previousWeatherQuery.data !== undefined;
 
   const selectAnalysis = (nextAnalysisId: string): void => {
+    if (analysisId !== null && analysisId !== nextAnalysisId) setPreviousAnalysisId(analysisId);
     setAnalysisId(nextAnalysisId);
     setAnalysisState(null);
     setSelectedRestrictedZoneId(null);
     setSelectedRestrictedZoneFindingKey(null);
+    setSelectedWeatherSampleKey(null);
   };
 
   useEffect(() => {
@@ -363,6 +410,12 @@ export function RouteEditor({
             selectedRestrictedZoneId={selectedRestrictedZoneId}
             restrictedZoneScheduledAt={restrictedZonesQuery.data?.scheduledAt ?? null}
             restrictedZones={restrictedZones}
+            onSelectWeatherSample={(sampleKey) => {
+              setSelectedWeatherSampleKey(sampleKey);
+              onActiveTabChange('ANALYSIS');
+            }}
+            selectedWeatherSampleKey={selectedWeatherSampleKey}
+            weatherSamples={visibleWeather?.samples ?? []}
           />
         </section>
         <aside
@@ -580,6 +633,35 @@ export function RouteEditor({
                       }}
                       selectedFindingKey={selectedRestrictedZoneFindingKey}
                     />
+                  </div>
+                  <div className="mt-6 border-t pt-6">
+                    <WeatherResults
+                      analysis={visibleWeather}
+                      error={weatherQuery.isError && visibleWeather === undefined}
+                      isLoading={
+                        analysisId !== null &&
+                        analysisIsTerminal &&
+                        weatherQuery.isLoading &&
+                        visibleWeather === undefined
+                      }
+                      isPreviousResult={weatherShowsPrevious}
+                      isRefreshing={weatherRefreshMutation.isPending}
+                      isRouteDirty={isRouteDirty}
+                      onRefresh={() => void weatherRefreshMutation.mutateAsync()}
+                      onRetry={() => void weatherQuery.refetch()}
+                      onSelectSample={(sampleKey) => {
+                        setSelectedWeatherSampleKey(sampleKey);
+                        onActiveTabChange('MAP');
+                      }}
+                      previousAnalysis={previousWeatherQuery.data}
+                      selectedSampleKey={selectedWeatherSampleKey}
+                    />
+                    {weatherRefreshMutation.isError ? (
+                      <p className="mt-3 text-sm text-destructive" role="alert">
+                        Weather could not be refreshed right now. Keep the current result and try
+                        again.
+                      </p>
+                    ) : null}
                   </div>
                 </>
               )}

@@ -5,6 +5,7 @@ import { ObservabilityModule } from '@api/common/observability.module';
 import { AnalysisEventsModule } from '@api/common/analysis-events/analysis-events.module';
 import { FlightPlansModule } from '@api/modules/flight-plans/flight-plans.module';
 import { RestrictedZonesModule } from '@api/modules/restricted-zones/restricted-zones.module';
+import { WeatherModule } from '@api/modules/weather/weather.module';
 
 import { AnalysisController, AnalysisReadController } from './analysis.controller';
 import { AnalysisEventsService } from './analysis-events.service';
@@ -18,6 +19,7 @@ import { RestrictedZoneAnalysisProviderService } from './restricted-zone-analysi
 import { RestrictedZoneAnalysisReadService } from './restricted-zone-analysis-read.service';
 import { AnalysisProviderSnapshot } from './entities/analysis-provider-snapshot.entity';
 import { AnalysisSegment } from './entities/analysis-segment.entity';
+import { AnalysisWeatherSnapshot } from './entities/analysis-weather-snapshot.entity';
 import { FlightAnalysis } from './entities/flight-analysis.entity';
 import { RiskFinding } from './entities/risk-finding.entity';
 
@@ -30,9 +32,11 @@ import { RiskFinding } from './entities/risk-finding.entity';
       AnalysisSegment,
       RiskFinding,
       AnalysisProviderSnapshot,
+      AnalysisWeatherSnapshot,
     ]),
     FlightPlansModule,
     RestrictedZonesModule,
+    WeatherModule,
   ],
   controllers: [AnalysisController, AnalysisReadController],
   providers: [
