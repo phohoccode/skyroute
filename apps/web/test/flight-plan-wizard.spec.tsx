@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiClientError } from '@web/features/auth/api/api-client';
+import { droneQueryKeys } from '@web/features/drones/api/drone-api';
 import { FlightPlanWizard } from '@web/features/flight-plans/components/flight-plan-wizard';
 import type { FlightPlan } from '@web/features/flight-plans/types';
 
@@ -137,13 +138,16 @@ function plan(routeVersion = 0): FlightPlan {
   };
 }
 
-function renderWizard() {
+function renderWizard(planId?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <FlightPlanWizard />
-    </QueryClientProvider>,
-  );
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        <FlightPlanWizard planId={planId} />
+      </QueryClientProvider>,
+    ),
+  };
 }
 
 async function selectRouteInputs(): Promise<void> {
@@ -204,6 +208,91 @@ describe('FlightPlanWizard', () => {
     expect(await screen.findByText(/Maximum speed: 7 m\/s/)).toHaveTextContent(
       'User-provided configuration',
     );
+  });
+
+  it('keeps a hydrated battery selection when moving between the route and battery steps', async () => {
+    request.mockImplementation((path: string) => {
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') return Promise.resolve(batteries);
+      if (path === '/flight-plans/1') return Promise.resolve(plan());
+      return Promise.resolve([]);
+    });
+    renderWizard('1');
+
+    await screen.findByRole('heading', { name: 'Edit New route' });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const batterySelect = await screen.findByLabelText('Battery for selected drone');
+    expect(batterySelect).toHaveValue('11');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByText('Route points');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByLabelText('Battery for selected drone')).toHaveValue('11');
+  });
+
+  it('keeps a valid battery selection when the battery query refetches', async () => {
+    let batteryRequestCount = 0;
+    request.mockImplementation((path: string) => {
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') {
+        batteryRequestCount += 1;
+        return Promise.resolve([...batteries]);
+      }
+      if (path === '/flight-plans/1') return Promise.resolve(plan());
+      return Promise.resolve([]);
+    });
+    const { client } = renderWizard('1');
+
+    await screen.findByRole('heading', { name: 'Edit New route' });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const batterySelect = await screen.findByLabelText('Battery for selected drone');
+    expect(batterySelect).toHaveValue('11');
+
+    await client.invalidateQueries({ queryKey: droneQueryKeys.batteries });
+    await waitFor(() => expect(batteryRequestCount).toBe(2));
+    expect(screen.getByLabelText('Battery for selected drone')).toHaveValue('11');
+  });
+
+  it('keeps an unavailable hydrated battery selected and explains why it cannot be used', async () => {
+    request.mockImplementation((path: string) => {
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') return Promise.resolve([]);
+      if (path === '/flight-plans/1') return Promise.resolve(plan());
+      return Promise.resolve([]);
+    });
+    renderWizard('1');
+
+    await screen.findByRole('heading', { name: 'Edit New route' });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByLabelText('Battery for selected drone')).toHaveValue('11');
+    expect(
+      screen.getByText(
+        'The selected battery is no longer active or is unavailable. Choose another active battery.',
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.queryByText('Route points')).not.toBeInTheDocument();
+  });
+
+  it('keeps a battery that belongs to another drone selected and explains the mismatch', async () => {
+    request.mockImplementation((path: string) => {
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') {
+        return Promise.resolve([{ ...batteries[0], userDroneId: '20' }]);
+      }
+      if (path === '/flight-plans/1') return Promise.resolve(plan());
+      return Promise.resolve([]);
+    });
+    renderWizard('1');
+
+    await screen.findByRole('heading', { name: 'Edit New route' });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByLabelText('Battery for selected drone')).toHaveValue('11');
+    expect(
+      screen.getByText(
+        'The selected battery does not belong to the selected drone. Choose a battery for this drone.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('keeps contiguous route ordering and submits metadata then route exactly once', async () => {

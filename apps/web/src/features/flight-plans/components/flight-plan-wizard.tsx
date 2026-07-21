@@ -13,7 +13,7 @@ import {
   Save,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { FieldPath } from 'react-hook-form';
 
 import {
@@ -165,7 +165,6 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [saveConfirmation, setSaveConfirmation] = useState(false);
   const initializedPlan = useRef(false);
-  const previousDroneId = useRef<string | null>(null);
   const rootErrorRef = useRef<HTMLDivElement | null>(null);
   const conflictRef = useRef<HTMLDivElement | null>(null);
   const form = useForm<FlightPlanFormValues>({
@@ -174,7 +173,9 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
     resolver: zodResolver(flightPlanFormSchema),
   });
   const waypoints = useFieldArray({ control: form.control, name: 'waypoints' });
+  const droneField = form.register('userDroneId');
   const selectedDroneId = useWatch({ control: form.control, name: 'userDroneId' });
+  const selectedBatteryId = useWatch({ control: form.control, name: 'batteryId' });
   const selectedRouteWaypoints = useWatch({ control: form.control, name: 'waypoints' });
   const detailQuery = useQuery({
     enabled: planId !== undefined,
@@ -192,7 +193,16 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
   const drones = dronesQuery.data ?? [];
   const batteries = batteriesQuery.data ?? [];
   const selectedDrone = drones.find((drone) => drone.id === selectedDroneId);
+  const selectedBattery = batteries.find((battery) => battery.id === selectedBatteryId);
   const selectedBatteries = batteries.filter((battery) => battery.userDroneId === selectedDroneId);
+  const batteryReferenceError =
+    !batteriesQuery.isSuccess || selectedBatteryId === ''
+      ? undefined
+      : selectedBattery === undefined
+        ? 'The selected battery is no longer active or is unavailable. Choose another active battery.'
+        : selectedBattery.userDroneId !== selectedDroneId
+          ? 'The selected battery does not belong to the selected drone. Choose a battery for this drone.'
+          : undefined;
   const speedSpecification = getSpeedSpecification(selectedDrone);
   const activePlan = persistedPlan ?? detailQuery.data ?? null;
   const calculationPlan = activePlan?.routeComplete ? activePlan : null;
@@ -237,23 +247,29 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
   }, [form, selectedRouteWaypoints, speedSpecification?.maximumSpeedMps]);
 
   useEffect(() => {
+    if (!batteriesQuery.isSuccess) return;
+    if (batteryReferenceError !== undefined) {
+      form.setError('batteryId', { message: batteryReferenceError, type: 'battery-reference' });
+      return;
+    }
+    if (form.getFieldState('batteryId').error?.type === 'battery-reference') {
+      form.clearErrors('batteryId');
+    }
+  }, [batteriesQuery.isSuccess, batteryReferenceError, form]);
+
+  useEffect(() => {
     if (detailQuery.data === undefined || initializedPlan.current) return;
     form.reset(valuesFromPlan(detailQuery.data));
-    previousDroneId.current = detailQuery.data.userDroneId;
     setPersistedPlan(detailQuery.data);
     initializedPlan.current = true;
   }, [detailQuery.data, form]);
 
-  useEffect(() => {
-    if (previousDroneId.current === null) {
-      previousDroneId.current = selectedDroneId;
-      return;
-    }
-    if (previousDroneId.current !== selectedDroneId) {
+  const handleDroneChange = (event: ChangeEvent<HTMLSelectElement>): void => {
+    if (event.target.value !== form.getValues('userDroneId')) {
       form.setValue('batteryId', '', { shouldDirty: true, shouldValidate: true });
-      previousDroneId.current = selectedDroneId;
     }
-  }, [form, selectedDroneId]);
+    droneField.onChange(event);
+  };
 
   const saveMutation = useMutation({
     mutationFn: async (input: FlightPlanFormValues): Promise<FlightPlan> => {
@@ -321,10 +337,19 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
       2: ['batteryId', 'scheduledAt', 'reservePercent'],
     };
     if (step === 3) return;
+    if (step === 2 && batteryReferenceError !== undefined) {
+      form.setError('batteryId', { message: batteryReferenceError, type: 'battery-reference' });
+      return;
+    }
     if (await form.trigger(fields[step])) setStep((step + 1) as WizardStep);
   };
 
   const submit = form.handleSubmit(async (input) => {
+    if (batteryReferenceError !== undefined) {
+      form.setError('batteryId', { message: batteryReferenceError, type: 'battery-reference' });
+      setStep(2);
+      return;
+    }
     const maximumSpeedMps = speedSpecification?.maximumSpeedMps;
     const invalidSpeedIndex =
       maximumSpeedMps === undefined
@@ -362,7 +387,6 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
           waypoint.type === selectedPoint.type,
       );
       form.reset(latestValues);
-      previousDroneId.current = latestPlan.userDroneId;
       setPersistedPlan(latestPlan);
       setSelectedClientId(matchingPoint?.clientId ?? null);
       setSaveConfirmation(false);
@@ -559,7 +583,8 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
                 className={inputClassName}
                 disabled={dronesQuery.isLoading || drones.length === 0}
                 id="flight-plan-drone"
-                {...form.register('userDroneId')}
+                {...droneField}
+                onChange={handleDroneChange}
               >
                 <option value="">
                   {dronesQuery.isLoading ? 'Loading active drones...' : 'Choose an active drone'}
@@ -615,6 +640,13 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
                       ? 'Loading batteries...'
                       : 'Choose a battery'}
                 </option>
+                {batteryReferenceError !== undefined ? (
+                  <option disabled value={selectedBatteryId}>
+                    {selectedBattery === undefined
+                      ? 'Selected battery is unavailable'
+                      : 'Selected battery belongs to a different drone'}
+                  </option>
+                ) : null}
                 {selectedBatteries.map((battery) => (
                   <option key={battery.id} value={battery.id}>
                     {battery.name}
