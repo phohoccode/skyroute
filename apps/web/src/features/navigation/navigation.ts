@@ -1,4 +1,4 @@
-import { ClipboardList, LayoutDashboard, Plane, ShieldCheck } from 'lucide-react';
+import { ClipboardList, FileText, LayoutDashboard, Plane, ShieldCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import type { UserRole } from '@web/features/auth/types';
@@ -21,6 +21,12 @@ export const navigationItems: readonly NavigationItem[] = [
     href: '/drones',
     icon: Plane,
     label: 'Drones',
+    roles: ['USER', 'ADMIN'],
+  },
+  {
+    href: '/flight-logs',
+    icon: FileText,
+    label: 'Flight Logs',
     roles: ['USER', 'ADMIN'],
   },
   {

@@ -10,6 +10,8 @@ import { analysisQueueConfig } from '@api/config/analysis-queue.config';
 import { authRateLimitConfig } from '@api/config/auth-rate-limit.config';
 import { environmentFilePaths, validateEnvironment } from '@api/config/environment';
 import { healthConfig } from '@api/config/health.config';
+import { flightLogCsvConfig } from '@api/config/flight-log-csv.config';
+import { flightLogProcessingConfig } from '@api/config/flight-log-processing.config';
 import { jwtConfig } from '@api/config/jwt.config';
 import { objectStorageConfig } from '@api/config/object-storage.config';
 import { passwordHashConfig } from '@api/config/password-hash.config';
@@ -22,6 +24,7 @@ import { AuthModule } from '@api/modules/auth/auth.module';
 import { AnalysesModule } from '@api/modules/analyses/analyses.module';
 import { DroneCatalogModule } from '@api/modules/drone-catalog/drone-catalog.module';
 import { FlightPlansModule } from '@api/modules/flight-plans/flight-plans.module';
+import { FlightLogsModule } from '@api/modules/flight-logs/flight-logs.module';
 import { HealthModule } from '@api/modules/health/health.module';
 import { RestrictedZonesModule } from '@api/modules/restricted-zones/restricted-zones.module';
 import { UserDronesModule } from '@api/modules/user-drones/user-drones.module';
@@ -39,6 +42,8 @@ import { TerrainModule } from '@api/modules/terrain/terrain.module';
         analysisQueueConfig,
         authRateLimitConfig,
         healthConfig,
+        flightLogCsvConfig,
+        flightLogProcessingConfig,
         redisConfig,
         restrictedZoneAnalysisConfig,
         weatherConfig,
@@ -57,6 +62,7 @@ import { TerrainModule } from '@api/modules/terrain/terrain.module';
     DroneCatalogModule,
     UserDronesModule,
     FlightPlansModule,
+    FlightLogsModule,
     AnalysesModule,
     RestrictedZonesModule,
     WeatherModule,

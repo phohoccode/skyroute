@@ -26,6 +26,7 @@ import { RiskFinding } from './risk-finding.entity';
 import { AnalysisBatteryEstimate } from '@api/modules/battery-estimation/entities/analysis-battery-estimate.entity';
 import { AnalysisBatteryTimelinePoint } from '@api/modules/battery-estimation/entities/analysis-battery-timeline-point.entity';
 import { SafetyRuleSet } from '@api/modules/safety-rules/entities/safety-rule-set.entity';
+import { FlightLog } from '@api/modules/flight-logs/entities/flight-log.entity';
 
 @Entity({ name: 'flight_analyses' })
 @Index('idx_flight_analyses_flight_plan_id_created_at', ['flightPlanId', 'createdAt'])
@@ -164,4 +165,7 @@ export class FlightAnalysis {
   @ManyToOne(() => SafetyRuleSet, { nullable: true, onDelete: 'RESTRICT', onUpdate: 'RESTRICT' })
   @JoinColumn({ name: 'safety_rule_set_id', referencedColumnName: 'id' })
   public safetyRuleSet!: SafetyRuleSet | null;
+
+  @OneToMany(() => FlightLog, (flightLog) => flightLog.analysis)
+  public flightLogs!: FlightLog[];
 }

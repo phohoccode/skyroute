@@ -226,17 +226,17 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Depends on:** `M10`; CSV import còn phụ thuộc BullMQ từ `M5`.
 
-- [ ] [P1] `M11.1` Tạo schema `FlightLog`, `PredictionMetric` và quality status.
-- [ ] [P1] `M11.2` Implement nhập log thủ công liên kết với Flight Plan thuộc sở hữu user.
-- [ ] [P1] `M11.3` Định nghĩa CSV template/schema version và S3-compatible storage abstraction cho file gốc.
-- [ ] [P1] `M11.4` Implement upload có giới hạn kích thước và quyền sở hữu.
-- [ ] [P1] `M11.5` Validate MIME, header, timestamp, numeric ranges và row limit.
-- [ ] [P1] `M11.6` Enqueue parse/normalize CSV job và lưu validation summary.
-- [ ] [P1] `M11.7` Tính actual distance/time/battery summary và predicted vs actual.
-- [ ] [P1] `M11.8` Tính absolute/percentage error và cho phép đánh dấu INVALID/INCOMPLETE/CONFIRMED.
-- [ ] [P1] `M11.9` Không dùng log bất thường để tự động hiệu chỉnh model.
-- [ ] [P1] `M11.10` Tạo `/flight-logs` và detail predicted vs actual.
-- [ ] [P1] `M11.11` Test CSV sai format, thiếu timestamp, GPS bất thường, ownership và quality status.
+- [x] [P1] `M11.1` Tạo schema `FlightLog`, `PredictionMetric` và quality status.
+- [x] [P1] `M11.2` Implement nhập log thủ công liên kết với Flight Plan thuộc sở hữu user.
+- [x] [P1] `M11.3` Định nghĩa CSV template/schema version và S3-compatible storage abstraction cho file gốc.
+- [x] [P1] `M11.4` Implement upload có giới hạn kích thước và quyền sở hữu.
+- [x] [P1] `M11.5` Validate MIME, header, timestamp, numeric ranges và row limit.
+- [x] [P1] `M11.6` Enqueue parse/normalize CSV job và lưu validation summary.
+- [x] [P1] `M11.7` Tính actual distance/time/battery summary và predicted vs actual.
+- [x] [P1] `M11.8` Tính absolute/percentage error và cho phép đánh dấu INVALID/INCOMPLETE/CONFIRMED.
+- [x] [P1] `M11.9` Không dùng log bất thường để tự động hiệu chỉnh model.
+- [x] [P1] `M11.10` Tạo `/flight-logs` và detail predicted vs actual.
+- [x] [P1] `M11.11` Test CSV sai format, thiếu timestamp, GPS bất thường, ownership và quality status.
 
 **Hoàn thành khi:** nhập được log mẫu và tính được sai số predicted vs actual theo tiêu chí nghiệm thu.
 

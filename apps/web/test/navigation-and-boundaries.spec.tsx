@@ -71,12 +71,14 @@ describe('navigation and route boundaries', () => {
     expect(getNavigationForRole('USER').map((item) => item.href)).toEqual([
       '/flight-plans',
       '/drones',
+      '/flight-logs',
       '/dashboard',
       '/settings/security',
     ]);
     expect(getNavigationForRole('ADMIN').map((item) => item.href)).toEqual([
       '/flight-plans',
       '/drones',
+      '/flight-logs',
       '/dashboard',
       '/settings/security',
     ]);

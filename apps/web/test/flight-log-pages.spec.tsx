@@ -1,0 +1,151 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FlightLogDetailPage } from '@web/features/flight-logs/components/flight-log-detail-page';
+import { FlightLogListPage } from '@web/features/flight-logs/components/flight-log-list-page';
+import type { FlightLog, FlightLogDetail } from '@web/features/flight-logs/types';
+
+const request = vi.fn();
+const push = vi.fn();
+
+vi.mock('@web/features/auth/hooks/use-auth', () => ({
+  useAuth: () => ({ request, state: { status: 'authenticated' } }),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push }),
+}));
+
+const baseLog: FlightLog = {
+  actual: {
+    batteryConsumedPercent: '20.00',
+    batteryEndPercent: '80.00',
+    batteryStartPercent: '100.00',
+    distanceMeters: '0.000',
+    durationSeconds: '120.000',
+    endedAt: '2026-07-21T11:02:00.000Z',
+    startedAt: '2026-07-21T11:00:00.000Z',
+  },
+  analysisId: 'analysis-1',
+  createdAt: '2026-07-21T12:00:00.000Z',
+  flightPlan: { id: 'plan-1', name: 'Harbor survey', routeVersion: 3 },
+  flightPlanId: 'plan-1',
+  id: 'log-1',
+  notes: null,
+  predictionAvailable: true,
+  predictionSelectionSource: 'READY_PROVENANCE',
+  predictionSnapshot: {
+    analysisCompletedAt: '2026-07-20T11:00:00.000Z',
+    analysisId: 'analysis-1',
+    batteryFormulaVersion: 'battery-formula-mvp-v1',
+    inputHash: 'snapshot-hash',
+    predictedBatteryConsumptionPercent: '25.00',
+    predictedBatteryRemainingPercent: '75.00',
+    predictedDistanceMeters: '10.000',
+    predictedDurationSeconds: '100.000',
+    routeVersion: 3,
+    ruleVersion: 'safety-rule-mvp-v1',
+    version: 'flight-log-prediction-mvp-v1',
+  },
+  processing: {
+    completedAt: '2026-07-21T12:01:00.000Z',
+    failureCode: null,
+    revision: 1,
+    startedAt: '2026-07-21T12:00:30.000Z',
+    status: 'COMPLETED',
+    summary: { processingVersion: 'flight-log-processing-mvp-v1', rowsNormalized: 2 },
+  },
+  quality: {
+    notes: null,
+    reasonCode: 'USER_CONFIRMATION_REQUIRED',
+    source: 'SYSTEM',
+    status: 'INCOMPLETE',
+    updatedAt: '2026-07-21T12:01:00.000Z',
+  },
+  sourceType: 'CSV_UPLOAD',
+  title: 'Harbor flight 21 July',
+  updatedAt: '2026-07-21T12:01:00.000Z',
+};
+
+const detailLog: FlightLogDetail = {
+  ...baseLog,
+  metrics: [
+    {
+      absoluteError: '10.000',
+      actualValue: '0.000',
+      calculationVersion: 'prediction-metric-mvp-v1',
+      code: 'DISTANCE',
+      percentageError: null,
+      predictedValue: '10.000',
+      qualityEligible: false,
+      status: 'UNDEFINED_PERCENTAGE',
+      unit: 'meters',
+    },
+  ],
+  readyForConfirmation: true,
+  sampleCount: 2,
+  sourceFile: {
+    checksumPrefix: 'abcdef123456',
+    filename: 'harbor-flight.csv',
+    schemaVersion: 'flight-log-schema-mvp-v1',
+    sizeBytes: 492,
+    uploadedAt: '2026-07-21T12:00:00.000Z',
+  },
+  validationSummary: {
+    issueCounts: {},
+    rowCount: 2,
+    schemaVersion: 'flight-log-csv-mvp-v1',
+    validatorVersion: 'flight-log-csv-validator-mvp-v1',
+    warningCount: 0,
+  },
+};
+
+function renderPage(children: ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
+  });
+  return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
+}
+
+describe('Flight Log pages', () => {
+  beforeEach(() => {
+    push.mockReset();
+    request.mockReset();
+  });
+
+  it('renders server-driven list filters and explicit quality and processing states', async () => {
+    request.mockResolvedValue({ items: [baseLog], page: 1, pageSize: 20, total: 1 });
+    renderPage(<FlightLogListPage />);
+
+    expect(await screen.findByText('Harbor flight 21 July')).toBeInTheDocument();
+    expect(screen.getByText('Quality: Incomplete')).toBeInTheDocument();
+    expect(screen.getByText('Processing: Completed')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Search Flight Logs'), { target: { value: 'harbor' } });
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/flight-logs?page=1&pageSize=20&search=harbor'),
+    );
+  });
+
+  it('renders server-calculated metrics, safe source metadata, and confirmation without client recalculation', async () => {
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/flight-logs/log-1/confirm' && init?.method === 'POST')
+        return Promise.resolve(baseLog);
+      return Promise.resolve(detailLog);
+    });
+    renderPage(<FlightLogDetailPage id="log-1" />);
+
+    expect(await screen.findByText('Not defined (actual value is zero)')).toBeInTheDocument();
+    expect(screen.queryByText(/Infinity/i)).not.toBeInTheDocument();
+    expect(screen.getByText('abcdef123456...')).toBeInTheDocument();
+    expect(screen.queryByText(/object key|bucket/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/do not automatically change battery formulas/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/flight-logs/log-1/confirm', { method: 'POST' }),
+    );
+  });
+});

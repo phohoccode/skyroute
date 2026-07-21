@@ -6,6 +6,7 @@ import {
   type ExceptionFilter,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { MulterError } from 'multer';
 
 import { CorrelationContextService } from '../context/correlation-context.service';
 import { redactSensitiveText, StructuredLoggerService } from '../logging/structured-logger.service';
@@ -75,7 +76,7 @@ const apiErrorCodes = new Set<string>(Object.values(API_ERROR_CODES));
 
 function getExplicitError(
   response: string | object,
-): Readonly<{ code?: ApiErrorCode; message?: string }> {
+): Readonly<{ code?: ApiErrorCode; details?: readonly string[]; message?: string }> {
   if (typeof response !== 'object' || response === null) {
     return {};
   }
@@ -93,14 +94,76 @@ function getExplicitError(
 
   const message =
     'message' in response && typeof response.message === 'string' ? response.message : undefined;
+  const details =
+    'details' in response && Array.isArray(response.details)
+      ? response.details
+          .filter((detail): detail is string => typeof detail === 'string')
+          .slice(0, 50)
+          .map((detail) => redactSensitiveText(detail.slice(0, 120)))
+      : undefined;
 
   return {
     code,
+    ...(details !== undefined ? { details } : {}),
     ...(message !== undefined ? { message: redactSensitiveText(message.slice(0, 500)) } : {}),
   };
 }
 
+function getMultipartBoundaryError(
+  response: string | object,
+  statusCode: number,
+): Readonly<{ code: ApiErrorCode; message: string }> | undefined {
+  const message =
+    typeof response === 'object' && response !== null && 'message' in response
+      ? response.message
+      : undefined;
+  if (statusCode === Number(HttpStatus.PAYLOAD_TOO_LARGE) && message === 'File too large') {
+    return {
+      code: API_ERROR_CODES.FLIGHT_LOG_UPLOAD_TOO_LARGE,
+      message: 'The CSV file is too large',
+    };
+  }
+  if (statusCode === Number(HttpStatus.BAD_REQUEST) && typeof message === 'string') {
+    if (message.startsWith('Too many files') || message === 'Unexpected field - file') {
+      return {
+        code: API_ERROR_CODES.FLIGHT_LOG_UPLOAD_MULTIPLE_FILES,
+        message: 'Upload exactly one CSV file',
+      };
+    }
+    if (
+      /^(?:Unexpected field|Too many parts|Field name too long|Field value too long|Too many fields|Field name missing|Multipart:)/.test(
+        message,
+      )
+    ) {
+      return { code: API_ERROR_CODES.VALIDATION_ERROR, message: 'Multipart request is invalid' };
+    }
+  }
+  return undefined;
+}
+
 function normalizeException(exception: unknown): NormalizedError {
+  if (exception instanceof MulterError) {
+    if (exception.code === 'LIMIT_FILE_SIZE')
+      return {
+        code: API_ERROR_CODES.FLIGHT_LOG_UPLOAD_TOO_LARGE,
+        details: [],
+        message: 'The CSV file is too large',
+        statusCode: HttpStatus.PAYLOAD_TOO_LARGE,
+      };
+    if (exception.code === 'LIMIT_FILE_COUNT')
+      return {
+        code: API_ERROR_CODES.FLIGHT_LOG_UPLOAD_MULTIPLE_FILES,
+        details: [],
+        message: 'Upload exactly one CSV file',
+        statusCode: HttpStatus.BAD_REQUEST,
+      };
+    return {
+      code: API_ERROR_CODES.VALIDATION_ERROR,
+      details: [],
+      message: 'Multipart request is invalid',
+      statusCode: HttpStatus.BAD_REQUEST,
+    };
+  }
   if (!(exception instanceof HttpException)) {
     return {
       code: API_ERROR_CODES.INTERNAL_SERVER_ERROR,
@@ -112,6 +175,10 @@ function normalizeException(exception: unknown): NormalizedError {
 
   const statusCode = exception.getStatus();
   const response = exception.getResponse();
+  const multipartBoundary = getMultipartBoundaryError(response, statusCode);
+  if (multipartBoundary !== undefined) {
+    return { ...multipartBoundary, details: [], statusCode };
+  }
   const validationDetails =
     statusCode === Number(HttpStatus.BAD_REQUEST) ? getValidationDetails(response) : [];
 
@@ -130,7 +197,7 @@ function normalizeException(exception: unknown): NormalizedError {
     if (statusCode === Number(HttpStatus.SERVICE_UNAVAILABLE) && explicit.code !== undefined) {
       return {
         code: explicit.code,
-        details: [],
+        details: explicit.details ?? [],
         message: explicit.message ?? 'Service is temporarily unavailable',
         statusCode,
       };
@@ -150,7 +217,7 @@ function normalizeException(exception: unknown): NormalizedError {
   };
   return {
     code: explicit.code ?? fallback.code,
-    details: [],
+    details: explicit.details ?? [],
     message: explicit.message ?? fallback.message,
     statusCode,
   };

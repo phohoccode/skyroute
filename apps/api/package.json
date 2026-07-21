@@ -53,9 +53,15 @@
     "verify:m9-complete": "pnpm run verify:m9-formula && pnpm run verify:m9-analysis",
     "verify:m10-hard-rules": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m10-hard-rules.ts",
     "verify:m10-scoring": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m10-scoring.ts",
-    "verify:m10-complete": "pnpm exec vitest run --config test/vitest.config.ts test/m10-ready-report.e2e.spec.ts"
+    "verify:m10-complete": "pnpm exec vitest run --config test/vitest.config.ts test/m10-ready-report.e2e.spec.ts",
+    "verify:m11-foundation": "pnpm exec vitest run --config test/vitest.config.ts test/flight-log.dto.spec.ts test/flight-log-governance.policy.spec.ts test/flight-log-object-storage.spec.ts test/flight-log-route-order.e2e.spec.ts",
+    "verify:m11-storage": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m11-storage.ts",
+    "verify:m11-upload-validation": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m11-upload-validation.ts",
+    "verify:m11-processing": "pnpm run verify:m11-upload-validation",
+    "verify:m11-complete": "pnpm run verify:m11-processing && pnpm run verify:m11-processing"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.990.0",
     "@nestjs/common": "^11.1.28",
     "@nestjs/config": "4.0.4",
     "@nestjs/core": "^11.1.28",
@@ -63,9 +69,11 @@
     "@nestjs/typeorm": "11.0.3",
     "bcryptjs": "^3.0.3",
     "bullmq": "^5.80.9",
+    "csv-parse": "5.6.0",
     "dotenv": "17.4.2",
     "ioredis": "^5.11.1",
     "jsonwebtoken": "^9.0.3",
+    "multer": "2.2.0",
     "mysql2": "3.23.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -75,6 +83,7 @@
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",
     "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "1.4.12",
     "@types/node": "^20.19.0",
     "ts-node": "10.9.2",
     "tsconfig-paths": "^4.2.0",

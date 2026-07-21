@@ -104,6 +104,13 @@ const elevationRequestTimeoutSchema = z.coerce
 const elevationApiBaseUrlSchema = weatherApiBaseUrlSchema.default(
   'https://api.open-meteo.com/v1/elevation',
 );
+const flightLogCsvFileSizeSchema = z.coerce
+  .number()
+  .int()
+  .min(1_024, 'must be between 1024 and 5242880 bytes')
+  .max(5_242_880, 'must be between 1024 and 5242880 bytes')
+  .default(1_048_576);
+const flightLogProcessingConcurrencySchema = z.coerce.number().int().min(1).max(4).default(1);
 
 const booleanSchema = z.enum(['true', 'false']).transform((value) => value === 'true');
 
@@ -166,6 +173,9 @@ const applicationEnvironmentSchema = z
     TERRAIN_ELEVATION_CHANGE_WARNING_METERS: terrainElevationChangeSchema,
     TERRAIN_MIN_COVERAGE_RATIO: terrainCoverageRatioSchema,
     TERRAIN_MAX_HORIZONTAL_RESOLUTION_METERS: terrainResolutionSchema,
+    FLIGHT_LOG_CSV_MAX_FILE_BYTES: flightLogCsvFileSizeSchema,
+    FLIGHT_LOG_PROCESSING_WORKER_ENABLED: booleanSchema.optional(),
+    FLIGHT_LOG_PROCESSING_WORKER_CONCURRENCY: flightLogProcessingConcurrencySchema,
     ...databaseEnvironmentSchema.shape,
     REDIS_HOST: z.string().trim().min(1),
     REDIS_PORT: portSchema,

@@ -12,6 +12,7 @@ import {
 
 import { Battery } from '@api/modules/user-drones/entities/battery.entity';
 import { UserDrone } from '@api/modules/user-drones/entities/user-drone.entity';
+import { FlightLog } from '@api/modules/flight-logs/entities/flight-log.entity';
 import { User } from '@api/modules/users/entities/user.entity';
 import { FlightAnalysis } from '@api/modules/analyses/entities/flight-analysis.entity';
 
@@ -117,4 +118,7 @@ export class FlightPlan {
 
   @OneToMany(() => FlightAnalysis, (analysis) => analysis.flightPlan)
   public analyses!: FlightAnalysis[];
+
+  @OneToMany(() => FlightLog, (flightLog) => flightLog.flightPlan)
+  public flightLogs!: FlightLog[];
 }

@@ -11,6 +11,7 @@ import {
 
 import { RefreshTokenSession } from '@api/modules/auth/entities/refresh-token-session.entity';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
+import { FlightLog } from '@api/modules/flight-logs/entities/flight-log.entity';
 import { UserDrone } from '@api/modules/user-drones/entities/user-drone.entity';
 
 import { UserRole, UserStatus } from './user.enums';
@@ -71,4 +72,7 @@ export class User {
 
   @OneToMany(() => FlightPlan, (flightPlan) => flightPlan.owner)
   public flightPlans!: FlightPlan[];
+
+  @OneToMany(() => FlightLog, (flightLog) => flightLog.owner)
+  public flightLogs!: FlightLog[];
 }

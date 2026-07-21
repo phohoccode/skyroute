@@ -1,0 +1,55 @@
+export enum FlightLogSourceType {
+  MANUAL = 'MANUAL',
+  CSV_UPLOAD = 'CSV_UPLOAD',
+}
+
+export enum FlightLogQualityStatus {
+  INCOMPLETE = 'INCOMPLETE',
+  INVALID = 'INVALID',
+  CONFIRMED = 'CONFIRMED',
+}
+
+export enum FlightLogQualitySource {
+  USER = 'USER',
+  VALIDATOR = 'VALIDATOR',
+  SYSTEM = 'SYSTEM',
+}
+
+export enum PredictionSelectionSource {
+  EXPLICIT = 'EXPLICIT',
+  READY_PROVENANCE = 'READY_PROVENANCE',
+  NONE = 'NONE',
+}
+
+export enum PredictionMetricCode {
+  DISTANCE = 'DISTANCE',
+  DURATION = 'DURATION',
+  BATTERY_CONSUMPTION = 'BATTERY_CONSUMPTION',
+  BATTERY_REMAINING = 'BATTERY_REMAINING',
+}
+
+export enum PredictionMetricStatus {
+  PENDING = 'PENDING',
+  CALCULATED = 'CALCULATED',
+  UNAVAILABLE = 'UNAVAILABLE',
+  EXCLUDED = 'EXCLUDED',
+  UNDEFINED_PERCENTAGE = 'UNDEFINED_PERCENTAGE',
+  FAILED = 'FAILED',
+}
+
+export enum FlightLogSourceFileStorageStatus {
+  PENDING = 'PENDING',
+  STORED = 'STORED',
+  VALIDATED = 'VALIDATED',
+  REJECTED = 'REJECTED',
+  ORPHANED = 'ORPHANED',
+}
+
+export enum FlightLogProcessingStatus {
+  VALIDATED = 'VALIDATED',
+  QUEUED = 'QUEUED',
+  PROCESSING = 'PROCESSING',
+  COMPLETED = 'COMPLETED',
+  FAILED = 'FAILED',
+  ENQUEUE_FAILED = 'ENQUEUE_FAILED',
+}
