@@ -6,6 +6,7 @@ import { AnalysisEventsModule } from '@api/common/analysis-events/analysis-event
 import { FlightPlansModule } from '@api/modules/flight-plans/flight-plans.module';
 import { RestrictedZonesModule } from '@api/modules/restricted-zones/restricted-zones.module';
 import { WeatherModule } from '@api/modules/weather/weather.module';
+import { TerrainModule } from '@api/modules/terrain/terrain.module';
 
 import { AnalysisController, AnalysisReadController } from './analysis.controller';
 import { AnalysisEventsService } from './analysis-events.service';
@@ -20,6 +21,7 @@ import { RestrictedZoneAnalysisReadService } from './restricted-zone-analysis-re
 import { AnalysisProviderSnapshot } from './entities/analysis-provider-snapshot.entity';
 import { AnalysisSegment } from './entities/analysis-segment.entity';
 import { AnalysisWeatherSnapshot } from './entities/analysis-weather-snapshot.entity';
+import { AnalysisTerrainSample } from './entities/analysis-terrain-sample.entity';
 import { FlightAnalysis } from './entities/flight-analysis.entity';
 import { RiskFinding } from './entities/risk-finding.entity';
 
@@ -33,10 +35,12 @@ import { RiskFinding } from './entities/risk-finding.entity';
       RiskFinding,
       AnalysisProviderSnapshot,
       AnalysisWeatherSnapshot,
+      AnalysisTerrainSample,
     ]),
     FlightPlansModule,
     RestrictedZonesModule,
     WeatherModule,
+    TerrainModule,
   ],
   controllers: [AnalysisController, AnalysisReadController],
   providers: [

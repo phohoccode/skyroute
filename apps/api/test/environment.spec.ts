@@ -39,6 +39,8 @@ describe('environment validation', () => {
     expect(environment.WEATHER_PROVIDER).toBe('OPEN_METEO');
     expect(environment.WEATHER_API_BASE_URL).toBe('https://api.open-meteo.com/v1/forecast');
     expect(environment.WEATHER_REQUEST_TIMEOUT_MS).toBe(5000);
+    expect(environment.TERRAIN_MIN_CLEARANCE_METERS).toBe(30);
+    expect(environment.TERRAIN_MIN_COVERAGE_RATIO).toBe(0.8);
   });
 
   it('rejects invalid ports', () => {

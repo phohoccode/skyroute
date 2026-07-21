@@ -21,11 +21,13 @@ import { RouteCalculationPanel } from './route-calculation-panel';
 import { AnalysisPanel } from './analysis-panel';
 import { RestrictedZoneResults } from './restricted-zone-results';
 import { WeatherResults } from './weather-results';
+import { TerrainResults } from './terrain-results';
 import type { RouteCalculation } from '../types';
 import type { FlightPlanFormValues } from '../validation/flight-plan-schemas';
 import {
   analysisQueryKeys,
   getAnalysisWeather,
+  getAnalysisTerrain,
   getRestrictedZones,
   refreshAnalysisWeather,
   type AnalysisState,
@@ -128,6 +130,7 @@ export function RouteEditor({
     string | null
   >(null);
   const [selectedWeatherSampleKey, setSelectedWeatherSampleKey] = useState<string | null>(null);
+  const [selectedTerrainSampleKey, setSelectedTerrainSampleKey] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const cardRefs = useRef(new Map<string, HTMLFieldSetElement>());
   const actionRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -163,6 +166,17 @@ export function RouteEditor({
       !(error instanceof ApiClientError && error.options.status === 401) && failureCount < 2,
     staleTime: 60_000,
   });
+  const terrainQuery = useQuery({
+    enabled: analysisId !== null && analysisIsTerminal,
+    queryFn: () => {
+      if (analysisId === null) throw new Error('ANALYSIS_NOT_SELECTED');
+      return getAnalysisTerrain(request, analysisId);
+    },
+    queryKey: analysisQueryKeys.terrain(analysisId ?? 'none'),
+    retry: (failureCount, error) =>
+      !(error instanceof ApiClientError && error.options.status === 401) && failureCount < 2,
+    staleTime: 60_000,
+  });
   const previousWeatherQuery = useQuery({
     enabled: previousAnalysisId !== null && !analysisIsTerminal,
     queryFn: () => {
@@ -194,6 +208,7 @@ export function RouteEditor({
     setSelectedRestrictedZoneId(null);
     setSelectedRestrictedZoneFindingKey(null);
     setSelectedWeatherSampleKey(null);
+    setSelectedTerrainSampleKey(null);
   };
 
   useEffect(() => {
@@ -415,6 +430,11 @@ export function RouteEditor({
               onActiveTabChange('ANALYSIS');
             }}
             selectedWeatherSampleKey={selectedWeatherSampleKey}
+            selectedTerrainLocation={
+              terrainQuery.data?.samples.find(
+                (sample) => sample.sampleKey === selectedTerrainSampleKey,
+              ) ?? null
+            }
             weatherSamples={visibleWeather?.samples ?? []}
           />
         </section>
@@ -632,6 +652,21 @@ export function RouteEditor({
                         setSelectedRestrictedZoneFindingKey(findingKey);
                       }}
                       selectedFindingKey={selectedRestrictedZoneFindingKey}
+                    />
+                  </div>
+                  <div className="mt-6 border-t pt-6">
+                    <TerrainResults
+                      analysis={terrainQuery.data}
+                      error={terrainQuery.isError}
+                      isLoading={
+                        analysisId !== null && analysisIsTerminal && terrainQuery.isLoading
+                      }
+                      onRetry={() => void terrainQuery.refetch()}
+                      onSelectSample={(sampleKey) => {
+                        setSelectedTerrainSampleKey(sampleKey);
+                        onActiveTabChange('MAP');
+                      }}
+                      selectedSampleKey={selectedTerrainSampleKey}
                     />
                   </div>
                   <div className="mt-6 border-t pt-6">

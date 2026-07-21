@@ -178,12 +178,12 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Depends on:** `M5`. Có thể thực hiện song song với `M6` và `M7`.
 
-- [ ] [P1] `M8.1` Định nghĩa elevation provider interface.
-- [ ] [P1] `M8.2` Sample elevation tại waypoint và một số điểm giữa segment; không triển khai terrain profile nâng cao.
-- [ ] [P1] `M8.3` Tính estimated ground clearance theo quy ước altitude của MVP.
-- [ ] [P1] `M8.4` Tạo warning cho clearance thấp, thay đổi địa hình lớn hoặc coverage thấp.
-- [ ] [P1] `M8.5` Hiển thị profile cơ bản, đoạn thiếu dữ liệu dạng nét đứt và disclaimer về chướng ngại vật.
-- [ ] [P1] `M8.6` Test provider unavailable và low-resolution data.
+- [x] [P1] `M8.1` Định nghĩa elevation provider interface.
+- [x] [P1] `M8.2` Sample elevation tại waypoint và một số điểm giữa segment; không triển khai terrain profile nâng cao.
+- [x] [P1] `M8.3` Tính estimated ground clearance theo quy ước altitude của MVP.
+- [x] [P1] `M8.4` Tạo warning cho clearance thấp, thay đổi địa hình lớn hoặc coverage thấp.
+- [x] [P1] `M8.5` Hiển thị profile cơ bản, đoạn thiếu dữ liệu dạng nét đứt và disclaimer về chướng ngại vật.
+- [x] [P1] `M8.6` Test provider unavailable và low-resolution data.
 
 **Hoàn thành khi:** terrain chỉ cung cấp ước tính có confidence/disclaimer, không mang tính năng nâng cao của Giai đoạn 2 vào MVP.
 

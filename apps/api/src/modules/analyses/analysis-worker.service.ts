@@ -19,6 +19,7 @@ import {
   WeatherAnalysisService,
 } from '@api/modules/weather/weather-analysis.service';
 import { WeatherEvaluationService } from '@api/modules/weather/weather-evaluation.service';
+import { TerrainAnalysisService } from '@api/modules/terrain/terrain-analysis.service';
 
 import { AnalysisJobInvalidException, AnalysisStateConflictException } from './analysis.exceptions';
 import { type AnalysisJobPayload, type AnalysisJobResult } from './analysis-job.contract';
@@ -78,6 +79,7 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
     private readonly restrictedZones: RestrictedZoneAnalysisProviderService,
     private readonly weather: WeatherAnalysisService,
     private readonly weatherEvaluation: WeatherEvaluationService,
+    private readonly terrain: TerrainAnalysisService,
     private readonly logger: StructuredLoggerService,
     @Inject(analysisQueueConfig.KEY)
     private readonly queueConfig: ConfigType<typeof analysisQueueConfig>,
@@ -151,7 +153,14 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
       });
       await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.WEATHER_EVALUATION, 88);
       const weatherEvaluation = await this.weatherEvaluation.evaluate(start.analysis);
-      await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.FINALIZING, 92);
+      await this.lifecycle.advance(
+        start.analysis.id,
+        AnalysisProgressStage.TERRAIN_DATA_COLLECTION,
+        91,
+      );
+      const terrain = await this.terrain.analyze(start.analysis);
+      await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.TERRAIN_EVALUATION, 94);
+      await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.FINALIZING, 96);
       await this.lifecycle.complete(start.analysis.id);
       this.logger.log(
         'Analysis job completed',
@@ -169,6 +178,10 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
           weatherConfidence: weatherEvaluation.confidence.score,
           weatherFindings: weatherEvaluation.findingCount,
           weatherSamples: weatherSummary.sampleCount,
+          terrainCoverageRatio: terrain.coverageRatio,
+          terrainFindings: terrain.findingCount,
+          terrainSamples: terrain.sampleCount,
+          terrainStatus: terrain.status,
         },
         AnalysisWorkerService.name,
       );

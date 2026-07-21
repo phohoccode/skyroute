@@ -47,6 +47,7 @@ type WeatherMapSample = Pick<
   'latitude' | 'longitude' | 'sampleKey' | 'windDirectionDegrees' | 'windSpeedMetersPerSecond'
 >;
 type WeatherMapPoint = WeatherMapSample & Readonly<{ latitude: number; longitude: number }>;
+type TerrainFocusLocation = Readonly<{ latitude: number; longitude: number; sampleKey: string }>;
 
 type RouteMapProps = Readonly<{
   fitInitialRoute: boolean;
@@ -66,6 +67,7 @@ type RouteMapProps = Readonly<{
   restrictedZoneScheduledAt?: string | null;
   restrictedZones?: readonly RestrictedZoneAnalysisZone[];
   selectedWeatherSampleKey?: string | null;
+  selectedTerrainLocation?: TerrainFocusLocation | null;
   weatherSamples?: readonly WeatherMapSample[];
 }>;
 
@@ -323,6 +325,7 @@ export function RouteMap({
   restrictedZoneScheduledAt = null,
   restrictedZones = [],
   selectedWeatherSampleKey = null,
+  selectedTerrainLocation = null,
   weatherSamples = [],
 }: RouteMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -602,6 +605,16 @@ export function RouteMap({
     });
     lastSelectedWeatherSampleKeyRef.current = selectedSample.sampleKey;
   }, [renderVersion, selectedWeatherSampleKey, weatherSamples]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map === null || !loadedRef.current || selectedTerrainLocation === null) return;
+    map.easeTo({
+      center: [selectedTerrainLocation.longitude, selectedTerrainLocation.latitude],
+      duration: 250,
+      zoom: Math.max(map.getZoom(), 12),
+    });
+  }, [selectedTerrainLocation]);
 
   const selectedZone = restrictedZones.find((zone) => zone.id === selectedRestrictedZoneId);
   const selectedFinding = selectedZone?.findings.find(

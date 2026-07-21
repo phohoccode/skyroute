@@ -84,6 +84,26 @@ const weatherApiBaseUrlSchema = z
 
     return url.username.length === 0 && url.password.length === 0 && url.search.length === 0;
   }, 'must not contain credentials or query parameters');
+const elevationSampleIntervalSchema = z.coerce
+  .number()
+  .finite()
+  .min(25, 'must be between 25 and 10000 meters')
+  .max(10_000, 'must be between 25 and 10000 meters')
+  .default(250);
+const terrainSampleLimitSchema = z.coerce.number().int().min(2).max(2_000).default(500);
+const terrainClearanceSchema = z.coerce.number().finite().min(0).max(5_000).default(30);
+const terrainElevationChangeSchema = z.coerce.number().finite().min(1).max(10_000).default(50);
+const terrainCoverageRatioSchema = z.coerce.number().finite().min(0).max(1).default(0.8);
+const terrainResolutionSchema = z.coerce.number().finite().min(1).max(10_000).default(100);
+const elevationRequestTimeoutSchema = z.coerce
+  .number()
+  .int()
+  .min(100, 'must be between 100 and 30000 milliseconds')
+  .max(30_000, 'must be between 100 and 30000 milliseconds')
+  .default(5_000);
+const elevationApiBaseUrlSchema = weatherApiBaseUrlSchema.default(
+  'https://api.open-meteo.com/v1/elevation',
+);
 
 const booleanSchema = z.enum(['true', 'false']).transform((value) => value === 'true');
 
@@ -137,6 +157,15 @@ const applicationEnvironmentSchema = z
     WEATHER_PRECIPITATION_WARNING_MM: weatherPrecipitationSchema,
     WEATHER_PRECIPITATION_WARNING_PROBABILITY_PERCENT: weatherProbabilitySchema,
     WEATHER_LOW_VISIBILITY_WARNING_METERS: weatherVisibilitySchema,
+    ELEVATION_PROVIDER: z.literal('OPEN_METEO').default('OPEN_METEO'),
+    ELEVATION_API_BASE_URL: elevationApiBaseUrlSchema,
+    ELEVATION_REQUEST_TIMEOUT_MS: elevationRequestTimeoutSchema,
+    TERRAIN_SAMPLE_INTERVAL_METERS: elevationSampleIntervalSchema,
+    TERRAIN_MAX_SAMPLE_POINTS: terrainSampleLimitSchema,
+    TERRAIN_MIN_CLEARANCE_METERS: terrainClearanceSchema,
+    TERRAIN_ELEVATION_CHANGE_WARNING_METERS: terrainElevationChangeSchema,
+    TERRAIN_MIN_COVERAGE_RATIO: terrainCoverageRatioSchema,
+    TERRAIN_MAX_HORIZONTAL_RESOLUTION_METERS: terrainResolutionSchema,
     ...databaseEnvironmentSchema.shape,
     REDIS_HOST: z.string().trim().min(1),
     REDIS_PORT: portSchema,
@@ -163,6 +192,13 @@ const applicationEnvironmentSchema = z
         code: 'custom',
         message: 'must use HTTPS when NODE_ENV=production',
         path: ['WEATHER_API_BASE_URL'],
+      });
+    }
+    if (new URL(environment.ELEVATION_API_BASE_URL).protocol !== 'https:') {
+      context.addIssue({
+        code: 'custom',
+        message: 'must use HTTPS when NODE_ENV=production',
+        path: ['ELEVATION_API_BASE_URL'],
       });
     }
 

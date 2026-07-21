@@ -33,6 +33,10 @@ import {
 } from '@api/modules/weather/weather-analysis-read.service';
 import { analysisRequestSchema, type AnalysisRequestDto } from './dto/analysis-request.dto';
 import {
+  TerrainAnalysisReadService,
+  type TerrainAnalysisResponse,
+} from '@api/modules/terrain/terrain-analysis-read.service';
+import {
   toAnalysisSubmissionResponse,
   type AnalysisSubmissionResponse,
 } from './dto/analysis.response';
@@ -63,6 +67,7 @@ export class AnalysisReadController {
     private readonly reads: AnalysisReadService,
     private readonly restrictedZones: RestrictedZoneAnalysisReadService,
     private readonly weather: WeatherAnalysisReadService,
+    private readonly terrain: TerrainAnalysisReadService,
     private readonly events: AnalysisEventsService,
   ) {}
 
@@ -88,6 +93,14 @@ export class AnalysisReadController {
     @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
   ): Promise<WeatherAnalysisResponse> {
     return this.weather.getOwned(principal, id);
+  }
+
+  @Get(':id/terrain')
+  public terrainForAnalysis(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
+  ): Promise<TerrainAnalysisResponse> {
+    return this.terrain.getOwned(principal, id);
   }
 
   @Post(':id/weather/refresh')

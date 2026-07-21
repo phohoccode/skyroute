@@ -70,7 +70,7 @@ export type AnalysisExecutionCapabilities = Readonly<{
   restrictedZones: 'AVAILABLE' | 'NOT_IMPLEMENTED';
   routeCalculation: 'AVAILABLE';
   safetyEvaluation: 'NOT_IMPLEMENTED';
-  terrain: 'NOT_IMPLEMENTED';
+  terrain: 'AVAILABLE' | 'NOT_IMPLEMENTED';
   version: typeof ANALYSIS_EXECUTION_CAPABILITIES_VERSION;
   weather: 'AVAILABLE' | 'NOT_IMPLEMENTED';
 }>;
@@ -117,6 +117,14 @@ export type RiskFindingSourceMetadata = Readonly<{
     threshold: number | null;
   }>;
   thresholdMeters?: number;
+  terrain?: Readonly<{
+    calculationVersion: string;
+    coverageRatio?: number;
+    horizontalResolutionMeters?: number | null;
+    sampleKey?: string;
+    sourceDataset?: string | null;
+    verticalDatum?: string;
+  }>;
 }>;
 
 export type ProviderCoverageMetadata = Readonly<{
@@ -135,6 +143,14 @@ export type ProviderCoverageMetadata = Readonly<{
   sampleCount?: number;
   sampleStatusCounts?: Readonly<Record<string, number>>;
   status?: 'SUCCEEDED' | 'PARTIAL' | 'FAILED';
+  coveredDistanceMeters?: number;
+  longestMissingGapMeters?: number;
+  maximumElevationDeltaMeters?: number | null;
+  maximumTerrainElevationMeters?: number | null;
+  missingDistanceMeters?: number;
+  minimumClearanceMeters?: number | null;
+  requestedSampleCount?: number;
+  successfulSampleCount?: number;
   usableSampleCount?: number;
   usableSampleRatio?: number;
   validForScheduledAt?: boolean;
@@ -164,4 +180,8 @@ export type ProviderQualityMetadata = Readonly<{
   sourceUrl?: string | null;
   staleFallbackCount?: number;
   rulesVersion?: string;
+  terrainCalculationVersion?: string;
+  verticalDatum?: string;
+  horizontalResolutionMeters?: number | null;
+  sourceDataset?: string | null;
 }>;

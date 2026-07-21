@@ -38,6 +38,7 @@
     "verify:m7-provider": "pnpm --filter @skyroute/api verify:m7-provider",
     "verify:m7-sampling-cache": "pnpm --filter @skyroute/api verify:m7-sampling-cache",
     "verify:m7-complete": "pnpm --filter @skyroute/api verify:m7-complete",
+    "verify:m8-provider-sampling": "pnpm --filter @skyroute/api verify:m8-provider-sampling",
     "infra:up": "docker compose --env-file .env.docker up -d --wait mysql redis object-storage && docker compose --env-file .env.docker run --rm object-storage-init",
     "infra:down": "docker compose --env-file .env.docker down",
     "infra:logs": "docker compose --env-file .env.docker logs --follow",

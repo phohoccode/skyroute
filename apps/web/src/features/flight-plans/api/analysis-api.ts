@@ -133,8 +133,67 @@ export type WeatherAnalysis = Readonly<{
   }>[];
 }>;
 
+export type TerrainAnalysis = Readonly<{
+  analysisId: string;
+  disclaimerCodes: readonly string[];
+  findings: readonly Readonly<{
+    code: string;
+    measuredValue: number | null;
+    message: string;
+    recommendation: string | null;
+    sampleKey: string | null;
+    severity: string;
+    threshold: number | null;
+  }>[];
+  gaps: readonly Readonly<{ endDistanceMeters: number; startDistanceMeters: number }>[];
+  outdated: boolean;
+  provider: Readonly<{
+    attribution: Readonly<{
+      licenseUrl: string | null;
+      required: boolean;
+      sourceUrl: string | null;
+    }>;
+    coverage: Readonly<{
+      coveredDistanceMeters: number;
+      longestMissingGapMeters: number;
+      missingDistanceMeters: number;
+      ratio: number;
+      requestedSampleCount: number;
+      successfulSampleCount: number;
+    }>;
+    freshness: 'FRESH' | 'STALE' | 'EXPIRED' | 'UNKNOWN' | null;
+    horizontalResolutionMeters: number | null;
+    name: string | null;
+    samplingStrategyVersion: string | null;
+    sourceDataset: string | null;
+    state: 'AVAILABLE' | 'NOT_RUN' | 'UNAVAILABLE';
+    status: 'FAILED' | 'PARTIAL' | 'SUCCEEDED' | null;
+    verticalDatum: string | null;
+  }>;
+  routeVersion: number;
+  samples: readonly Readonly<{
+    clearanceMeters: number | null;
+    cumulativeDistanceMeters: number;
+    latitude: number;
+    longitude: number;
+    occurrenceType: string;
+    plannedAltitudeMeters: number | null;
+    sampleKey: string;
+    segmentIndex: number;
+    segmentType: string;
+    status: string;
+    terrainElevationMeters: number | null;
+  }>[];
+  summary: Readonly<{
+    maximumElevationDeltaMeters: number | null;
+    maximumTerrainElevationMeters: number | null;
+    minimumClearanceMeters: number | null;
+  }>;
+}>;
+
 export const analysisQueryKeys = {
   weather: (analysisId: string) => ['analysis', 'weather', analysisId] as const,
+  terrain: (analysisId: string) => ['analysis', 'terrain', analysisId] as const,
 };
 
 export function getAnalysis(request: RequestWithSession, id: string): Promise<AnalysisState> {
@@ -153,6 +212,13 @@ export function getAnalysisWeather(
   id: string,
 ): Promise<WeatherAnalysis> {
   return request<WeatherAnalysis>(`/analyses/${id}/weather`);
+}
+
+export function getAnalysisTerrain(
+  request: RequestWithSession,
+  id: string,
+): Promise<TerrainAnalysis> {
+  return request<TerrainAnalysis>(`/analyses/${id}/terrain`);
 }
 
 export function refreshAnalysisWeather(

@@ -24,10 +24,12 @@ const stageRank: Readonly<Record<AnalysisProgressStage, number>> = {
   [AnalysisProgressStage.RESTRICTED_ZONE_ANALYSIS]: 3,
   [AnalysisProgressStage.WEATHER_DATA_COLLECTION]: 4,
   [AnalysisProgressStage.WEATHER_EVALUATION]: 5,
-  [AnalysisProgressStage.SEGMENT_PROCESSING]: 6,
-  [AnalysisProgressStage.FINALIZING]: 7,
-  [AnalysisProgressStage.COMPLETED]: 8,
-  [AnalysisProgressStage.FAILED]: 8,
+  [AnalysisProgressStage.TERRAIN_DATA_COLLECTION]: 6,
+  [AnalysisProgressStage.TERRAIN_EVALUATION]: 7,
+  [AnalysisProgressStage.SEGMENT_PROCESSING]: 8,
+  [AnalysisProgressStage.FINALIZING]: 9,
+  [AnalysisProgressStage.COMPLETED]: 10,
+  [AnalysisProgressStage.FAILED]: 10,
 };
 
 export const ANALYSIS_FOUNDATION_CAPABILITIES: AnalysisExecutionCapabilities = {
@@ -35,7 +37,7 @@ export const ANALYSIS_FOUNDATION_CAPABILITIES: AnalysisExecutionCapabilities = {
   restrictedZones: 'AVAILABLE',
   routeCalculation: 'AVAILABLE',
   safetyEvaluation: 'NOT_IMPLEMENTED',
-  terrain: 'NOT_IMPLEMENTED',
+  terrain: 'AVAILABLE',
   version: ANALYSIS_EXECUTION_CAPABILITIES_VERSION,
   weather: 'AVAILABLE',
 };

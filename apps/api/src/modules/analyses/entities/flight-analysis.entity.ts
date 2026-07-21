@@ -19,6 +19,7 @@ import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entit
 import { AnalysisProviderSnapshot } from './analysis-provider-snapshot.entity';
 import { AnalysisSegment } from './analysis-segment.entity';
 import { AnalysisWeatherSnapshot } from './analysis-weather-snapshot.entity';
+import { AnalysisTerrainSample } from './analysis-terrain-sample.entity';
 import { AnalysisProgressStage, FlightAnalysisStatus } from './analysis.enums';
 import { RiskFinding } from './risk-finding.entity';
 
@@ -137,4 +138,7 @@ export class FlightAnalysis {
 
   @OneToMany(() => AnalysisWeatherSnapshot, (weatherSnapshot) => weatherSnapshot.flightAnalysis)
   public weatherSnapshots!: AnalysisWeatherSnapshot[];
+
+  @OneToMany(() => AnalysisTerrainSample, (sample) => sample.flightAnalysis)
+  public terrainSamples!: AnalysisTerrainSample[];
 }

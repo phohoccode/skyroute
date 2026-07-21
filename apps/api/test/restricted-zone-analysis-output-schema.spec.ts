@@ -26,6 +26,7 @@ describe('restricted-zone analysis output schema', () => {
       'FOUNDATION',
       'RESTRICTED_ZONES',
       'WEATHER',
+      'TERRAIN',
     ]);
     expect(Object.values(AnalysisProgressStage)).toContain('RESTRICTED_ZONE_ANALYSIS');
     expect(
