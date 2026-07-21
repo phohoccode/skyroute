@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { FormProvider, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -13,7 +13,7 @@ import {
   Save,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { FieldPath } from 'react-hook-form';
 
 import {
@@ -50,6 +50,8 @@ const primaryButtonClassName =
 
 type WizardStep = 1 | 2 | 3;
 type RoutePointValues = FlightPlanFormValues['waypoints'][number];
+type FlightPlanWizardProps =
+  Readonly<{ mode: 'create' }> | Readonly<{ mode: 'edit'; planId: string }>;
 const submittingForms = new WeakSet<HTMLFormElement>();
 let nextRouteClientId = 0;
 
@@ -153,7 +155,9 @@ function StepIndicator({ step }: Readonly<{ step: WizardStep }>) {
   );
 }
 
-export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
+export function FlightPlanWizard(props: FlightPlanWizardProps) {
+  const isCreateMode = props.mode === 'create';
+  const planId = isCreateMode ? undefined : props.planId;
   const { request } = useAuth();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -178,7 +182,7 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
   const selectedBatteryId = useWatch({ control: form.control, name: 'batteryId' });
   const selectedRouteWaypoints = useWatch({ control: form.control, name: 'waypoints' });
   const detailQuery = useQuery({
-    enabled: planId !== undefined,
+    enabled: !isCreateMode,
     queryKey: flightPlanQueryKeys.detail(planId ?? 'new'),
     queryFn: () => getFlightPlan(request, planId as string),
   });
@@ -282,13 +286,18 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
         scheduledAt,
         reservePercent: input.reservePercent,
       };
-      const plan =
-        activePlan === null
-          ? await createFlightPlan(request, metadata)
-          : await updateFlightPlan(request, activePlan.id, {
-              ...metadata,
-              expectedRouteVersion: activePlan.routeVersion,
-            });
+      let plan: FlightPlan;
+      if (activePlan === null) {
+        if (!isCreateMode) {
+          throw new Error('Flight plan must be loaded before it can be updated.');
+        }
+        plan = await createFlightPlan(request, metadata);
+      } else {
+        plan = await updateFlightPlan(request, activePlan.id, {
+          ...metadata,
+          expectedRouteVersion: activePlan.routeVersion,
+        });
+      }
 
       setPersistedPlan(plan);
       const route: readonly RouteWaypointInput[] = input.waypoints.map((waypoint, index) => ({
@@ -312,7 +321,7 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
       setSaveConfirmation(true);
       await queryClient.invalidateQueries({ queryKey: flightPlanQueryKeys.all });
       queryClient.setQueryData(flightPlanQueryKeys.detail(plan.id), plan);
-      if (planId === undefined) router.replace(`/flight-plans/${plan.id}`);
+      if (isCreateMode) router.replace(`/flight-plans/${plan.id}`);
     },
     onError: (error: unknown) => {
       form.setError('root', { message: getFlightPlanErrorMessage(error, 'save') });
@@ -344,7 +353,7 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
     if (await form.trigger(fields[step])) setStep((step + 1) as WizardStep);
   };
 
-  const submit = form.handleSubmit(async (input) => {
+  const saveFinalRoute = async (input: FlightPlanFormValues): Promise<void> => {
     if (batteryReferenceError !== undefined) {
       form.setError('batteryId', { message: batteryReferenceError, type: 'battery-reference' });
       setStep(2);
@@ -363,7 +372,35 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
       return;
     }
     await saveMutation.mutateAsync(input);
-  });
+  };
+
+  const createFlightPlanFromFinalAction = async (input: FlightPlanFormValues): Promise<void> => {
+    if (!isCreateMode || step !== 3 || activePlan !== null) return;
+    await saveFinalRoute(input);
+  };
+
+  const updateFlightPlanFromFinalAction = async (input: FlightPlanFormValues): Promise<void> => {
+    if (step !== 3 || activePlan === null) return;
+    await saveFinalRoute(input);
+  };
+
+  const handleFinalSaveSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const intent = activePlan === null ? 'create-flight-plan' : 'save-flight-plan';
+    const isExplicitFinalAction = submitter?.name === 'intent' && submitter.value === intent;
+    if (step !== 3 || !isExplicitFinalAction) return;
+
+    const currentForm = event.currentTarget;
+    if (submittingForms.has(currentForm)) return;
+    submittingForms.add(currentForm);
+    const submitFinalAction = form.handleSubmit(
+      activePlan === null ? createFlightPlanFromFinalAction : updateFlightPlanFromFinalAction,
+    );
+    void submitFinalAction()
+      .catch(() => undefined)
+      .finally(() => submittingForms.delete(currentForm));
+  };
 
   const reloadLatest = async (): Promise<void> => {
     if (activePlan === null) return;
@@ -407,9 +444,11 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
     setLayoutVersion((version) => version + 1);
   };
 
-  const retrySave = (): void => {
-    if (saveMutation.isPending) return;
-    void submit().catch(() => undefined);
+  const retryRouteSave = (): void => {
+    if (saveMutation.isPending || activePlan === null) return;
+    void form
+      .handleSubmit(updateFlightPlanFromFinalAction)()
+      .catch(() => undefined);
   };
 
   const exitPlanner = (): void => {
@@ -455,344 +494,360 @@ export function FlightPlanWizard({ planId }: Readonly<{ planId?: string }>) {
   const isCalculationOutdated = activePlan !== null && activePlan.routeComplete && isDirty;
 
   return (
-    <section aria-labelledby="flight-plan-editor-heading" className="mx-auto max-w-6xl">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
-        <div>
-          <h1 className="text-2xl font-semibold" id="flight-plan-editor-heading">
-            {activePlan === null ? 'New flight plan' : `Edit ${activePlan.name}`}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Use local time ({Intl.DateTimeFormat().resolvedOptions().timeZone}) and save the
-            complete route together.
-          </p>
-          <p className="mt-3 flex items-center gap-2 text-sm" role="status">
-            {isSaving ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : null}
-            {!isSaving && isDirty ? <CircleAlert aria-hidden="true" className="size-4" /> : null}
-            {!isSaving && !isDirty ? <CheckCircle2 aria-hidden="true" className="size-4" /> : null}
-            {isSaving
-              ? 'Saving changes'
-              : isDirty
-                ? 'Unsaved changes'
-                : saveConfirmation
-                  ? 'Changes saved'
-                  : 'All changes saved'}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {activePlan === null ? null : (
-            <p className="border px-3 py-2 text-sm text-muted-foreground">
-              Route version {activePlan.routeVersion}
-            </p>
-          )}
-          <button
-            className={secondaryButtonClassName}
-            disabled={isSaving}
-            onClick={exitPlanner}
-            type="button"
-          >
-            <ArrowLeft aria-hidden="true" className="size-4" />
-            Plans
-          </button>
-        </div>
-      </header>
-      <form
-        className="mt-6 space-y-6"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          const currentForm = event.currentTarget;
-          if (submittingForms.has(currentForm)) return;
-          submittingForms.add(currentForm);
-          void submit()
-            .catch(() => undefined)
-            .finally(() => submittingForms.delete(currentForm));
-        }}
-      >
-        <StepIndicator step={step} />
-        {referenceError ? (
-          <FormError message="Drone or battery data is unavailable. Retry the page before saving." />
-        ) : null}
-        {activePlan !== null && !activePlan.routeComplete ? (
-          <p className="border border-warning p-3 text-sm" role="status">
-            This draft has no complete route yet. Add a Home Point and at least one waypoint before
-            saving.
-          </p>
-        ) : null}
-        <div ref={rootErrorRef} tabIndex={-1}>
-          <FormError message={rootError} />
-          {rootError === undefined || isSaving || routeConflict ? null : (
-            <button
-              className={`${secondaryButtonClassName} mt-3`}
-              onClick={retrySave}
-              type="button"
-            >
-              <RefreshCw aria-hidden="true" className="size-4" />
-              Retry save
-            </button>
-          )}
-        </div>
-        {routeConflict ? (
-          <div className="border border-warning p-4" ref={conflictRef} role="alert" tabIndex={-1}>
-            <p className="font-medium">A newer route version exists.</p>
+    <FormProvider {...form}>
+      <section aria-labelledby="flight-plan-editor-heading" className="mx-auto max-w-6xl">
+        <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
+          <div>
+            <h1 className="text-2xl font-semibold" id="flight-plan-editor-heading">
+              {activePlan === null ? 'New flight plan' : `Edit ${activePlan.name}`}
+            </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Your local edits are still shown. Reload only when you are ready to replace them with
-              the latest saved version.
+              Use local time ({Intl.DateTimeFormat().resolvedOptions().timeZone}) and save the
+              complete route together.
             </p>
-            <button
-              className={`${secondaryButtonClassName} mt-3`}
-              disabled={isSaving}
-              onClick={() => void reloadLatest()}
-              type="button"
-            >
-              <RefreshCw aria-hidden="true" className="size-4" />
-              Reload latest version
-            </button>
-          </div>
-        ) : null}
-        {step === 1 ? (
-          <fieldset className="space-y-5" disabled={isSaving}>
-            <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="flight-plan-name">
-                Plan name
-              </label>
-              <input
-                aria-describedby={
-                  form.formState.errors.name === undefined ? undefined : 'flight-plan-name-error'
-                }
-                aria-invalid={form.formState.errors.name === undefined ? undefined : true}
-                className={inputClassName}
-                id="flight-plan-name"
-                {...form.register('name')}
-              />
-              <FieldError
-                id="flight-plan-name-error"
-                message={form.formState.errors.name?.message}
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="flight-plan-drone">
-                Active drone
-              </label>
-              <select
-                aria-describedby={
-                  form.formState.errors.userDroneId === undefined
-                    ? undefined
-                    : 'flight-plan-drone-error'
-                }
-                aria-invalid={form.formState.errors.userDroneId === undefined ? undefined : true}
-                className={inputClassName}
-                disabled={dronesQuery.isLoading || drones.length === 0}
-                id="flight-plan-drone"
-                {...droneField}
-                onChange={handleDroneChange}
-              >
-                <option value="">
-                  {dronesQuery.isLoading ? 'Loading active drones...' : 'Choose an active drone'}
-                </option>
-                {drones.map((drone) => (
-                  <option key={drone.id} value={drone.id}>
-                    {drone.displayName} (
-                    {drone.configuration.type === 'STANDARD'
-                      ? 'Standard model'
-                      : 'Custom configuration'}
-                    )
-                  </option>
-                ))}
-              </select>
-              {!dronesQuery.isLoading && drones.length === 0 ? (
-                <p className="text-sm text-muted-foreground" role="status">
-                  No active drones are available. Add one before creating a plan.
-                </p>
-              ) : null}
-              <FieldError
-                id="flight-plan-drone-error"
-                message={form.formState.errors.userDroneId?.message}
-              />
-            </div>
-          </fieldset>
-        ) : null}
-        {step === 2 ? (
-          <fieldset className="grid gap-5 md:grid-cols-2" disabled={isSaving}>
-            <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="flight-plan-battery">
-                Battery for selected drone
-              </label>
-              <select
-                aria-describedby={
-                  form.formState.errors.batteryId === undefined
-                    ? undefined
-                    : 'flight-plan-battery-error'
-                }
-                aria-invalid={form.formState.errors.batteryId === undefined ? undefined : true}
-                className={inputClassName}
-                disabled={
-                  selectedDrone === undefined ||
-                  batteriesQuery.isLoading ||
-                  selectedBatteries.length === 0
-                }
-                id="flight-plan-battery"
-                {...form.register('batteryId')}
-              >
-                <option value="">
-                  {selectedDrone === undefined
-                    ? 'Choose a drone first'
-                    : batteriesQuery.isLoading
-                      ? 'Loading batteries...'
-                      : 'Choose a battery'}
-                </option>
-                {batteryReferenceError !== undefined ? (
-                  <option disabled value={selectedBatteryId}>
-                    {selectedBattery === undefined
-                      ? 'Selected battery is unavailable'
-                      : 'Selected battery belongs to a different drone'}
-                  </option>
-                ) : null}
-                {selectedBatteries.map((battery) => (
-                  <option key={battery.id} value={battery.id}>
-                    {battery.name}
-                  </option>
-                ))}
-              </select>
-              {selectedDrone !== undefined &&
-              !batteriesQuery.isLoading &&
-              selectedBatteries.length === 0 ? (
-                <p className="text-sm text-muted-foreground" role="status">
-                  This drone has no active batteries.
-                </p>
-              ) : null}
-              <FieldError
-                id="flight-plan-battery-error"
-                message={form.formState.errors.batteryId?.message}
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="flight-plan-scheduled-at">
-                Scheduled local time
-              </label>
-              <input
-                aria-describedby={
-                  form.formState.errors.scheduledAt === undefined
-                    ? undefined
-                    : 'flight-plan-scheduled-at-error'
-                }
-                aria-invalid={form.formState.errors.scheduledAt === undefined ? undefined : true}
-                className={inputClassName}
-                id="flight-plan-scheduled-at"
-                type="datetime-local"
-                {...form.register('scheduledAt')}
-              />
-              <p className="text-xs text-muted-foreground">
-                Saved as an ISO timestamp from your local timezone.
-              </p>
-              <FieldError
-                id="flight-plan-scheduled-at-error"
-                message={form.formState.errors.scheduledAt?.message}
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="flight-plan-reserve">
-                Reserve percentage
-              </label>
-              <input
-                aria-describedby={
-                  form.formState.errors.reservePercent === undefined
-                    ? undefined
-                    : 'flight-plan-reserve-error'
-                }
-                aria-invalid={form.formState.errors.reservePercent === undefined ? undefined : true}
-                className={inputClassName}
-                id="flight-plan-reserve"
-                max="100"
-                min="0"
-                step="0.01"
-                type="number"
-                {...form.register('reservePercent', { valueAsNumber: true })}
-              />
-              <FieldError
-                id="flight-plan-reserve-error"
-                message={form.formState.errors.reservePercent?.message}
-              />
-            </div>
-          </fieldset>
-        ) : null}
-        {step === 3 ? (
-          <RouteEditor
-            activeTab={plannerTab}
-            analysisOpen={analysisOpen}
-            append={waypoints.append}
-            calculation={calculationQuery.data}
-            calculationError={calculationError}
-            control={form.control}
-            errors={form.formState.errors}
-            fields={waypoints.fields}
-            fitInitialRoute={activePlan !== null && activePlan.waypoints.length > 0}
-            isCalculationLoading={calculationQuery.isLoading}
-            isCalculationOutdated={isCalculationOutdated}
-            isRouteDirty={isDirty}
-            isSaving={isSaving}
-            layoutVersion={layoutVersion}
-            maximumSpeedMps={speedSpecification?.maximumSpeedMps}
-            flightPlanId={activePlan?.id}
-            move={waypoints.move}
-            onActiveTabChange={setActivePlannerTab}
-            onAnalysisOpenChange={setAnalysisDrawerOpen}
-            onCreatePoint={routePoint}
-            onRetryCalculation={() => void calculationQuery.refetch()}
-            onSelectedClientIdChange={setSelectedClientId}
-            register={form.register}
-            remove={waypoints.remove}
-            selectedClientId={selectedClientId}
-            routeVersion={activePlan?.routeVersion}
-            setValue={form.setValue}
-            speedSource={speedSpecification?.source}
-          />
-        ) : null}
-        <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
-          <button
-            className={secondaryButtonClassName}
-            disabled={step === 1 || isSaving}
-            onClick={() => setStep((step - 1) as WizardStep)}
-            type="button"
-          >
-            <ArrowLeft aria-hidden="true" className="size-4" />
-            Back
-          </button>
-          {step < 3 ? (
-            <button
-              className={primaryButtonClassName}
-              disabled={isSaving || referenceError}
-              onClick={() => void continueFromStep()}
-              type="button"
-            >
-              Continue
-              <ArrowRight aria-hidden="true" className="size-4" />
-            </button>
-          ) : (
-            <button
-              className={primaryButtonClassName}
-              disabled={isSaving || referenceError}
-              type="submit"
-            >
+            <p className="mt-3 flex items-center gap-2 text-sm" role="status">
               {isSaving ? (
                 <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-              ) : (
-                <Save aria-hidden="true" className="size-4" />
-              )}
+              ) : null}
+              {!isSaving && isDirty ? <CircleAlert aria-hidden="true" className="size-4" /> : null}
+              {!isSaving && !isDirty ? (
+                <CheckCircle2 aria-hidden="true" className="size-4" />
+              ) : null}
               {isSaving
-                ? 'Saving route...'
-                : activePlan === null
-                  ? 'Create flight plan'
-                  : 'Save flight plan'}
+                ? 'Saving changes'
+                : isDirty
+                  ? 'Unsaved changes'
+                  : saveConfirmation
+                    ? 'Changes saved'
+                    : 'All changes saved'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {activePlan === null ? null : (
+              <p className="border px-3 py-2 text-sm text-muted-foreground">
+                Route version {activePlan.routeVersion}
+              </p>
+            )}
+            <button
+              className={secondaryButtonClassName}
+              disabled={isSaving}
+              onClick={exitPlanner}
+              type="button"
+            >
+              <ArrowLeft aria-hidden="true" className="size-4" />
+              Plans
             </button>
+          </div>
+        </header>
+        <div className="mt-6 space-y-6">
+          <StepIndicator step={step} />
+          {referenceError ? (
+            <FormError message="Drone or battery data is unavailable. Retry the page before saving." />
+          ) : null}
+          {activePlan !== null && !activePlan.routeComplete ? (
+            <p className="border border-warning p-3 text-sm" role="status">
+              This draft has no complete route yet. Add a Home Point and at least one waypoint
+              before saving.
+            </p>
+          ) : null}
+          <div ref={rootErrorRef} tabIndex={-1}>
+            <FormError message={rootError} />
+            {rootError === undefined || isSaving || routeConflict || activePlan === null ? null : (
+              <button
+                className={`${secondaryButtonClassName} mt-3`}
+                onClick={retryRouteSave}
+                type="button"
+              >
+                <RefreshCw aria-hidden="true" className="size-4" />
+                Retry save
+              </button>
+            )}
+          </div>
+          {routeConflict ? (
+            <div className="border border-warning p-4" ref={conflictRef} role="alert" tabIndex={-1}>
+              <p className="font-medium">A newer route version exists.</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Your local edits are still shown. Reload only when you are ready to replace them
+                with the latest saved version.
+              </p>
+              <button
+                className={`${secondaryButtonClassName} mt-3`}
+                disabled={isSaving}
+                onClick={() => void reloadLatest()}
+                type="button"
+              >
+                <RefreshCw aria-hidden="true" className="size-4" />
+                Reload latest version
+              </button>
+            </div>
+          ) : null}
+          {step === 1 ? (
+            <fieldset className="space-y-5" disabled={isSaving}>
+              <div className="space-y-2">
+                <label className="text-sm font-medium" htmlFor="flight-plan-name">
+                  Plan name
+                </label>
+                <input
+                  aria-describedby={
+                    form.formState.errors.name === undefined ? undefined : 'flight-plan-name-error'
+                  }
+                  aria-invalid={form.formState.errors.name === undefined ? undefined : true}
+                  className={inputClassName}
+                  id="flight-plan-name"
+                  {...form.register('name')}
+                />
+                <FieldError
+                  id="flight-plan-name-error"
+                  message={form.formState.errors.name?.message}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium" htmlFor="flight-plan-drone">
+                  Active drone
+                </label>
+                <select
+                  aria-describedby={
+                    form.formState.errors.userDroneId === undefined
+                      ? undefined
+                      : 'flight-plan-drone-error'
+                  }
+                  aria-invalid={form.formState.errors.userDroneId === undefined ? undefined : true}
+                  className={inputClassName}
+                  disabled={dronesQuery.isLoading || drones.length === 0}
+                  id="flight-plan-drone"
+                  {...droneField}
+                  onChange={handleDroneChange}
+                >
+                  <option value="">
+                    {dronesQuery.isLoading ? 'Loading active drones...' : 'Choose an active drone'}
+                  </option>
+                  {drones.map((drone) => (
+                    <option key={drone.id} value={drone.id}>
+                      {drone.displayName} (
+                      {drone.configuration.type === 'STANDARD'
+                        ? 'Standard model'
+                        : 'Custom configuration'}
+                      )
+                    </option>
+                  ))}
+                </select>
+                {!dronesQuery.isLoading && drones.length === 0 ? (
+                  <p className="text-sm text-muted-foreground" role="status">
+                    No active drones are available. Add one before creating a plan.
+                  </p>
+                ) : null}
+                <FieldError
+                  id="flight-plan-drone-error"
+                  message={form.formState.errors.userDroneId?.message}
+                />
+              </div>
+            </fieldset>
+          ) : null}
+          {step === 2 ? (
+            <fieldset className="grid gap-5 md:grid-cols-2" disabled={isSaving}>
+              <div className="space-y-2">
+                <label className="text-sm font-medium" htmlFor="flight-plan-battery">
+                  Battery for selected drone
+                </label>
+                <select
+                  aria-describedby={
+                    form.formState.errors.batteryId === undefined
+                      ? undefined
+                      : 'flight-plan-battery-error'
+                  }
+                  aria-invalid={form.formState.errors.batteryId === undefined ? undefined : true}
+                  className={inputClassName}
+                  disabled={
+                    selectedDrone === undefined ||
+                    batteriesQuery.isLoading ||
+                    selectedBatteries.length === 0
+                  }
+                  id="flight-plan-battery"
+                  {...form.register('batteryId')}
+                >
+                  <option value="">
+                    {selectedDrone === undefined
+                      ? 'Choose a drone first'
+                      : batteriesQuery.isLoading
+                        ? 'Loading batteries...'
+                        : 'Choose a battery'}
+                  </option>
+                  {batteryReferenceError !== undefined ? (
+                    <option disabled value={selectedBatteryId}>
+                      {selectedBattery === undefined
+                        ? 'Selected battery is unavailable'
+                        : 'Selected battery belongs to a different drone'}
+                    </option>
+                  ) : null}
+                  {selectedBatteries.map((battery) => (
+                    <option key={battery.id} value={battery.id}>
+                      {battery.name}
+                    </option>
+                  ))}
+                </select>
+                {selectedDrone !== undefined &&
+                !batteriesQuery.isLoading &&
+                selectedBatteries.length === 0 ? (
+                  <p className="text-sm text-muted-foreground" role="status">
+                    This drone has no active batteries.
+                  </p>
+                ) : null}
+                <FieldError
+                  id="flight-plan-battery-error"
+                  message={form.formState.errors.batteryId?.message}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium" htmlFor="flight-plan-scheduled-at">
+                  Scheduled local time
+                </label>
+                <input
+                  aria-describedby={
+                    form.formState.errors.scheduledAt === undefined
+                      ? undefined
+                      : 'flight-plan-scheduled-at-error'
+                  }
+                  aria-invalid={form.formState.errors.scheduledAt === undefined ? undefined : true}
+                  className={inputClassName}
+                  id="flight-plan-scheduled-at"
+                  type="datetime-local"
+                  {...form.register('scheduledAt')}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Saved as an ISO timestamp from your local timezone.
+                </p>
+                <FieldError
+                  id="flight-plan-scheduled-at-error"
+                  message={form.formState.errors.scheduledAt?.message}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium" htmlFor="flight-plan-reserve">
+                  Reserve percentage
+                </label>
+                <input
+                  aria-describedby={
+                    form.formState.errors.reservePercent === undefined
+                      ? undefined
+                      : 'flight-plan-reserve-error'
+                  }
+                  aria-invalid={
+                    form.formState.errors.reservePercent === undefined ? undefined : true
+                  }
+                  className={inputClassName}
+                  id="flight-plan-reserve"
+                  max="100"
+                  min="0"
+                  step="0.01"
+                  type="number"
+                  {...form.register('reservePercent', { valueAsNumber: true })}
+                />
+                <FieldError
+                  id="flight-plan-reserve-error"
+                  message={form.formState.errors.reservePercent?.message}
+                />
+              </div>
+            </fieldset>
+          ) : null}
+          {step < 3 ? (
+            <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
+              <button
+                className={secondaryButtonClassName}
+                disabled={step === 1 || isSaving}
+                onClick={() => setStep((step - 1) as WizardStep)}
+                type="button"
+              >
+                <ArrowLeft aria-hidden="true" className="size-4" />
+                Back
+              </button>
+              <button
+                className={primaryButtonClassName}
+                disabled={isSaving || referenceError}
+                key="wizard-continue"
+                onClick={() => void continueFromStep()}
+                type="button"
+              >
+                Continue
+                <ArrowRight aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+          ) : (
+            <form
+              className="space-y-6"
+              data-testid="flight-plan-final-form"
+              noValidate
+              onSubmit={handleFinalSaveSubmit}
+            >
+              <RouteEditor
+                activeTab={plannerTab}
+                analysisOpen={analysisOpen}
+                append={waypoints.append}
+                calculation={calculationQuery.data}
+                calculationError={calculationError}
+                control={form.control}
+                errors={form.formState.errors}
+                fields={waypoints.fields}
+                fitInitialRoute={activePlan !== null && activePlan.waypoints.length > 0}
+                isCalculationLoading={calculationQuery.isLoading}
+                isCalculationOutdated={isCalculationOutdated}
+                isRouteDirty={isDirty}
+                isSaving={isSaving}
+                layoutVersion={layoutVersion}
+                maximumSpeedMps={speedSpecification?.maximumSpeedMps}
+                flightPlanId={activePlan?.id}
+                move={waypoints.move}
+                onActiveTabChange={setActivePlannerTab}
+                onAnalysisOpenChange={setAnalysisDrawerOpen}
+                onCreatePoint={routePoint}
+                onRetryCalculation={() => void calculationQuery.refetch()}
+                onSelectedClientIdChange={setSelectedClientId}
+                register={form.register}
+                remove={waypoints.remove}
+                selectedClientId={selectedClientId}
+                routeVersion={activePlan?.routeVersion}
+                setValue={form.setValue}
+                speedSource={speedSpecification?.source}
+              />
+              <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
+                <button
+                  className={secondaryButtonClassName}
+                  disabled={isSaving}
+                  onClick={() => setStep(2)}
+                  type="button"
+                >
+                  <ArrowLeft aria-hidden="true" className="size-4" />
+                  Back
+                </button>
+                <button
+                  className={primaryButtonClassName}
+                  disabled={isSaving || referenceError}
+                  key="wizard-final-save"
+                  name="intent"
+                  type="submit"
+                  value={activePlan === null ? 'create-flight-plan' : 'save-flight-plan'}
+                >
+                  {isSaving ? (
+                    <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+                  ) : (
+                    <Save aria-hidden="true" className="size-4" />
+                  )}
+                  {isSaving
+                    ? 'Saving route...'
+                    : activePlan === null
+                      ? 'Create flight plan'
+                      : 'Save flight plan'}
+                </button>
+              </div>
+              {persistedPlan !== null && !persistedPlan.routeComplete && saveMutation.isError ? (
+                <p className="text-sm text-warning" role="status">
+                  A draft was created, but its route was not saved. Correct the route and retry; a
+                  duplicate plan will not be created.
+                </p>
+              ) : null}
+            </form>
           )}
         </div>
-        {persistedPlan !== null && !persistedPlan.routeComplete && saveMutation.isError ? (
-          <p className="text-sm text-warning" role="status">
-            A draft was created, but its route was not saved. Correct the route and retry; a
-            duplicate plan will not be created.
-          </p>
-        ) : null}
-      </form>
-    </section>
+      </section>
+    </FormProvider>
   );
 }

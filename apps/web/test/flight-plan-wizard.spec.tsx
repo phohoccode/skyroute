@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -144,10 +144,26 @@ function renderWizard(planId?: string) {
     client,
     ...render(
       <QueryClientProvider client={client}>
-        <FlightPlanWizard planId={planId} />
+        {planId === undefined ? (
+          <FlightPlanWizard mode="create" />
+        ) : (
+          <FlightPlanWizard mode="edit" planId={planId} />
+        )}
       </QueryClientProvider>,
     ),
   };
+}
+
+function flightPlanMutationCalls(): readonly unknown[][] {
+  return request.mock.calls.filter(([path, init]) => {
+    if (typeof path !== 'string' || init === undefined || typeof init !== 'object') return false;
+    const method = (init as RequestInit).method;
+    return (
+      (path === '/flight-plans' && method === 'POST') ||
+      (/^\/flight-plans\/\d+$/.test(path) && method === 'PATCH') ||
+      (/^\/flight-plans\/\d+\/waypoints$/.test(path) && method === 'PUT')
+    );
+  });
 }
 
 async function selectRouteInputs(): Promise<void> {
@@ -208,6 +224,84 @@ describe('FlightPlanWizard', () => {
     expect(await screen.findByText(/Maximum speed: 7 m\/s/)).toHaveTextContent(
       'User-provided configuration',
     );
+  });
+
+  it('keeps a new plan local until final route submission', async () => {
+    renderWizard();
+    await screen.findByRole('option', { name: 'Standard drone (Standard model)' });
+    fireEvent.change(await screen.findByLabelText('Plan name'), { target: { value: 'New route' } });
+    fireEvent.change(screen.getByLabelText('Active drone'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const batterySelect = await screen.findByLabelText('Battery for selected drone');
+    const continueButton = screen.getByRole('button', { name: 'Continue' });
+    expect(continueButton).toHaveAttribute('type', 'button');
+    expect(continueButton.closest('form')).toBeNull();
+    expect(flightPlanMutationCalls()).toHaveLength(0);
+    expect(replace).not.toHaveBeenCalled();
+
+    fireEvent.change(batterySelect, {
+      target: { value: '11' },
+    });
+    fireEvent.change(screen.getByLabelText('Scheduled local time'), {
+      target: { value: '2030-01-01T10:00' },
+    });
+    fireEvent.change(screen.getByLabelText('Reserve percentage'), { target: { value: '25' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await screen.findByText('Route points');
+    fireEvent.change(screen.getAllByLabelText('Latitude')[1], { target: { value: '16.4' } });
+    await waitFor(() => {
+      expect(flightPlanMutationCalls()).toHaveLength(0);
+      expect(replace).not.toHaveBeenCalled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByLabelText('Battery for selected drone')).toHaveValue('11');
+    expect(screen.getByLabelText('Scheduled local time')).toHaveValue('2030-01-01T10:00');
+    expect(screen.getByLabelText('Reserve percentage')).toHaveValue(25);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect((await screen.findAllByLabelText('Latitude'))[1]).toHaveValue(16.4);
+    await waitFor(() => {
+      expect(flightPlanMutationCalls()).toHaveLength(0);
+      expect(replace).not.toHaveBeenCalled();
+    });
+  });
+
+  it('keeps the Route step local when it mounts', async () => {
+    renderWizard();
+    await selectRouteInputs();
+
+    expect(await screen.findByText('Route points')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(flightPlanMutationCalls()).toHaveLength(0);
+      expect(replace).not.toHaveBeenCalled();
+    });
+  });
+
+  it('renders only the final action in the Route submit form', async () => {
+    renderWizard();
+    await selectRouteInputs();
+
+    const finalForm = screen.getByTestId('flight-plan-final-form');
+    const createButton = screen.getByRole('button', { name: 'Create flight plan' });
+    expect(createButton.closest('form')).toBe(finalForm);
+    expect(createButton).toHaveAttribute('type', 'submit');
+    expect(createButton).toHaveAttribute('name', 'intent');
+    expect(createButton).toHaveAttribute('value', 'create-flight-plan');
+  });
+
+  it('ignores submit events not initiated by the final create button', async () => {
+    renderWizard();
+    await selectRouteInputs();
+
+    await act(async () => {
+      fireEvent.submit(screen.getByTestId('flight-plan-final-form'));
+    });
+
+    expect(flightPlanMutationCalls()).toHaveLength(0);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByText('3. Route')).toBeInTheDocument();
   });
 
   it('keeps a hydrated battery selection when moving between the route and battery steps', async () => {
@@ -308,6 +402,8 @@ describe('FlightPlanWizard', () => {
     });
     renderWizard();
     await selectRouteInputs();
+    expect(flightPlanMutationCalls()).toHaveLength(0);
+    expect(replace).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Add waypoint' }));
     expect(screen.getByRole('button', { name: 'Move waypoint 2 up' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Move waypoint 2 up' }));
@@ -319,6 +415,12 @@ describe('FlightPlanWizard', () => {
         expect.objectContaining({ method: 'PUT' }),
       ),
     );
+    expect(
+      request.mock.calls.filter(
+        ([path, init]) =>
+          path === '/flight-plans' && (init as RequestInit | undefined)?.method === 'POST',
+      ),
+    ).toHaveLength(1);
     const routeCall = request.mock.calls.find(([path]) => path === '/flight-plans/1/waypoints');
     const routePayload = JSON.parse((routeCall?.[1] as RequestInit).body as string) as {
       expectedRouteVersion: number;

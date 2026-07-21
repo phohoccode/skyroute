@@ -4,5 +4,5 @@ export default async function FlightPlanDetailPage({
   params,
 }: Readonly<{ params: Promise<{ id: string }> }>) {
   const { id } = await params;
-  return <FlightPlanWizard planId={id} />;
+  return <FlightPlanWizard mode="edit" planId={id} />;
 }
