@@ -63,6 +63,8 @@ export const createFlightPlanSchema = z
 
 export const listFlightPlansSchema = z
   .object({
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(20),
     search: z.string().trim().min(1).max(160).optional(),
     status: z.nativeEnum(FlightPlanStatus).optional(),
   })

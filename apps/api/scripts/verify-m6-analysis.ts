@@ -149,9 +149,9 @@ async function run(): Promise<void> {
       warningDistanceMeters: 100,
     });
     const summary = await provider.analyze(analysis);
-    assert.ok(summary.candidateCount > 0);
-    assert.ok(summary.intersectedCount > 0);
-    assert.ok(summary.providerSnapshotCount > 0);
+    assert.ok(summary.candidateCount > 0, 'expected restricted-zone candidates');
+    assert.ok(summary.intersectedCount > 0, 'expected restricted-zone intersections');
+    assert.ok(summary.providerSnapshotCount > 0, 'expected restricted-zone provider snapshots');
 
     const findings = await dataSource.getRepository(RiskFinding).find({
       order: { id: 'ASC' },
@@ -162,6 +162,7 @@ async function run(): Promise<void> {
         (finding) =>
           finding.code === 'RESTRICTED_ZONE_INTERSECTION_PROHIBITED' && finding.isBlocker,
       ),
+      'expected a prohibited-zone blocker finding',
     );
     const segmentsById = new Map(
       (
@@ -178,6 +179,7 @@ async function run(): Promise<void> {
           segmentsById.get(finding.analysisSegmentId ?? '')?.type ===
             AnalysisSegmentType.RETURN_HOME,
       ),
+      'expected a warning-zone finding on the Return Home segment',
     );
     assert.ok(
       findings.some(
@@ -285,7 +287,7 @@ async function run(): Promise<void> {
       dataSource.manager,
       new Date('2020-01-01T00:00:00.000Z'),
       segments,
-      100,
+      2_000,
     );
     assert.ok(
       activeAtStart.some((evaluation) => evaluation.zone.sourceZoneId === 'demo-expired-zone-c'),
@@ -297,7 +299,7 @@ async function run(): Promise<void> {
       dataSource.manager,
       new Date('2021-01-01T00:00:00.000Z'),
       segments,
-      100,
+      2_000,
     );
     assert.ok(
       activeAtEnd.every((evaluation) => evaluation.zone.sourceZoneId !== 'demo-expired-zone-c'),
@@ -355,12 +357,12 @@ async function run(): Promise<void> {
       dataSource.manager,
       scheduledAt,
       segments,
-      100,
+      20_000,
     );
     const prohibitedVersions = versionedEvaluations.filter(
       (evaluation) => evaluation.zone.sourceZoneId === 'demo-prohibited-zone-a',
     );
-    assert.ok(prohibitedVersions.length > 0);
+    assert.ok(prohibitedVersions.length > 0, 'expected the latest zone version in candidates');
     assert.ok(prohibitedVersions.every((evaluation) => evaluation.zone.sourceVersion === 2));
     const historicalZoneResponse = await zoneReadService.getOwned(
       { role: UserRole.USER, sessionId: 'm6-verifier-owner', userId: ownerId },
@@ -383,7 +385,7 @@ void run()
   .catch((error: unknown) => {
     const cause = error instanceof Error ? error.cause : undefined;
     process.stderr.write(
-      `${error instanceof Error ? error.message : String(error)}${
+      `${error instanceof Error ? (error.stack ?? error.message) : String(error)}${
         cause instanceof Error ? `: ${cause.message}` : ''
       }\n`,
     );

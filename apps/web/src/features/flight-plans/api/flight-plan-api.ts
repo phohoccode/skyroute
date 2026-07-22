@@ -3,7 +3,7 @@ import type { RequestWithSession } from '@web/features/drones/types';
 import type {
   FlightPlan,
   FlightPlanListFilter,
-  FlightPlanListItem,
+  FlightPlanListPage,
   FlightPlanMetadataInput,
   FlightPlanRouteInput,
   FlightPlanReport,
@@ -22,7 +22,10 @@ export const flightPlanQueryKeys = {
 const jsonHeaders = { 'content-type': 'application/json' };
 
 function listPath(filter: FlightPlanListFilter): string {
-  const query = new URLSearchParams();
+  const query = new URLSearchParams({
+    page: String(filter.page),
+    pageSize: String(filter.pageSize),
+  });
 
   if (filter.status !== undefined) query.set('status', filter.status);
   if (filter.search !== undefined && filter.search.trim().length > 0) {
@@ -37,8 +40,8 @@ export function getFlightPlans(
   request: RequestWithSession,
   filter: FlightPlanListFilter,
   signal?: AbortSignal,
-): Promise<readonly FlightPlanListItem[]> {
-  return request<readonly FlightPlanListItem[]>(
+): Promise<FlightPlanListPage> {
+  return request<FlightPlanListPage>(
     listPath(filter),
     signal === undefined ? undefined : { signal },
   );

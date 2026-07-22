@@ -134,6 +134,31 @@ function pointFromIntersectionWkt(value: string): RestrictedZonePoint {
   return { latitude, longitude };
 }
 
+export function toRestrictedZoneCandidateEnvelopeWkt(
+  segment: Pick<AnalysisSegment, 'fromLatitude' | 'fromLongitude' | 'toLatitude' | 'toLongitude'>,
+  warningDistanceMeters: number,
+): string {
+  const fromLatitude = Number(segment.fromLatitude);
+  const fromLongitude = Number(segment.fromLongitude);
+  const toLatitude = Number(segment.toLatitude);
+  const toLongitude = Number(segment.toLongitude);
+  const midpointLatitude = (fromLatitude + toLatitude) / 2;
+  const latitudePadding = Math.max(warningDistanceMeters / 110_574, 0.000_001);
+  const longitudeScale = Math.max(Math.abs(Math.cos((midpointLatitude * Math.PI) / 180)), 0.01);
+  const longitudePadding = Math.max(warningDistanceMeters / (111_320 * longitudeScale), 0.000_001);
+  const minLatitude = Math.max(-90, Math.min(fromLatitude, toLatitude) - latitudePadding);
+  const maxLatitude = Math.min(90, Math.max(fromLatitude, toLatitude) + latitudePadding);
+  const crossesAntimeridian = Math.abs(fromLongitude - toLongitude) > 180;
+  const minLongitude = crossesAntimeridian
+    ? -180
+    : Math.max(-180, Math.min(fromLongitude, toLongitude) - longitudePadding);
+  const maxLongitude = crossesAntimeridian
+    ? 180
+    : Math.min(180, Math.max(fromLongitude, toLongitude) + longitudePadding);
+
+  return `POLYGON((${minLongitude} ${minLatitude}, ${maxLongitude} ${minLatitude}, ${maxLongitude} ${maxLatitude}, ${minLongitude} ${maxLatitude}, ${minLongitude} ${minLatitude}))`;
+}
+
 export class RestrictedZoneSpatialQueryError extends Error {
   public constructor(
     public readonly code:
@@ -194,6 +219,10 @@ export class RestrictedZoneSpatialQueryService {
 
     let rows: readonly DatabaseRow[];
     try {
+      const candidateEnvelopeWkt = toRestrictedZoneCandidateEnvelopeWkt(
+        segment,
+        warningDistanceMeters,
+      );
       rows = asRows(
         await manager.query(
           [
@@ -221,6 +250,7 @@ export class RestrictedZoneSpatialQueryService {
             '  AND z.`archived_at` IS NULL',
             '  AND z.`valid_from` <= ?',
             '  AND (z.`valid_until` IS NULL OR ? < z.`valid_until`)',
+            `  AND MBRIntersects(z.\`geometry\`, ${RESTRICTED_ZONE_GEOMETRY_FROM_WKT_SQL})`,
             'ORDER BY z.`source_name`, z.`source_zone_id`, z.`source_version`, z.`id`',
           ].join(' '),
           [
@@ -234,6 +264,7 @@ export class RestrictedZoneSpatialQueryService {
             RestrictedZoneStatus.ACTIVE,
             scheduledAt,
             scheduledAt,
+            candidateEnvelopeWkt,
           ],
         ),
       );

@@ -16,7 +16,7 @@ import type {
 } from 'react-hook-form';
 import { useWatch } from 'react-hook-form';
 
-import { RouteMap } from './route-map';
+import { LazyRouteMap } from './lazy-route-map';
 import { RouteCalculationPanel } from './route-calculation-panel';
 import { AnalysisPanel } from './analysis-panel';
 import { RestrictedZoneResults } from './restricted-zone-results';
@@ -456,7 +456,7 @@ export function RouteEditor({
           id="planner-map-panel"
           role="tabpanel"
         >
-          <RouteMap
+          <LazyRouteMap
             fitInitialRoute={fitInitialRoute}
             interactionMode={isSaving ? null : interactionMode}
             isEditable={!isSaving}

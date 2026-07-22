@@ -2,12 +2,19 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createFlightPlanSchema,
+  listFlightPlansSchema,
   replaceWaypointsSchema,
   updateFlightPlanSchema,
 } from '@api/modules/flight-plans/dto/flight-plan.dto';
 import { WaypointType } from '@api/modules/flight-plans/entities/flight-plan.enums';
 
 describe('flight plan DTOs', () => {
+  it('applies bounded server-side pagination defaults', () => {
+    expect(listFlightPlansSchema.parse({})).toMatchObject({ page: 1, pageSize: 20 });
+    expect(listFlightPlansSchema.safeParse({ page: 0 }).success).toBe(false);
+    expect(listFlightPlansSchema.safeParse({ pageSize: 101 }).success).toBe(false);
+  });
+
   it('accepts only create fields owned by the server', () => {
     expect(
       createFlightPlanSchema.parse({

@@ -45,8 +45,18 @@ export type FlightPlan = Readonly<{
 export type FlightPlanListItem = Omit<FlightPlan, 'waypoints'>;
 
 export type FlightPlanListFilter = Readonly<{
+  page: number;
+  pageSize: number;
   search?: string;
   status?: FlightPlanStatus;
+}>;
+
+export type FlightPlanListPage = Readonly<{
+  items: readonly FlightPlanListItem[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
 }>;
 
 export type FlightPlanMetadataInput = Readonly<{

@@ -58,7 +58,15 @@ export class FlightPlansController {
   public list(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
     @Query(new ZodValidationPipe(listFlightPlansSchema)) filter: ListFlightPlansDto,
-  ): Promise<readonly FlightPlanListResponse[]> {
+  ): Promise<
+    Readonly<{
+      items: readonly FlightPlanListResponse[];
+      page: number;
+      pageSize: number;
+      total: number;
+      totalPages: number;
+    }>
+  > {
     return this.flightPlans.list(principal, filter);
   }
 

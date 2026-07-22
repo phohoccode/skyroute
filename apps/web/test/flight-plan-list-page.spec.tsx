@@ -28,6 +28,7 @@ const plan: FlightPlanListItem = {
   userDroneId: '10',
   userDroneName: 'Drone A',
 };
+const pageResponse = { items: [plan], page: 1, pageSize: 20, total: 1, totalPages: 1 } as const;
 
 function renderPage(children: ReactNode = <FlightPlanListPage />) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -46,7 +47,7 @@ describe('FlightPlanListPage', () => {
 
   it('debounces text search while applying status filters immediately', async () => {
     vi.useFakeTimers();
-    request.mockResolvedValue([plan]);
+    request.mockResolvedValue(pageResponse);
     renderPage();
     await act(async () => Promise.resolve());
     request.mockClear();
@@ -63,7 +64,7 @@ describe('FlightPlanListPage', () => {
     await act(async () => Promise.resolve());
     expect(request).toHaveBeenCalledTimes(1);
     expect(request).toHaveBeenLastCalledWith(
-      '/flight-plans?status=DRAFT',
+      '/flight-plans?page=1&pageSize=20&status=DRAFT',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
 
@@ -76,13 +77,13 @@ describe('FlightPlanListPage', () => {
     });
     expect(request).toHaveBeenCalledTimes(1);
     expect(request).toHaveBeenLastCalledWith(
-      '/flight-plans?status=DRAFT&search=survey',
+      '/flight-plans?page=1&pageSize=20&status=DRAFT&search=survey',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
 
   it('renders loading, list metadata, text status, and server-side filters', async () => {
-    request.mockResolvedValue([plan]);
+    request.mockResolvedValue(pageResponse);
     renderPage();
 
     expect(screen.getByRole('status', { name: 'Loading flight plans' })).toBeInTheDocument();
@@ -97,7 +98,7 @@ describe('FlightPlanListPage', () => {
 
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith(
-        '/flight-plans?status=DRAFT&search=survey',
+        '/flight-plans?page=1&pageSize=20&status=DRAFT&search=survey',
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       ),
     );
@@ -105,9 +106,9 @@ describe('FlightPlanListPage', () => {
 
   it('shows filtered empty and a retry action for a list failure', async () => {
     request
-      .mockResolvedValueOnce([plan])
+      .mockResolvedValueOnce(pageResponse)
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce({ items: [], page: 1, pageSize: 20, total: 0, totalPages: 0 });
     renderPage();
     await screen.findAllByText('Survey route');
 
@@ -128,7 +129,7 @@ describe('FlightPlanListPage', () => {
         });
       }
       if (path === '/flight-plans/1' && init?.method === 'DELETE') return Promise.resolve(plan);
-      return Promise.resolve([plan]);
+      return Promise.resolve(pageResponse);
     });
     renderPage();
     await screen.findAllByText('Survey route');
@@ -154,5 +155,34 @@ describe('FlightPlanListPage', () => {
       ),
     );
     resolveClone?.(plan);
+  });
+
+  it('requests bounded pages and preserves deterministic pagination controls', async () => {
+    request
+      .mockResolvedValueOnce({
+        items: [plan],
+        page: 1,
+        pageSize: 20,
+        total: 21,
+        totalPages: 2,
+      })
+      .mockResolvedValueOnce({
+        items: [{ ...plan, id: '2', name: 'Second page' }],
+        page: 2,
+        pageSize: 20,
+        total: 21,
+        totalPages: 2,
+      });
+    renderPage();
+
+    await screen.findAllByText('Survey route');
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    expect((await screen.findAllByText('Second page')).length).toBe(2);
+    expect(request).toHaveBeenLastCalledWith(
+      '/flight-plans?page=2&pageSize=20',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 });

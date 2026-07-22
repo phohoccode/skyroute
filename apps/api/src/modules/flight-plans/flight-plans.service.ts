@@ -31,6 +31,7 @@ import {
 import type { RouteCalculationResponse } from './dto/route-calculation.response';
 import { FlightPlan } from './entities/flight-plan.entity';
 import { FlightPlanStatus } from './entities/flight-plan.enums';
+import { Waypoint } from './entities/waypoint.entity';
 import {
   BatteryDroneMismatchException,
   BatteryUnavailableException,
@@ -119,7 +120,15 @@ export class FlightPlansService {
   public async list(
     principal: AuthenticatedPrincipal,
     filter: ListFlightPlansDto,
-  ): Promise<readonly FlightPlanListResponse[]> {
+  ): Promise<
+    Readonly<{
+      items: readonly FlightPlanListResponse[];
+      page: number;
+      pageSize: number;
+      total: number;
+      totalPages: number;
+    }>
+  > {
     const query = this.dataSource
       .getRepository(FlightPlan)
       .createQueryBuilder('flightPlan')
@@ -138,21 +147,26 @@ export class FlightPlansService {
       });
     }
 
+    const total = await query.clone().getCount();
     const flightPlans = await query
       .orderBy('flightPlan.scheduled_at', 'ASC')
       .addOrderBy('flightPlan.id', 'ASC')
+      .skip((filter.page - 1) * filter.pageSize)
+      .take(filter.pageSize)
       .getMany();
-
-    return Promise.all(
-      flightPlans.map(async (flightPlan) =>
-        toFlightPlanListResponse(
-          flightPlan,
-          this.isRouteComplete(
-            await this.waypointStore.list(this.dataSource.manager, flightPlan.id),
-          ),
-        ),
-      ),
+    const routeCompleteness = await this.routeCompletenessByPlan(
+      flightPlans.map((flightPlan) => flightPlan.id),
     );
+
+    return {
+      items: flightPlans.map((flightPlan) =>
+        toFlightPlanListResponse(flightPlan, routeCompleteness.get(flightPlan.id) ?? false),
+      ),
+      page: filter.page,
+      pageSize: filter.pageSize,
+      total,
+      totalPages: Math.ceil(total / filter.pageSize),
+    };
   }
 
   public async getById(
@@ -474,6 +488,28 @@ export class FlightPlansService {
     return (
       waypoints.filter((waypoint) => waypoint.type === 'HOME' && waypoint.order === 0).length ===
         1 && waypoints.some((waypoint) => waypoint.type === 'WAYPOINT')
+    );
+  }
+
+  private async routeCompletenessByPlan(
+    planIds: readonly string[],
+  ): Promise<ReadonlyMap<string, boolean>> {
+    if (planIds.length === 0) return new Map();
+    const rows = await this.dataSource
+      .getRepository(Waypoint)
+      .createQueryBuilder('waypoint')
+      .select('waypoint.flight_plan_id', 'flightPlanId')
+      .addSelect("SUM(waypoint.type = 'HOME' AND waypoint.`order` = 0)", 'homeCount')
+      .addSelect("SUM(waypoint.type = 'WAYPOINT')", 'waypointCount')
+      .where('waypoint.flight_plan_id IN (:...planIds)', { planIds })
+      .groupBy('waypoint.flight_plan_id')
+      .getRawMany<Readonly<{ flightPlanId: string; homeCount: string; waypointCount: string }>>();
+
+    return new Map(
+      rows.map((row) => [
+        String(row.flightPlanId),
+        Number(row.homeCount) === 1 && Number(row.waypointCount) > 0,
+      ]),
     );
   }
 

@@ -207,7 +207,7 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
   const router = useRouter();
   const plansQuery = useQuery({
     queryKey: ['flight-logs', 'form-plans'],
-    queryFn: () => getFlightPlans(request, {}),
+    queryFn: () => getFlightPlans(request, { page: 1, pageSize: 100 }),
   });
   const form = useForm<ManualFormValues>({
     defaultValues: {
@@ -282,7 +282,7 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
         <Field label="Flight Plan" error={form.formState.errors.flightPlanId?.message}>
           <select className={inputClassName} {...form.register('flightPlanId')}>
             <option value="">Choose a Flight Plan</option>
-            {(plansQuery.data ?? []).map((plan) => (
+            {(plansQuery.data?.items ?? []).map((plan) => (
               <option key={plan.id} value={plan.id}>
                 {plan.name}
               </option>
@@ -363,7 +363,7 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
   const [localError, setLocalError] = useState<string | null>(null);
   const plansQuery = useQuery({
     queryKey: ['flight-logs', 'form-plans'],
-    queryFn: () => getFlightPlans(request, {}),
+    queryFn: () => getFlightPlans(request, { page: 1, pageSize: 100 }),
   });
   const schemaQuery = useQuery({
     queryKey: flightLogQueryKeys.schema,
@@ -431,7 +431,7 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             value={flightPlanId}
           >
             <option value="">Choose a Flight Plan</option>
-            {(plansQuery.data ?? []).map((plan) => (
+            {(plansQuery.data?.items ?? []).map((plan) => (
               <option key={plan.id} value={plan.id}>
                 {plan.name}
               </option>

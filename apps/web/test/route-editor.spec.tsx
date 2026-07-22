@@ -7,8 +7,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouteEditor } from '@web/features/flight-plans/components/route-editor';
 import type { FlightPlanFormValues } from '@web/features/flight-plans/validation/flight-plan-schemas';
 
-vi.mock('@web/features/flight-plans/components/route-map', () => ({
-  RouteMap: ({
+vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
+  LazyRouteMap: ({
     onMapClick,
     onPointDragEnd,
     onSelectPoint,

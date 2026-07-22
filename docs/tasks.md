@@ -277,9 +277,9 @@ M0-M14             -> M15 MVP acceptance and release
 - [x] [P0] `M14.2` Kiểm tra rate limit cho auth, analysis, upload; mass assignment allowlist và ownership trên mọi private resource.
 - [x] [P1] `M14.3` Tạo quarantine/malware scanning flow phù hợp cho CSV upload.
 - [x] [P1] `M14.4` Viết security test cho IDOR, privilege escalation và token reuse.
-- [ ] [P1] `M14.5` Thêm index ownerId/status/scheduledAt và MySQL spatial index; benchmark spatial query với dữ liệu mẫu.
+- [x] [P1] `M14.5` Thêm index ownerId/status/scheduledAt và MySQL spatial index; benchmark spatial query với dữ liệu mẫu.
 - [ ] [P1] `M14.6` Cấu hình provider timeout/retry và BullMQ retry/backoff/dead-letter; xác minh job idempotent.
-- [ ] [P1] `M14.7` Lazy-load MapLibre/chart, pagination/filter server-side cho list lớn.
+- [x] [P1] `M14.7` Lazy-load MapLibre/chart, pagination/filter server-side cho list lớn.
 - [ ] [P0] `M14.8` Kiểm tra form labels/errors, keyboard focus, tab order, touch target và status không phụ thuộc màu.
 - [ ] [P0] `M14.9` Kiểm tra Flight Planner trên desktop/tablet; mobile hỗ trợ xem report và chỉnh sửa cơ bản.
 - [ ] [P1] `M14.10` Hoàn thiện request/job correlation, metrics API/provider/job/queue/cache và error tracking.

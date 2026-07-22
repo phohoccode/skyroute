@@ -20,7 +20,19 @@ import { FlightPlanStatus } from './flight-plan.enums';
 import { Waypoint } from './waypoint.entity';
 
 @Entity({ name: 'flight_plans' })
-@Index('idx_flight_plans_owner_id_status', ['ownerId', 'status'])
+@Index('idx_flight_plans_owner_archived_scheduled_id', [
+  'ownerId',
+  'archivedAt',
+  'scheduledAt',
+  'id',
+])
+@Index('idx_flight_plans_owner_status_archived_scheduled_id', [
+  'ownerId',
+  'status',
+  'archivedAt',
+  'scheduledAt',
+  'id',
+])
 @Index('idx_flight_plans_user_drone_id', ['userDroneId'])
 @Index('idx_flight_plans_battery_id', ['batteryId'])
 @Index('idx_flight_plans_scheduled_at', ['scheduledAt'])

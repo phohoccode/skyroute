@@ -80,6 +80,7 @@ export class AdminManagementService {
     if (query.status) builder.andWhere('user.status = :status', { status: query.status });
     const [items, total] = await builder
       .orderBy('user.created_at', 'DESC')
+      .addOrderBy('user.id', 'DESC')
       .skip((query.page - 1) * query.pageSize)
       .take(query.pageSize)
       .getManyAndCount();
@@ -204,6 +205,7 @@ export class AdminManagementService {
     if (query.status) builder.andWhere('model.status = :status', { status: query.status });
     const [items, total] = await builder
       .orderBy('model.updated_at', 'DESC')
+      .addOrderBy('model.id', 'DESC')
       .skip((query.page - 1) * query.pageSize)
       .take(query.pageSize)
       .getManyAndCount();

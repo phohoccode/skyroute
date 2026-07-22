@@ -23,9 +23,12 @@ describe('flight plan domain schema metadata', () => {
     const owner = metadata
       .filterRelations(FlightPlan)
       .find((item) => item.propertyName === 'owner');
-    const ownerStatusIndex = metadata
+    const ownerScheduledIndex = metadata
       .filterIndices(FlightPlan)
-      .find((item) => item.name === 'idx_flight_plans_owner_id_status');
+      .find((item) => item.name === 'idx_flight_plans_owner_archived_scheduled_id');
+    const ownerStatusScheduledIndex = metadata
+      .filterIndices(FlightPlan)
+      .find((item) => item.name === 'idx_flight_plans_owner_status_archived_scheduled_id');
     const routeVersion = metadata
       .filterColumns(FlightPlan)
       .find((item) => item.propertyName === 'routeVersion');
@@ -49,7 +52,12 @@ describe('flight plan domain schema metadata', () => {
       type: 'enum',
     });
     expect(owner?.options).toMatchObject({ onDelete: 'RESTRICT', onUpdate: 'RESTRICT' });
-    expect(ownerStatusIndex).toMatchObject({ columns: ['ownerId', 'status'] });
+    expect(ownerScheduledIndex).toMatchObject({
+      columns: ['ownerId', 'archivedAt', 'scheduledAt', 'id'],
+    });
+    expect(ownerStatusScheduledIndex).toMatchObject({
+      columns: ['ownerId', 'status', 'archivedAt', 'scheduledAt', 'id'],
+    });
     expect(routeVersion?.options).toMatchObject({ default: 0, type: 'int', unsigned: true });
     expect(routeGeometry?.options).toMatchObject({
       nullable: true,

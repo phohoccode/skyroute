@@ -55,7 +55,7 @@ type BatteryFocusLocation = Readonly<{
   timelineKey: string;
 }>;
 
-type RouteMapProps = Readonly<{
+export type RouteMapProps = Readonly<{
   fitInitialRoute: boolean;
   isEditable: boolean;
   interactionMode: MapInteractionMode;

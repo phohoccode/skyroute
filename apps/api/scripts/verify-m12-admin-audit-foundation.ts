@@ -93,11 +93,15 @@ async function run(): Promise<void> {
     assert.equal(await dataSource.showMigrations(), false);
     const auditIndexes = rows<IndexRow>(await dataSource.query('SHOW INDEX FROM audit_logs'));
     assert.ok(auditIndexes.some((row) => row.Key_name === 'idx_audit_logs_request_id'));
-    await dataSource.undoLastMigration();
-    await dataSource.undoLastMigration();
-    await dataSource.undoLastMigration();
-    await dataSource.undoLastMigration();
-    await dataSource.undoLastMigration();
+    for (let reverted = 0; reverted < 10; reverted += 1) {
+      const auditTableCount = count(
+        await dataSource.query(
+          `SELECT COUNT(*) AS count FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'audit_logs'`,
+        ),
+      );
+      if (auditTableCount === 0) break;
+      await dataSource.undoLastMigration();
+    }
     assert.equal(
       count(
         await dataSource.query(

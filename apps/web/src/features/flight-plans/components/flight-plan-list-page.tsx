@@ -24,7 +24,7 @@ import { flightPlanStatuses, type FlightPlanListFilter, type FlightPlanListItem 
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
-import { useDebouncedSearchValue } from '@web/lib/search';
+import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 import { cn } from '@web/lib/utils';
 
 const inputClassName =
@@ -33,6 +33,7 @@ const secondaryButtonClassName =
   'inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const primaryButtonClassName =
   'inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+const pageSize = 20;
 
 const statusLabels: Record<(typeof flightPlanStatuses)[number], string> = {
   DRAFT: 'Draft',
@@ -260,9 +261,13 @@ export function FlightPlanListPage() {
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedSearchValue(searchInput);
   const [status, setStatus] = useState<FlightPlanListItem['status'] | ''>('');
+  const [page, setPage] = useState(1);
+  const queryPage = useFirstPageOnDebouncedChange(debouncedSearch, page, setPage);
   const [archiveTarget, setArchiveTarget] = useState<FlightPlanListItem | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const filter: FlightPlanListFilter = {
+    page: queryPage,
+    pageSize,
     ...(debouncedSearch.length === 0 ? {} : { search: debouncedSearch }),
     ...(status === '' ? {} : { status }),
   };
@@ -291,6 +296,7 @@ export function FlightPlanListPage() {
     onError: (error: unknown) => setMutationError(getFlightPlanErrorMessage(error, 'archive')),
   });
   const hasFilter = debouncedSearch.length > 0 || status !== '';
+  const totalPages = plansQuery.data === undefined ? 1 : Math.max(1, plansQuery.data.totalPages);
 
   return (
     <section aria-labelledby="flight-plans-heading" className="mx-auto max-w-6xl">
@@ -328,7 +334,10 @@ export function FlightPlanListPage() {
           <select
             className={inputClassName}
             id="flight-plan-status"
-            onChange={(event) => setStatus(event.target.value as FlightPlanListItem['status'] | '')}
+            onChange={(event) => {
+              setStatus(event.target.value as FlightPlanListItem['status'] | '');
+              setPage(1);
+            }}
             value={status}
           >
             <option value="">All active statuses</option>
@@ -364,7 +373,12 @@ export function FlightPlanListPage() {
             </button>
           </div>
         ) : null}
-        {plansQuery.data !== undefined && plansQuery.data.length === 0 ? (
+        {plansQuery.isFetching && !plansQuery.isLoading ? (
+          <p className="mb-3 text-sm text-muted-foreground" role="status">
+            Updating flight plans...
+          </p>
+        ) : null}
+        {plansQuery.data !== undefined && plansQuery.data.items.length === 0 ? (
           <div className="border p-6 text-sm text-muted-foreground" role="status">
             <p className="font-medium text-foreground">
               {hasFilter ? 'No matching active flight plans' : 'No active flight plans'}
@@ -376,10 +390,10 @@ export function FlightPlanListPage() {
             </p>
           </div>
         ) : null}
-        {plansQuery.data !== undefined && plansQuery.data.length > 0 ? (
+        {plansQuery.data !== undefined && plansQuery.data.items.length > 0 ? (
           <>
             <ul className="divide-y border-x border-y px-5 md:hidden">
-              {plansQuery.data.map((plan) => (
+              {plansQuery.data.items.map((plan) => (
                 <li key={plan.id}>
                   <FlightPlanRow
                     isArchiving={archiveMutation.isPending && archiveTarget?.id === plan.id}
@@ -406,7 +420,7 @@ export function FlightPlanListPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {plansQuery.data.map((plan) => (
+                  {plansQuery.data.items.map((plan) => (
                     <FlightPlanTableRow
                       isArchiving={archiveMutation.isPending && archiveTarget?.id === plan.id}
                       isCloning={cloneMutation.isPending && cloneMutation.variables === plan.id}
@@ -425,6 +439,34 @@ export function FlightPlanListPage() {
           </>
         ) : null}
       </div>
+      {plansQuery.data === undefined || totalPages <= 1 ? null : (
+        <nav
+          aria-label="Flight plan pagination"
+          className="mt-4 flex items-center justify-between gap-3"
+        >
+          <p className="text-sm text-muted-foreground">
+            Page {queryPage} of {totalPages}
+          </p>
+          <div className="flex gap-2">
+            <button
+              className={secondaryButtonClassName}
+              disabled={queryPage === 1 || plansQuery.isFetching}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              type="button"
+            >
+              Previous
+            </button>
+            <button
+              className={secondaryButtonClassName}
+              disabled={queryPage >= totalPages || plansQuery.isFetching}
+              onClick={() => setPage((current) => current + 1)}
+              type="button"
+            >
+              Next
+            </button>
+          </div>
+        </nav>
+      )}
       {archiveTarget === null ? null : (
         <ArchiveDialog
           isArchiving={archiveMutation.isPending}

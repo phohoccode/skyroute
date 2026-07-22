@@ -62,6 +62,8 @@
     "verify:m14-client-bundle": "pnpm --filter @skyroute/api verify:m14-client-bundle",
     "verify:m14-security-baseline": "pnpm verify:m14-client-bundle && pnpm --filter @skyroute/api verify:m14-security-baseline",
     "verify:m14-upload-quarantine": "pnpm --filter @skyroute/api verify:m14-upload-quarantine",
+    "benchmark:m14-spatial": "pnpm --filter @skyroute/api benchmark:m14-spatial",
+    "verify:m14-performance": "pnpm --filter @skyroute/api verify:m14-performance",
     "infra:up": "docker compose --env-file .env.docker up -d --wait mysql redis object-storage && docker compose --env-file .env.docker run --rm object-storage-init",
     "infra:down": "docker compose --env-file .env.docker down",
     "infra:logs": "docker compose --env-file .env.docker logs --follow",

@@ -24,6 +24,7 @@ import { FlightLog } from './flight-log.entity';
 @Index('idx_flight_log_source_files_owner_status', ['ownerId', 'storageStatus'])
 @Index('idx_flight_log_source_files_flight_log_id', ['flightLogId'])
 @Index('idx_flight_log_source_files_scan_created', ['scanStatus', 'createdAt'])
+@Index('idx_flight_log_source_files_scan_completed_id', ['scanStatus', 'scanCompletedAt', 'id'])
 @Index('idx_flight_log_source_files_source_sha256', ['sourceFileSha256'])
 export class FlightLogSourceFile {
   @PrimaryGeneratedColumn({ type: 'bigint', unsigned: true }) public id!: string;
