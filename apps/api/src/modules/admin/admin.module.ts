@@ -15,20 +15,33 @@ import { AdminRestrictedZonesService } from './admin-restricted-zones.service';
 import { SafetyRulesModule } from '@api/modules/safety-rules/safety-rules.module';
 import { AdminSafetyRulesController } from './admin-safety-rules.controller';
 import { AdminSafetyRulesService } from './admin-safety-rules.service';
+import { AnalysesModule } from '@api/modules/analyses/analyses.module';
+import { AnalysisProviderSnapshot } from '@api/modules/analyses/entities/analysis-provider-snapshot.entity';
+import { HealthModule } from '@api/modules/health/health.module';
+import { AdminProviderStatusController } from './admin-provider-status.controller';
+import { AdminProviderStatusService } from './admin-provider-status.service';
 
 @Module({
   imports: [
     AuditModule,
     RestrictedZonesModule,
     SafetyRulesModule,
-    TypeOrmModule.forFeature([User, RefreshTokenSession, DroneModel]),
+    AnalysesModule,
+    HealthModule,
+    TypeOrmModule.forFeature([User, RefreshTokenSession, DroneModel, AnalysisProviderSnapshot]),
   ],
   controllers: [
     AdminController,
     AdminManagementController,
     AdminRestrictedZonesController,
     AdminSafetyRulesController,
+    AdminProviderStatusController,
   ],
-  providers: [AdminManagementService, AdminRestrictedZonesService, AdminSafetyRulesService],
+  providers: [
+    AdminManagementService,
+    AdminRestrictedZonesService,
+    AdminSafetyRulesService,
+    AdminProviderStatusService,
+  ],
 })
 export class AdminModule {}

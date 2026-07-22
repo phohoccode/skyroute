@@ -252,8 +252,8 @@ M0-M14             -> M15 MVP acceptance and release
 - [x] [P1] `M12.6` Implement safety rule draft, preview diff, publish version và archive.
 - [x] [P1] `M12.7` Bảo đảm rule mới chỉ áp dụng cho analysis mới và không sửa lịch sử report.
 - [x] [P1] `M12.8` Ghi audit tự động cho mọi admin action nhạy cảm.
-- [ ] [P1] `M12.9` Tạo audit list/filter/detail before-after và provider status cơ bản.
-- [ ] [P1] `M12.10` Test Admin permission, versioning, archive và audit completeness.
+- [x] [P1] `M12.9` Tạo audit list/filter/detail before-after và provider status cơ bản.
+- [x] [P1] `M12.10` Test Admin permission, versioning, archive và audit completeness.
 
 **Hoàn thành khi:** Admin quản lý đủ user/model/zone/rule, mọi mutation nhạy cảm có audit và User không truy cập được.
 

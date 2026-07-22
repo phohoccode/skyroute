@@ -130,7 +130,6 @@ describe('AuthProvider', () => {
 
     renderProvider();
     await waitFor(() => expect(auth?.state.status).toBe('authenticated'));
-
     await act(async () => {
       await Promise.all([auth?.request('/protected-a'), auth?.request('/protected-b')]);
     });

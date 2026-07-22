@@ -11,6 +11,8 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 
+import { clearAdminQueryCache } from '@web/components/providers/query-provider';
+
 import { ApiClientError, requestJson, requestStream } from '../api/api-client';
 import { authTokenStorage } from '../storage/auth-token-storage';
 import type {
@@ -67,6 +69,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     sessionVersionRef.current += 1;
     tokensRef.current = null;
     authTokenStorage.clear();
+    clearAdminQueryCache();
     setState(
       reason === undefined
         ? unauthenticatedState
@@ -78,6 +81,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     sessionVersionRef.current += 1;
     tokensRef.current = null;
     authTokenStorage.clear();
+    clearAdminQueryCache();
     setState({ reason: 'PASSWORD_CHANGED', status: 'unauthenticated', user: null });
   }, []);
 

@@ -9,5 +9,6 @@ import { RedisHealthIndicator } from './redis-health.indicator';
 @Module({
   controllers: [HealthController],
   providers: [HealthService, DatabaseHealthIndicator, RedisClientService, RedisHealthIndicator],
+  exports: [HealthService, DatabaseHealthIndicator, RedisHealthIndicator],
 })
 export class HealthModule {}

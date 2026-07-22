@@ -15,6 +15,10 @@ function makeQueryClient(): QueryClient {
 
 let browserQueryClient: QueryClient | undefined;
 
+export function clearAdminQueryCache(): void {
+  browserQueryClient?.removeQueries({ queryKey: ['admin'] });
+}
+
 function getQueryClient(): QueryClient {
   if (environmentManager.isServer()) {
     return makeQueryClient();

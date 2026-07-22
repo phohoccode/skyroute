@@ -1,10 +1,5 @@
-import { AdminPlaceholderPage } from '@web/features/admin/components/admin-placeholder-page';
+import { AdminAuditPage } from '@web/features/admin/components/admin-audit-page';
 
-export default function AdminAuditPage() {
-  return (
-    <AdminPlaceholderPage
-      description="Audit log review will be introduced in a later administration milestone."
-      title="Audit log"
-    />
-  );
+export default function AdminAuditRoute() {
+  return <AdminAuditPage />;
 }

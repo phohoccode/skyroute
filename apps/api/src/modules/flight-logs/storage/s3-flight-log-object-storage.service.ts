@@ -18,7 +18,7 @@ import {
   type StoredOriginal,
 } from './flight-log-object-storage';
 
-type ObjectStorageSettings = Readonly<{
+export type ObjectStorageSettings = Readonly<{
   accessKey: string;
   bucket: string;
   endpoint: string;
@@ -35,7 +35,7 @@ export function buildFlightLogOriginalObjectKey(
   return `flight-logs/${ownerId}/${flightLogId}/original/${objectId}.csv`;
 }
 
-function validateSettings(value: ObjectStorageSettings): void {
+export function validateObjectStorageSettings(value: ObjectStorageSettings): void {
   let endpoint: URL;
   try {
     endpoint = new URL(value.endpoint);
@@ -52,9 +52,19 @@ function validateSettings(value: ObjectStorageSettings): void {
     throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_CONFIGURATION_INVALID');
 }
 
-function validateCredentials(value: ObjectStorageSettings): void {
+export function validateObjectStorageCredentials(value: ObjectStorageSettings): void {
   if (value.accessKey.trim().length === 0 || value.secretKey.trim().length === 0)
     throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_CONFIGURATION_INVALID');
+}
+
+export function createObjectStorageClient(value: ObjectStorageSettings): S3Client {
+  validateObjectStorageSettings(value);
+  return new S3Client({
+    endpoint: value.endpoint,
+    forcePathStyle: value.forcePathStyle,
+    region: value.region,
+    credentials: { accessKeyId: value.accessKey, secretAccessKey: value.secretKey },
+  });
 }
 
 @Injectable()
@@ -64,18 +74,13 @@ export class S3FlightLogObjectStorage implements FlightLogObjectStorage {
   private readonly settings: ObjectStorageSettings;
   public constructor(config: ConfigService) {
     const storage = config.getOrThrow<ObjectStorageSettings>('objectStorage');
-    validateSettings(storage);
+    validateObjectStorageSettings(storage);
     this.settings = storage;
     this.bucket = storage.bucket;
-    this.client = new S3Client({
-      endpoint: storage.endpoint,
-      forcePathStyle: storage.forcePathStyle,
-      region: storage.region,
-      credentials: { accessKeyId: storage.accessKey, secretAccessKey: storage.secretKey },
-    });
+    this.client = createObjectStorageClient(storage);
   }
   public async putOriginal(input: PutOriginalInput): Promise<StoredOriginal> {
-    validateCredentials(this.settings);
+    validateObjectStorageCredentials(this.settings);
     const checksum = createHash('sha256').update(input.content).digest('hex');
     const objectKey = buildFlightLogOriginalObjectKey(input.ownerId, input.flightLogId);
     try {
@@ -121,7 +126,7 @@ export class S3FlightLogObjectStorage implements FlightLogObjectStorage {
   public async headOriginal(
     objectKey: string,
   ): Promise<Readonly<{ checksum: string | null; sizeBytes: number }>> {
-    validateCredentials(this.settings);
+    validateObjectStorageCredentials(this.settings);
     try {
       const result = await this.client.send(
         new HeadObjectCommand({ Bucket: this.bucket, Key: objectKey }),
@@ -135,7 +140,7 @@ export class S3FlightLogObjectStorage implements FlightLogObjectStorage {
     }
   }
   public async getOriginalStream(objectKey: string): Promise<NodeReadable> {
-    validateCredentials(this.settings);
+    validateObjectStorageCredentials(this.settings);
     try {
       const result = await this.client.send(
         new GetObjectCommand({ Bucket: this.bucket, Key: objectKey }),
@@ -160,7 +165,7 @@ export class S3FlightLogObjectStorage implements FlightLogObjectStorage {
     }
   }
   public async deleteUncommittedOriginal(objectKey: string): Promise<void> {
-    validateCredentials(this.settings);
+    validateObjectStorageCredentials(this.settings);
     try {
       await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: objectKey }));
     } catch (error) {

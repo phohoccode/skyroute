@@ -2,7 +2,7 @@
 
 ## Scope
 
-M12.1, M12.2, and M12.8 provide an append-only audit foundation and an Admin-only shell. They do not implement user-status management, catalog mutations, zone editing, safety-rule publishing, audit browsing, provider status, or export.
+M12.1, M12.2, and M12.8 provide the append-only audit foundation and Admin-only shell. M12.9 builds the safe read API, structured diff, Admin audit browser, and basic provider status on this foundation. Audit export remains outside MVP scope.
 
 ## AuditLog
 
@@ -24,4 +24,4 @@ Future M12.3-M12.7 admin mutations must use `AuditLogService.executeRequired`. I
 
 `GET /admin/me` is an Admin-only backend foundation endpoint guarded by the existing access-token and role guards. The frontend `/admin` route group is guarded through the existing auth provider and `RoleBoundary`; this prevents protected content from rendering to a User, but backend authorization remains authoritative. The user workspace navigation is unchanged for User accounts; Admin accounts receive an Administration link.
 
-The current routes are shell/placeholder routes only: `/admin`, `/admin/users`, `/admin/drone-models`, `/admin/restricted-zones`, `/admin/safety-rules`, and `/admin/audit`.
+The Admin routes provide real management views for users, drone models, restricted zones, safety rules, audit events, and provider status. Backend authorization remains authoritative for every route.

@@ -39,6 +39,78 @@ export type Page<T> = Readonly<{
   total: number;
 }>;
 
+export type AuditResult = 'DENIED' | 'FAILED' | 'SUCCEEDED';
+export type AuditEntityType =
+  'DRONE_MODEL' | 'RESTRICTED_ZONE' | 'SAFETY_RULE' | 'SAFETY_RULE_SET' | 'USER';
+export type AuditSnapshotSummary = Readonly<{
+  isPresent: boolean;
+  isTruncated: boolean;
+  originalSize: number;
+  storedSize: number;
+}>;
+export type AuditActor = Readonly<{
+  id: string;
+  identifier: string;
+  role: 'ADMIN' | 'USER';
+  status: AdminUserStatus;
+}>;
+export type AuditListItem = Readonly<{
+  action: string;
+  actor: AuditActor;
+  changedFields: readonly string[];
+  entityId: string;
+  entityType: AuditEntityType;
+  id: string;
+  method: string | null;
+  occurredAt: string;
+  path: string | null;
+  requestId: string | null;
+  result: AuditResult;
+  snapshots: Readonly<{ after: AuditSnapshotSummary; before: AuditSnapshotSummary }>;
+}>;
+export type AuditDiffItem = Readonly<{
+  after: unknown;
+  before: unknown;
+  changeType: 'ADDED' | 'CHANGED' | 'REMOVED';
+  displayLabel: string;
+  path: string;
+  redacted: boolean;
+}>;
+export type AuditDetail = AuditListItem &
+  Readonly<{
+    after: unknown;
+    before: unknown;
+    createdAt: string;
+    diff: readonly AuditDiffItem[];
+    metadata: unknown;
+    metadataVersion: string;
+    parentEntityId: string | null;
+    parentEntityType: AuditEntityType | null;
+    redaction: Readonly<{ applied: boolean; paths: readonly string[] }>;
+  }>;
+export type AuditOptions = Readonly<{
+  actions: readonly string[];
+  entityTypes: readonly AuditEntityType[];
+  modules: readonly string[];
+  results: readonly AuditResult[];
+}>;
+export type ProviderComponentStatus = 'DEGRADED' | 'DOWN' | 'UNKNOWN' | 'UP';
+export type ProviderStatusResponse = Readonly<{
+  components: readonly Readonly<{
+    key: string;
+    label: string;
+    latencyMs: number | null;
+    lastSuccessfulCheck: string | null;
+    message: string;
+    providerFreshness?: string;
+    queueCounts?: Readonly<{ active: number; delayed: number; failed: number; waiting: number }>;
+    status: ProviderComponentStatus;
+  }>[];
+  generatedAt: string;
+  overallStatus: ProviderComponentStatus;
+  policyVersion: string;
+}>;
+
 export type DroneModelInput = Readonly<{
   cruiseSpeedMps: number;
   manufacturer: string;
@@ -258,12 +330,35 @@ export const adminKeys = {
   safetyRule: (id: string) => ['admin', 'safety-rules', 'detail', id] as const,
   safetyRulePreview: (id: string, revision: number) =>
     ['admin', 'safety-rules', 'preview', id, revision] as const,
+  audits: () => ['admin', 'audit'] as const,
+  auditList: (query: string) => ['admin', 'audit', 'list', query] as const,
+  audit: (id: string) => ['admin', 'audit', 'detail', id] as const,
+  auditOptions: () => ['admin', 'audit', 'options'] as const,
+  providerStatus: () => ['admin', 'provider-status'] as const,
 };
 
 const jsonHeaders = { 'content-type': 'application/json' };
 
 export function listAdminUsers(request: RequestWithSession, query: string) {
   return request<Page<AdminUser>>(`/admin/users?${query}`);
+}
+
+export function listAuditLogs(request: RequestWithSession, query: string) {
+  return request<Page<AuditListItem>>(`/admin/audit?${query}`);
+}
+
+export function getAuditLog(request: RequestWithSession, id: string) {
+  return request<AuditDetail>(`/admin/audit/${id}`);
+}
+
+export function getAuditOptions(request: RequestWithSession) {
+  return request<AuditOptions>('/admin/audit/options');
+}
+
+export function getProviderStatus(request: RequestWithSession, refresh = false) {
+  return request<ProviderStatusResponse>(
+    refresh ? '/admin/provider-status?refresh=true' : '/admin/provider-status',
+  );
 }
 
 export function getAdminUser(request: RequestWithSession, id: string) {
@@ -539,6 +634,9 @@ export function createAdminSafetyRuleVersion(
 }
 
 const adminErrorMessages: Readonly<Record<string, string>> = {
+  AUDIT_LOG_NOT_FOUND: 'That audit event no longer exists.',
+  AUDIT_DATE_RANGE_INVALID: 'Choose a valid audit date range.',
+  AUDIT_FILTER_INVALID: 'One or more audit filters are invalid.',
   ADMIN_LAST_ACTIVE_ADMIN_REQUIRED: 'At least one active administrator must remain.',
   ADMIN_USER_SELF_STATUS_CHANGE_FORBIDDEN: 'You cannot lock or archive your own account.',
   ADMIN_USER_VERSION_CONFLICT: 'This user changed since the page loaded. Refresh and try again.',

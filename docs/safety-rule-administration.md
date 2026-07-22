@@ -38,4 +38,4 @@ An analysis resolves a rule set once and persists its ID, version, canonical has
 5. Publish the previewed revision. The version becomes immutable and applies only to new analyses.
 6. Archive a version to exclude it from new resolution while retaining history.
 
-The MVP does not include executable rule scripts, bulk import/export, multi-stage approval, automatic optimization, audit-log UI, or live simulation against production user plans.
+The MVP does not include executable rule scripts, bulk import/export, multi-stage approval, automatic optimization, or live simulation against production user plans.

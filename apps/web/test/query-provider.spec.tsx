@@ -1,8 +1,8 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { QueryProvider } from '@web/components/providers/query-provider';
+import { clearAdminQueryCache, QueryProvider } from '@web/components/providers/query-provider';
 
 describe('QueryProvider', () => {
   it('provides one stable browser QueryClient across rerenders', () => {
@@ -28,5 +28,25 @@ describe('QueryProvider', () => {
     expect(screen.getByText('query-ready')).toBeInTheDocument();
     expect(clients).toHaveLength(2);
     expect(clients[0]).toBe(clients[1]);
+  });
+
+  it('removes cached Admin data without clearing unrelated user queries', () => {
+    let client: QueryClient | undefined;
+    function Consumer() {
+      client = useQueryClient();
+      return null;
+    }
+    render(
+      <QueryProvider>
+        <Consumer />
+      </QueryProvider>,
+    );
+    client?.setQueryData(['admin', 'audit'], { items: ['private'] });
+    client?.setQueryData(['flight-plans'], { items: ['owned'] });
+
+    act(() => clearAdminQueryCache());
+
+    expect(client?.getQueryData(['admin', 'audit'])).toBeUndefined();
+    expect(client?.getQueryData(['flight-plans'])).toEqual({ items: ['owned'] });
   });
 });
