@@ -26,31 +26,35 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 
 type UserAction = 'archive' | 'lock' | 'unlock';
 
 export function AdminUsersPage() {
   const { request, state } = useAuth();
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const debouncedSearch = useDebouncedSearchValue(searchInput);
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
+  const queryPage = useFirstPageOnDebouncedChange(debouncedSearch, page, setPage);
   const [pending, setPending] = useState<{ action: UserAction; user: AdminUser } | null>(null);
   const [reasonCode, setReasonCode] = useState<'POLICY' | 'SECURITY' | 'REQUESTED' | 'OTHER'>(
     'POLICY',
   );
   const [note, setNote] = useState('');
   const query = new URLSearchParams({
-    page: String(page),
+    page: String(queryPage),
     pageSize: '25',
-    ...(search.trim() ? { search: search.trim() } : {}),
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
     ...(role ? { role } : {}),
     ...(status ? { status } : {}),
   }).toString();
   const users = useQuery({
     queryKey: adminKeys.userList(query),
-    queryFn: () => listAdminUsers(request, query),
+    queryFn: ({ signal }) => listAdminUsers(request, query, signal),
+    placeholderData: (previousData) => previousData,
   });
   const mutation = useMutation({
     mutationFn: ({ action, user }: { action: UserAction; user: AdminUser }) =>
@@ -86,11 +90,10 @@ export function AdminUsersPage() {
           <input
             className={`${inputClass} pl-9`}
             onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
+              setSearchInput(event.target.value);
             }}
             placeholder="Search name or email"
-            value={search}
+            value={searchInput}
           />
         </label>
         <label>
@@ -277,7 +280,7 @@ export function AdminUsersPage() {
       </div>
       {userPage ? (
         <Pagination
-          page={page}
+          page={queryPage}
           pageSize={userPage.pageSize}
           setPage={setPage}
           total={userPage.total}

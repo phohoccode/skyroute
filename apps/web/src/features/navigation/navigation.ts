@@ -1,6 +1,7 @@
 import {
   ClipboardList,
   FileText,
+  Home,
   LayoutDashboard,
   LogIn,
   MapPinned,
@@ -47,6 +48,16 @@ export const navigationItems: readonly NavigationItem[] = [
     label: 'Register',
     roles: [],
     section: 'PUBLIC',
+  },
+  {
+    activeMatch: 'EXACT',
+    auth: 'ANONYMOUS',
+    href: '/',
+    icon: Home,
+    id: 'home',
+    label: 'Home',
+    roles: ['USER', 'ADMIN'],
+    section: 'WORKSPACE',
   },
   {
     activeMatch: 'EXACT',

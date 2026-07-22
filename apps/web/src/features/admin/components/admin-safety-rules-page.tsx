@@ -26,29 +26,38 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 
 export function AdminSafetyRulesPage() {
   const { request, state } = useAuth();
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState('');
-  const [version, setVersion] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [versionInput, setVersionInput] = useState('');
+  const debouncedSearch = useDebouncedSearchValue(searchInput);
+  const debouncedVersion = useDebouncedSearchValue(versionInput);
   const [status, setStatus] = useState('');
   const [effectiveAt, setEffectiveAt] = useState('');
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
+  const queryPage = useFirstPageOnDebouncedChange(
+    `${debouncedSearch}\u0000${debouncedVersion}`,
+    page,
+    setPage,
+  );
   const [creating, setCreating] = useState(false);
   const query = new URLSearchParams({
-    page: String(page),
+    page: String(queryPage),
     pageSize: '25',
     sort,
-    ...(search.trim() ? { search: search.trim() } : {}),
-    ...(version.trim() ? { version: version.trim() } : {}),
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+    ...(debouncedVersion ? { version: debouncedVersion } : {}),
     ...(status ? { status } : {}),
     ...(effectiveAt ? { effectiveAt: new Date(effectiveAt).toISOString() } : {}),
   }).toString();
   const rules = useQuery({
-    queryFn: () => listAdminSafetyRules(request, query),
+    queryFn: ({ signal }) => listAdminSafetyRules(request, query, signal),
     queryKey: adminKeys.safetyRuleList(query),
+    placeholderData: (previousData) => previousData,
   });
   const create = useMutation({
     mutationFn: (input: SafetyRuleDraftInput) => createAdminSafetyRule(request, input),
@@ -87,11 +96,10 @@ export function AdminSafetyRulesPage() {
           <input
             className={`${inputClass} pl-9`}
             onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
+              setSearchInput(event.target.value);
             }}
             placeholder="Search name or version"
-            value={search}
+            value={searchInput}
           />
         </label>
         <label>
@@ -99,11 +107,10 @@ export function AdminSafetyRulesPage() {
           <input
             className={inputClass}
             onChange={(event) => {
-              setVersion(event.target.value);
-              setPage(1);
+              setVersionInput(event.target.value);
             }}
             placeholder="Version"
-            value={version}
+            value={versionInput}
           />
         </label>
         <label>
@@ -245,7 +252,7 @@ export function AdminSafetyRulesPage() {
       </div>
       {rules.data ? (
         <Pagination
-          page={page}
+          page={queryPage}
           pageSize={rules.data.pageSize}
           setPage={setPage}
           total={rules.data.total}

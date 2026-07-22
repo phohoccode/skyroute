@@ -40,6 +40,7 @@ import {
 import { getFlightPlans } from '@web/features/flight-plans/api/flight-plan-api';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 import { cn } from '@web/lib/utils';
 
 const inputClassName =
@@ -523,27 +524,30 @@ function formatFileSize(bytes: number): string {
 
 export function FlightLogListPage() {
   const { request, state } = useAuth();
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const debouncedSearch = useDebouncedSearchValue(searchInput);
   const [qualityStatus, setQualityStatus] = useState<FlightLogQualityStatus | ''>('');
   const [sourceType, setSourceType] = useState<FlightLogSourceType | ''>('');
   const [processingStatus, setProcessingStatus] = useState<FlightLogProcessingStatus | ''>('');
   const [page, setPage] = useState(1);
+  const queryPage = useFirstPageOnDebouncedChange(debouncedSearch, page, setPage);
   const [editor, setEditor] = useState<'manual' | 'upload' | null>(null);
   const filter: FlightLogListFilter = {
-    page,
+    page: queryPage,
     pageSize: 20,
-    ...(search.trim().length === 0 ? {} : { search }),
+    ...(debouncedSearch.length === 0 ? {} : { search: debouncedSearch }),
     ...(qualityStatus === '' ? {} : { qualityStatus }),
     ...(sourceType === '' ? {} : { sourceType }),
     ...(processingStatus === '' ? {} : { processingStatus }),
   };
   const logsQuery = useQuery({
     queryKey: flightLogQueryKeys.list(filter),
-    queryFn: () => getFlightLogs(request, filter),
+    queryFn: ({ signal }) => getFlightLogs(request, filter, signal),
     enabled: state.status === 'authenticated',
+    placeholderData: (previousData) => previousData,
   });
   const hasFilter =
-    search.trim().length > 0 ||
+    debouncedSearch.length > 0 ||
     qualityStatus !== '' ||
     sourceType !== '' ||
     processingStatus !== '';
@@ -597,11 +601,10 @@ export function FlightLogListPage() {
           <input
             className={`${inputClassName} pl-9`}
             onChange={(event) => {
-              setSearch(event.target.value);
-              resetToFirstPage();
+              setSearchInput(event.target.value);
             }}
             placeholder="Search Flight Log titles"
-            value={search}
+            value={searchInput}
           />
         </label>
         <FilterSelect
@@ -696,12 +699,12 @@ export function FlightLogListPage() {
           className="mt-5 flex flex-col items-center justify-between gap-3 sm:flex-row"
         >
           <p className="text-sm text-muted-foreground">
-            Page {page} of {totalPages}
+            Page {queryPage} of {totalPages}
           </p>
           <div className="flex gap-2">
             <button
               className={secondaryButtonClassName}
-              disabled={page === 1}
+              disabled={queryPage === 1}
               onClick={() => setPage((current) => current - 1)}
               type="button"
             >
@@ -709,7 +712,7 @@ export function FlightLogListPage() {
             </button>
             <button
               className={secondaryButtonClassName}
-              disabled={page === totalPages}
+              disabled={queryPage === totalPages}
               onClick={() => setPage((current) => current + 1)}
               type="button"
             >

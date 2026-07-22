@@ -33,8 +33,12 @@ function listPath(filter: FlightLogListFilter): string {
 export function getFlightLogs(
   request: RequestWithSession,
   filter: FlightLogListFilter,
+  signal?: AbortSignal,
 ): Promise<FlightLogListResponse> {
-  return request<FlightLogListResponse>(listPath(filter));
+  return request<FlightLogListResponse>(
+    listPath(filter),
+    signal === undefined ? undefined : { signal },
+  );
 }
 
 export function getFlightLog(request: RequestWithSession, id: string): Promise<FlightLogDetail> {

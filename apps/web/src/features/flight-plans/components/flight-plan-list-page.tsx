@@ -24,6 +24,7 @@ import { flightPlanStatuses, type FlightPlanListFilter, type FlightPlanListItem 
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { useDebouncedSearchValue } from '@web/lib/search';
 import { cn } from '@web/lib/utils';
 
 const inputClassName =
@@ -256,17 +257,19 @@ function FlightPlanTableRow({
 export function FlightPlanListPage() {
   const { request } = useAuth();
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const debouncedSearch = useDebouncedSearchValue(searchInput);
   const [status, setStatus] = useState<FlightPlanListItem['status'] | ''>('');
   const [archiveTarget, setArchiveTarget] = useState<FlightPlanListItem | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const filter: FlightPlanListFilter = {
-    ...(search.trim().length === 0 ? {} : { search }),
+    ...(debouncedSearch.length === 0 ? {} : { search: debouncedSearch }),
     ...(status === '' ? {} : { status }),
   };
   const plansQuery = useQuery({
     queryKey: flightPlanQueryKeys.list(filter),
-    queryFn: () => getFlightPlans(request, filter),
+    queryFn: ({ signal }) => getFlightPlans(request, filter, signal),
+    placeholderData: (previousData) => previousData,
   });
   const cloneMutation = useMutation({
     mutationFn: (id: string) => cloneFlightPlan(request, id),
@@ -287,7 +290,7 @@ export function FlightPlanListPage() {
     },
     onError: (error: unknown) => setMutationError(getFlightPlanErrorMessage(error, 'archive')),
   });
-  const hasFilter = search.trim().length > 0 || status !== '';
+  const hasFilter = debouncedSearch.length > 0 || status !== '';
 
   return (
     <section aria-labelledby="flight-plans-heading" className="mx-auto max-w-6xl">
@@ -315,9 +318,9 @@ export function FlightPlanListPage() {
           <input
             className={`${inputClassName} pl-9`}
             id="flight-plan-search"
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => setSearchInput(event.target.value)}
             placeholder="Search plan names"
-            value={search}
+            value={searchInput}
           />
         </label>
         <label className="block" htmlFor="flight-plan-status">

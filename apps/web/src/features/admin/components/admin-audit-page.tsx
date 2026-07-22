@@ -3,7 +3,7 @@
 import { Eye, RotateCcw, Search } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import {
@@ -22,11 +22,61 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { useDebouncedSearchValue } from '@web/lib/search';
 
 const pageSize = 25;
+const textFilterKeys = ['search', 'entityId', 'requestId', 'changedField'] as const;
+type AuditTextFilters = Record<(typeof textFilterKeys)[number], string>;
+
+const emptyTextFilters: AuditTextFilters = {
+  changedField: '',
+  entityId: '',
+  requestId: '',
+  search: '',
+};
 
 function value(params: URLSearchParams, key: string): string {
   return params.get(key) ?? '';
+}
+
+function readTextFilters(params: URLSearchParams): AuditTextFilters {
+  return {
+    changedField: value(params, 'changedField'),
+    entityId: value(params, 'entityId'),
+    requestId: value(params, 'requestId'),
+    search: value(params, 'search'),
+  };
+}
+
+function readImmediateFilters(params: URLSearchParams): Record<string, string> {
+  return Object.fromEntries(
+    [...params.entries()].filter(
+      ([key]) =>
+        !['page', 'pageSize'].includes(key) &&
+        !textFilterKeys.includes(key as (typeof textFilterKeys)[number]),
+    ),
+  );
+}
+
+function readPage(params: URLSearchParams): number {
+  const page = Number(params.get('page') ?? '1');
+  return Number.isInteger(page) && page > 0 ? page : 1;
+}
+
+function buildQuery(
+  filters: Readonly<Record<string, string>>,
+  textFilters: Readonly<AuditTextFilters>,
+  page: number,
+): string {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  for (const [key, filterValue] of Object.entries(filters)) {
+    if (filterValue) params.set(key, filterValue);
+  }
+  for (const key of textFilterKeys) {
+    const filterValue = textFilters[key].trim();
+    if (filterValue) params.set(key, filterValue);
+  }
+  return params.toString();
 }
 
 export function AdminAuditPage() {
@@ -34,34 +84,87 @@ export function AdminAuditPage() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initial = useMemo(() => new URLSearchParams(searchParams.toString()), [searchParams]);
-  const [filters, setFilters] = useState(() => Object.fromEntries(initial.entries()));
-  const [search, setSearch] = useState(value(initial, 'search'));
+  const searchParamsString = searchParams.toString();
+  const initial = useMemo(() => new URLSearchParams(searchParamsString), [searchParamsString]);
+  const [filters, setFilters] = useState(() => readImmediateFilters(initial));
+  const [textInputs, setTextInputs] = useState(() => readTextFilters(initial));
+  const [appliedTextFilters, setAppliedTextFilters] = useState(() => readTextFilters(initial));
+  const [page, setPage] = useState(() => readPage(initial));
+  const debouncedSearch = useDebouncedSearchValue(textInputs.search);
+  const debouncedEntityId = useDebouncedSearchValue(textInputs.entityId);
+  const debouncedRequestId = useDebouncedSearchValue(textInputs.requestId);
+  const debouncedChangedField = useDebouncedSearchValue(textInputs.changedField);
+  const debouncedTextFilters = useMemo<AuditTextFilters>(
+    () => ({
+      changedField: debouncedChangedField,
+      entityId: debouncedEntityId,
+      requestId: debouncedRequestId,
+      search: debouncedSearch,
+    }),
+    [debouncedChangedField, debouncedEntityId, debouncedRequestId, debouncedSearch],
+  );
+  const debouncedTextKey = JSON.stringify(debouncedTextFilters);
+  const appliedTextKey = JSON.stringify(appliedTextFilters);
+  const currentDebouncedTextKey = useRef(debouncedTextKey);
+  const pendingExternalTextKey = useRef<string | null>(null);
+  const lastWrittenQuery = useRef<string | null>(null);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      setFilters((current) => ({ ...current, page: '1', search: search.trim() }));
-    }, 300);
-    return () => window.clearTimeout(timeout);
-  }, [search]);
+    currentDebouncedTextKey.current = debouncedTextKey;
+  }, [debouncedTextKey]);
 
-  const query = useMemo(() => {
-    const params = new URLSearchParams();
-    params.set('page', filters.page || '1');
-    params.set('pageSize', String(pageSize));
-    for (const [key, filterValue] of Object.entries(filters)) {
-      if (!['page', 'pageSize'].includes(key) && filterValue) params.set(key, filterValue);
+  useEffect(() => {
+    if (pendingExternalTextKey.current !== null) {
+      if (pendingExternalTextKey.current === debouncedTextKey) {
+        pendingExternalTextKey.current = null;
+      }
+      return;
     }
-    return params.toString();
-  }, [filters]);
+    if (appliedTextKey === debouncedTextKey) return;
+    // The debounced snapshot and its first page form one atomic URL/query state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAppliedTextFilters(debouncedTextFilters);
+    setPage(1);
+  }, [appliedTextKey, debouncedTextFilters, debouncedTextKey]);
+
+  const query = useMemo(
+    () => buildQuery(filters, appliedTextFilters, page),
+    [appliedTextFilters, filters, page],
+  );
 
   useEffect(() => {
+    const incoming = new URLSearchParams(searchParamsString);
+    const incomingTextFilters = readTextFilters(incoming);
+    const incomingQuery = buildQuery(
+      readImmediateFilters(incoming),
+      incomingTextFilters,
+      readPage(incoming),
+    );
+    if (lastWrittenQuery.current === incomingQuery) {
+      lastWrittenQuery.current = null;
+      return;
+    }
+    const incomingTextKey = JSON.stringify(incomingTextFilters);
+    pendingExternalTextKey.current =
+      incomingTextKey === currentDebouncedTextKey.current ? null : incomingTextKey;
+    setFilters(readImmediateFilters(incoming));
+    setTextInputs(incomingTextFilters);
+    setAppliedTextFilters(incomingTextFilters);
+    setPage(readPage(incoming));
+  }, [searchParamsString]);
+
+  useEffect(() => {
+    if (pendingExternalTextKey.current !== null) return;
+    if (searchParamsString === query) return;
+    if (lastWrittenQuery.current === query) return;
+    lastWrittenQuery.current = query;
     router.replace(`${pathname}?${query}`, { scroll: false });
-  }, [pathname, query, router]);
+  }, [pathname, query, router, searchParamsString]);
 
   const audit = useQuery({
-    queryFn: () => listAuditLogs(request, query),
+    queryFn: ({ signal }) => listAuditLogs(request, query, signal),
     queryKey: adminKeys.auditList(query),
+    placeholderData: (previousData) => previousData,
   });
   const options = useQuery({
     queryFn: () => getAuditOptions(request),
@@ -69,12 +172,16 @@ export function AdminAuditPage() {
   });
   if (state.status !== 'authenticated') return null;
 
-  const setFilter = (key: string, filterValue: string) =>
-    setFilters((current) => ({ ...current, [key]: filterValue, page: '1' }));
-  const page = Number(filters.page || '1');
-  const hasFilters = Object.entries(filters).some(
-    ([key, filterValue]) => !['page', 'pageSize'].includes(key) && Boolean(filterValue),
-  );
+  const setFilter = (key: string, filterValue: string) => {
+    setFilters((current) => ({ ...current, [key]: filterValue }));
+    setPage(1);
+  };
+  const setTextInput = (key: keyof AuditTextFilters, filterValue: string) => {
+    pendingExternalTextKey.current = null;
+    setTextInputs((current) => ({ ...current, [key]: filterValue }));
+  };
+  const hasFilters =
+    Object.values(filters).some(Boolean) || Object.values(appliedTextFilters).some(Boolean);
 
   return (
     <section>
@@ -91,9 +198,9 @@ export function AdminAuditPage() {
           />
           <input
             className={`${inputClass} pl-9`}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => setTextInput('search', event.target.value)}
             placeholder="Actor, entity ID, or request ID"
-            value={search}
+            value={textInputs.search}
           />
         </label>
         <label>
@@ -160,18 +267,18 @@ export function AdminAuditPage() {
           <span className="sr-only">Entity ID</span>
           <input
             className={inputClass}
-            onChange={(event) => setFilter('entityId', event.target.value.trim())}
+            onChange={(event) => setTextInput('entityId', event.target.value)}
             placeholder="Entity ID"
-            value={filters.entityId ?? ''}
+            value={textInputs.entityId}
           />
         </label>
         <label>
           <span className="sr-only">Request ID</span>
           <input
             className={inputClass}
-            onChange={(event) => setFilter('requestId', event.target.value.trim())}
+            onChange={(event) => setTextInput('requestId', event.target.value)}
             placeholder="Request ID"
-            value={filters.requestId ?? ''}
+            value={textInputs.requestId}
           />
         </label>
         <label>
@@ -206,17 +313,20 @@ export function AdminAuditPage() {
           <span className="sr-only">Changed field</span>
           <input
             className={inputClass}
-            onChange={(event) => setFilter('changedField', event.target.value.trim())}
+            onChange={(event) => setTextInput('changedField', event.target.value)}
             placeholder="Changed field"
-            value={filters.changedField ?? ''}
+            value={textInputs.changedField}
           />
         </label>
         <button
           className={buttonClass}
           disabled={!hasFilters}
           onClick={() => {
-            setFilters({ page: '1' });
-            setSearch('');
+            pendingExternalTextKey.current = null;
+            setFilters({});
+            setTextInputs(emptyTextFilters);
+            setAppliedTextFilters(emptyTextFilters);
+            setPage(1);
           }}
           type="button"
         >
@@ -325,7 +435,7 @@ export function AdminAuditPage() {
         <Pagination
           page={page}
           pageSize={audit.data.pageSize}
-          setPage={(next) => setFilters((current) => ({ ...current, page: String(next) }))}
+          setPage={setPage}
           total={audit.data.total}
         />
       ) : null}

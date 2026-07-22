@@ -26,25 +26,34 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 
 export function AdminDroneModelsPage() {
   const { request, state } = useAuth();
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState('');
-  const [manufacturer, setManufacturer] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [manufacturerInput, setManufacturerInput] = useState('');
+  const debouncedSearch = useDebouncedSearchValue(searchInput);
+  const debouncedManufacturer = useDebouncedSearchValue(manufacturerInput);
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
+  const queryPage = useFirstPageOnDebouncedChange(
+    `${debouncedSearch}\u0000${debouncedManufacturer}`,
+    page,
+    setPage,
+  );
   const [creating, setCreating] = useState(false);
   const query = new URLSearchParams({
-    page: String(page),
+    page: String(queryPage),
     pageSize: '25',
-    ...(search.trim() ? { search: search.trim() } : {}),
-    ...(manufacturer.trim() ? { manufacturer: manufacturer.trim() } : {}),
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+    ...(debouncedManufacturer ? { manufacturer: debouncedManufacturer } : {}),
     ...(status ? { status } : {}),
   }).toString();
   const models = useQuery({
     queryKey: adminKeys.modelList(query),
-    queryFn: () => listAdminDroneModels(request, query),
+    queryFn: ({ signal }) => listAdminDroneModels(request, query, signal),
+    placeholderData: (previousData) => previousData,
   });
   const create = useMutation({
     mutationFn: (input: DroneModelInput) => createAdminDroneModel(request, input),
@@ -83,11 +92,10 @@ export function AdminDroneModelsPage() {
           <input
             className={`${inputClass} pl-9`}
             onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
+              setSearchInput(event.target.value);
             }}
             placeholder="Search model"
-            value={search}
+            value={searchInput}
           />
         </label>
         <label>
@@ -95,11 +103,10 @@ export function AdminDroneModelsPage() {
           <input
             className={inputClass}
             onChange={(event) => {
-              setManufacturer(event.target.value);
-              setPage(1);
+              setManufacturerInput(event.target.value);
             }}
             placeholder="Manufacturer"
-            value={manufacturer}
+            value={manufacturerInput}
           />
         </label>
         <label>
@@ -208,7 +215,7 @@ export function AdminDroneModelsPage() {
       </div>
       {modelPage ? (
         <Pagination
-          page={page}
+          page={queryPage}
           pageSize={modelPage.pageSize}
           setPage={setPage}
           total={modelPage.total}

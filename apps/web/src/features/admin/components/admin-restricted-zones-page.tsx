@@ -30,28 +30,37 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 
 export function AdminRestrictedZonesPage() {
   const { request, state } = useAuth();
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
   const [status, setStatus] = useState('');
   const [restrictionType, setRestrictionType] = useState('');
-  const [source, setSource] = useState('');
+  const [sourceInput, setSourceInput] = useState('');
+  const debouncedSearch = useDebouncedSearchValue(searchInput);
+  const debouncedSource = useDebouncedSearchValue(sourceInput);
   const [page, setPage] = useState(1);
+  const queryPage = useFirstPageOnDebouncedChange(
+    `${debouncedSearch}\u0000${debouncedSource}`,
+    page,
+    setPage,
+  );
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
   const query = new URLSearchParams({
-    page: String(page),
+    page: String(queryPage),
     pageSize: '25',
-    ...(search.trim() ? { search: search.trim() } : {}),
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
     ...(status ? { status } : {}),
     ...(restrictionType ? { restrictionType } : {}),
-    ...(source.trim() ? { source: source.trim() } : {}),
+    ...(debouncedSource ? { source: debouncedSource } : {}),
   }).toString();
   const zones = useQuery({
     queryKey: adminKeys.zoneList(query),
-    queryFn: () => listAdminRestrictedZones(request, query),
+    queryFn: ({ signal }) => listAdminRestrictedZones(request, query, signal),
+    placeholderData: (previousData) => previousData,
   });
   const create = useMutation({
     mutationFn: (input: RestrictedZoneInput) => createAdminRestrictedZone(request, input),
@@ -97,11 +106,10 @@ export function AdminRestrictedZonesPage() {
           <input
             className={`${inputClass} pl-9`}
             onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
+              setSearchInput(event.target.value);
             }}
             placeholder="Search name or code"
-            value={search}
+            value={searchInput}
           />
         </label>
         <label>
@@ -140,11 +148,10 @@ export function AdminRestrictedZonesPage() {
           <input
             className={inputClass}
             onChange={(event) => {
-              setSource(event.target.value);
-              setPage(1);
+              setSourceInput(event.target.value);
             }}
             placeholder="Source"
-            value={source}
+            value={sourceInput}
           />
         </label>
       </div>
@@ -252,7 +259,7 @@ export function AdminRestrictedZonesPage() {
       </div>
       {zonePage ? (
         <Pagination
-          page={page}
+          page={queryPage}
           pageSize={zonePage.pageSize}
           setPage={setPage}
           total={zonePage.total}

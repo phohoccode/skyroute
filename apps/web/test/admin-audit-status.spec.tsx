@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AdminAuditDetailPage } from '@web/features/admin/components/admin-audit-detail-page';
 import { AdminAuditPage } from '@web/features/admin/components/admin-audit-page';
@@ -9,10 +9,11 @@ import { AdminProviderStatusPage } from '@web/features/admin/components/admin-pr
 
 const request = vi.fn();
 const replace = vi.fn();
+let currentSearchParams = new URLSearchParams();
 vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/audit',
   useRouter: () => ({ replace }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => currentSearchParams,
 }));
 vi.mock('@web/features/auth/hooks/use-auth', () => ({
   useAuth: () => ({
@@ -58,8 +59,88 @@ function renderPage(children: ReactNode) {
 
 describe('Admin audit and provider status', () => {
   beforeEach(() => {
+    currentSearchParams = new URLSearchParams();
     request.mockReset();
     replace.mockReset();
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('debounces audit text search and updates the URL once with the final value', async () => {
+    vi.useFakeTimers();
+    request.mockImplementation((path: string) => {
+      if (path === '/admin/audit/options')
+        return Promise.resolve({ actions: [], entityTypes: [], modules: [], results: [] });
+      if (path.startsWith('/admin/audit?'))
+        return Promise.resolve({ items: [], page: 1, pageSize: 25, total: 0 });
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<AdminAuditPage />);
+    await act(async () => Promise.resolve());
+    request.mockClear();
+    replace.mockClear();
+
+    const searchInput = screen.getByLabelText('Search audit events');
+    fireEvent.change(searchInput, { target: { value: 'a' } });
+    fireEvent.change(searchInput, { target: { value: 'actor' } });
+    fireEvent.change(searchInput, { target: { value: 'actor@example.test' } });
+
+    expect(searchInput).toHaveValue('actor@example.test');
+    expect(request).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(299));
+    expect(request).not.toHaveBeenCalled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(1);
+      await Promise.resolve();
+    });
+    const auditRequests = request.mock.calls.filter(([path]) =>
+      String(path).startsWith('/admin/audit?'),
+    );
+    expect(auditRequests).toHaveLength(1);
+    expect(auditRequests[0]?.[0]).toContain('search=actor%40example.test');
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith(expect.stringContaining('search=actor%40example.test'), {
+      scroll: false,
+    });
+  });
+
+  it('restores raw search and pagination from browser navigation without rewriting it', async () => {
+    currentSearchParams = new URLSearchParams('page=1&pageSize=25&search=initial');
+    request.mockImplementation((path: string) => {
+      if (path === '/admin/audit/options')
+        return Promise.resolve({ actions: [], entityTypes: [], modules: [], results: [] });
+      if (path.startsWith('/admin/audit?'))
+        return Promise.resolve({ items: [], page: 1, pageSize: 25, total: 0 });
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={client}>
+        <AdminAuditPage />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByLabelText('Search audit events')).toHaveValue('initial');
+    await act(async () => Promise.resolve());
+    request.mockClear();
+    replace.mockClear();
+
+    currentSearchParams = new URLSearchParams('page=2&pageSize=25&search=restored');
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <AdminAuditPage />
+      </QueryClientProvider>,
+    );
+    await act(async () => Promise.resolve());
+
+    expect(screen.getByLabelText('Search audit events')).toHaveValue('restored');
+    expect(
+      request.mock.calls.some(([path]) =>
+        String(path).includes('page=2&pageSize=25&search=restored'),
+      ),
+    ).toBe(true);
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it('renders server-side audit filters, rows, URL state and pagination', async () => {

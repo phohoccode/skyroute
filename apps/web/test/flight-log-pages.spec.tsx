@@ -126,7 +126,10 @@ describe('Flight Log pages', () => {
     fireEvent.change(screen.getByLabelText('Search Flight Logs'), { target: { value: 'harbor' } });
 
     await waitFor(() =>
-      expect(request).toHaveBeenCalledWith('/flight-logs?page=1&pageSize=20&search=harbor'),
+      expect(request).toHaveBeenCalledWith(
+        '/flight-logs?page=1&pageSize=20&search=harbor',
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      ),
     );
   });
 

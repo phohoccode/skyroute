@@ -339,12 +339,18 @@ export const adminKeys = {
 
 const jsonHeaders = { 'content-type': 'application/json' };
 
-export function listAdminUsers(request: RequestWithSession, query: string) {
-  return request<Page<AdminUser>>(`/admin/users?${query}`);
+export function listAdminUsers(request: RequestWithSession, query: string, signal?: AbortSignal) {
+  return request<Page<AdminUser>>(
+    `/admin/users?${query}`,
+    signal === undefined ? undefined : { signal },
+  );
 }
 
-export function listAuditLogs(request: RequestWithSession, query: string) {
-  return request<Page<AuditListItem>>(`/admin/audit?${query}`);
+export function listAuditLogs(request: RequestWithSession, query: string, signal?: AbortSignal) {
+  return request<Page<AuditListItem>>(
+    `/admin/audit?${query}`,
+    signal === undefined ? undefined : { signal },
+  );
 }
 
 export function getAuditLog(request: RequestWithSession, id: string) {
@@ -383,8 +389,15 @@ export function changeAdminUserStatus(
   });
 }
 
-export function listAdminDroneModels(request: RequestWithSession, query: string) {
-  return request<Page<AdminDroneModel>>(`/admin/drone-models?${query}`);
+export function listAdminDroneModels(
+  request: RequestWithSession,
+  query: string,
+  signal?: AbortSignal,
+) {
+  return request<Page<AdminDroneModel>>(
+    `/admin/drone-models?${query}`,
+    signal === undefined ? undefined : { signal },
+  );
 }
 
 export function getAdminDroneModel(request: RequestWithSession, id: string) {
@@ -435,8 +448,15 @@ export function createAdminDroneModelVersion(
   });
 }
 
-export function listAdminRestrictedZones(request: RequestWithSession, query: string) {
-  return request<Page<AdminRestrictedZone>>(`/admin/restricted-zones?${query}`);
+export function listAdminRestrictedZones(
+  request: RequestWithSession,
+  query: string,
+  signal?: AbortSignal,
+) {
+  return request<Page<AdminRestrictedZone>>(
+    `/admin/restricted-zones?${query}`,
+    signal === undefined ? undefined : { signal },
+  );
 }
 
 export function getAdminRestrictedZone(request: RequestWithSession, id: string) {
@@ -546,8 +566,15 @@ export function commitRestrictedZoneImport(
   });
 }
 
-export function listAdminSafetyRules(request: RequestWithSession, query: string) {
-  return request<Page<AdminSafetyRuleSet>>(`/admin/safety-rules?${query}`);
+export function listAdminSafetyRules(
+  request: RequestWithSession,
+  query: string,
+  signal?: AbortSignal,
+) {
+  return request<Page<AdminSafetyRuleSet>>(
+    `/admin/safety-rules?${query}`,
+    signal === undefined ? undefined : { signal },
+  );
 }
 
 export function getAdminSafetyRule(request: RequestWithSession, id: string) {

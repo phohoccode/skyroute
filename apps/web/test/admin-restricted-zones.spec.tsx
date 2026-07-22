@@ -108,7 +108,12 @@ describe('Admin restricted zone management', () => {
         true,
       ),
     );
-    expect(request.mock.calls.every(([, init]) => init === undefined)).toBe(true);
+    expect(
+      request.mock.calls.every(
+        ([, init]) =>
+          init === undefined || (init.method === undefined && init.signal instanceof AbortSignal),
+      ),
+    ).toBe(true);
   });
 
   it('archives only after confirmation and keeps active geometry read-only', async () => {

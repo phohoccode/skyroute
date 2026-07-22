@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,7 +40,45 @@ describe('FlightPlanListPage', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.clearAllMocks();
+  });
+
+  it('debounces text search while applying status filters immediately', async () => {
+    vi.useFakeTimers();
+    request.mockResolvedValue([plan]);
+    renderPage();
+    await act(async () => Promise.resolve());
+    request.mockClear();
+
+    const searchInput = screen.getByLabelText('Search flight plans');
+    fireEvent.change(searchInput, { target: { value: 's' } });
+    fireEvent.change(searchInput, { target: { value: 'sur' } });
+    fireEvent.change(searchInput, { target: { value: 'survey' } });
+
+    expect(searchInput).toHaveValue('survey');
+    expect(request).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'DRAFT' } });
+    await act(async () => Promise.resolve());
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenLastCalledWith(
+      '/flight-plans?status=DRAFT',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+
+    request.mockClear();
+    act(() => vi.advanceTimersByTime(299));
+    expect(request).not.toHaveBeenCalled();
+    await act(async () => {
+      vi.advanceTimersByTime(1);
+      await Promise.resolve();
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenLastCalledWith(
+      '/flight-plans?status=DRAFT&search=survey',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 
   it('renders loading, list metadata, text status, and server-side filters', async () => {
@@ -58,7 +96,10 @@ describe('FlightPlanListPage', () => {
     fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'DRAFT' } });
 
     await waitFor(() =>
-      expect(request).toHaveBeenCalledWith('/flight-plans?status=DRAFT&search=survey'),
+      expect(request).toHaveBeenCalledWith(
+        '/flight-plans?status=DRAFT&search=survey',
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      ),
     );
   });
 

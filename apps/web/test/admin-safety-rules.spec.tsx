@@ -118,7 +118,12 @@ describe('Admin safety rule management', () => {
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).includes('status=DRAFT'))).toBe(true),
     );
-    expect(request.mock.calls.every(([, init]) => init === undefined)).toBe(true);
+    expect(
+      request.mock.calls.every(
+        ([, init]) =>
+          init === undefined || (init.method === undefined && init.signal instanceof AbortSignal),
+      ),
+    ).toBe(true);
   });
 
   it('requires a current preview hash and sends that exact hash when publishing', async () => {

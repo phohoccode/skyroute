@@ -36,8 +36,12 @@ function listPath(filter: FlightPlanListFilter): string {
 export function getFlightPlans(
   request: RequestWithSession,
   filter: FlightPlanListFilter,
+  signal?: AbortSignal,
 ): Promise<readonly FlightPlanListItem[]> {
-  return request<readonly FlightPlanListItem[]>(listPath(filter));
+  return request<readonly FlightPlanListItem[]>(
+    listPath(filter),
+    signal === undefined ? undefined : { signal },
+  );
 }
 
 export function getFlightPlan(request: RequestWithSession, id: string): Promise<FlightPlan> {
