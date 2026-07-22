@@ -10,7 +10,7 @@ import { ObservabilityModule } from '@api/common/observability.module';
 import { flightLogCsvConfig } from '@api/config/flight-log-csv.config';
 import { FlightLogsController } from '@api/modules/flight-logs/flight-logs.controller';
 import { FlightLogCsvUploadService } from '@api/modules/flight-logs/flight-log-csv-upload.service';
-import { FlightLogProcessingQueueService } from '@api/modules/flight-logs/flight-log-processing-queue.service';
+import { FlightLogScanQueueService } from '@api/modules/flight-logs/security/flight-log-scan-queue.service';
 import { FlightLogsService } from '@api/modules/flight-logs/flight-logs.service';
 import { UserRole } from '@api/modules/users/entities/user.enums';
 import { SecurityRateLimitGuard } from '@api/common/rate-limit/security-rate-limit.guard';
@@ -41,7 +41,7 @@ describe('Flight Log CSV upload boundary (E2E)', () => {
       providers: [
         { provide: FlightLogsService, useValue: {} },
         { provide: FlightLogCsvUploadService, useValue: { upload } },
-        { provide: FlightLogProcessingQueueService, useValue: { enqueueUploadedLog: vi.fn() } },
+        { provide: FlightLogScanQueueService, useValue: { enqueue: vi.fn() } },
         { provide: flightLogCsvConfig.KEY, useValue: { maxFileBytes: 32 } },
         { provide: SecurityRateLimitGuard, useValue: { canActivate: () => true } },
         {
@@ -85,13 +85,17 @@ describe('Flight Log CSV upload boundary (E2E)', () => {
   afterAll(async () => app?.close());
 
   it('accepts exactly the configured file field and forwards only its parsed multipart values', async () => {
-    upload.mockResolvedValueOnce({ flightLogId: '100', sourceType: 'CSV_UPLOAD' });
+    upload.mockResolvedValueOnce({
+      flightLogId: '100',
+      sourceFileId: '200',
+      sourceType: 'CSV_UPLOAD',
+    });
     const response = await fetch(`${baseUrl}/flight-logs/upload`, {
       body: multipart('a,b\n1,2'),
       method: 'POST',
     });
 
-    expect(response.status).toBe(201);
+    expect(response.status).toBe(202);
     await expect(response.json()).resolves.toMatchObject({ flightLogId: '100' });
     expect(upload).toHaveBeenCalledWith(
       expect.objectContaining({ userId: '11' }),

@@ -8,10 +8,20 @@ export const flightLogProcessingStatuses = [
   'FAILED',
   'ENQUEUE_FAILED',
 ] as const;
+export const flightLogScanStatuses = [
+  'LEGACY_TRUSTED',
+  'QUARANTINED',
+  'SCAN_QUEUED',
+  'SCANNING',
+  'CLEAN',
+  'INFECTED',
+  'SCAN_FAILED',
+] as const;
 
 export type FlightLogQualityStatus = (typeof flightLogQualityStatuses)[number];
 export type FlightLogSourceType = (typeof flightLogSourceTypes)[number];
 export type FlightLogProcessingStatus = (typeof flightLogProcessingStatuses)[number];
+export type FlightLogScanStatus = (typeof flightLogScanStatuses)[number];
 
 export type FlightLogMetric = Readonly<{
   absoluteError: string | null;
@@ -71,6 +81,14 @@ export type FlightLog = Readonly<{
     status: FlightLogQualityStatus;
     updatedAt: string;
   }>;
+  securityScan: Readonly<{
+    completedAt: string | null;
+    parsingStarted: boolean;
+    reasonCode: string | null;
+    retryAvailable: false;
+    startedAt: string | null;
+    status: FlightLogScanStatus;
+  }> | null;
   sourceType: FlightLogSourceType;
   title: string;
   updatedAt: string;

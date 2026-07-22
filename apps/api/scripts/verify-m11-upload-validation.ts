@@ -19,6 +19,8 @@ import { FlightLogSourceFile } from '../src/modules/flight-logs/entities/flight-
 import {
   FlightLogProcessingStatus,
   FlightLogQualityStatus,
+  FlightLogScanStatus,
+  FlightLogSourceFileStorageStatus,
   PredictionMetricStatus,
 } from '../src/modules/flight-logs/entities/flight-log.enums';
 import { PredictionMetric } from '../src/modules/flight-logs/entities/prediction-metric.entity';
@@ -34,6 +36,7 @@ import type {
 import { FlightLogSourceFileStorageService } from '../src/modules/flight-logs/storage/flight-log-source-file-storage.service';
 import { S3FlightLogObjectStorage } from '../src/modules/flight-logs/storage/s3-flight-log-object-storage.service';
 import { UserRole } from '../src/modules/users/entities/user.enums';
+import { FlightLogSecurityProvenanceService } from '../src/modules/flight-logs/security/flight-log-security-provenance.service';
 
 for (const path of environmentFilePaths)
   loadEnvironmentFile({ path, override: false, quiet: true });
@@ -65,6 +68,22 @@ class TrackingStorage implements FlightLogObjectStorage {
   public async deleteUncommittedOriginal(objectKey: string): Promise<void> {
     await this.delegate.deleteUncommittedOriginal(objectKey);
     this.keys.delete(objectKey);
+  }
+  public async copyToTrusted(
+    objectKey: string,
+    expected: Readonly<{ checksum: string; sizeBytes: number }>,
+  ) {
+    const key = await this.delegate.copyToTrusted(objectKey, expected);
+    this.keys.add(key);
+    return key;
+  }
+  public async copyToRejected(
+    objectKey: string,
+    expected: Readonly<{ checksum: string; sizeBytes: number }>,
+  ) {
+    const key = await this.delegate.copyToRejected(objectKey, expected);
+    this.keys.add(key);
+    return key;
   }
 }
 
@@ -166,7 +185,14 @@ async function run(): Promise<void> {
       dataSource,
       new StructuredLoggerService(new CorrelationContextService()),
     );
-    const uploads = new FlightLogCsvUploadService(config, dataSource, sourceFiles);
+    const uploadCorrelation = new CorrelationContextService();
+    const uploads = new FlightLogCsvUploadService(
+      config,
+      dataSource,
+      sourceFiles,
+      new FlightLogSecurityProvenanceService(),
+      uploadCorrelation,
+    );
     const principal = { role: UserRole.USER, sessionId: `m11-${suffix}`, userId: ownerId };
     const content = csvAt(new Date());
 
@@ -181,9 +207,9 @@ async function run(): Promise<void> {
         size: content.byteLength,
       },
     );
-    assert.equal(accepted.validation.status, 'PASSED');
+    assert.equal(accepted.scan.status, 'QUARANTINED');
     assert.equal(accepted.qualityStatus, 'INCOMPLETE');
-    assert.equal(accepted.nextStep, 'READY_FOR_PARSE_NORMALIZE');
+    assert.equal(accepted.nextStep, 'SECURITY_SCAN_PENDING');
     const log = await dataSource
       .getRepository(FlightLog)
       .findOneByOrFail({ id: accepted.flightLogId });
@@ -191,8 +217,18 @@ async function run(): Promise<void> {
       flightLogId: accepted.flightLogId,
     });
     assert.equal(log.sourceType, 'CSV_UPLOAD');
-    assert.equal(source.storageStatus, 'VALIDATED');
+    assert.equal(source.storageStatus, 'QUARANTINED');
     assert.equal((await tracking.headOriginal(source.objectKey)).sizeBytes, content.byteLength);
+    const trustedObjectKey = await tracking.copyToTrusted(source.objectKey, {
+      checksum: source.sourceFileSha256,
+      sizeBytes: Number(source.fileSizeBytes),
+    });
+    await dataSource.getRepository(FlightLogSourceFile).update(source.id, {
+      scanStatus: FlightLogScanStatus.CLEAN,
+      scanVerdict: 'CLEAN' as never,
+      storageStatus: FlightLogSourceFileStorageStatus.TRUSTED,
+      trustedObjectKey,
+    });
     const correlationContext = new CorrelationContextService();
     const logger = new StructuredLoggerService(correlationContext);
     queue = new FlightLogProcessingQueueService(
@@ -266,11 +302,11 @@ async function run(): Promise<void> {
         principal,
         { flightPlanId: planId, schemaVersion: 'flight-log-csv-mvp-v1' },
         {
-          buffer: Buffer.from('timestamp,latitude\n'),
+          buffer: Buffer.from('MZ executable renamed as CSV'),
           fieldname: 'file',
           mimetype: 'text/csv',
           originalname: 'invalid.csv',
-          size: 19,
+          size: 28,
         },
       ),
     );
@@ -297,7 +333,13 @@ async function run(): Promise<void> {
       persistOriginal: (): Promise<never> => Promise.reject(new Error('forced metadata failure')),
       putOriginal: sourceFiles.putOriginal.bind(sourceFiles),
     } as unknown as FlightLogSourceFileStorageService;
-    const failingUploads = new FlightLogCsvUploadService(config, dataSource, failingSourceFiles);
+    const failingUploads = new FlightLogCsvUploadService(
+      config,
+      dataSource,
+      failingSourceFiles,
+      new FlightLogSecurityProvenanceService(),
+      uploadCorrelation,
+    );
     await assert.rejects(() =>
       failingUploads.upload(
         principal,

@@ -53,4 +53,12 @@ export interface FlightLogObjectStorage {
   ): Promise<Readonly<{ checksum: string | null; sizeBytes: number }>>;
   getOriginalStream(objectKey: string): Promise<Readable>;
   deleteUncommittedOriginal(objectKey: string): Promise<void>;
+  copyToTrusted(
+    quarantineObjectKey: string,
+    expected: Readonly<{ checksum: string; sizeBytes: number }>,
+  ): Promise<string>;
+  copyToRejected(
+    quarantineObjectKey: string,
+    expected: Readonly<{ checksum: string; sizeBytes: number }>,
+  ): Promise<string>;
 }

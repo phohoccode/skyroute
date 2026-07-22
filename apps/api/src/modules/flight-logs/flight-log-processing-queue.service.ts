@@ -20,6 +20,7 @@ import { FlightLogProcessingRun } from './entities/flight-log-processing-run.ent
 import { FlightLogSourceFile } from './entities/flight-log-source-file.entity';
 import {
   FlightLogProcessingStatus,
+  FlightLogScanStatus,
   FlightLogSourceFileStorageStatus,
 } from './entities/flight-log.enums';
 import { FlightLog } from './entities/flight-log.entity';
@@ -56,8 +57,13 @@ export class FlightLogProcessingQueueService implements OnModuleInit, OnModuleDe
       const log = await manager.getRepository(FlightLog).findOneByOrFail({ id: flightLogId });
       const source = await manager.getRepository(FlightLogSourceFile).findOneByOrFail({
         flightLogId,
-        storageStatus: FlightLogSourceFileStorageStatus.VALIDATED,
+        storageStatus: FlightLogSourceFileStorageStatus.TRUSTED,
       });
+      if (
+        source.scanStatus !== FlightLogScanStatus.CLEAN &&
+        source.scanStatus !== FlightLogScanStatus.LEGACY_TRUSTED
+      )
+        throw new FlightLogProcessingEnqueueFailedException();
       const revision = log.processingRevision;
       const jobId = flightLogProcessingJobId(log.id, revision);
       let run = await manager.getRepository(FlightLogProcessingRun).findOne({

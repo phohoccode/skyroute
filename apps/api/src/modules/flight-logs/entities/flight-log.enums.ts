@@ -43,6 +43,39 @@ export enum FlightLogSourceFileStorageStatus {
   VALIDATED = 'VALIDATED',
   REJECTED = 'REJECTED',
   ORPHANED = 'ORPHANED',
+  QUARANTINED = 'QUARANTINED',
+  TRUSTED = 'TRUSTED',
+}
+
+export enum FlightLogScanStatus {
+  LEGACY_TRUSTED = 'LEGACY_TRUSTED',
+  QUARANTINED = 'QUARANTINED',
+  SCAN_QUEUED = 'SCAN_QUEUED',
+  SCANNING = 'SCANNING',
+  CLEAN = 'CLEAN',
+  INFECTED = 'INFECTED',
+  SCAN_FAILED = 'SCAN_FAILED',
+}
+
+export enum FlightLogScanVerdict {
+  CLEAN = 'CLEAN',
+  INFECTED = 'INFECTED',
+  ERROR = 'ERROR',
+  TIMEOUT = 'TIMEOUT',
+  UNSUPPORTED = 'UNSUPPORTED',
+}
+
+export enum FlightLogSecurityActorType {
+  USER = 'USER',
+  SYSTEM = 'SYSTEM',
+}
+
+export enum FlightLogSecurityEventType {
+  UPLOAD_QUARANTINED = 'FLIGHT_LOG_UPLOAD_QUARANTINED',
+  SCAN_CLEAN = 'FLIGHT_LOG_SCAN_CLEAN',
+  SCAN_INFECTED = 'FLIGHT_LOG_SCAN_INFECTED',
+  SCAN_FAILED = 'FLIGHT_LOG_SCAN_FAILED',
+  FILE_PROMOTED = 'FLIGHT_LOG_FILE_PROMOTED',
 }
 
 export enum FlightLogProcessingStatus {

@@ -1,5 +1,5 @@
 import { HeadBucketCommand } from '@aws-sdk/client-s3';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -15,6 +15,10 @@ import {
 import { DatabaseHealthIndicator } from '@api/modules/health/database-health.indicator';
 import { withHealthCheckTimeout } from '@api/modules/health/health-timeout';
 import { RedisHealthIndicator } from '@api/modules/health/redis-health.indicator';
+import {
+  FLIGHT_LOG_MALWARE_SCANNER,
+  type MalwareScanner,
+} from '@api/modules/flight-logs/security/malware-scanner';
 
 export const ADMIN_PROVIDER_STATUS_POLICY_VERSION = 'admin-provider-status-v1';
 export const ADMIN_PROVIDER_STATUS_CACHE_MS = 10_000;
@@ -52,6 +56,9 @@ export class AdminProviderStatusService {
     private readonly config: ConfigService,
     @InjectRepository(AnalysisProviderSnapshot)
     private readonly providerSnapshots: Repository<AnalysisProviderSnapshot>,
+    @Optional()
+    @Inject(FLIGHT_LOG_MALWARE_SCANNER)
+    private readonly malwareScanner?: MalwareScanner,
   ) {}
 
   public async get(force = false): Promise<AdminProviderStatusResponse> {
@@ -77,6 +84,7 @@ export class AdminProviderStatusService {
       redis,
       queue,
       storage,
+      this.checkMalwareScanner(),
       ...providers,
     ];
     const overallStatus = components.some((item) => item.status === 'DOWN')
@@ -92,6 +100,43 @@ export class AdminProviderStatusService {
     } as const;
     this.cache = { expiresAt: Date.now() + ADMIN_PROVIDER_STATUS_CACHE_MS, value };
     return value;
+  }
+
+  private checkMalwareScanner(): AdminProviderComponent {
+    if (this.malwareScanner === undefined)
+      return {
+        key: 'MALWARE_SCANNER',
+        label: 'Malware scanner',
+        latencyMs: null,
+        lastSuccessfulCheck: null,
+        message: 'Malware scanner status is unavailable.',
+        status: 'UNKNOWN',
+      };
+    const status = this.malwareScanner.status();
+    const lastSuccess = status.lastSuccessfulScanAt?.toISOString() ?? null;
+    const failedAfterSuccess =
+      status.lastFailureAt !== null &&
+      (status.lastSuccessfulScanAt === null || status.lastFailureAt > status.lastSuccessfulScanAt);
+    return {
+      key: 'MALWARE_SCANNER',
+      label: 'Malware scanner',
+      latencyMs: null,
+      lastSuccessfulCheck: lastSuccess,
+      message: !status.configured
+        ? 'Malware scanner is not configured; uploads remain quarantined.'
+        : failedAfterSuccess
+          ? 'Recent malware scans failed; uploads fail closed in quarantine.'
+          : lastSuccess === null && status.provider === 'CLAMAV'
+            ? 'Malware scanner is configured but has not completed a scan yet.'
+            : 'Malware scanner is configured and operational.',
+      status: !status.configured
+        ? 'DOWN'
+        : failedAfterSuccess
+          ? 'DEGRADED'
+          : lastSuccess === null && status.provider === 'CLAMAV'
+            ? 'UNKNOWN'
+            : 'UP',
+    };
   }
 
   private async checkDependency(

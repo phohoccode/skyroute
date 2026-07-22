@@ -107,6 +107,18 @@ class MemoryFlightLogObjectStorage implements FlightLogObjectStorage {
     this.objects.delete(objectKey);
     return Promise.resolve();
   }
+  public copyToTrusted(objectKey: string): Promise<string> {
+    return this.copy(objectKey, objectKey.replace(/^quarantine\//, 'trusted/'));
+  }
+  public copyToRejected(objectKey: string): Promise<string> {
+    return this.copy(objectKey, objectKey.replace(/^quarantine\//, 'rejected/'));
+  }
+  private copy(source: string, destination: string): Promise<string> {
+    const value = this.objects.get(source);
+    if (value === undefined) throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_UNAVAILABLE');
+    this.objects.set(destination, Buffer.from(value));
+    return Promise.resolve(destination);
+  }
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -167,7 +179,7 @@ describe('S3FlightLogObjectStorage', () => {
       },
     });
     expect(put.input).not.toHaveProperty('ACL');
-    expect(first.objectKey).toMatch(/^flight-logs\/11\/22\/original\/[0-9a-f-]+\.csv$/);
+    expect(first.objectKey).toMatch(/^quarantine\/11\/22\/[0-9a-f-]+\/flight-log\.csv$/);
     expect(first.objectKey).not.toMatch(/\.\.|\\|pilot@|access|secret/);
     expect(second.objectKey).not.toBe(first.objectKey);
     expect(Object.isFrozen(first)).toBe(true);
@@ -271,6 +283,8 @@ describe('FlightLogSourceFileStorageService', () => {
   function fixture(options: Readonly<{ cleanupFails?: boolean; persistFails?: boolean }> = {}) {
     const object = stored();
     const storage = {
+      copyToRejected: vi.fn(),
+      copyToTrusted: vi.fn(),
       deleteUncommittedOriginal: options.cleanupFails
         ? vi.fn().mockRejectedValue(new Error('secret=do-not-log'))
         : vi.fn().mockResolvedValue(undefined),

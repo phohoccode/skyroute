@@ -4,6 +4,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   DeleteObjectCommand,
+  CopyObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -32,7 +33,15 @@ export function buildFlightLogOriginalObjectKey(
   flightLogId: string,
   objectId = randomUUID(),
 ): string {
-  return `flight-logs/${ownerId}/${flightLogId}/original/${objectId}.csv`;
+  return `quarantine/${ownerId}/${flightLogId}/${objectId}/flight-log.csv`;
+}
+
+export function buildFlightLogTrustedObjectKey(quarantineObjectKey: string): string {
+  return quarantineObjectKey.replace(/^quarantine\//, 'trusted/');
+}
+
+export function buildFlightLogRejectedObjectKey(quarantineObjectKey: string): string {
+  return quarantineObjectKey.replace(/^quarantine\//, 'rejected/');
 }
 
 export function validateObjectStorageSettings(value: ObjectStorageSettings): void {
@@ -170,6 +179,57 @@ export class S3FlightLogObjectStorage implements FlightLogObjectStorage {
       await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: objectKey }));
     } catch (error) {
       throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_CLEANUP_FAILED', { cause: error });
+    }
+  }
+  public copyToTrusted(
+    quarantineObjectKey: string,
+    expected: Readonly<{ checksum: string; sizeBytes: number }>,
+  ): Promise<string> {
+    return this.copyAndVerify(
+      quarantineObjectKey,
+      buildFlightLogTrustedObjectKey(quarantineObjectKey),
+      expected,
+    );
+  }
+  public copyToRejected(
+    quarantineObjectKey: string,
+    expected: Readonly<{ checksum: string; sizeBytes: number }>,
+  ): Promise<string> {
+    return this.copyAndVerify(
+      quarantineObjectKey,
+      buildFlightLogRejectedObjectKey(quarantineObjectKey),
+      expected,
+    );
+  }
+  private async copyAndVerify(
+    sourceKey: string,
+    destinationKey: string,
+    expected: Readonly<{ checksum: string; sizeBytes: number }>,
+  ): Promise<string> {
+    validateObjectStorageCredentials(this.settings);
+    if (!sourceKey.startsWith('quarantine/'))
+      throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_INTEGRITY_FAILED');
+    try {
+      await this.client.send(
+        new CopyObjectCommand({
+          Bucket: this.bucket,
+          CopySource: `/${encodeURIComponent(this.bucket)}/${sourceKey
+            .split('/')
+            .map((segment) => encodeURIComponent(segment))
+            .join('/')}`,
+          Key: destinationKey,
+        }),
+      );
+      const head = await this.headOriginal(destinationKey);
+      if (
+        head.sizeBytes !== expected.sizeBytes ||
+        (head.checksum !== null && head.checksum !== expected.checksum)
+      )
+        throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_INTEGRITY_FAILED');
+      return destinationKey;
+    } catch (error) {
+      if (error instanceof FlightLogStorageError) throw error;
+      throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_UPLOAD_FAILED', { cause: error });
     }
   }
 }

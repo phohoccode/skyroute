@@ -13,6 +13,7 @@ import { environmentFilePaths, validateEnvironment } from '@api/config/environme
 import { healthConfig } from '@api/config/health.config';
 import { flightLogCsvConfig } from '@api/config/flight-log-csv.config';
 import { flightLogProcessingConfig } from '@api/config/flight-log-processing.config';
+import { flightLogMalwareScanConfig } from '@api/config/flight-log-malware-scan.config';
 import { jwtConfig } from '@api/config/jwt.config';
 import { objectStorageConfig } from '@api/config/object-storage.config';
 import { passwordHashConfig } from '@api/config/password-hash.config';
@@ -49,6 +50,7 @@ import { DashboardModule } from '@api/modules/dashboard/dashboard.module';
         healthConfig,
         flightLogCsvConfig,
         flightLogProcessingConfig,
+        flightLogMalwareScanConfig,
         redisConfig,
         restrictedZoneAnalysisConfig,
         securityRateLimitConfig,

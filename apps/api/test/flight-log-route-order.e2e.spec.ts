@@ -9,7 +9,7 @@ import { FlightLogsController } from '@api/modules/flight-logs/flight-logs.contr
 import { flightLogCsvConfig } from '@api/config/flight-log-csv.config';
 import { FLIGHT_LOG_CSV_SCHEMA_VERSION } from '@api/modules/flight-logs/flight-log-csv.contract';
 import { FlightLogCsvUploadService } from '@api/modules/flight-logs/flight-log-csv-upload.service';
-import { FlightLogProcessingQueueService } from '@api/modules/flight-logs/flight-log-processing-queue.service';
+import { FlightLogScanQueueService } from '@api/modules/flight-logs/security/flight-log-scan-queue.service';
 import { FlightLogsService } from '@api/modules/flight-logs/flight-logs.service';
 import { UserRole } from '@api/modules/users/entities/user.enums';
 import { SecurityRateLimitGuard } from '@api/common/rate-limit/security-rate-limit.guard';
@@ -27,7 +27,7 @@ describe('Flight Log CSV route ordering (E2E)', () => {
       providers: [
         { provide: FlightLogsService, useValue: { getById } },
         { provide: FlightLogCsvUploadService, useValue: { upload: vi.fn() } },
-        { provide: FlightLogProcessingQueueService, useValue: { enqueueUploadedLog: vi.fn() } },
+        { provide: FlightLogScanQueueService, useValue: { enqueue: vi.fn() } },
         { provide: flightLogCsvConfig.KEY, useValue: { maxFileBytes: 1_048_576 } },
         { provide: SecurityRateLimitGuard, useValue: { canActivate: () => true } },
         { provide: SecurityRateLimitStore, useValue: { consume: vi.fn() } },

@@ -21,6 +21,15 @@ import { FlightLogProcessingQueueService } from './flight-log-processing-queue.s
 import { FlightLogProcessingRun } from './entities/flight-log-processing-run.entity';
 import { FlightLogSample } from './entities/flight-log-sample.entity';
 import { FlightLogProcessingWorker } from './flight-log-processing.worker';
+import { FlightLogSecurityEvent } from './entities/flight-log-security-event.entity';
+import { FlightLogScanQueueService } from './security/flight-log-scan-queue.service';
+import { FlightLogScanWorker } from './security/flight-log-scan.worker';
+import { FlightLogSecurityProvenanceService } from './security/flight-log-security-provenance.service';
+import { FlightLogQuarantineCleanupService } from './security/flight-log-quarantine-cleanup.service';
+import { DeterministicMalwareScanner } from './security/deterministic-malware-scanner.service';
+import { ClamAvMalwareScanner } from './security/clamav-malware-scanner.service';
+import { FLIGHT_LOG_MALWARE_SCANNER } from './security/malware-scanner';
+import { flightLogMalwareScanConfig } from '@api/config/flight-log-malware-scan.config';
 
 @Module({
   imports: [
@@ -48,6 +57,7 @@ import { FlightLogProcessingWorker } from './flight-log-processing.worker';
       FlightAnalysis,
       FlightLogProcessingRun,
       FlightLogSample,
+      FlightLogSecurityEvent,
     ]),
   ],
   controllers: [FlightLogsController],
@@ -56,9 +66,25 @@ import { FlightLogProcessingWorker } from './flight-log-processing.worker';
     FlightLogCsvUploadService,
     FlightLogProcessingQueueService,
     FlightLogProcessingWorker,
+    FlightLogScanQueueService,
+    FlightLogScanWorker,
+    FlightLogSecurityProvenanceService,
+    FlightLogQuarantineCleanupService,
+    DeterministicMalwareScanner,
+    ClamAvMalwareScanner,
+    {
+      provide: FLIGHT_LOG_MALWARE_SCANNER,
+      inject: [flightLogMalwareScanConfig.KEY, DeterministicMalwareScanner, ClamAvMalwareScanner],
+      useFactory: (
+        config: Readonly<{ mode: 'CLAMAV' | 'DETERMINISTIC_TEST' }>,
+        deterministic: DeterministicMalwareScanner,
+        clamAv: ClamAvMalwareScanner,
+      ) => (config.mode === 'CLAMAV' ? clamAv : deterministic),
+    },
     FlightLogSourceFileStorageService,
     S3FlightLogObjectStorage,
     { provide: FLIGHT_LOG_OBJECT_STORAGE, useExisting: S3FlightLogObjectStorage },
   ],
+  exports: [FLIGHT_LOG_MALWARE_SCANNER],
 })
 export class FlightLogsModule {}

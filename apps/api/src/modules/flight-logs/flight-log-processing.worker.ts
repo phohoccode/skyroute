@@ -24,6 +24,7 @@ import {
   FlightLogProcessingStatus,
   FlightLogQualitySource,
   FlightLogQualityStatus,
+  FlightLogScanStatus,
   FlightLogSourceFileStorageStatus,
   PredictionMetricCode,
   PredictionMetricStatus,
@@ -72,7 +73,12 @@ export class FlightLogProcessingWorker implements OnModuleInit, OnApplicationShu
         },
         FlightLogProcessingWorker.name,
       );
-      const bytes = await this.read(context.source.objectKey, Number(context.source.fileSizeBytes));
+      if (context.source.trustedObjectKey === null)
+        throw new UnrecoverableError('FLIGHT_LOG_FILE_NOT_TRUSTED');
+      const bytes = await this.read(
+        context.source.trustedObjectKey,
+        Number(context.source.fileSizeBytes),
+      );
       if (createHash('sha256').update(bytes).digest('hex') !== context.source.checksum)
         throw new UnrecoverableError('FLIGHT_LOG_SOURCE_CHECKSUM_MISMATCH');
       let normalized: ReturnType<typeof normalizeFlightLogCsv>;
@@ -148,7 +154,11 @@ export class FlightLogProcessingWorker implements OnModuleInit, OnApplicationShu
         source.csvSchemaVersion !== payload.schemaVersion
       )
         throw new UnrecoverableError('FLIGHT_LOG_PROCESSING_STALE_JOB');
-      if (source.storageStatus !== FlightLogSourceFileStorageStatus.VALIDATED)
+      if (
+        source.storageStatus !== FlightLogSourceFileStorageStatus.TRUSTED ||
+        (source.scanStatus !== FlightLogScanStatus.CLEAN &&
+          source.scanStatus !== FlightLogScanStatus.LEGACY_TRUSTED)
+      )
         throw new UnrecoverableError('FLIGHT_LOG_SOURCE_STATUS_INVALID');
       run.status = FlightLogProcessingStatus.PROCESSING;
       run.jobId = jobId;

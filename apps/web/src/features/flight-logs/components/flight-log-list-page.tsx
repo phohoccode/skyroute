@@ -36,6 +36,7 @@ import {
   type FlightLogProcessingStatus,
   type FlightLogQualityStatus,
   type FlightLogSourceType,
+  type FlightLogScanStatus,
 } from '../types';
 import { getFlightPlans } from '@web/features/flight-plans/api/flight-plan-api';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
@@ -84,6 +85,15 @@ const processingLabels: Record<FlightLogProcessingStatus, string> = {
   QUEUED: 'Queued',
   VALIDATED: 'Validated',
 };
+const scanLabels: Record<FlightLogScanStatus, string> = {
+  CLEAN: 'Clean',
+  INFECTED: 'Rejected',
+  LEGACY_TRUSTED: 'Legacy trusted',
+  QUARANTINED: 'Quarantined',
+  SCANNING: 'Scanning',
+  SCAN_FAILED: 'Scan unavailable',
+  SCAN_QUEUED: 'Scan queued',
+};
 
 function formatDate(value: string | null): string {
   if (value === null) return 'Unavailable';
@@ -122,6 +132,9 @@ function FlightLogRow({ log }: Readonly<{ log: FlightLog }>) {
             Processing:{' '}
             {log.processing === null ? 'Not required' : processingLabels[log.processing.status]}
           </StatusBadge>
+          {log.securityScan === null ? null : (
+            <StatusBadge>Security: {scanLabels[log.securityScan.status]}</StatusBadge>
+          )}
         </div>
         <p className="text-sm text-muted-foreground">
           Flight Plan: {log.flightPlan.name} | Flight: {formatDate(log.actual.startedAt)}
@@ -166,6 +179,9 @@ function FlightLogTableRow({ log }: Readonly<{ log: FlightLog }>) {
       <td className="p-3">{sourceLabels[log.sourceType]}</td>
       <td className="p-3">
         {log.processing === null ? 'Not required' : processingLabels[log.processing.status]}
+      </td>
+      <td className="p-3">
+        {log.securityScan === null ? 'Not required' : scanLabels[log.securityScan.status]}
       </td>
       <td className="p-3">{formatDate(log.actual.startedAt)}</td>
       <td className="p-3 text-right">
@@ -679,6 +695,7 @@ export function FlightLogListPage() {
                     <th className="p-3">Quality</th>
                     <th className="p-3">Source</th>
                     <th className="p-3">Processing</th>
+                    <th className="p-3">Security scan</th>
                     <th className="p-3">Flight time</th>
                     <th className="p-3 text-right">Action</th>
                   </tr>

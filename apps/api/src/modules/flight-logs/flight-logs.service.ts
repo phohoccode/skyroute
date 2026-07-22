@@ -17,6 +17,7 @@ import {
   FlightLogProcessingStatus,
   FlightLogQualitySource,
   FlightLogQualityStatus,
+  FlightLogScanStatus,
   FlightLogSourceType,
   PredictionSelectionSource,
 } from './entities/flight-log.enums';
@@ -71,6 +72,14 @@ export type FlightLogResponse = Readonly<{
     status: FlightLogQualityStatus;
     updatedAt: Date;
   }>;
+  securityScan: Readonly<{
+    completedAt: Date | null;
+    parsingStarted: boolean;
+    reasonCode: string | null;
+    retryAvailable: false;
+    startedAt: Date | null;
+    status: FlightLogScanStatus;
+  }> | null;
   sourceType: FlightLogSourceType;
   title: string;
   updatedAt: Date;
@@ -164,6 +173,7 @@ export class FlightLogsService {
         'processingRun',
         'processingRun.revision = log.processing_revision',
       )
+      .leftJoinAndSelect('log.sourceFiles', 'sourceFile')
       .where('log.owner_id = :ownerId', { ownerId: principal.userId })
       .andWhere('log.archived_at IS NULL')
       .orderBy('log.created_at', 'DESC')
@@ -343,6 +353,13 @@ export class FlightLogsService {
       processing?.status !== FlightLogProcessingStatus.COMPLETED
     )
       reasons.push('CSV_PROCESSING_INCOMPLETE');
+    const source = log.sourceFiles?.at(0);
+    if (
+      log.sourceType === FlightLogSourceType.CSV_UPLOAD &&
+      source?.scanStatus !== FlightLogScanStatus.CLEAN &&
+      source?.scanStatus !== FlightLogScanStatus.LEGACY_TRUSTED
+    )
+      reasons.push('CSV_SECURITY_SCAN_INCOMPLETE');
     if (this.hasGpsJumpWarning(log.validationSummary)) reasons.push('GPS_ANOMALY_REVIEW_REQUIRED');
     if (log.actualDurationSeconds === null) reasons.push('ACTUAL_DURATION_MISSING');
     if (log.actualDistanceMeters === null) reasons.push('ACTUAL_DISTANCE_MISSING');
@@ -388,6 +405,7 @@ export class FlightLogsService {
       .getRepository(FlightLog)
       .createQueryBuilder('log')
       .leftJoinAndSelect('log.processingRuns', 'processingRun')
+      .leftJoinAndSelect('log.sourceFiles', 'sourceFile')
       .where('log.id = :id', { id })
       .andWhere('log.owner_id = :ownerId', { ownerId })
       .andWhere('log.archived_at IS NULL');
@@ -466,6 +484,7 @@ export class FlightLogsService {
 
   private toResponse(log: FlightLog): FlightLogResponse {
     const processing = this.latestProcessingRun(log.processingRuns ?? []);
+    const source = log.sourceFiles?.at(0) ?? null;
     return {
       actual: {
         batteryConsumedPercent: log.actualBatteryConsumedPercent,
@@ -507,6 +526,17 @@ export class FlightLogsService {
         status: log.qualityStatus,
         updatedAt: log.qualityUpdatedAt,
       },
+      securityScan:
+        source === null
+          ? null
+          : {
+              completedAt: source.scanCompletedAt,
+              parsingStarted: processing !== null,
+              reasonCode: source.scanReasonCode,
+              retryAvailable: false,
+              startedAt: source.scanStartedAt,
+              status: source.scanStatus,
+            },
       sourceType: log.sourceType,
       title: log.title,
       updatedAt: log.updatedAt,

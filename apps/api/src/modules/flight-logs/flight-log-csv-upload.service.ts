@@ -12,15 +12,14 @@ import {
   FLIGHT_LOG_CSV_ALLOWED_MIME_TYPES,
   FLIGHT_LOG_CSV_SCHEMA_VERSION,
 } from './flight-log-csv.contract';
-import {
-  FlightLogCsvValidationError,
-  type FlightLogCsvValidationSummary,
-  validateFlightLogCsv,
-} from './flight-log-csv.validator';
+import { CorrelationContextService } from '@api/common/context/correlation-context.service';
 import { FlightLog } from './entities/flight-log.entity';
 import {
   FlightLogQualitySource,
   FlightLogQualityStatus,
+  FlightLogScanStatus,
+  FlightLogSecurityActorType,
+  FlightLogSecurityEventType,
   FlightLogSourceFileStorageStatus,
   FlightLogSourceType,
   PredictionSelectionSource,
@@ -40,6 +39,12 @@ import {
   FlightLogUploadPersistenceFailedException,
   FlightLogUploadTooLargeException,
 } from './flight-log.exceptions';
+import {
+  FlightLogContentSniffError,
+  sniffFlightLogCsvContent,
+} from './security/flight-log-content-sniffer';
+import { FlightLogSecurityProvenanceService } from './security/flight-log-security-provenance.service';
+import { objectKeyHash } from './security/flight-log-scan.contract';
 import {
   FlightLogStorageError,
   type PutOriginalInput,
@@ -71,19 +76,14 @@ export type FlightLogCsvUploadResponse = Readonly<{
   }>;
   flightLogId: string;
   flightPlanId: string;
-  nextStep: 'READY_FOR_PARSE_NORMALIZE';
+  nextStep: 'SECURITY_SCAN_PENDING';
   predictionSelectionSource: PredictionSelectionSource;
   qualityStatus: FlightLogQualityStatus.INCOMPLETE;
   schemaVersion: typeof FLIGHT_LOG_CSV_SCHEMA_VERSION;
   sourceType: FlightLogSourceType.CSV_UPLOAD;
-  validation: Readonly<{
-    errorCount: number;
-    firstTimestamp: string | null;
-    lastTimestamp: string | null;
-    rowCount: number;
-    status: FlightLogCsvValidationSummary['status'];
-    warningCount: number;
-  }>;
+  sourceFileId: string;
+  statusUrl: string;
+  scan: Readonly<{ status: FlightLogScanStatus.QUARANTINED }>;
 }>;
 
 const numericIdPattern = /^[1-9]\d*$/;
@@ -96,6 +96,8 @@ export class FlightLogCsvUploadService {
     private readonly config: ConfigService,
     private readonly dataSource: DataSource,
     private readonly sourceFiles: FlightLogSourceFileStorageService,
+    private readonly provenance: FlightLogSecurityProvenanceService,
+    private readonly correlationContext: CorrelationContextService,
   ) {}
 
   public async upload(
@@ -115,7 +117,7 @@ export class FlightLogCsvUploadService {
       principal.userId,
       input.analysisId,
     );
-    const validation = this.validateFile(input.file);
+    this.validateFile(input.file);
     let stored: StoredOriginal | undefined;
     let storageInput: PutOriginalInput | undefined;
     try {
@@ -129,7 +131,7 @@ export class FlightLogCsvUploadService {
             actualDurationSeconds: null,
             analysisId: reference.analysis?.id ?? null,
             archivedAt: null,
-            endedAt: validation.lastTimestamp === null ? null : new Date(validation.lastTimestamp),
+            endedAt: null,
             flightPlanId: plan.id,
             notes: input.notes,
             originalFileReference: null,
@@ -137,15 +139,19 @@ export class FlightLogCsvUploadService {
             predictionSelectionSource: reference.source,
             predictionSnapshot: reference.snapshot,
             qualityNotes: null,
-            qualityReasonCode: 'CSV_VALIDATED_PENDING_NORMALIZATION',
+            qualityReasonCode: 'SECURITY_SCAN_PENDING',
             qualitySource: FlightLogQualitySource.VALIDATOR,
             qualityStatus: FlightLogQualityStatus.INCOMPLETE,
             qualityUpdatedAt: new Date(),
             schemaVersion: 'flight-log-schema-mvp-v1',
             sourceType: FlightLogSourceType.CSV_UPLOAD,
-            startedAt: new Date(validation.firstTimestamp ?? validation.validatedAt),
+            startedAt: new Date(),
             title: input.title,
-            validationSummary: validation,
+            validationSummary: {
+              scanStatus: FlightLogScanStatus.QUARANTINED,
+              schemaVersion: csvSchemaVersion,
+              status: 'SECURITY_SCAN_PENDING',
+            },
           }),
         );
         storageInput = {
@@ -161,8 +167,25 @@ export class FlightLogCsvUploadService {
           manager,
           storageInput,
           stored,
-          FlightLogSourceFileStorageStatus.VALIDATED,
+          FlightLogSourceFileStorageStatus.QUARANTINED,
         );
+        await this.provenance.record(manager, {
+          actorType: FlightLogSecurityActorType.USER,
+          actorUserId: principal.userId,
+          correlationId: this.correlationContext.getCorrelationId() ?? null,
+          eventType: FlightLogSecurityEventType.UPLOAD_QUARANTINED,
+          fromStatus: null,
+          source,
+          summary: {
+            checksum: source.sourceFileSha256,
+            contentType: source.contentType,
+            fileSizeBytes: source.fileSizeBytes,
+            filename: source.sanitizedFilename,
+            objectKeyHash: objectKeyHash(source.quarantineObjectKey!),
+            scanStatus: source.scanStatus,
+          },
+          toStatus: FlightLogScanStatus.QUARANTINED,
+        });
         return { log, source };
       });
       return {
@@ -175,19 +198,14 @@ export class FlightLogCsvUploadService {
         },
         flightLogId: result.log.id,
         flightPlanId: result.log.flightPlanId,
-        nextStep: 'READY_FOR_PARSE_NORMALIZE',
+        nextStep: 'SECURITY_SCAN_PENDING',
         predictionSelectionSource: result.log.predictionSelectionSource,
         qualityStatus: FlightLogQualityStatus.INCOMPLETE,
         schemaVersion: csvSchemaVersion,
         sourceType: FlightLogSourceType.CSV_UPLOAD,
-        validation: {
-          errorCount: validation.errorCount,
-          firstTimestamp: validation.firstTimestamp,
-          lastTimestamp: validation.lastTimestamp,
-          rowCount: validation.rowCount,
-          status: validation.status,
-          warningCount: validation.warningCount,
-        },
+        sourceFileId: result.source.id,
+        statusUrl: `/flight-logs/${result.log.id}`,
+        scan: { status: FlightLogScanStatus.QUARANTINED },
       };
     } catch (error) {
       if (stored !== undefined && storageInput !== undefined) {
@@ -271,7 +289,7 @@ export class FlightLogCsvUploadService {
       throw new FlightLogUploadFilenameInvalidException();
   }
 
-  private validateFile(file: UploadedCsvFile): FlightLogCsvValidationSummary {
+  private validateFile(file: UploadedCsvFile): void {
     const maxBytes =
       this.config.getOrThrow<Readonly<{ maxFileBytes: number }>>('flightLogCsv').maxFileBytes;
     if (file.size > maxBytes || file.buffer.byteLength > maxBytes)
@@ -279,15 +297,11 @@ export class FlightLogCsvUploadService {
     if (!FLIGHT_LOG_CSV_ALLOWED_MIME_TYPES.includes(file.mimetype as never))
       throw new FlightLogUploadMimeUnsupportedException();
     try {
-      return validateFlightLogCsv(file.buffer, { maxBytes });
+      sniffFlightLogCsvContent(file.buffer);
     } catch (error) {
-      if (!(error instanceof FlightLogCsvValidationError)) throw error;
-      if (error.statusCode === 413) throw new FlightLogUploadTooLargeException();
-      if (error.statusCode === 415) throw new FlightLogUploadMimeUnsupportedException();
-      throw new FlightLogCsvValidationException(
-        error.summary.issues.map((issue) => issue.code),
-        error.statusCode,
-      );
+      if (error instanceof FlightLogContentSniffError)
+        throw new FlightLogCsvValidationException([error.code], 415);
+      throw error;
     }
   }
 

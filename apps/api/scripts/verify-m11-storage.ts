@@ -71,13 +71,29 @@ class TrackingStorage implements FlightLogObjectStorage {
     await this.delegate.deleteUncommittedOriginal(objectKey);
     this.keys.delete(objectKey);
   }
+  public async copyToTrusted(
+    objectKey: string,
+    expected: Readonly<{ checksum: string; sizeBytes: number }>,
+  ) {
+    const key = await this.delegate.copyToTrusted(objectKey, expected);
+    this.keys.add(key);
+    return key;
+  }
+  public async copyToRejected(
+    objectKey: string,
+    expected: Readonly<{ checksum: string; sizeBytes: number }>,
+  ) {
+    const key = await this.delegate.copyToRejected(objectKey, expected);
+    this.keys.add(key);
+    return key;
+  }
 }
 
 async function verifyMigrationCycle(dataSource: DataSource): Promise<void> {
   await dataSource.runMigrations();
   assert.equal(await dataSource.showMigrations(), false);
   const indexes = (await dataSource.query('SHOW INDEX FROM flight_log_source_files')) as IndexRow[];
-  assert.ok(indexes.some((row) => row.Key_name === 'uq_flight_log_source_files_object_key'));
+  assert.ok(indexes.some((row) => row.Key_name === 'uq_flight_log_source_files_quarantine_key'));
   const constraints = (await dataSource.query(
     `SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'flight_log_source_files'`,
   )) as ConstraintRow[];
@@ -92,7 +108,7 @@ async function verifyMigrationCycle(dataSource: DataSource): Promise<void> {
       `SELECT COUNT(*) AS count FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'flight_log_source_files'`,
     ),
   );
-  assert.equal(afterRevert, 0);
+  assert.equal(afterRevert, 1);
   await dataSource.runMigrations();
   assert.equal(await dataSource.showMigrations(), false);
 }
@@ -210,7 +226,7 @@ async function run(): Promise<void> {
     const first = await service.storeOriginal(upload);
     const second = await service.storeOriginal(upload);
     assert.notEqual(first.objectKey, second.objectKey);
-    assert.match(first.objectKey, new RegExp(`^flight-logs/${identifiers.ownerId}/`));
+    assert.match(first.objectKey, new RegExp(`^quarantine/${identifiers.ownerId}/`));
     assert.equal(first.storageStatus, FlightLogSourceFileStorageStatus.STORED);
     assert.equal(first.checksum, createHash('sha256').update(csv).digest('hex'));
     assert.equal(first.fileSizeBytes, String(csv.byteLength));

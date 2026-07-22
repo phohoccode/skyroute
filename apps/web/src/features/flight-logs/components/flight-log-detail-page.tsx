@@ -104,6 +104,42 @@ function QualitySummary({ log }: Readonly<{ log: FlightLogDetail }>) {
   );
 }
 
+function SecurityScanSummary({ log }: Readonly<{ log: FlightLogDetail }>) {
+  const scan = log.securityScan;
+  if (scan === null) return null;
+  const descriptions = {
+    CLEAN: 'Security scan passed. The trusted file can be processed.',
+    INFECTED:
+      'The file was rejected by the security scan and was not processed. Upload a different CSV file.',
+    LEGACY_TRUSTED:
+      'This file predates security scanning and retains its explicit legacy-trusted status.',
+    QUARANTINED: 'The file is isolated and waiting to be queued for a security scan.',
+    SCANNING: 'The isolated file is being scanned. It has not been sent to the CSV parser.',
+    SCAN_FAILED:
+      'The security scanner is unavailable. The file remains isolated and was not processed. Try a new upload later.',
+    SCAN_QUEUED: 'The file is isolated and queued for a security scan.',
+  } as const;
+  const label = scan.status.replaceAll('_', ' ').toLowerCase();
+  return (
+    <section aria-labelledby="security-scan-heading" className="border-b py-6" role="status">
+      <div className="flex gap-3">
+        <ShieldAlert aria-hidden="true" className="mt-0.5 size-5 text-primary" />
+        <div>
+          <h2 className="text-lg font-semibold" id="security-scan-heading">
+            Security scan: {label}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">{descriptions[scan.status]}</p>
+          {scan.startedAt === null ? null : (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Scan started {formatDate(scan.startedAt)}
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function MetricTable({ metrics }: Readonly<{ metrics: readonly FlightLogMetric[] }>) {
   if (metrics.length === 0)
     return (
@@ -380,6 +416,9 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
     queryFn: () => getFlightLog(request, id),
     enabled: state.status === 'authenticated',
     refetchInterval: (query) => {
+      const scanStatus = query.state.data?.securityScan?.status;
+      if (scanStatus === 'QUARANTINED' || scanStatus === 'SCAN_QUEUED' || scanStatus === 'SCANNING')
+        return 3_000;
       const status = query.state.data?.processing?.status;
       return status === 'QUEUED' || status === 'PROCESSING' || status === 'VALIDATED'
         ? 3_000
@@ -473,6 +512,7 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
       {invalidMutation.isError ? (
         <FormError message={getFlightLogErrorMessage(invalidMutation.error, 'mark-invalid')} />
       ) : null}
+      <SecurityScanSummary log={log} />
       <QualitySummary log={log} />
       <section aria-labelledby="metrics-heading" className="border-b py-6">
         <h2 className="text-lg font-semibold" id="metrics-heading">

@@ -112,6 +112,8 @@ const flightLogCsvFileSizeSchema = z.coerce
   .max(5_242_880, 'must be between 1024 and 5242880 bytes')
   .default(1_048_576);
 const flightLogProcessingConcurrencySchema = z.coerce.number().int().min(1).max(4).default(1);
+const flightLogScanDurationSchema = z.coerce.number().int().min(100).max(120_000);
+const flightLogScanRetentionSchema = z.coerce.number().int().min(3_600).max(7_776_000);
 
 const booleanSchema = z.enum(['true', 'false']).transform((value) => value === 'true');
 
@@ -222,6 +224,23 @@ const applicationEnvironmentSchema = z
     FLIGHT_LOG_CSV_MAX_FILE_BYTES: flightLogCsvFileSizeSchema,
     FLIGHT_LOG_PROCESSING_WORKER_ENABLED: booleanSchema.optional(),
     FLIGHT_LOG_PROCESSING_WORKER_CONCURRENCY: flightLogProcessingConcurrencySchema,
+    FLIGHT_LOG_MALWARE_SCANNER_MODE: z.enum(['CLAMAV', 'DETERMINISTIC_TEST']).optional(),
+    FLIGHT_LOG_SCAN_HOST: z.string().trim().min(1).max(255).default('127.0.0.1'),
+    FLIGHT_LOG_SCAN_PORT: portSchema.default(3310),
+    FLIGHT_LOG_SCAN_TIMEOUT_MS: flightLogScanDurationSchema.default(10_000),
+    FLIGHT_LOG_SCAN_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
+    FLIGHT_LOG_SCAN_BACKOFF_MS: flightLogScanDurationSchema.default(2_000),
+    FLIGHT_LOG_SCAN_WORKER_ENABLED: booleanSchema.optional(),
+    FLIGHT_LOG_SCAN_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(1),
+    FLIGHT_LOG_SCAN_INFECTED_RETENTION_SECONDS: flightLogScanRetentionSchema.default(604_800),
+    FLIGHT_LOG_SCAN_FAILED_RETENTION_SECONDS: flightLogScanRetentionSchema.default(259_200),
+    FLIGHT_LOG_SCAN_CLEANUP_INTERVAL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(60)
+      .max(86_400)
+      .default(3_600),
+    FLIGHT_LOG_SCAN_CLEANUP_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(100),
     ...databaseEnvironmentSchema.shape,
     REDIS_HOST: z.string().trim().min(1),
     REDIS_PORT: portSchema,
@@ -241,6 +260,14 @@ const applicationEnvironmentSchema = z
   .superRefine((environment, context) => {
     if (environment.NODE_ENV !== 'production') {
       return;
+    }
+
+    if (environment.FLIGHT_LOG_MALWARE_SCANNER_MODE !== 'CLAMAV') {
+      context.addIssue({
+        code: 'custom',
+        message: 'must be CLAMAV when NODE_ENV=production',
+        path: ['FLIGHT_LOG_MALWARE_SCANNER_MODE'],
+      });
     }
 
     if (new URL(environment.WEATHER_API_BASE_URL).protocol !== 'https:') {

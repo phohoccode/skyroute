@@ -21,6 +21,7 @@ import { AnalysisProviderSnapshot } from '@api/modules/analyses/entities/analysi
 import { HealthModule } from '@api/modules/health/health.module';
 import { AdminProviderStatusController } from './admin-provider-status.controller';
 import { AdminProviderStatusService } from './admin-provider-status.service';
+import { FlightLogsModule } from '@api/modules/flight-logs/flight-logs.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { AdminProviderStatusService } from './admin-provider-status.service';
     SafetyRulesModule,
     AnalysesModule,
     HealthModule,
+    FlightLogsModule,
     TypeOrmModule.forFeature([User, RefreshTokenSession, DroneModel, AnalysisProviderSnapshot]),
   ],
   controllers: [

@@ -63,8 +63,13 @@ function createFixture(options: Readonly<{ plan: FlightPlan | null; persistFails
     persistOriginal: options.persistFails
       ? vi.fn().mockRejectedValue(new Error('database persistence failed'))
       : vi.fn().mockResolvedValue({
+          id: 'source-1',
           checksumAlgorithm: 'sha256',
           fileSizeBytes: String(stored.sizeBytes),
+          scanStatus: 'QUARANTINED',
+          sourceFileSha256: stored.checksum,
+          contentType: 'text/csv',
+          quarantineObjectKey: stored.objectKey,
           sanitizedFilename: 'source.csv',
         }),
     putOriginal: vi.fn().mockResolvedValue(stored),
@@ -73,6 +78,8 @@ function createFixture(options: Readonly<{ plan: FlightPlan | null; persistFails
     { getOrThrow: vi.fn(() => ({ maxFileBytes: 1_048_576 })) } as never,
     dataSource as never,
     sourceFiles as unknown as FlightLogSourceFileStorageService,
+    { record: vi.fn().mockResolvedValue({}) },
+    { getCorrelationId: vi.fn(() => 'correlation-1') } as never,
   );
   return { dataSource, save, service, sourceFiles };
 }
@@ -118,7 +125,7 @@ describe('FlightLogCsvUploadService', () => {
     expect(fixture.sourceFiles.putOriginal).not.toHaveBeenCalled();
   });
 
-  it('persists only a validated, incomplete CSV upload after validation and ownership checks', async () => {
+  it('persists only a quarantined, incomplete CSV upload after basic checks and ownership checks', async () => {
     const fixture = createFixture({ plan });
 
     const response = await fixture.service.upload(principal, fields, uploadFile());
@@ -126,15 +133,15 @@ describe('FlightLogCsvUploadService', () => {
     expect(response).toMatchObject({
       flightLogId: '100',
       qualityStatus: FlightLogQualityStatus.INCOMPLETE,
+      scan: { status: 'QUARANTINED' },
       sourceType: 'CSV_UPLOAD',
-      validation: { rowCount: 2, status: 'PASSED' },
     });
     expect(fixture.sourceFiles.putOriginal).toHaveBeenCalledOnce();
     expect(fixture.sourceFiles.persistOriginal).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ flightLogId: '100', ownerId: '1' }),
       stored,
-      'VALIDATED',
+      'QUARANTINED',
     );
     expect(fixture.save).toHaveBeenCalledWith(
       expect.objectContaining({

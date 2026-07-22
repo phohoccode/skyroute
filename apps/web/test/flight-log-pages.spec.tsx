@@ -65,6 +65,14 @@ const baseLog: FlightLog = {
     status: 'INCOMPLETE',
     updatedAt: '2026-07-21T12:01:00.000Z',
   },
+  securityScan: {
+    completedAt: '2026-07-21T12:00:20.000Z',
+    parsingStarted: true,
+    reasonCode: 'MALWARE_NOT_DETECTED',
+    retryAvailable: false,
+    startedAt: '2026-07-21T12:00:10.000Z',
+    status: 'CLEAN',
+  },
   sourceType: 'CSV_UPLOAD',
   title: 'Harbor flight 21 July',
   updatedAt: '2026-07-21T12:01:00.000Z',
@@ -123,6 +131,7 @@ describe('Flight Log pages', () => {
     expect((await screen.findAllByText('Harbor flight 21 July')).length).toBe(2);
     expect(screen.getByText('Quality: Incomplete')).toBeInTheDocument();
     expect(screen.getByText('Processing: Completed')).toBeInTheDocument();
+    expect(screen.getByText('Security: Clean')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Search Flight Logs'), { target: { value: 'harbor' } });
 
     await waitFor(() =>
@@ -167,5 +176,30 @@ describe('Flight Log pages', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/another owner/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /retry|try again/i })).not.toBeInTheDocument();
+  });
+
+  it('renders an infected upload as rejected without raw preview or false processing success', async () => {
+    request.mockResolvedValue({
+      ...detailLog,
+      processing: null,
+      readyForConfirmation: false,
+      securityScan: {
+        completedAt: '2026-07-21T12:00:20.000Z',
+        parsingStarted: false,
+        reasonCode: 'FLIGHT_LOG_MALWARE_DETECTED',
+        retryAvailable: false,
+        startedAt: '2026-07-21T12:00:10.000Z',
+        status: 'INFECTED',
+      },
+    });
+    renderPage(<FlightLogDetailPage id="log-1" />);
+
+    expect(await screen.findByText('Security scan: infected')).toBeInTheDocument();
+    expect(
+      screen.getByText(/rejected by the security scan and was not processed/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /download|preview/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/raw scanner|object key|bucket/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
   });
 });

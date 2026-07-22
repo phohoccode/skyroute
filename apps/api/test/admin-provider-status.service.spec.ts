@@ -63,6 +63,7 @@ describe('AdminProviderStatusService', () => {
       'REDIS',
       'ANALYSIS_QUEUE',
       'OBJECT_STORAGE',
+      'MALWARE_SCANNER',
       'ANALYSIS_PROVIDERS',
     ]);
     expect(databaseCheck).toHaveBeenCalledTimes(1);

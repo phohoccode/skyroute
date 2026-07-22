@@ -50,7 +50,7 @@ import {
   FlightLogCsvUploadService,
   type FlightLogCsvUploadResponse,
 } from './flight-log-csv-upload.service';
-import { FlightLogProcessingQueueService } from './flight-log-processing-queue.service';
+import { FlightLogScanQueueService } from './security/flight-log-scan-queue.service';
 
 type UploadedCsvFile = Readonly<{
   buffer: Buffer;
@@ -65,7 +65,7 @@ export class FlightLogsController {
   public constructor(
     private readonly flightLogs: FlightLogsService,
     private readonly csvUploads: FlightLogCsvUploadService,
-    private readonly processingQueue: FlightLogProcessingQueueService,
+    private readonly scanQueue: FlightLogScanQueueService,
     @Inject(flightLogCsvConfig.KEY)
     private readonly csvConfig: ConfigType<typeof flightLogCsvConfig>,
   ) {}
@@ -82,7 +82,7 @@ export class FlightLogsController {
   @Post('upload')
   @SecurityRateLimit('FLIGHT_LOG_UPLOAD')
   @UseGuards(SecurityRateLimitGuard)
-  @HttpCode(HttpStatus.CREATED)
+  @HttpCode(HttpStatus.ACCEPTED)
   @UseInterceptors(FileInterceptor('file'))
   public upload(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
@@ -90,7 +90,7 @@ export class FlightLogsController {
     @UploadedFile() file: UploadedCsvFile | undefined,
   ): Promise<FlightLogCsvUploadResponse> {
     return this.csvUploads.upload(principal, fields, file).then(async (response) => {
-      await this.processingQueue.enqueueUploadedLog(response.flightLogId);
+      await this.scanQueue.enqueue(response.sourceFileId);
       return response;
     });
   }

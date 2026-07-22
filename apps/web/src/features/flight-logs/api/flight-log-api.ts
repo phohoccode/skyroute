@@ -7,6 +7,7 @@ import type {
   FlightLogListFilter,
   FlightLogListResponse,
   ManualFlightLogInput,
+  FlightLogScanStatus,
 } from '../types';
 
 export const flightLogQueryKeys = {
@@ -70,7 +71,15 @@ export function uploadFlightLogCsv(
     schemaVersion: string;
     title?: string;
   }>,
-): Promise<Readonly<{ flightLogId: string }>> {
+): Promise<
+  Readonly<{
+    flightLogId: string;
+    nextStep: 'SECURITY_SCAN_PENDING';
+    scan: Readonly<{ status: FlightLogScanStatus }>;
+    sourceFileId: string;
+    statusUrl: string;
+  }>
+> {
   const form = new FormData();
   form.set('file', input.file);
   form.set('flightPlanId', input.flightPlanId);
@@ -78,7 +87,7 @@ export function uploadFlightLogCsv(
   if (input.analysisId !== undefined) form.set('analysisId', input.analysisId);
   if (input.notes !== undefined) form.set('notes', input.notes);
   if (input.title !== undefined) form.set('title', input.title);
-  return request<Readonly<{ flightLogId: string }>>('/flight-logs/upload', {
+  return request('/flight-logs/upload', {
     body: form,
     method: 'POST',
   });

@@ -2,9 +2,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 
 import { StructuredLoggerService } from '@api/common/logging/structured-logger.service';
+import { createHash } from 'node:crypto';
 
 import { FlightLogSourceFile } from '../entities/flight-log-source-file.entity';
-import { FlightLogSourceFileStorageStatus } from '../entities/flight-log.enums';
+import {
+  FlightLogScanStatus,
+  FlightLogSourceFileStorageStatus,
+} from '../entities/flight-log.enums';
 import {
   FLIGHT_LOG_OBJECT_STORAGE,
   FlightLogStorageError,
@@ -62,12 +66,27 @@ export class FlightLogSourceFileStorageService {
         csvSchemaVersion: input.schemaVersion,
         fileSizeBytes: String(stored.sizeBytes),
         flightLogId: input.flightLogId,
-        objectKey: stored.objectKey,
+        quarantineObjectKey: stored.objectKey,
+        trustedObjectKey: null,
+        rejectedObjectKey: null,
         originalFilename: input.filename,
         ownerId: input.ownerId,
         sanitizedFilename: sanitizeFlightLogFilename(input.filename),
         storageBucket: stored.bucket,
         storageStatus,
+        sourceFileSha256: stored.checksum,
+        scanStatus: FlightLogScanStatus.QUARANTINED,
+        scanProvider: null,
+        scanEngineVersion: null,
+        scanSignatureVersion: null,
+        scanStartedAt: null,
+        scanCompletedAt: null,
+        scanAttemptCount: 0,
+        scanVerdict: null,
+        scanReasonCode: 'AWAITING_SECURITY_SCAN',
+        scanResultHash: null,
+        quarantinedAt: stored.storedAt,
+        promotedAt: null,
         storedAt: stored.storedAt,
       }),
     );
@@ -84,7 +103,7 @@ export class FlightLogSourceFileStorageService {
       this.logger.error('Flight Log source-file cleanup failed', {
         error: cleanupError,
         flightLogId: input.flightLogId,
-        objectKey: stored.objectKey,
+        objectKeyHash: createHash('sha256').update(stored.objectKey).digest('hex').slice(0, 16),
         ownerId: input.ownerId,
       });
       throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_CLEANUP_FAILED', {

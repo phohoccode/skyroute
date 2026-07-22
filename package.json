@@ -61,6 +61,7 @@
     "verify:m13-landing-responsive": "pnpm --filter @skyroute/web exec vitest run --config test/vitest.config.ts test/page.spec.tsx test/landing-actions.spec.tsx test/loading-skeletons.spec.tsx && pnpm --filter @skyroute/api verify:m13-landing-responsive",
     "verify:m14-client-bundle": "pnpm --filter @skyroute/api verify:m14-client-bundle",
     "verify:m14-security-baseline": "pnpm verify:m14-client-bundle && pnpm --filter @skyroute/api verify:m14-security-baseline",
+    "verify:m14-upload-quarantine": "pnpm --filter @skyroute/api verify:m14-upload-quarantine",
     "infra:up": "docker compose --env-file .env.docker up -d --wait mysql redis object-storage && docker compose --env-file .env.docker run --rm object-storage-init",
     "infra:down": "docker compose --env-file .env.docker down",
     "infra:logs": "docker compose --env-file .env.docker logs --follow",

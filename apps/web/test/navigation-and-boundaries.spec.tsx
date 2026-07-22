@@ -74,6 +74,7 @@ describe('navigation and route boundaries', () => {
 
   it('exposes only routes that exist for each currently supported role', () => {
     expect(getNavigationForRole('USER').map((item) => item.href)).toEqual([
+      '/',
       '/dashboard',
       '/flight-plans',
       '/drones',
@@ -81,6 +82,7 @@ describe('navigation and route boundaries', () => {
       '/settings/security',
     ]);
     expect(getNavigationForRole('ADMIN').map((item) => item.href)).toEqual([
+      '/',
       '/dashboard',
       '/flight-plans',
       '/drones',
