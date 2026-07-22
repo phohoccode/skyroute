@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { Separator } from '@web/components/ui/separator';
+import { ViewportShell } from '@web/components/shared/viewport-shell';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import {
   getNavigationForRole,
@@ -62,15 +63,15 @@ function NavigationContent({ onNavigate }: NavigationContentProps) {
     });
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center gap-3 px-5">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex h-16 shrink-0 items-center gap-3 px-5">
         <span className="grid size-8 place-items-center rounded-md bg-primary text-primary-foreground">
           <Navigation aria-hidden="true" className="size-4" />
         </span>
         <span className="text-sm font-semibold tracking-wide">SkyRoute</span>
       </div>
       <Separator />
-      <nav aria-label="Primary navigation" className="flex-1 space-y-5 overflow-y-auto p-3">
+      <nav aria-label="Primary navigation" className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3">
         <div className="space-y-1">
           <p className="px-3 text-xs font-medium text-muted-foreground">Workspace</p>
           {renderItems(workspaceItems)}
@@ -86,7 +87,7 @@ function NavigationContent({ onNavigate }: NavigationContentProps) {
           </div>
         )}
       </nav>
-      <div className="space-y-3 p-4">
+      <footer className="shrink-0 space-y-3 p-4">
         <Separator />
         <div className="min-w-0 pt-1">
           <p className="truncate text-sm font-medium">{state.user.displayName}</p>
@@ -104,7 +105,7 @@ function NavigationContent({ onNavigate }: NavigationContentProps) {
           <LogOut aria-hidden="true" className="size-4" />
           Sign out
         </button>
-      </div>
+      </footer>
     </div>
   );
 }
@@ -129,19 +130,43 @@ export function AppShell({ children }: AppShellProps) {
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, [mobileNavigationOpen]);
 
-  return (
-    <div className="min-h-screen bg-background lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <a
-        className="sr-only fixed left-4 top-4 z-[60] rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only"
-        href="#workspace-content"
+  const mobileNavigation = mobileNavigationOpen ? (
+    <div
+      aria-label="Workspace navigation"
+      aria-modal="true"
+      className="fixed inset-0 z-50 lg:hidden"
+      role="dialog"
+    >
+      <button
+        aria-label="Close navigation"
+        className="absolute inset-0 bg-foreground/20"
+        onClick={closeMobileNavigation}
+        type="button"
+      />
+      <aside
+        aria-label="Mobile navigation"
+        className="relative h-full w-72 max-w-[85vw] border-r bg-card shadow-lg"
+        id="mobile-navigation"
       >
-        Skip to content
-      </a>
-      <aside className="hidden border-r bg-card lg:block">
-        <NavigationContent />
+        <button
+          aria-label="Close navigation"
+          className="absolute right-3 top-3 grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={closeMobileNavigation}
+          ref={closeButtonRef}
+          type="button"
+        >
+          <X aria-hidden="true" className="size-5" />
+        </button>
+        <NavigationContent onNavigate={closeMobileNavigation} />
       </aside>
-      <div className="min-w-0">
-        <header className="flex h-16 items-center border-b bg-card px-4 lg:px-6">
+    </div>
+  ) : null;
+
+  return (
+    <ViewportShell
+      contentId="workspace-content"
+      header={
+        <>
           <button
             aria-controls="mobile-navigation"
             aria-expanded={mobileNavigationOpen}
@@ -157,42 +182,14 @@ export function AppShell({ children }: AppShellProps) {
             <p className="text-sm font-semibold">Flight workspace</p>
             <p className="text-xs text-muted-foreground">Planning foundation</p>
           </div>
-        </header>
-        <main className="min-h-[calc(100vh-4rem)] p-4 lg:p-6" id="workspace-content">
-          {children}
-        </main>
-      </div>
-      {mobileNavigationOpen ? (
-        <div
-          aria-label="Workspace navigation"
-          aria-modal="true"
-          className="fixed inset-0 z-50 lg:hidden"
-          role="dialog"
-        >
-          <button
-            aria-label="Close navigation"
-            className="absolute inset-0 bg-foreground/20"
-            onClick={closeMobileNavigation}
-            type="button"
-          />
-          <aside
-            aria-label="Mobile navigation"
-            className="relative h-full w-72 max-w-[85vw] border-r bg-card shadow-lg"
-            id="mobile-navigation"
-          >
-            <button
-              aria-label="Close navigation"
-              className="absolute right-3 top-3 grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={closeMobileNavigation}
-              ref={closeButtonRef}
-              type="button"
-            >
-              <X aria-hidden="true" className="size-5" />
-            </button>
-            <NavigationContent onNavigate={closeMobileNavigation} />
-          </aside>
-        </div>
-      ) : null}
-    </div>
+        </>
+      }
+      mobileNavigation={mobileNavigation}
+      navigation={<NavigationContent />}
+      shellTestId="workspace-shell"
+      skipLinkClassName="z-[60]"
+    >
+      {children}
+    </ViewportShell>
   );
 }

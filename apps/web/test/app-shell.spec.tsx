@@ -59,6 +59,25 @@ describe('AppShell', () => {
     expect(screen.getByText('pilot@example.com')).toBeInTheDocument();
     expect(screen.queryByText('access-token')).not.toBeInTheDocument();
 
+    const root = screen.getByTestId('workspace-shell');
+    const rightColumn = screen.getByTestId('workspace-shell-content');
+    const main = document.querySelector<HTMLElement>('#workspace-content');
+    const sidebar = screen.getByRole('complementary');
+    const navigation = screen.getByRole('navigation', { name: 'Primary navigation' });
+    const header = rightColumn.querySelector('header');
+    const footer = sidebar.querySelector('footer');
+
+    expect(root).toHaveClass('flex', 'h-screen', 'overflow-hidden');
+    expect(rightColumn).toHaveClass('flex', 'min-h-0', 'min-w-0', 'flex-1', 'flex-col');
+    expect(main).not.toBeNull();
+    expect(main).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto');
+    expect(header).toHaveClass('shrink-0');
+    expect(sidebar).toHaveClass('h-full', 'w-60', 'shrink-0');
+    expect(navigation).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto');
+    expect(footer).toHaveClass('shrink-0');
+    expect(main).not.toContainElement(sidebar);
+    expect(rightColumn).not.toContainElement(sidebar);
+
     fireEvent.click(screen.getByLabelText('Open navigation'));
     expect(screen.getByRole('dialog', { name: 'Workspace navigation' })).toBeInTheDocument();
 
