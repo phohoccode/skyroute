@@ -8,12 +8,15 @@ import {
   Param,
   Post,
   Sse,
+  UseGuards,
 } from '@nestjs/common';
 import { Observable, map } from 'rxjs';
 
 import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-principal';
 import { CurrentPrincipal } from '@api/common/auth/current-principal.decorator';
 import { ZodValidationPipe } from '@api/common/http/zod-validation.pipe';
+import { SecurityRateLimit } from '@api/common/rate-limit/security-rate-limit.decorator';
+import { SecurityRateLimitGuard } from '@api/common/rate-limit/security-rate-limit.guard';
 import {
   flightPlanIdSchema,
   type FlightPlanId,
@@ -54,6 +57,8 @@ export class AnalysisController {
   ) {}
 
   @Post(':id/analyses')
+  @SecurityRateLimit('ANALYSIS_CREATE')
+  @UseGuards(SecurityRateLimitGuard)
   @HttpCode(HttpStatus.ACCEPTED)
   public async submit(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
@@ -117,6 +122,8 @@ export class AnalysisReadController {
   }
 
   @Post(':id/weather/refresh')
+  @SecurityRateLimit('ANALYSIS_AUXILIARY')
+  @UseGuards(SecurityRateLimitGuard)
   @HttpCode(HttpStatus.ACCEPTED)
   public async refreshWeather(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
@@ -126,6 +133,8 @@ export class AnalysisReadController {
   }
 
   @Post(':id/retry')
+  @SecurityRateLimit('ANALYSIS_RETRY')
+  @UseGuards(SecurityRateLimitGuard)
   @HttpCode(HttpStatus.ACCEPTED)
   public async retry(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
@@ -135,6 +144,8 @@ export class AnalysisReadController {
   }
 
   @Sse(':id/events')
+  @SecurityRateLimit('ANALYSIS_AUXILIARY')
+  @UseGuards(SecurityRateLimitGuard)
   public stream(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
     @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,

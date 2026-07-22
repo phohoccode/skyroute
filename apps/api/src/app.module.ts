@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { CorrelationIdMiddleware } from '@api/common/http/correlation-id.middleware';
+import { SecurityHeadersMiddleware } from '@api/common/http/security-headers.middleware';
 import { AuthorizationModule } from '@api/common/auth/authorization.module';
 import { ObservabilityModule } from '@api/common/observability.module';
 import { appConfig } from '@api/config/app.config';
@@ -17,6 +18,7 @@ import { objectStorageConfig } from '@api/config/object-storage.config';
 import { passwordHashConfig } from '@api/config/password-hash.config';
 import { redisConfig } from '@api/config/redis.config';
 import { restrictedZoneAnalysisConfig } from '@api/config/restricted-zone-analysis.config';
+import { securityRateLimitConfig } from '@api/config/security-rate-limit.config';
 import { weatherConfig } from '@api/config/weather.config';
 import { terrainConfig } from '@api/config/terrain.config';
 import { databaseConfig } from '@api/database/database.config';
@@ -49,6 +51,7 @@ import { DashboardModule } from '@api/modules/dashboard/dashboard.module';
         flightLogProcessingConfig,
         redisConfig,
         restrictedZoneAnalysisConfig,
+        securityRateLimitConfig,
         weatherConfig,
         terrainConfig,
         objectStorageConfig,
@@ -78,7 +81,7 @@ import { DashboardModule } from '@api/modules/dashboard/dashboard.module';
 export class AppModule implements NestModule {
   public configure(consumer: MiddlewareConsumer): void {
     consumer
-      .apply(CorrelationIdMiddleware)
+      .apply(CorrelationIdMiddleware, SecurityHeadersMiddleware)
       .forRoutes({ path: '{*path}', method: RequestMethod.ALL });
   }
 }

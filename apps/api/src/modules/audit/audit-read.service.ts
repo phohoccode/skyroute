@@ -1,9 +1,10 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { SelectQueryBuilder } from 'typeorm';
 import { Repository } from 'typeorm';
 
 import { API_ERROR_CODES } from '@api/common/http/api-error-response';
+import { StructuredLoggerService } from '@api/common/logging/structured-logger.service';
 
 import type { AuditListQuery } from './audit-read.dto';
 import { auditJsonSize, createAuditDiff, redactAuditValue } from './audit-read-safety';
@@ -24,9 +25,10 @@ function snapshotSummary(value: unknown) {
 
 @Injectable()
 export class AuditReadService {
-  private readonly logger = new Logger(AuditReadService.name);
-
-  public constructor(@InjectRepository(AuditLog) private readonly audits: Repository<AuditLog>) {}
+  public constructor(
+    @InjectRepository(AuditLog) private readonly audits: Repository<AuditLog>,
+    @Optional() private readonly logger?: StructuredLoggerService,
+  ) {}
 
   public async list(query: AuditListQuery) {
     const builder = this.audits.createQueryBuilder('audit');
@@ -84,7 +86,10 @@ export class AuditReadService {
       row.afterSnapshot === null ? null : redactAuditValue(row.afterSnapshot, onRedaction);
     const metadata = row.metadata === null ? null : redactAuditValue(row.metadata, onRedaction);
     if (redactedPaths.size > 0) {
-      this.logger.warn(`Redacted unsafe legacy audit fields for auditId=${row.id}`);
+      this.logger?.warn('Redacted unsafe legacy audit fields', {
+        auditId: row.id,
+        context: AuditReadService.name,
+      });
     }
 
     return {

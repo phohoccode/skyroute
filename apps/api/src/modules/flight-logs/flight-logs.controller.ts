@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -20,6 +21,8 @@ import { CurrentPrincipal } from '@api/common/auth/current-principal.decorator';
 import { ZodValidationPipe } from '@api/common/http/zod-validation.pipe';
 import { Public } from '@api/common/auth/public.decorator';
 import { flightLogCsvConfig } from '@api/config/flight-log-csv.config';
+import { SecurityRateLimit } from '@api/common/rate-limit/security-rate-limit.decorator';
+import { SecurityRateLimitGuard } from '@api/common/rate-limit/security-rate-limit.guard';
 
 import {
   createFlightLogSchema,
@@ -77,6 +80,8 @@ export class FlightLogsController {
   }
 
   @Post('upload')
+  @SecurityRateLimit('FLIGHT_LOG_UPLOAD')
+  @UseGuards(SecurityRateLimitGuard)
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(FileInterceptor('file'))
   public upload(

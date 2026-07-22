@@ -29,7 +29,7 @@ export function getAuthErrorMessage(error: unknown, context: AuthErrorContext): 
     return 'Unable to reach SkyRoute right now. Please try again.';
   }
 
-  if (error.options.code === 'TOO_MANY_REQUESTS') {
+  if (error.options.status === 429 || error.options.code === 'TOO_MANY_REQUESTS') {
     const retryAfter = error.options.retryAfterSeconds;
 
     return retryAfter === undefined

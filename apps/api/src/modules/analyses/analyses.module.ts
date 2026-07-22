@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { ObservabilityModule } from '@api/common/observability.module';
 import { AnalysisEventsModule } from '@api/common/analysis-events/analysis-events.module';
+import { SecurityRateLimitModule } from '@api/common/rate-limit/security-rate-limit.module';
 import { FlightPlansModule } from '@api/modules/flight-plans/flight-plans.module';
 import { RestrictedZonesModule } from '@api/modules/restricted-zones/restricted-zones.module';
 import { WeatherModule } from '@api/modules/weather/weather.module';
@@ -31,6 +32,7 @@ import { RiskFinding } from './entities/risk-finding.entity';
   imports: [
     ObservabilityModule,
     AnalysisEventsModule,
+    SecurityRateLimitModule,
     TypeOrmModule.forFeature([
       FlightAnalysis,
       AnalysisSegment,

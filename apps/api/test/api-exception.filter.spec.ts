@@ -144,14 +144,19 @@ describe('ApiExceptionFilter', () => {
   it('normalizes rate-limit errors without exposing request credentials', () => {
     const result = execute(
       new HttpException(
-        { code: 'TOO_MANY_REQUESTS', message: 'Too many requests. password=hidden-value' },
+        {
+          code: 'AUTH_RATE_LIMITED',
+          message: 'Too many requests. password=hidden-value',
+          retryAfterSeconds: 31,
+        },
         HttpStatus.TOO_MANY_REQUESTS,
       ),
     );
 
     expect(result.statusCode).toBe(429);
-    expect(result.body.error.code).toBe('TOO_MANY_REQUESTS');
+    expect(result.body.error.code).toBe('AUTH_RATE_LIMITED');
     expect(result.body.error.message).toBe('Too many requests. password=[REDACTED]');
+    expect(result.body.error.retryAfterSeconds).toBe(31);
     expect(JSON.stringify(result.body)).not.toContain('hidden-value');
   });
 

@@ -33,6 +33,9 @@ describe('environment validation', () => {
     expect(environment.HEALTH_CHECK_TIMEOUT_MS).toBe(2000);
     expect(environment.JWT_ACCESS_TTL_SECONDS).toBe(900);
     expect(environment.REFRESH_TOKEN_TTL_SECONDS).toBe(2_592_000);
+    expect(environment.WEB_ORIGIN).toEqual(['http://localhost:3000']);
+    expect(environment.SECURITY_HSTS_ENABLED).toBe(false);
+    expect(environment.TRUST_PROXY_HOPS).toBe(0);
     expect(environment.AUTH_RATE_LIMIT_LOGIN_LIMIT).toBe(10);
     expect(environment.AUTH_RATE_LIMIT_LOGIN_TTL_SECONDS).toBe(900);
     expect(environment.ANALYSIS_WORKER_CONCURRENCY).toBe(1);
@@ -59,6 +62,27 @@ describe('environment validation', () => {
         AUTH_RATE_LIMIT_KEY_PREFIX: 'has spaces',
       }),
     ).toThrow('AUTH_RATE_LIMIT_KEY_PREFIX');
+  });
+
+  it('normalizes an exact CORS allowlist and rejects malformed or credentialed origins', () => {
+    expect(
+      parseApplicationEnvironment({
+        ...validEnvironment,
+        WEB_ORIGIN: 'https://web.example.test, http://localhost:3000/',
+      }).WEB_ORIGIN,
+    ).toEqual(['https://web.example.test', 'http://localhost:3000']);
+    expect(() =>
+      parseApplicationEnvironment({
+        ...validEnvironment,
+        WEB_ORIGIN: 'https://web.example.test/path',
+      }),
+    ).toThrow('WEB_ORIGIN');
+    expect(() =>
+      parseApplicationEnvironment({
+        ...validEnvironment,
+        WEB_ORIGIN: 'https://user:pass@web.test',
+      }),
+    ).toThrow('WEB_ORIGIN');
   });
 
   it('requires production secrets without weakening non-production validation', () => {

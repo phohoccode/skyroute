@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuditModule } from '@api/modules/audit/audit.module';
 import { RestrictedZonesModule } from '@api/modules/restricted-zones/restricted-zones.module';
+import { SecurityRateLimitModule } from '@api/common/rate-limit/security-rate-limit.module';
 
 import { AdminController } from './admin.controller';
 import { AdminManagementController } from './admin-management.controller';
@@ -24,6 +25,7 @@ import { AdminProviderStatusService } from './admin-provider-status.service';
 @Module({
   imports: [
     AuditModule,
+    SecurityRateLimitModule,
     RestrictedZonesModule,
     SafetyRulesModule,
     AnalysesModule,

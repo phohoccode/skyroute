@@ -15,7 +15,10 @@ import { AccessTokenAuthGuard } from '../src/common/auth/access-token-auth.guard
 import { RolesGuard } from '../src/common/auth/roles.guard';
 import { CorrelationIdMiddleware } from '../src/common/http/correlation-id.middleware';
 import { ObservabilityModule } from '../src/common/observability.module';
+import { SecurityRateLimitGuard } from '../src/common/rate-limit/security-rate-limit.guard';
+import { SecurityRateLimitStore } from '../src/common/rate-limit/security-rate-limit.store';
 import { environmentFilePaths, parseDatabaseEnvironment } from '../src/config/environment';
+import { securityRateLimitConfig } from '../src/config/security-rate-limit.config';
 import { createDatabaseOptions } from '../src/database/database.config';
 import { AdminRestrictedZonesController } from '../src/modules/admin/admin-restricted-zones.controller';
 import { AdminRestrictedZonesService } from '../src/modules/admin/admin-restricted-zones.service';
@@ -146,6 +149,26 @@ async function run(): Promise<void> {
         AccessTokenAuthGuard,
         RolesGuard,
         AdminSensitiveActionGuard,
+        { provide: SecurityRateLimitGuard, useValue: { canActivate: () => true } },
+        {
+          provide: SecurityRateLimitStore,
+          useValue: {
+            consume: () => Promise.resolve({ count: 1, retryAfterMs: 60_000 }),
+          },
+        },
+        {
+          provide: securityRateLimitConfig.KEY,
+          useValue: {
+            keyPrefix: 'm12-restricted-zone-verifier',
+            policies: {
+              RESTRICTED_ZONE_IMPORT: {
+                errorCode: 'UPLOAD_RATE_LIMITED',
+                limit: 100,
+                ttlMs: 60_000,
+              },
+            },
+          },
+        },
         { provide: DataSource, useValue: dataSource },
         { provide: TokenService, useValue: tokenService },
         { provide: RefreshSessionService, useValue: refreshSessions },
@@ -156,7 +179,7 @@ async function run(): Promise<void> {
     })
     class VerifierModule {}
 
-    app = await NestFactory.create(VerifierModule, { logger: false });
+    app = await NestFactory.create(VerifierModule, { abortOnError: false, logger: false });
     const middleware = app.get(CorrelationIdMiddleware);
     app.use(middleware.use.bind(middleware));
     await app.listen(0, '127.0.0.1');

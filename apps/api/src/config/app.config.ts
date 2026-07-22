@@ -6,8 +6,10 @@ export const appConfig = registerAs('app', () => {
   const environment = parseApplicationEnvironment(process.env);
 
   return {
+    hstsEnabled: environment.SECURITY_HSTS_ENABLED,
     nodeEnvironment: environment.NODE_ENV,
     port: environment.API_PORT,
-    webOrigin: environment.WEB_ORIGIN,
+    trustProxyHops: environment.TRUST_PROXY_HOPS,
+    webOrigins: environment.WEB_ORIGIN ?? [],
   } as const;
 });

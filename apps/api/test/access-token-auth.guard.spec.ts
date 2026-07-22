@@ -66,6 +66,21 @@ describe('AccessTokenAuthGuard', () => {
     expect(request.principal).not.toHaveProperty('passwordHash');
   });
 
+  it('does not accept an access token from the query string', async () => {
+    const verify = vi.fn<TokenService['verifyAccessToken']>().mockImplementation((): never => {
+      throw new InvalidAccessTokenException();
+    });
+    const getAccessSession = vi.fn<RefreshSessionService['getAccessSession']>();
+    const request = createRequest(undefined);
+    request.url = '/protected?access_token=query-token-must-be-ignored';
+
+    await expect(
+      createGuard(verify, getAccessSession).canActivate(createContext(request)),
+    ).rejects.toBeInstanceOf(InvalidAccessTokenException);
+    expect(verify).toHaveBeenCalledWith(undefined);
+    expect(getAccessSession).not.toHaveBeenCalled();
+  });
+
   it('skips authentication only for routes with explicit public metadata', async () => {
     const verify = vi.fn<TokenService['verifyAccessToken']>();
     const getAccessSession = vi.fn<RefreshSessionService['getAccessSession']>();

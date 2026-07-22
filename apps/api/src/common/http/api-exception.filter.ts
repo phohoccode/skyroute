@@ -19,6 +19,7 @@ type NormalizedError = Readonly<{
   details: readonly string[];
   message: string;
   statusCode: number;
+  retryAfterSeconds?: number;
 }>;
 
 const errorByStatus = new Map<number, Readonly<{ code: ApiErrorCode; message: string }>>([
@@ -74,9 +75,12 @@ function getValidationDetails(response: string | object): readonly string[] {
 
 const apiErrorCodes = new Set<string>(Object.values(API_ERROR_CODES));
 
-function getExplicitError(
-  response: string | object,
-): Readonly<{ code?: ApiErrorCode; details?: readonly string[]; message?: string }> {
+function getExplicitError(response: string | object): Readonly<{
+  code?: ApiErrorCode;
+  details?: readonly string[];
+  message?: string;
+  retryAfterSeconds?: number;
+}> {
   if (typeof response !== 'object' || response === null) {
     return {};
   }
@@ -101,11 +105,19 @@ function getExplicitError(
           .slice(0, 50)
           .map((detail) => redactSensitiveText(detail.slice(0, 120)))
       : undefined;
+  const retryAfterSeconds =
+    'retryAfterSeconds' in response &&
+    typeof response.retryAfterSeconds === 'number' &&
+    Number.isSafeInteger(response.retryAfterSeconds) &&
+    response.retryAfterSeconds > 0
+      ? response.retryAfterSeconds
+      : undefined;
 
   return {
     code,
     ...(details !== undefined ? { details } : {}),
     ...(message !== undefined ? { message: redactSensitiveText(message.slice(0, 500)) } : {}),
+    ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
   };
 }
 
@@ -242,6 +254,9 @@ function normalizeException(exception: unknown, path: string): NormalizedError {
     code: explicit.code ?? fallback.code,
     details: explicit.details ?? [],
     message: explicit.message ?? fallback.message,
+    ...(explicit.retryAfterSeconds === undefined
+      ? {}
+      : { retryAfterSeconds: explicit.retryAfterSeconds }),
     statusCode,
   };
 }
@@ -267,6 +282,9 @@ export class ApiExceptionFilter implements ExceptionFilter {
         message: normalized.message,
         details: normalized.details,
         correlationId,
+        ...(normalized.retryAfterSeconds === undefined
+          ? {}
+          : { retryAfterSeconds: normalized.retryAfterSeconds }),
       },
       timestamp: new Date().toISOString(),
       path,

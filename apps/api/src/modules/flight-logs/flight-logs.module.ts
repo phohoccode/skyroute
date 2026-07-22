@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { FlightAnalysis } from '@api/modules/analyses/entities/flight-analysis.entity';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 import { ObservabilityModule } from '@api/common/observability.module';
+import { SecurityRateLimitModule } from '@api/common/rate-limit/security-rate-limit.module';
 
 import { FlightLogsController } from './flight-logs.controller';
 import { FlightLog } from './entities/flight-log.entity';
@@ -24,6 +25,7 @@ import { FlightLogProcessingWorker } from './flight-log-processing.worker';
 @Module({
   imports: [
     ObservabilityModule,
+    SecurityRateLimitModule,
     MulterModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({

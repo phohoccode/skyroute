@@ -10,11 +10,14 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 
 import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-principal';
 import { CurrentPrincipal } from '@api/common/auth/current-principal.decorator';
 import { ZodValidationPipe } from '@api/common/http/zod-validation.pipe';
+import { SecurityRateLimit } from '@api/common/rate-limit/security-rate-limit.decorator';
+import { SecurityRateLimitGuard } from '@api/common/rate-limit/security-rate-limit.guard';
 
 import {
   createFlightPlanSchema,
@@ -68,6 +71,8 @@ export class FlightPlansController {
   }
 
   @Get(':id/route-calculation')
+  @SecurityRateLimit('ANALYSIS_AUXILIARY')
+  @UseGuards(SecurityRateLimitGuard)
   public getRouteCalculation(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
     @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,

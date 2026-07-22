@@ -43,6 +43,7 @@ const refreshTokenTtlSchema = z.coerce
 
 const rateLimitValueSchema = z.coerce.number().int().min(1).max(10_000);
 const rateLimitTtlSchema = z.coerce.number().int().min(1).max(86_400);
+const trustProxyHopsSchema = z.coerce.number().int().min(0).max(5).default(0);
 const analysisWorkerConcurrencySchema = z.coerce.number().int().min(1).max(4).default(1);
 const analysisQueuePrefixSchema = z
   .string()
@@ -114,6 +115,32 @@ const flightLogProcessingConcurrencySchema = z.coerce.number().int().min(1).max(
 
 const booleanSchema = z.enum(['true', 'false']).transform((value) => value === 'true');
 
+const corsOriginSchema = z
+  .string()
+  .trim()
+  .url()
+  .refine((value) => ['http:', 'https:'].includes(new URL(value).protocol), {
+    message: 'must use the http or https protocol',
+  })
+  .refine((value) => {
+    const url = new URL(value);
+    return (
+      url.username.length === 0 &&
+      url.password.length === 0 &&
+      url.pathname === '/' &&
+      url.search.length === 0 &&
+      url.hash.length === 0
+    );
+  }, 'must be an origin without credentials, path, query, or fragment')
+  .transform((value) => new URL(value).origin);
+
+const webOriginsSchema = z
+  .string()
+  .transform((value) => value.split(',').map((origin) => origin.trim()))
+  .pipe(z.array(corsOriginSchema).min(1).max(20))
+  .transform((origins) => [...new Set(origins)])
+  .optional();
+
 const databaseEnvironmentSchema = z.object({
   DB_HOST: z.string().trim().min(1),
   DB_PORT: portSchema,
@@ -127,7 +154,9 @@ const applicationEnvironmentSchema = z
   .object({
     NODE_ENV: nodeEnvironmentSchema.default('development'),
     API_PORT: portSchema,
-    WEB_ORIGIN: z.string().trim().url().optional(),
+    WEB_ORIGIN: webOriginsSchema,
+    TRUST_PROXY_HOPS: trustProxyHopsSchema,
+    SECURITY_HSTS_ENABLED: booleanSchema.default(false),
     HEALTH_CHECK_TIMEOUT_MS: timeoutSchema,
     PASSWORD_HASH_ROUNDS: passwordHashRoundsSchema,
     JWT_ACCESS_SECRET: jwtAccessSecretSchema,
@@ -148,6 +177,23 @@ const applicationEnvironmentSchema = z
     AUTH_RATE_LIMIT_REFRESH_TTL_SECONDS: rateLimitTtlSchema.default(900),
     AUTH_RATE_LIMIT_CHANGE_PASSWORD_LIMIT: rateLimitValueSchema.default(5),
     AUTH_RATE_LIMIT_CHANGE_PASSWORD_TTL_SECONDS: rateLimitTtlSchema.default(900),
+    SECURITY_RATE_LIMIT_KEY_PREFIX: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .regex(/^[A-Za-z0-9:_-]+$/)
+      .default('skyroute:security-rate-limit'),
+    ANALYSIS_RATE_LIMIT_CREATE_LIMIT: rateLimitValueSchema.default(10),
+    ANALYSIS_RATE_LIMIT_CREATE_TTL_SECONDS: rateLimitTtlSchema.default(60),
+    ANALYSIS_RATE_LIMIT_RETRY_LIMIT: rateLimitValueSchema.default(5),
+    ANALYSIS_RATE_LIMIT_RETRY_TTL_SECONDS: rateLimitTtlSchema.default(3_600),
+    ANALYSIS_RATE_LIMIT_AUXILIARY_LIMIT: rateLimitValueSchema.default(30),
+    ANALYSIS_RATE_LIMIT_AUXILIARY_TTL_SECONDS: rateLimitTtlSchema.default(60),
+    UPLOAD_RATE_LIMIT_CSV_LIMIT: rateLimitValueSchema.default(10),
+    UPLOAD_RATE_LIMIT_CSV_TTL_SECONDS: rateLimitTtlSchema.default(3_600),
+    UPLOAD_RATE_LIMIT_RESTRICTED_ZONE_LIMIT: rateLimitValueSchema.default(10),
+    UPLOAD_RATE_LIMIT_RESTRICTED_ZONE_TTL_SECONDS: rateLimitTtlSchema.default(3_600),
     ANALYSIS_WORKER_ENABLED: booleanSchema.optional(),
     ANALYSIS_WORKER_CONCURRENCY: analysisWorkerConcurrencySchema,
     ANALYSIS_QUEUE_PREFIX: analysisQueuePrefixSchema,

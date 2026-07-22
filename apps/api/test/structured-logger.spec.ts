@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CorrelationContextService } from '@api/common/context/correlation-context.service';
 import {
   redactSensitiveText,
+  sanitizeForLog,
   StructuredLoggerService,
 } from '@api/common/logging/structured-logger.service';
 
@@ -20,6 +21,50 @@ describe('structured logging redaction', () => {
     expect(redacted).not.toContain('db-value');
     expect(redacted).not.toContain('token-value');
     expect(redacted).toContain('[REDACTED]');
+  });
+
+  it('redacts nested, mixed-case, array, URL, JWT and Error cause credentials without mutation', () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyLTEifQ.signature-value';
+    const source = {
+      safeEntityId: '42',
+      nested: {
+        AccessToken: jwt,
+        values: [
+          { cOoKiE: 'session=private-cookie' },
+          { databaseUrl: 'mysql://root:database-password@localhost/skyroute' },
+          { minioAccessKey: 'minio-access-key-canary' },
+          { providerApiKey: 'provider-api-key-canary' },
+        ],
+      },
+      error: new Error('provider failed', {
+        cause: new Error(`authorization=Bearer ${jwt}`),
+      }),
+    };
+
+    const sanitized = JSON.stringify(sanitizeForLog(source));
+
+    for (const secret of [
+      jwt,
+      'private-cookie',
+      'database-password',
+      'minio-access-key-canary',
+      'provider-api-key-canary',
+    ]) {
+      expect(sanitized).not.toContain(secret);
+    }
+    expect(sanitized).toContain('safeEntityId');
+    expect(sanitized).toContain('42');
+    expect(source.nested.AccessToken).toBe(jwt);
+  });
+
+  it('handles circular objects without crashing or logging their credentials', () => {
+    const circular: Record<string, unknown> = { password: 'circular-password' };
+    circular.self = circular;
+
+    expect(() => JSON.stringify(sanitizeForLog(circular))).not.toThrow();
+    const output = JSON.stringify(sanitizeForLog(circular));
+    expect(output).not.toContain('circular-password');
+    expect(output).toContain('[CIRCULAR]');
   });
 
   it('writes JSON logs with correlation ID while redacting error values', () => {

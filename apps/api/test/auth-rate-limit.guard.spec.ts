@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthRateLimit } from '@api/modules/auth/rate-limit/auth-rate-limit.decorator';
 import {
   AuthRateLimitGuard,
+  getAuthRateLimitSubjects,
   getConnectionAddress,
 } from '@api/modules/auth/rate-limit/auth-rate-limit.guard';
 import type { AuthRateLimitStore } from '@api/modules/auth/rate-limit/auth-rate-limit.store';
@@ -72,6 +73,21 @@ describe('AuthRateLimitGuard', () => {
     ).toBe('127.0.0.1');
   });
 
+  it('normalizes account subjects without exposing the raw email in Redis keys', () => {
+    expect(
+      getAuthRateLimitSubjects('LOGIN', {
+        body: { email: ' Pilot@Example.Test ' },
+        headers: {},
+        method: 'POST',
+        socket: { remoteAddress: '127.0.0.1' },
+        url: '/auth/login',
+      }),
+    ).toEqual([
+      { kind: 'ip', value: '127.0.0.1' },
+      { kind: 'email', value: 'pilot@example.test' },
+    ]);
+  });
+
   it('allows a request within its configured limit', async () => {
     const consume = vi.fn().mockResolvedValue({ count: 3, retryAfterMs: 60_000 });
     const guard = new AuthRateLimitGuard(new Reflector(), config, {
@@ -80,7 +96,11 @@ describe('AuthRateLimitGuard', () => {
     const { context } = createContext('LOGIN');
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
-    expect(consume).toHaveBeenCalledWith(expect.stringMatching(/:LOGIN:[a-f0-9]{64}$/), 60_000);
+    expect(consume).toHaveBeenCalledTimes(2);
+    expect(consume).toHaveBeenCalledWith(
+      expect.stringMatching(/:LOGIN:(?:ip|email):[a-f0-9]{64}$/),
+      60_000,
+    );
   });
 
   it.each<AuthRateLimitAction>(['REGISTER', 'LOGIN', 'REFRESH', 'CHANGE_PASSWORD'])(
@@ -99,6 +119,22 @@ describe('AuthRateLimitGuard', () => {
         status: 429,
       });
       expect(headers.get('Retry-After')).toBe('5');
+      await expect(guard.canActivate(context)).rejects.toMatchObject({
+        response: {
+          code: 'AUTH_RATE_LIMITED',
+          retryAfterSeconds: 5,
+        },
+      });
     },
   );
+
+  it('fails closed when the distributed Redis limiter is unavailable', async () => {
+    const guard = new AuthRateLimitGuard(new Reflector(), config, {
+      consume: vi.fn().mockRejectedValue(new Error('redis unavailable')),
+    } as unknown as AuthRateLimitStore);
+
+    await expect(guard.canActivate(createContext('LOGIN').context)).rejects.toMatchObject({
+      status: 503,
+    });
+  });
 });

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AnalysisEventsModule } from '@api/common/analysis-events/analysis-events.module';
+import { SecurityRateLimitModule } from '@api/common/rate-limit/security-rate-limit.module';
 
 import { FlightPlan } from './entities/flight-plan.entity';
 import { Waypoint } from './entities/waypoint.entity';
@@ -13,7 +14,11 @@ import { ReadyEligibilityService } from './ready-eligibility.service';
 import { FlightPlanReportService } from './flight-plan-report.service';
 
 @Module({
-  imports: [AnalysisEventsModule, TypeOrmModule.forFeature([FlightPlan, Waypoint])],
+  imports: [
+    AnalysisEventsModule,
+    SecurityRateLimitModule,
+    TypeOrmModule.forFeature([FlightPlan, Waypoint]),
+  ],
   controllers: [FlightPlansController],
   providers: [
     FlightPlansService,

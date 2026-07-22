@@ -13,6 +13,9 @@ import { FlightLogCsvUploadService } from '@api/modules/flight-logs/flight-log-c
 import { FlightLogProcessingQueueService } from '@api/modules/flight-logs/flight-log-processing-queue.service';
 import { FlightLogsService } from '@api/modules/flight-logs/flight-logs.service';
 import { UserRole } from '@api/modules/users/entities/user.enums';
+import { SecurityRateLimitGuard } from '@api/common/rate-limit/security-rate-limit.guard';
+import { SecurityRateLimitStore } from '@api/common/rate-limit/security-rate-limit.store';
+import { securityRateLimitConfig } from '@api/config/security-rate-limit.config';
 
 const upload = vi.fn();
 
@@ -40,11 +43,29 @@ describe('Flight Log CSV upload boundary (E2E)', () => {
         { provide: FlightLogCsvUploadService, useValue: { upload } },
         { provide: FlightLogProcessingQueueService, useValue: { enqueueUploadedLog: vi.fn() } },
         { provide: flightLogCsvConfig.KEY, useValue: { maxFileBytes: 32 } },
+        { provide: SecurityRateLimitGuard, useValue: { canActivate: () => true } },
+        {
+          provide: SecurityRateLimitStore,
+          useValue: { consume: vi.fn().mockResolvedValue({ count: 1, retryAfterMs: 60_000 }) },
+        },
+        {
+          provide: securityRateLimitConfig.KEY,
+          useValue: {
+            keyPrefix: 'test',
+            policies: {
+              FLIGHT_LOG_UPLOAD: {
+                errorCode: 'UPLOAD_RATE_LIMITED',
+                limit: 100,
+                ttlMs: 60_000,
+              },
+            },
+          },
+        },
       ],
     })
     class UploadFixtureModule {}
 
-    app = await NestFactory.create(UploadFixtureModule, { logger: false });
+    app = await NestFactory.create(UploadFixtureModule, { abortOnError: false, logger: false });
     app.use(
       (
         request: { principal?: Readonly<{ role: UserRole; sessionId: string; userId: string }> },

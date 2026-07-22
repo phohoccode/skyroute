@@ -66,7 +66,9 @@
     "verify:m12-admin-complete": "pnpm run verify:m12-admin-audit-foundation && pnpm run verify:m12-admin-users-drone-models && pnpm run verify:m12-restricted-zones && pnpm run verify:m12-safety-rules && ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m12-admin-complete.ts",
     "verify:m13-dashboard-navigation": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m13-dashboard-navigation.ts",
     "verify:m13-error-pages": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m13-error-pages.ts",
-    "verify:m13-landing-responsive": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m13-landing-responsive.ts"
+    "verify:m13-landing-responsive": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m13-landing-responsive.ts",
+    "verify:m14-client-bundle": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m14-client-bundle.ts",
+    "verify:m14-security-baseline": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m14-security-baseline.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.990.0",

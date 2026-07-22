@@ -36,6 +36,9 @@ import { FlightPlansController } from '@api/modules/flight-plans/flight-plans.co
 import { FlightPlansService } from '@api/modules/flight-plans/flight-plans.service';
 import { ReadyEligibilityService } from '@api/modules/flight-plans/ready-eligibility.service';
 import { RouteCalculationService } from '@api/modules/flight-plans/route-calculation.service';
+import { SecurityRateLimitGuard } from '@api/common/rate-limit/security-rate-limit.guard';
+import { SecurityRateLimitStore } from '@api/common/rate-limit/security-rate-limit.store';
+import { securityRateLimitConfig } from '@api/config/security-rate-limit.config';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 import { FlightPlanStatus } from '@api/modules/flight-plans/entities/flight-plan.enums';
 
@@ -364,6 +367,9 @@ describe('M10 READY and report HTTP invariants (E2E)', () => {
         { provide: TokenService, useValue: tokens },
         { provide: RefreshSessionService, useValue: sessions },
         { provide: RouteCalculationService, useValue: {} },
+        { provide: SecurityRateLimitGuard, useValue: { canActivate: () => true } },
+        { provide: SecurityRateLimitStore, useValue: { consume: vi.fn() } },
+        { provide: securityRateLimitConfig.KEY, useValue: { keyPrefix: 'test', policies: {} } },
         { provide: AnalysisEventBusService, useValue: { publish: vi.fn() } },
         { provide: APP_GUARD, useExisting: AccessTokenAuthGuard },
         { provide: APP_GUARD, useExisting: RolesGuard },
@@ -371,7 +377,10 @@ describe('M10 READY and report HTTP invariants (E2E)', () => {
     })
     class M10ReadyReportFixtureModule {}
 
-    app = await NestFactory.create(M10ReadyReportFixtureModule, { logger: false });
+    app = await NestFactory.create(M10ReadyReportFixtureModule, {
+      abortOnError: false,
+      logger: false,
+    });
     const middleware = app.get(CorrelationIdMiddleware);
     app.use(middleware.use.bind(middleware));
     await app.listen(0, '127.0.0.1');

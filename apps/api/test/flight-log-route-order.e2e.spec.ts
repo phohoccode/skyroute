@@ -12,6 +12,9 @@ import { FlightLogCsvUploadService } from '@api/modules/flight-logs/flight-log-c
 import { FlightLogProcessingQueueService } from '@api/modules/flight-logs/flight-log-processing-queue.service';
 import { FlightLogsService } from '@api/modules/flight-logs/flight-logs.service';
 import { UserRole } from '@api/modules/users/entities/user.enums';
+import { SecurityRateLimitGuard } from '@api/common/rate-limit/security-rate-limit.guard';
+import { SecurityRateLimitStore } from '@api/common/rate-limit/security-rate-limit.store';
+import { securityRateLimitConfig } from '@api/config/security-rate-limit.config';
 
 describe('Flight Log CSV route ordering (E2E)', () => {
   let app: INestApplication;
@@ -26,11 +29,14 @@ describe('Flight Log CSV route ordering (E2E)', () => {
         { provide: FlightLogCsvUploadService, useValue: { upload: vi.fn() } },
         { provide: FlightLogProcessingQueueService, useValue: { enqueueUploadedLog: vi.fn() } },
         { provide: flightLogCsvConfig.KEY, useValue: { maxFileBytes: 1_048_576 } },
+        { provide: SecurityRateLimitGuard, useValue: { canActivate: () => true } },
+        { provide: SecurityRateLimitStore, useValue: { consume: vi.fn() } },
+        { provide: securityRateLimitConfig.KEY, useValue: { keyPrefix: 'test', policies: {} } },
       ],
     })
     class RouteFixtureModule {}
 
-    app = await NestFactory.create(RouteFixtureModule, { logger: false });
+    app = await NestFactory.create(RouteFixtureModule, { abortOnError: false, logger: false });
     app.use(
       (
         request: { principal?: Readonly<{ role: UserRole; sessionId: string; userId: string }> },
@@ -47,7 +53,7 @@ describe('Flight Log CSV route ordering (E2E)', () => {
     baseUrl = `http://127.0.0.1:${address.port}`;
   });
 
-  afterAll(async () => app.close());
+  afterAll(async () => app?.close());
 
   it('resolves template and schema as static public routes before :id', async () => {
     const [template, schema] = await Promise.all([

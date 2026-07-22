@@ -273,10 +273,10 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Depends on:** Các module liên quan từ `M0-M13`; các kiểm tra phải được áp dụng dần trong từng task, nhóm này là vòng rà soát cuối.
 
-- [ ] [P0] `M14.1` Kiểm tra không có secret/token trong client bundle hoặc logs; cấu hình CORS/cookie/CSRF và security headers.
-- [ ] [P0] `M14.2` Kiểm tra rate limit cho auth, analysis, upload; mass assignment allowlist và ownership trên mọi private resource.
+- [x] [P0] `M14.1` Kiểm tra không có secret/token trong client bundle hoặc logs; cấu hình CORS/cookie/CSRF và security headers.
+- [x] [P0] `M14.2` Kiểm tra rate limit cho auth, analysis, upload; mass assignment allowlist và ownership trên mọi private resource.
 - [ ] [P1] `M14.3` Tạo quarantine/malware scanning flow phù hợp cho CSV upload.
-- [ ] [P1] `M14.4` Viết security test cho IDOR, privilege escalation và token reuse.
+- [x] [P1] `M14.4` Viết security test cho IDOR, privilege escalation và token reuse.
 - [ ] [P1] `M14.5` Thêm index ownerId/status/scheduledAt và MySQL spatial index; benchmark spatial query với dữ liệu mẫu.
 - [ ] [P1] `M14.6` Cấu hình provider timeout/retry và BullMQ retry/backoff/dead-letter; xác minh job idempotent.
 - [ ] [P1] `M14.7` Lazy-load MapLibre/chart, pagination/filter server-side cho list lớn.

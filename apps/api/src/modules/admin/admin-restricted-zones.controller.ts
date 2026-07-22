@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 
 import { CurrentPrincipal } from '@api/common/auth/current-principal.decorator';
 import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-principal';
 import { Roles } from '@api/common/auth/roles.decorator';
 import { ZodValidationPipe } from '@api/common/http/zod-validation.pipe';
+import { SecurityRateLimit } from '@api/common/rate-limit/security-rate-limit.decorator';
+import { SecurityRateLimitGuard } from '@api/common/rate-limit/security-rate-limit.guard';
 import { AdminReadOnlyOperation } from '@api/modules/audit/admin-read-only-operation.decorator';
 import { AdminSensitiveAction } from '@api/modules/audit/admin-sensitive-action.decorator';
 import { AuditAction } from '@api/modules/audit/entities/audit-log.enums';
@@ -39,6 +41,8 @@ export class AdminRestrictedZonesController {
   }
 
   @Post('import/preview')
+  @SecurityRateLimit('RESTRICTED_ZONE_IMPORT')
+  @UseGuards(SecurityRateLimitGuard)
   @AdminReadOnlyOperation()
   public previewImport(
     @Body(new ZodValidationPipe(restrictedZoneImportSchema)) body: RestrictedZoneImportDto,
@@ -47,6 +51,8 @@ export class AdminRestrictedZonesController {
   }
 
   @Post('import')
+  @SecurityRateLimit('RESTRICTED_ZONE_IMPORT')
+  @UseGuards(SecurityRateLimitGuard)
   @AdminSensitiveAction(AuditAction.RESTRICTED_ZONE_IMPORTED)
   public import(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,

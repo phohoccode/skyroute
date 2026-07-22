@@ -5,11 +5,15 @@ import { CorrelationContextService } from '../context/correlation-context.servic
 type StructuredLogLevel = 'debug' | 'error' | 'fatal' | 'info' | 'verbose' | 'warn';
 type StructuredLogMetadata = Readonly<Record<string, unknown>>;
 
-const sensitiveKeyPattern = /authorization|cookie|password|secret|token|credential|api[-_]?key/i;
+const sensitiveKeyPattern =
+  /authorization|cookie|set-cookie|password|passwordhash|secret|clientsecret|privatekey|token|credential|api[-_]?key|access[-_]?key|databaseurl|connectionstring/i;
+
+const jwtPattern = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
 
 export function redactSensitiveText(value: string): string {
   return value
     .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]')
+    .replace(jwtPattern, '[REDACTED_JWT]')
     .replace(
       /((?:authorization|cookie|password|secret|token|credential|api[-_]?key)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,
       '$1[REDACTED]',
@@ -17,7 +21,7 @@ export function redactSensitiveText(value: string): string {
     .replace(/(https?:\/\/)[^\s/:@]+:[^\s@]+@/gi, '$1[REDACTED]@');
 }
 
-function sanitizeValue(
+export function sanitizeForLog(
   value: unknown,
   key?: string,
   depth = 0,
@@ -48,6 +52,7 @@ function sanitizeValue(
     return {
       message: redactSensitiveText(value.message),
       name: value.name,
+      ...('cause' in value ? { cause: sanitizeForLog(value.cause, 'cause', depth + 1, seen) } : {}),
     };
   }
 
@@ -63,7 +68,7 @@ function sanitizeValue(
     seen.add(value);
 
     if (Array.isArray(value)) {
-      return value.slice(0, 50).map((item) => sanitizeValue(item, undefined, depth + 1, seen));
+      return value.slice(0, 50).map((item) => sanitizeForLog(item, undefined, depth + 1, seen));
     }
 
     return Object.fromEntries(
@@ -71,7 +76,7 @@ function sanitizeValue(
         .slice(0, 50)
         .map(([entryKey, entryValue]) => [
           entryKey,
-          sanitizeValue(entryValue, entryKey, depth + 1, seen),
+          sanitizeForLog(entryValue, entryKey, depth + 1, seen),
         ]),
     );
   }
@@ -178,7 +183,7 @@ export class StructuredLoggerService implements LoggerService {
     message: unknown,
     metadata: StructuredLogMetadata,
   ): void {
-    const entry = sanitizeValue({
+    const entry = sanitizeForLog({
       timestamp: new Date().toISOString(),
       level,
       message: getMessage(message),
