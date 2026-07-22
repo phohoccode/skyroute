@@ -60,11 +60,11 @@ export function Pagination({
 }: Readonly<{ page: number; pageSize: number; setPage(page: number): void; total: number }>) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
-    <div className="mt-4 flex items-center justify-between gap-3 text-sm">
-      <p>
+    <div className="mt-4 flex flex-col items-center justify-between gap-3 text-sm sm:flex-row">
+      <p className="text-center sm:text-left">
         Page {page} of {pages} ({total} records)
       </p>
-      <div className="flex gap-2">
+      <div className="flex w-full gap-2 sm:w-auto">
         <button className={buttonClass} disabled={page <= 1} onClick={() => setPage(page - 1)}>
           Previous
         </button>

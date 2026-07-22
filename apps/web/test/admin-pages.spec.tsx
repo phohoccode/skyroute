@@ -76,13 +76,17 @@ describe('Admin user management', () => {
       return Promise.reject(new Error(`Unexpected ${path}`));
     });
     renderPage(<AdminUsersPage />);
-    expect(await screen.findByText('Pilot One')).toBeInTheDocument();
+    expect((await screen.findAllByText('Pilot One')).length).toBeGreaterThan(0);
     expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+    expect(screen.getByTestId('admin-users-mobile-list')).toHaveClass('md:hidden');
+    expect(screen.getByTestId('admin-users-table')).toHaveClass('md:block');
     fireEvent.change(screen.getByLabelText('Filter by role'), { target: { value: 'USER' } });
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).includes('role=USER'))).toBe(true),
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Lock' }));
+    fireEvent.click(
+      within(await screen.findByTestId('admin-users-table')).getByRole('button', { name: 'Lock' }),
+    );
     expect(request.mock.calls.some(([path]) => String(path).includes('/actions/lock'))).toBe(false);
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm lock' }));
     await waitFor(() =>
@@ -100,8 +104,16 @@ describe('Admin user management', () => {
       total: 1,
     });
     const list = renderPage(<AdminUsersPage />);
-    expect(await screen.findByRole('button', { name: 'Lock' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Archive' })).toBeDisabled();
+    expect(
+      (await screen.findAllByRole('button', { name: 'Lock' })).every((item) =>
+        item.hasAttribute('disabled'),
+      ),
+    ).toBe(true);
+    expect(
+      screen
+        .getAllByRole('button', { name: 'Archive' })
+        .every((item) => item.hasAttribute('disabled')),
+    ).toBe(true);
     list.unmount();
 
     request.mockReset();

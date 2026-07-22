@@ -111,8 +111,8 @@ describe('Admin safety rule management', () => {
     });
     renderPage(<AdminSafetyRulesPage />);
 
-    expect(await screen.findByText('SkyRoute safety policy')).toBeInTheDocument();
-    expect(screen.getByText('mvp-v2')).toBeInTheDocument();
+    expect((await screen.findAllByText('SkyRoute safety policy')).length).toBe(2);
+    expect(screen.getAllByText('mvp-v2').length).toBeGreaterThan(0);
     expect(screen.getAllByText('DRAFT').length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText('Filter by lifecycle'), { target: { value: 'DRAFT' } });
     await waitFor(() =>

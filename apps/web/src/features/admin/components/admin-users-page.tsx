@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, LoaderCircle, Search } from 'lucide-react';
+import { Eye, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,6 +25,7 @@ import {
   StatusBadge,
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 
 type UserAction = 'archive' | 'lock' | 'unlock';
 
@@ -124,94 +125,154 @@ export function AdminUsersPage() {
           </select>
         </label>
       </div>
-      <div className="mt-5 overflow-x-auto">
+      <div className="mt-5">
         {users.isLoading ? (
-          <p className="py-10 text-center text-sm" role="status">
-            <LoaderCircle aria-hidden="true" className="mr-2 inline size-4 animate-spin" />
-            Loading users...
-          </p>
+          <CollectionSkeleton label="Loading users" />
         ) : users.isError ? (
           <ErrorState
             message={getAdminErrorMessage(users.error)}
             retry={() => void users.refetch()}
           />
         ) : userPage === undefined ? (
-          <p className="py-10 text-center text-sm" role="status">
-            Loading users...
-          </p>
+          <CollectionSkeleton label="Loading users" />
         ) : userPage.items.length === 0 ? (
           <EmptyState>No users match these filters.</EmptyState>
         ) : (
-          <table className="w-full min-w-[54rem] border-collapse text-left text-sm">
-            <thead className="border-y bg-muted/50">
-              <tr>
-                <th className="p-3">User</th>
-                <th className="p-3">Role</th>
-                <th className="p-3">Status</th>
-                <th className="p-3">Created</th>
-                <th className="p-3">Updated</th>
-                <th className="p-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <ul className="divide-y border-y md:hidden" data-testid="admin-users-mobile-list">
               {userPage.items.map((user) => {
                 const self = user.id === state.user.id;
                 return (
-                  <tr className="border-b" key={user.id}>
-                    <td className="p-3">
-                      <p className="font-medium">{user.displayName}</p>
-                      <p className="text-muted-foreground">{user.email}</p>
-                    </td>
-                    <td className="p-3">{user.role}</td>
-                    <td className="p-3">
-                      <StatusBadge status={user.status} />
-                    </td>
-                    <td className="p-3">{formatDate(user.createdAt)}</td>
-                    <td className="p-3">{formatDate(user.updatedAt)}</td>
-                    <td className="p-3">
-                      <div className="flex justify-end gap-2">
-                        <Link
-                          aria-label={`View ${user.displayName}`}
-                          className={buttonClass}
-                          href={`/admin/users/${user.id}`}
-                        >
-                          <Eye aria-hidden="true" className="size-4" />
-                          View
-                        </Link>
-                        {user.status === 'ACTIVE' ? (
-                          <button
-                            className={buttonClass}
-                            disabled={self}
-                            title={self ? 'You cannot lock your own account' : undefined}
-                            onClick={() => openAction(user, 'lock')}
-                          >
-                            Lock
-                          </button>
-                        ) : user.status === 'LOCKED' ? (
-                          <button
-                            className={buttonClass}
-                            onClick={() => openAction(user, 'unlock')}
-                          >
-                            Unlock
-                          </button>
-                        ) : null}
-                        {user.status !== 'ARCHIVED' ? (
-                          <button
-                            className={destructiveButtonClass}
-                            disabled={self}
-                            title={self ? 'You cannot archive your own account' : undefined}
-                            onClick={() => openAction(user, 'archive')}
-                          >
-                            Archive
-                          </button>
-                        ) : null}
+                  <li className="space-y-4 py-5" key={user.id}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-medium">{user.displayName}</p>
+                        <p className="break-all text-sm text-muted-foreground">{user.email}</p>
                       </div>
-                    </td>
-                  </tr>
+                      <StatusBadge status={user.status} />
+                    </div>
+                    <dl className="grid grid-cols-2 gap-3 text-sm">
+                      <div>
+                        <dt className="text-muted-foreground">Role</dt>
+                        <dd>{user.role}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Updated</dt>
+                        <dd>{formatDate(user.updatedAt)}</dd>
+                      </div>
+                    </dl>
+                    <div className="flex flex-wrap gap-2">
+                      <Link className={buttonClass} href={`/admin/users/${user.id}`}>
+                        <Eye aria-hidden="true" className="size-4" /> View
+                      </Link>
+                      {user.status === 'ACTIVE' ? (
+                        <button
+                          className={buttonClass}
+                          disabled={self}
+                          onClick={() => openAction(user, 'lock')}
+                          title={self ? 'You cannot lock your own account' : undefined}
+                          type="button"
+                        >
+                          Lock
+                        </button>
+                      ) : user.status === 'LOCKED' ? (
+                        <button
+                          className={buttonClass}
+                          onClick={() => openAction(user, 'unlock')}
+                          type="button"
+                        >
+                          Unlock
+                        </button>
+                      ) : null}
+                      {user.status !== 'ARCHIVED' ? (
+                        <button
+                          className={destructiveButtonClass}
+                          disabled={self}
+                          onClick={() => openAction(user, 'archive')}
+                          title={self ? 'You cannot archive your own account' : undefined}
+                          type="button"
+                        >
+                          Archive
+                        </button>
+                      ) : null}
+                    </div>
+                  </li>
                 );
               })}
-            </tbody>
-          </table>
+            </ul>
+            <div className="hidden overflow-x-auto md:block" data-testid="admin-users-table">
+              <table className="w-full min-w-[54rem] border-collapse text-left text-sm">
+                <thead className="border-y bg-muted/50">
+                  <tr>
+                    <th className="p-3">User</th>
+                    <th className="p-3">Role</th>
+                    <th className="p-3">Status</th>
+                    <th className="p-3">Created</th>
+                    <th className="p-3">Updated</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {userPage.items.map((user) => {
+                    const self = user.id === state.user.id;
+                    return (
+                      <tr className="border-b" key={user.id}>
+                        <td className="p-3">
+                          <p className="font-medium">{user.displayName}</p>
+                          <p className="text-muted-foreground">{user.email}</p>
+                        </td>
+                        <td className="p-3">{user.role}</td>
+                        <td className="p-3">
+                          <StatusBadge status={user.status} />
+                        </td>
+                        <td className="p-3">{formatDate(user.createdAt)}</td>
+                        <td className="p-3">{formatDate(user.updatedAt)}</td>
+                        <td className="p-3">
+                          <div className="flex justify-end gap-2">
+                            <Link
+                              aria-label={`View ${user.displayName}`}
+                              className={buttonClass}
+                              href={`/admin/users/${user.id}`}
+                            >
+                              <Eye aria-hidden="true" className="size-4" />
+                              View
+                            </Link>
+                            {user.status === 'ACTIVE' ? (
+                              <button
+                                className={buttonClass}
+                                disabled={self}
+                                title={self ? 'You cannot lock your own account' : undefined}
+                                onClick={() => openAction(user, 'lock')}
+                              >
+                                Lock
+                              </button>
+                            ) : user.status === 'LOCKED' ? (
+                              <button
+                                className={buttonClass}
+                                onClick={() => openAction(user, 'unlock')}
+                              >
+                                Unlock
+                              </button>
+                            ) : null}
+                            {user.status !== 'ARCHIVED' ? (
+                              <button
+                                className={destructiveButtonClass}
+                                disabled={self}
+                                title={self ? 'You cannot archive your own account' : undefined}
+                                onClick={() => openAction(user, 'archive')}
+                              >
+                                Archive
+                              </button>
+                            ) : null}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
       {userPage ? (

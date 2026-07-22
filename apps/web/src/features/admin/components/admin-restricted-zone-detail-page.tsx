@@ -29,6 +29,7 @@ import {
 import { RestrictedZoneMapEditor } from '@web/features/admin/components/restricted-zone-map-editor';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
+import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 
 type Action = 'archive' | 'publish' | 'version' | null;
 
@@ -70,7 +71,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
     },
   });
   if (state.status !== 'authenticated') return null;
-  if (zone.isLoading) return <p role="status">Loading restricted zone...</p>;
+  if (zone.isLoading) return <DetailSkeleton label="Loading restricted zone" withMap />;
   if (zone.isError)
     return (
       <QueryErrorState

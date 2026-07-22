@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, LoaderCircle, Plus, Search } from 'lucide-react';
+import { Eye, Plus, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,6 +25,7 @@ import {
   StatusBadge,
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 
 export function AdminDroneModelsPage() {
   const { request, state } = useAuth();
@@ -118,63 +119,91 @@ export function AdminDroneModelsPage() {
           </select>
         </label>
       </div>
-      <div className="mt-5 overflow-x-auto">
+      <div className="mt-5">
         {models.isLoading ? (
-          <p className="py-10 text-center text-sm" role="status">
-            <LoaderCircle aria-hidden="true" className="mr-2 inline size-4 animate-spin" />
-            Loading drone models...
-          </p>
+          <CollectionSkeleton label="Loading drone models" />
         ) : models.isError ? (
           <ErrorState
             message={getAdminErrorMessage(models.error)}
             retry={() => void models.refetch()}
           />
         ) : modelPage === undefined ? (
-          <p className="py-10 text-center text-sm" role="status">
-            Loading drone models...
-          </p>
+          <CollectionSkeleton label="Loading drone models" />
         ) : modelPage.items.length === 0 ? (
           <EmptyState>No drone models match these filters.</EmptyState>
         ) : (
-          <table className="w-full min-w-[58rem] border-collapse text-left text-sm">
-            <thead className="border-y bg-muted/50">
-              <tr>
-                <th className="p-3">Model</th>
-                <th className="p-3">Version</th>
-                <th className="p-3">Lifecycle</th>
-                <th className="p-3">Published / effective</th>
-                <th className="p-3">Archived</th>
-                <th className="p-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <ul className="divide-y border-y md:hidden" data-testid="admin-models-mobile-list">
               {modelPage.items.map((model) => (
-                <tr className="border-b" key={model.id}>
-                  <td className="p-3">
-                    <p className="font-medium">{model.manufacturer}</p>
-                    <p className="text-muted-foreground">{model.modelName}</p>
-                  </td>
-                  <td className="p-3">v{model.version}</td>
-                  <td className="p-3">
+                <li className="space-y-4 py-5" key={model.id}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-medium">{model.manufacturer}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {model.modelName} · v{model.version}
+                      </p>
+                    </div>
                     <StatusBadge status={model.status} />
-                  </td>
-                  <td className="p-3">
-                    <p>{formatDate(model.publishedAt)}</p>
-                    <p className="text-xs text-muted-foreground">
-                      Effective: {formatDate(model.effectiveAt)}
-                    </p>
-                  </td>
-                  <td className="p-3">{formatDate(model.archivedAt)}</td>
-                  <td className="p-3 text-right">
-                    <Link className={buttonClass} href={`/admin/drone-models/${model.id}`}>
-                      <Eye aria-hidden="true" className="size-4" />
-                      {model.status === 'DRAFT' ? 'View or edit' : 'View'}
-                    </Link>
-                  </td>
-                </tr>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <dt className="text-muted-foreground">Effective</dt>
+                      <dd>{formatDate(model.effectiveAt)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Archived</dt>
+                      <dd>{formatDate(model.archivedAt)}</dd>
+                    </div>
+                  </dl>
+                  <Link className={buttonClass} href={`/admin/drone-models/${model.id}`}>
+                    <Eye aria-hidden="true" className="size-4" />
+                    {model.status === 'DRAFT' ? 'View or edit' : 'View'}
+                  </Link>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+            <div className="hidden overflow-x-auto md:block" data-testid="admin-models-table">
+              <table className="w-full min-w-[58rem] border-collapse text-left text-sm">
+                <thead className="border-y bg-muted/50">
+                  <tr>
+                    <th className="p-3">Model</th>
+                    <th className="p-3">Version</th>
+                    <th className="p-3">Lifecycle</th>
+                    <th className="p-3">Published / effective</th>
+                    <th className="p-3">Archived</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {modelPage.items.map((model) => (
+                    <tr className="border-b" key={model.id}>
+                      <td className="p-3">
+                        <p className="font-medium">{model.manufacturer}</p>
+                        <p className="text-muted-foreground">{model.modelName}</p>
+                      </td>
+                      <td className="p-3">v{model.version}</td>
+                      <td className="p-3">
+                        <StatusBadge status={model.status} />
+                      </td>
+                      <td className="p-3">
+                        <p>{formatDate(model.publishedAt)}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Effective: {formatDate(model.effectiveAt)}
+                        </p>
+                      </td>
+                      <td className="p-3">{formatDate(model.archivedAt)}</td>
+                      <td className="p-3 text-right">
+                        <Link className={buttonClass} href={`/admin/drone-models/${model.id}`}>
+                          <Eye aria-hidden="true" className="size-4" />
+                          {model.status === 'DRAFT' ? 'View or edit' : 'View'}
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
       {modelPage ? (

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, LoaderCircle } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 
@@ -8,6 +8,7 @@ import { adminKeys, getAuditLog } from '@web/features/admin/api/admin-api';
 import { buttonClass, formatDate } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
+import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 
 const entityRoutes: Readonly<Record<string, string>> = {
   DRONE_MODEL: '/admin/drone-models',
@@ -31,13 +32,7 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
     queryKey: adminKeys.audit(auditId),
   });
   if (state.status !== 'authenticated') return null;
-  if (audit.isPending)
-    return (
-      <div className="grid min-h-48 place-items-center" role="status">
-        <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-        <span className="sr-only">Loading audit event</span>
-      </div>
-    );
+  if (audit.isPending) return <DetailSkeleton label="Loading audit event" />;
   if (audit.isError)
     return (
       <QueryErrorState

@@ -18,6 +18,8 @@ import {
 import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
 
+import { DashboardSkeleton } from '@web/components/shared/loading-skeletons';
+
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { cn } from '@web/lib/utils';
 
@@ -43,20 +45,6 @@ function severityPresentation(severity: DashboardAlertSeverity) {
   return { Icon: AlertCircle, className: 'border-border bg-muted/30' };
 }
 
-function DashboardLoading() {
-  return (
-    <div aria-label="Loading dashboard" className="space-y-6" role="status">
-      <div className="h-20 animate-pulse rounded-md bg-muted" />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 4 }, (_, index) => (
-          <div className="h-24 animate-pulse rounded-md bg-muted" key={index} />
-        ))}
-      </div>
-      <div className="h-72 animate-pulse rounded-md bg-muted" />
-    </div>
-  );
-}
-
 function statusLabel(value: string): string {
   return value
     .replaceAll('_', ' ')
@@ -73,7 +61,7 @@ export function DashboardPage() {
     staleTime: 30_000,
   });
 
-  if (dashboard.isPending) return <DashboardLoading />;
+  if (dashboard.isPending) return <DashboardSkeleton />;
   if (dashboard.isError) {
     return (
       <section className="mx-auto max-w-xl py-16 text-center" role="alert">

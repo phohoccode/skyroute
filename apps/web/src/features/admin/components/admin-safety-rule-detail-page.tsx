@@ -30,6 +30,7 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
+import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 
 type Action = 'archive' | 'publish' | 'version' | null;
 
@@ -97,7 +98,7 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
     },
   });
   if (state.status !== 'authenticated') return null;
-  if (ruleSet.isLoading) return <p role="status">Loading safety rule set...</p>;
+  if (ruleSet.isLoading) return <DetailSkeleton label="Loading safety rule set" />;
   if (ruleSet.isError)
     return (
       <QueryErrorState

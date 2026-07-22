@@ -39,6 +39,7 @@ import {
 } from '../types';
 import { getFlightPlans } from '@web/features/flight-plans/api/flight-plan-api';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 import { cn } from '@web/lib/utils';
 
 const inputClassName =
@@ -122,7 +123,7 @@ function FlightLogRow({ log }: Readonly<{ log: FlightLog }>) {
           </StatusBadge>
         </div>
         <p className="text-sm text-muted-foreground">
-          Flight Plan: {log.flightPlan.name} · Flight: {formatDate(log.actual.startedAt)}
+          Flight Plan: {log.flightPlan.name} | Flight: {formatDate(log.actual.startedAt)}
         </p>
         <dl className="grid gap-x-5 gap-y-1 text-sm text-muted-foreground sm:grid-cols-3">
           <div>
@@ -149,13 +150,29 @@ function FlightLogRow({ log }: Readonly<{ log: FlightLog }>) {
   );
 }
 
-function LoadingSkeleton() {
+function FlightLogTableRow({ log }: Readonly<{ log: FlightLog }>) {
   return (
-    <div aria-label="Loading Flight Logs" className="space-y-3" role="status">
-      <div className="h-36 animate-pulse rounded-md border bg-muted" />
-      <div className="h-36 animate-pulse rounded-md border bg-muted" />
-      <span className="sr-only">Loading Flight Logs</span>
-    </div>
+    <tr className="border-b align-top">
+      <td className="p-3">
+        <Link className="font-semibold hover:underline" href={`/flight-logs/${log.id}`}>
+          {log.title}
+        </Link>
+        <p className="mt-1 text-muted-foreground">{log.flightPlan.name}</p>
+      </td>
+      <td className="p-3">
+        <StatusBadge>{qualityLabels[log.quality.status]}</StatusBadge>
+      </td>
+      <td className="p-3">{sourceLabels[log.sourceType]}</td>
+      <td className="p-3">
+        {log.processing === null ? 'Not required' : processingLabels[log.processing.status]}
+      </td>
+      <td className="p-3">{formatDate(log.actual.startedAt)}</td>
+      <td className="p-3 text-right">
+        <Link className={secondaryButtonClassName} href={`/flight-logs/${log.id}`}>
+          View details
+        </Link>
+      </td>
+    </tr>
   );
 }
 
@@ -616,7 +633,7 @@ export function FlightLogListPage() {
         />
       </div>
       <div aria-live="polite" className="mt-4">
-        {logsQuery.isLoading ? <LoadingSkeleton /> : null}
+        {logsQuery.isLoading ? <CollectionSkeleton label="Loading Flight Logs" /> : null}
         {logsQuery.isError ? (
           <div className="border p-5" role="alert">
             <FormError message={getFlightLogErrorMessage(logsQuery.error, 'load')} />
@@ -643,15 +660,41 @@ export function FlightLogListPage() {
           </div>
         ) : null}
         {logsQuery.data !== undefined && logsQuery.data.items.length > 0 ? (
-          <div className="border px-5">
-            {logsQuery.data.items.map((log) => (
-              <FlightLogRow key={log.id} log={log} />
-            ))}
-          </div>
+          <>
+            <ul className="divide-y border px-5 md:hidden">
+              {logsQuery.data.items.map((log) => (
+                <li key={log.id}>
+                  <FlightLogRow log={log} />
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto border-y md:block">
+              <table className="w-full min-w-[64rem] text-left text-sm">
+                <thead className="bg-muted/50">
+                  <tr>
+                    <th className="p-3">Flight log</th>
+                    <th className="p-3">Quality</th>
+                    <th className="p-3">Source</th>
+                    <th className="p-3">Processing</th>
+                    <th className="p-3">Flight time</th>
+                    <th className="p-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {logsQuery.data.items.map((log) => (
+                    <FlightLogTableRow key={log.id} log={log} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : null}
       </div>
       {logsQuery.data === undefined || totalPages <= 1 ? null : (
-        <nav aria-label="Flight Log pagination" className="mt-5 flex items-center justify-between">
+        <nav
+          aria-label="Flight Log pagination"
+          className="mt-5 flex flex-col items-center justify-between gap-3 sm:flex-row"
+        >
           <p className="text-sm text-muted-foreground">
             Page {page} of {totalPages}
           </p>

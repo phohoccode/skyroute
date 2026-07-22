@@ -23,6 +23,7 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
+import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 
 type Action = 'archive' | 'lock' | 'unlock';
 
@@ -49,7 +50,7 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
     },
   });
   if (state.status !== 'authenticated') return null;
-  if (user.isLoading) return <p role="status">Loading user...</p>;
+  if (user.isLoading) return <DetailSkeleton label="Loading user" />;
   if (user.isError)
     return (
       <QueryErrorState
@@ -60,7 +61,7 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
       />
     );
   const value = user.data;
-  if (value === undefined) return <p role="status">Loading user...</p>;
+  if (value === undefined) return <DetailSkeleton label="Loading user" />;
   const self = value.id === state.user.id;
   return (
     <section>

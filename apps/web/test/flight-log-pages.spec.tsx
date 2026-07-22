@@ -120,7 +120,7 @@ describe('Flight Log pages', () => {
     request.mockResolvedValue({ items: [baseLog], page: 1, pageSize: 20, total: 1 });
     renderPage(<FlightLogListPage />);
 
-    expect(await screen.findByText('Harbor flight 21 July')).toBeInTheDocument();
+    expect((await screen.findAllByText('Harbor flight 21 July')).length).toBe(2);
     expect(screen.getByText('Quality: Incomplete')).toBeInTheDocument();
     expect(screen.getByText('Processing: Completed')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Search Flight Logs'), { target: { value: 'harbor' } });

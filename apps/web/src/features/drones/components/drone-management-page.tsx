@@ -45,6 +45,7 @@ import { batteryFormSchema, droneFormSchema } from '../validation/drone-schemas'
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { cn } from '@web/lib/utils';
+import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 
 type DroneEditor = Readonly<{ drone: UserDrone | null; open: boolean }>;
 type BatteryEditor = Readonly<{ battery: Battery | null; open: boolean }>;
@@ -162,13 +163,7 @@ function FormError({ message }: Readonly<{ message: string | null }>) {
 }
 
 function LoadingSkeleton({ label }: Readonly<{ label: string }>) {
-  return (
-    <div aria-label={label} className="space-y-3" role="status">
-      <div className="h-24 animate-pulse rounded-md border bg-muted" />
-      <div className="h-24 animate-pulse rounded-md border bg-muted" />
-      <span className="sr-only">Loading</span>
-    </div>
-  );
+  return <CollectionSkeleton label={label} />;
 }
 
 type DroneFormProps = Readonly<{

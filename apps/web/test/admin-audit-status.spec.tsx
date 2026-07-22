@@ -77,7 +77,7 @@ describe('Admin audit and provider status', () => {
     });
     renderPage(<AdminAuditPage />);
 
-    expect(await screen.findByText('admin@example.test')).toBeInTheDocument();
+    expect((await screen.findAllByText('admin@example.test')).length).toBe(2);
     expect(screen.getByRole('columnheader', { name: 'Changed fields' })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Filter by result'), { target: { value: 'SUCCEEDED' } });
     await waitFor(() =>

@@ -27,6 +27,7 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
+import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 
 type LifecycleAction = 'archive' | 'publish' | 'version';
 
@@ -63,7 +64,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
     },
   });
   if (state.status !== 'authenticated') return null;
-  if (model.isLoading) return <p role="status">Loading drone model...</p>;
+  if (model.isLoading) return <DetailSkeleton label="Loading drone model" />;
   if (model.isError)
     return (
       <QueryErrorState
@@ -74,7 +75,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
       />
     );
   const value = model.data;
-  if (value === undefined) return <p role="status">Loading drone model...</p>;
+  if (value === undefined) return <DetailSkeleton label="Loading drone model" />;
   const draft = value.status === 'DRAFT';
   return (
     <section>

@@ -99,7 +99,7 @@ describe('Admin restricted zone management', () => {
       return Promise.reject(new Error(`Unexpected ${path}`));
     });
     renderPage(<AdminRestrictedZonesPage />);
-    expect(await screen.findByText('Airport perimeter')).toBeInTheDocument();
+    expect((await screen.findAllByText('Airport perimeter')).length).toBe(2);
     expect(screen.getByRole('columnheader', { name: 'Geometry' })).toBeInTheDocument();
     expect(screen.getAllByText('ACTIVE').length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText('Filter by lifecycle'), { target: { value: 'ACTIVE' } });

@@ -23,6 +23,7 @@ import { getFlightLogErrorMessage } from '../errors/flight-log-error-messages';
 import type { FlightLogDetail, FlightLogMetric } from '../types';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
+import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 
 const secondaryButtonClassName =
   'inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
@@ -407,14 +408,7 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
       await invalidate();
     },
   });
-  if (detailQuery.isLoading)
-    return (
-      <div
-        aria-label="Loading Flight Log"
-        className="mx-auto h-64 max-w-6xl animate-pulse rounded-md border bg-muted"
-        role="status"
-      />
-    );
+  if (detailQuery.isLoading) return <DetailSkeleton label="Loading Flight Log" />;
   if (detailQuery.isError)
     return (
       <QueryErrorState

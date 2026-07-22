@@ -7,7 +7,12 @@ import { AuthProvider } from '@web/features/auth/providers/auth-provider';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'SkyRoute',
+  description:
+    'Drone flight planning and risk-assessment support with traceable route, battery, provider, and safety-rule context.',
+  title: {
+    default: 'SkyRoute | Drone flight planning',
+    template: '%s | SkyRoute',
+  },
 };
 
 type RootLayoutProps = Readonly<{

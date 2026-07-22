@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -48,9 +48,9 @@ describe('FlightPlanListPage', () => {
     renderPage();
 
     expect(screen.getByRole('status', { name: 'Loading flight plans' })).toBeInTheDocument();
-    expect(await screen.findByText('Survey route')).toBeInTheDocument();
-    expect(screen.getByText('Status: Draft')).toBeInTheDocument();
-    expect(screen.getByText('Route complete')).toBeInTheDocument();
+    expect((await screen.findAllByText('Survey route')).length).toBe(2);
+    expect(screen.getAllByText('Status: Draft').length).toBe(2);
+    expect(screen.getAllByText('Route complete').length).toBe(2);
     expect(screen.getByText('Drone: Drone A')).toBeInTheDocument();
     expect(screen.getByText('Battery: Battery A')).toBeInTheDocument();
 
@@ -63,9 +63,12 @@ describe('FlightPlanListPage', () => {
   });
 
   it('shows filtered empty and a retry action for a list failure', async () => {
-    request.mockResolvedValueOnce([plan]).mockRejectedValueOnce(new Error('offline'));
+    request
+      .mockResolvedValueOnce([plan])
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce([]);
     renderPage();
-    await screen.findByText('Survey route');
+    await screen.findAllByText('Survey route');
 
     fireEvent.change(screen.getByLabelText('Search flight plans'), {
       target: { value: 'missing' },
@@ -87,9 +90,10 @@ describe('FlightPlanListPage', () => {
       return Promise.resolve([plan]);
     });
     renderPage();
-    await screen.findByText('Survey route');
+    await screen.findAllByText('Survey route');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    const table = screen.getByRole('table');
+    fireEvent.click(within(table).getByRole('button', { name: 'Archive' }));
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Archive Survey route?');
     expect(request).not.toHaveBeenCalledWith('/flight-plans/1', { method: 'DELETE' });
     fireEvent.click(screen.getByRole('button', { name: 'Archive flight plan' }));
@@ -98,9 +102,11 @@ describe('FlightPlanListPage', () => {
     );
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clone' }));
-    expect(await screen.findByRole('button', { name: 'Cloning...' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Cloning...' }));
+    fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'Clone' }));
+    const cloningButtons = await screen.findAllByRole('button', { name: 'Cloning...' });
+    expect(cloningButtons).toHaveLength(2);
+    expect(cloningButtons.every((button) => button.hasAttribute('disabled'))).toBe(true);
+    fireEvent.click(cloningButtons[0]!);
     await waitFor(() =>
       expect(request.mock.calls.filter(([path]) => path === '/flight-plans/1/clone')).toHaveLength(
         1,

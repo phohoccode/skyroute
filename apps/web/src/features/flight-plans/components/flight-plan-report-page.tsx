@@ -13,6 +13,7 @@ import { getFindingActionHref } from '../report-actions';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
+import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 
 function formatDate(value: string | null): string {
   return value === null ? 'Not available' : new Date(value).toLocaleString();
@@ -45,7 +46,7 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
     },
   });
 
-  if (reportQuery.isLoading) return <main className="p-6">Loading safety report...</main>;
+  if (reportQuery.isLoading) return <DetailSkeleton label="Loading safety report" withMap />;
   if (reportQuery.isError || reportQuery.data === undefined) {
     return (
       <QueryErrorState

@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, LoaderCircle, Plus, Search } from 'lucide-react';
+import { Eye, Plus, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,6 +25,7 @@ import {
   StatusBadge,
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 
 export function AdminSafetyRulesPage() {
   const { request, state } = useAuth();
@@ -146,12 +147,9 @@ export function AdminSafetyRulesPage() {
           </select>
         </label>
       </div>
-      <div className="mt-5 overflow-x-auto">
+      <div className="mt-5">
         {rules.isLoading ? (
-          <p className="py-10 text-center text-sm" role="status">
-            <LoaderCircle aria-hidden="true" className="mr-2 inline size-4 animate-spin" />
-            Loading safety rules...
-          </p>
+          <CollectionSkeleton label="Loading safety rules" />
         ) : rules.isError ? (
           <ErrorState
             message={getAdminErrorMessage(rules.error)}
@@ -160,53 +158,89 @@ export function AdminSafetyRulesPage() {
         ) : !rules.data ? null : rules.data.items.length === 0 ? (
           <EmptyState>No safety rule sets match these filters.</EmptyState>
         ) : (
-          <table className="w-full min-w-[76rem] border-collapse text-left text-sm">
-            <thead className="border-y bg-muted/50">
-              <tr>
-                <th className="p-3">Rule set</th>
-                <th className="p-3">Lifecycle</th>
-                <th className="p-3">Effective window</th>
-                <th className="p-3">Rules</th>
-                <th className="p-3">Policy versions</th>
-                <th className="p-3">Hash</th>
-                <th className="p-3">Updated</th>
-                <th className="p-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <ul className="divide-y border-y md:hidden" data-testid="admin-rules-mobile-list">
               {rules.data.items.map((item) => (
-                <tr className="border-b" key={item.id}>
-                  <td className="p-3">
-                    <p className="font-medium">{item.displayName}</p>
-                    <p className="text-muted-foreground">{item.version}</p>
-                  </td>
-                  <td className="p-3">
+                <li className="space-y-4 py-5" key={item.id}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-medium">{item.displayName}</p>
+                      <p className="text-sm text-muted-foreground">{item.version}</p>
+                    </div>
                     <StatusBadge status={item.status} />
-                  </td>
-                  <td className="p-3">
-                    <p>{formatDate(item.effectiveFrom)}</p>
-                    <p className="text-muted-foreground">to {formatDate(item.effectiveUntil)}</p>
-                  </td>
-                  <td className="p-3">
-                    {item.counts.ruleCount} total / {item.counts.blockerCount} blockers /{' '}
-                    {item.counts.penaltyCount} penalties
-                  </td>
-                  <td className="p-3">
-                    <p>{item.scoreFormulaVersion}</p>
-                    <p className="text-muted-foreground">{item.statusPolicyVersion}</p>
-                  </td>
-                  <td className="p-3 font-mono text-xs">{item.canonicalHash.slice(0, 12)}...</td>
-                  <td className="p-3">{formatDate(item.updatedAt)}</td>
-                  <td className="p-3 text-right">
-                    <Link className={buttonClass} href={`/admin/safety-rules/${item.id}`}>
-                      <Eye aria-hidden="true" className="size-4" />
-                      View
-                    </Link>
-                  </td>
-                </tr>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <dt className="text-muted-foreground">Rules</dt>
+                      <dd>
+                        {item.counts.ruleCount} total, {item.counts.blockerCount} blockers
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Effective</dt>
+                      <dd>{formatDate(item.effectiveFrom)}</dd>
+                    </div>
+                  </dl>
+                  <Link className={buttonClass} href={`/admin/safety-rules/${item.id}`}>
+                    <Eye aria-hidden="true" className="size-4" /> View
+                  </Link>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+            <div className="hidden overflow-x-auto md:block" data-testid="admin-rules-table">
+              <table className="w-full min-w-[76rem] border-collapse text-left text-sm">
+                <thead className="border-y bg-muted/50">
+                  <tr>
+                    <th className="p-3">Rule set</th>
+                    <th className="p-3">Lifecycle</th>
+                    <th className="p-3">Effective window</th>
+                    <th className="p-3">Rules</th>
+                    <th className="p-3">Policy versions</th>
+                    <th className="p-3">Hash</th>
+                    <th className="p-3">Updated</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rules.data.items.map((item) => (
+                    <tr className="border-b" key={item.id}>
+                      <td className="p-3">
+                        <p className="font-medium">{item.displayName}</p>
+                        <p className="text-muted-foreground">{item.version}</p>
+                      </td>
+                      <td className="p-3">
+                        <StatusBadge status={item.status} />
+                      </td>
+                      <td className="p-3">
+                        <p>{formatDate(item.effectiveFrom)}</p>
+                        <p className="text-muted-foreground">
+                          to {formatDate(item.effectiveUntil)}
+                        </p>
+                      </td>
+                      <td className="p-3">
+                        {item.counts.ruleCount} total / {item.counts.blockerCount} blockers /{' '}
+                        {item.counts.penaltyCount} penalties
+                      </td>
+                      <td className="p-3">
+                        <p>{item.scoreFormulaVersion}</p>
+                        <p className="text-muted-foreground">{item.statusPolicyVersion}</p>
+                      </td>
+                      <td className="p-3 font-mono text-xs">
+                        {item.canonicalHash.slice(0, 12)}...
+                      </td>
+                      <td className="p-3">{formatDate(item.updatedAt)}</td>
+                      <td className="p-3 text-right">
+                        <Link className={buttonClass} href={`/admin/safety-rules/${item.id}`}>
+                          <Eye aria-hidden="true" className="size-4" />
+                          View
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
       {rules.data ? (

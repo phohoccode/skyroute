@@ -23,6 +23,7 @@ import { getFlightPlanErrorMessage } from '../errors/flight-plan-error-messages'
 import { flightPlanStatuses, type FlightPlanListFilter, type FlightPlanListItem } from '../types';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
+import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 import { cn } from '@web/lib/utils';
 
 const inputClassName =
@@ -62,16 +63,6 @@ function StatusBadge({ status }: Readonly<{ status: FlightPlanListItem['status']
     <span className="inline-flex items-center rounded-md border bg-muted px-2 py-1 text-xs font-medium">
       Status: {statusLabels[status]}
     </span>
-  );
-}
-
-function LoadingSkeleton() {
-  return (
-    <div aria-label="Loading flight plans" className="space-y-3" role="status">
-      <div className="h-32 animate-pulse rounded-md border bg-muted" />
-      <div className="h-32 animate-pulse rounded-md border bg-muted" />
-      <span className="sr-only">Loading flight plans</span>
-    </div>
   );
 }
 
@@ -203,6 +194,65 @@ function FlightPlanRow({
   );
 }
 
+function FlightPlanTableRow({
+  isArchiving,
+  isCloning,
+  plan,
+  onArchive,
+  onClone,
+}: Readonly<{
+  isArchiving: boolean;
+  isCloning: boolean;
+  plan: FlightPlanListItem;
+  onArchive(plan: FlightPlanListItem): void;
+  onClone(id: string): void;
+}>) {
+  return (
+    <tr className="border-b align-top">
+      <td className="p-3">
+        <Link className="font-semibold hover:underline" href={`/flight-plans/${plan.id}`}>
+          {plan.name}
+        </Link>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <StatusBadge status={plan.status} />
+          <RouteState complete={plan.routeComplete} />
+        </div>
+      </td>
+      <td className="p-3">{plan.userDroneName}</td>
+      <td className="p-3">{plan.batteryName}</td>
+      <td className="p-3">{formatScheduledAt(plan.scheduledAt)}</td>
+      <td className="p-3">
+        <div className="flex flex-wrap justify-end gap-2">
+          <Link className={secondaryButtonClassName} href={`/flight-plans/${plan.id}`}>
+            Edit
+          </Link>
+          <button
+            className={secondaryButtonClassName}
+            disabled={isCloning || isArchiving}
+            onClick={() => onClone(plan.id)}
+            type="button"
+          >
+            {isCloning ? (
+              <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+            ) : (
+              <Copy aria-hidden="true" className="size-4" />
+            )}
+            {isCloning ? 'Cloning...' : 'Clone'}
+          </button>
+          <button
+            className={secondaryButtonClassName}
+            disabled={isCloning || isArchiving}
+            onClick={() => onArchive(plan)}
+            type="button"
+          >
+            <Archive aria-hidden="true" className="size-4" /> Archive
+          </button>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
 export function FlightPlanListPage() {
   const { request } = useAuth();
   const queryClient = useQueryClient();
@@ -294,7 +344,7 @@ export function FlightPlanListPage() {
         </p>
       )}
       <div className="mt-4" aria-live="polite">
-        {plansQuery.isLoading ? <LoadingSkeleton /> : null}
+        {plansQuery.isLoading ? <CollectionSkeleton label="Loading flight plans" /> : null}
         {plansQuery.isError ? (
           <div className="border p-5" role="alert">
             <p className="flex gap-2 text-sm text-destructive">
@@ -324,21 +374,52 @@ export function FlightPlanListPage() {
           </div>
         ) : null}
         {plansQuery.data !== undefined && plansQuery.data.length > 0 ? (
-          <div className="border px-5">
-            {plansQuery.data.map((plan) => (
-              <FlightPlanRow
-                isArchiving={archiveMutation.isPending && archiveTarget?.id === plan.id}
-                isCloning={cloneMutation.isPending && cloneMutation.variables === plan.id}
-                key={plan.id}
-                onArchive={setArchiveTarget}
-                onClone={(id) => {
-                  setMutationError(null);
-                  cloneMutation.mutate(id);
-                }}
-                plan={plan}
-              />
-            ))}
-          </div>
+          <>
+            <ul className="divide-y border-x border-y px-5 md:hidden">
+              {plansQuery.data.map((plan) => (
+                <li key={plan.id}>
+                  <FlightPlanRow
+                    isArchiving={archiveMutation.isPending && archiveTarget?.id === plan.id}
+                    isCloning={cloneMutation.isPending && cloneMutation.variables === plan.id}
+                    onArchive={setArchiveTarget}
+                    onClone={(id) => {
+                      setMutationError(null);
+                      cloneMutation.mutate(id);
+                    }}
+                    plan={plan}
+                  />
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto border-y md:block">
+              <table className="w-full min-w-[60rem] text-left text-sm">
+                <thead className="bg-muted/50">
+                  <tr>
+                    <th className="p-3">Flight plan</th>
+                    <th className="p-3">Drone</th>
+                    <th className="p-3">Battery</th>
+                    <th className="p-3">Scheduled</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {plansQuery.data.map((plan) => (
+                    <FlightPlanTableRow
+                      isArchiving={archiveMutation.isPending && archiveTarget?.id === plan.id}
+                      isCloning={cloneMutation.isPending && cloneMutation.variables === plan.id}
+                      key={plan.id}
+                      onArchive={setArchiveTarget}
+                      onClone={(id) => {
+                        setMutationError(null);
+                        cloneMutation.mutate(id);
+                      }}
+                      plan={plan}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : null}
       </div>
       {archiveTarget === null ? null : (

@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, FileUp, LoaderCircle, Plus, Search } from 'lucide-react';
+import { Eye, FileUp, Plus, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -29,6 +29,7 @@ import {
   StatusBadge,
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 
 export function AdminRestrictedZonesPage() {
   const { request, state } = useAuth();
@@ -147,74 +148,106 @@ export function AdminRestrictedZonesPage() {
           />
         </label>
       </div>
-      <div className="mt-5 overflow-x-auto">
+      <div className="mt-5">
         {zones.isLoading ? (
-          <p className="py-10 text-center text-sm" role="status">
-            <LoaderCircle aria-hidden="true" className="mr-2 inline size-4 animate-spin" />
-            Loading restricted zones...
-          </p>
+          <CollectionSkeleton label="Loading restricted zones" />
         ) : zones.isError ? (
           <ErrorState
             message={getAdminErrorMessage(zones.error)}
             retry={() => void zones.refetch()}
           />
         ) : zonePage === undefined ? (
-          <p className="py-10 text-center text-sm" role="status">
-            Loading restricted zones...
-          </p>
+          <CollectionSkeleton label="Loading restricted zones" />
         ) : zonePage.items.length === 0 ? (
           <EmptyState>No restricted zones match these filters.</EmptyState>
         ) : (
-          <table className="w-full min-w-[76rem] border-collapse text-left text-sm">
-            <thead className="border-y bg-muted/50">
-              <tr>
-                <th className="p-3">Zone</th>
-                <th className="p-3">Version</th>
-                <th className="p-3">Type</th>
-                <th className="p-3">Lifecycle</th>
-                <th className="p-3">Effective window</th>
-                <th className="p-3">Altitude (m)</th>
-                <th className="p-3">Geometry</th>
-                <th className="p-3">Updated</th>
-                <th className="p-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <ul className="divide-y border-y md:hidden" data-testid="admin-zones-mobile-list">
               {zonePage.items.map((zone) => (
-                <tr className="border-b" key={zone.id}>
-                  <td className="p-3">
-                    <p className="font-medium">{zone.name}</p>
-                    <p className="text-muted-foreground">{zone.code}</p>
-                  </td>
-                  <td className="p-3">v{zone.version}</td>
-                  <td className="p-3">{zone.restrictionType}</td>
-                  <td className="p-3">
+                <li className="space-y-4 py-5" key={zone.id}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-medium">{zone.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {zone.code} · v{zone.version} · {zone.restrictionType}
+                      </p>
+                    </div>
                     <StatusBadge status={zone.status} />
-                  </td>
-                  <td className="p-3">
-                    <p>{formatDate(zone.effectiveFrom)}</p>
-                    <p className="text-xs text-muted-foreground">
-                      to {formatDate(zone.effectiveTo)}
-                    </p>
-                  </td>
-                  <td className="p-3">
-                    {zone.altitudeFloorM ?? 'Unbounded'} - {zone.altitudeCeilingM ?? 'Unbounded'}
-                  </td>
-                  <td className="p-3">
-                    {zone.geometrySummary.polygonCount} polygon(s),{' '}
-                    {zone.geometrySummary.vertexCount} vertices
-                  </td>
-                  <td className="p-3">{formatDate(zone.updatedAt)}</td>
-                  <td className="p-3 text-right">
-                    <Link className={buttonClass} href={`/admin/restricted-zones/${zone.id}`}>
-                      <Eye aria-hidden="true" className="size-4" />
-                      {zone.status === 'DRAFT' ? 'View or edit' : 'View'}
-                    </Link>
-                  </td>
-                </tr>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <dt className="text-muted-foreground">Effective</dt>
+                      <dd>{formatDate(zone.effectiveFrom)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Geometry</dt>
+                      <dd>
+                        {zone.geometrySummary.polygonCount} polygon(s),{' '}
+                        {zone.geometrySummary.vertexCount} vertices
+                      </dd>
+                    </div>
+                  </dl>
+                  <Link className={buttonClass} href={`/admin/restricted-zones/${zone.id}`}>
+                    <Eye aria-hidden="true" className="size-4" />
+                    {zone.status === 'DRAFT' ? 'View or edit' : 'View'}
+                  </Link>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+            <div className="hidden overflow-x-auto md:block" data-testid="admin-zones-table">
+              <table className="w-full min-w-[76rem] border-collapse text-left text-sm">
+                <thead className="border-y bg-muted/50">
+                  <tr>
+                    <th className="p-3">Zone</th>
+                    <th className="p-3">Version</th>
+                    <th className="p-3">Type</th>
+                    <th className="p-3">Lifecycle</th>
+                    <th className="p-3">Effective window</th>
+                    <th className="p-3">Altitude (m)</th>
+                    <th className="p-3">Geometry</th>
+                    <th className="p-3">Updated</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {zonePage.items.map((zone) => (
+                    <tr className="border-b" key={zone.id}>
+                      <td className="p-3">
+                        <p className="font-medium">{zone.name}</p>
+                        <p className="text-muted-foreground">{zone.code}</p>
+                      </td>
+                      <td className="p-3">v{zone.version}</td>
+                      <td className="p-3">{zone.restrictionType}</td>
+                      <td className="p-3">
+                        <StatusBadge status={zone.status} />
+                      </td>
+                      <td className="p-3">
+                        <p>{formatDate(zone.effectiveFrom)}</p>
+                        <p className="text-xs text-muted-foreground">
+                          to {formatDate(zone.effectiveTo)}
+                        </p>
+                      </td>
+                      <td className="p-3">
+                        {zone.altitudeFloorM ?? 'Unbounded'} -{' '}
+                        {zone.altitudeCeilingM ?? 'Unbounded'}
+                      </td>
+                      <td className="p-3">
+                        {zone.geometrySummary.polygonCount} polygon(s),{' '}
+                        {zone.geometrySummary.vertexCount} vertices
+                      </td>
+                      <td className="p-3">{formatDate(zone.updatedAt)}</td>
+                      <td className="p-3 text-right">
+                        <Link className={buttonClass} href={`/admin/restricted-zones/${zone.id}`}>
+                          <Eye aria-hidden="true" className="size-4" />
+                          {zone.status === 'DRAFT' ? 'View or edit' : 'View'}
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
       {zonePage ? (

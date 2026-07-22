@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, LoaderCircle, RotateCcw, Search } from 'lucide-react';
+import { Eye, RotateCcw, Search } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -21,6 +21,7 @@ import {
   Pagination,
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 
 const pageSize = 25;
 
@@ -223,13 +224,8 @@ export function AdminAuditPage() {
         </button>
       </div>
 
-      <div className="mt-5 min-h-48 overflow-x-auto border-y">
-        {audit.isPending ? (
-          <div className="grid min-h-48 place-items-center" role="status">
-            <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-            <span className="sr-only">Loading audit events</span>
-          </div>
-        ) : null}
+      <div className="mt-5 min-h-48 border-y">
+        {audit.isPending ? <CollectionSkeleton label="Loading audit events" /> : null}
         {audit.isError ? (
           <ErrorState
             message={getAdminErrorMessage(audit.error)}
@@ -244,53 +240,85 @@ export function AdminAuditPage() {
           </EmptyState>
         ) : null}
         {audit.data && audit.data.items.length > 0 ? (
-          <table className="w-full min-w-[70rem] text-left text-sm">
-            <thead>
-              <tr className="border-b bg-muted/50">
-                <th className="p-3">Timestamp</th>
-                <th className="p-3">Actor</th>
-                <th className="p-3">Action</th>
-                <th className="p-3">Entity</th>
-                <th className="p-3">Result</th>
-                <th className="p-3">Changed fields</th>
-                <th className="p-3">Request ID</th>
-                <th className="p-3">Action</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <ul className="divide-y md:hidden" data-testid="admin-audit-mobile-list">
               {audit.data.items.map((item) => (
-                <tr className="border-b align-top" key={item.id}>
-                  <td className="whitespace-nowrap p-3">{formatDate(item.occurredAt)}</td>
-                  <td className="p-3">
-                    <p className="font-medium">{item.actor.identifier}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {item.actor.role} · {item.actor.status}
-                    </p>
-                  </td>
-                  <td className="p-3">{item.action.replaceAll('_', ' ')}</td>
-                  <td className="p-3">
-                    {item.entityType.replaceAll('_', ' ')} #{item.entityId}
-                  </td>
-                  <td className="p-3">
-                    <span className="font-medium">{item.result}</span>
-                  </td>
-                  <td className="max-w-64 p-3">
-                    {item.changedFields.length ? item.changedFields.join(', ') : 'None'}
-                  </td>
-                  <td className="max-w-52 break-all p-3">{item.requestId ?? 'Not recorded'}</td>
-                  <td className="p-3">
-                    <Link
-                      aria-label={`View audit event ${item.id}`}
-                      className={buttonClass}
-                      href={`/admin/audit/${item.id}`}
-                    >
-                      <Eye aria-hidden="true" className="size-4" /> View
-                    </Link>
-                  </td>
-                </tr>
+                <li className="space-y-4 py-5" key={item.id}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-medium">{item.action.replaceAll('_', ' ')}</p>
+                      <p className="text-sm text-muted-foreground">{formatDate(item.occurredAt)}</p>
+                    </div>
+                    <span className="text-sm font-medium">{item.result}</span>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <dt className="text-muted-foreground">Actor</dt>
+                      <dd className="break-all">{item.actor.identifier}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Entity</dt>
+                      <dd>
+                        {item.entityType.replaceAll('_', ' ')} #{item.entityId}
+                      </dd>
+                    </div>
+                  </dl>
+                  <Link className={buttonClass} href={`/admin/audit/${item.id}`}>
+                    <Eye aria-hidden="true" className="size-4" /> View event
+                  </Link>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+            <div className="hidden overflow-x-auto md:block" data-testid="admin-audit-table">
+              <table className="w-full min-w-[70rem] text-left text-sm">
+                <thead>
+                  <tr className="border-b bg-muted/50">
+                    <th className="p-3">Timestamp</th>
+                    <th className="p-3">Actor</th>
+                    <th className="p-3">Action</th>
+                    <th className="p-3">Entity</th>
+                    <th className="p-3">Result</th>
+                    <th className="p-3">Changed fields</th>
+                    <th className="p-3">Request ID</th>
+                    <th className="p-3">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {audit.data.items.map((item) => (
+                    <tr className="border-b align-top" key={item.id}>
+                      <td className="whitespace-nowrap p-3">{formatDate(item.occurredAt)}</td>
+                      <td className="p-3">
+                        <p className="font-medium">{item.actor.identifier}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.actor.role} | {item.actor.status}
+                        </p>
+                      </td>
+                      <td className="p-3">{item.action.replaceAll('_', ' ')}</td>
+                      <td className="p-3">
+                        {item.entityType.replaceAll('_', ' ')} #{item.entityId}
+                      </td>
+                      <td className="p-3">
+                        <span className="font-medium">{item.result}</span>
+                      </td>
+                      <td className="max-w-64 p-3">
+                        {item.changedFields.length ? item.changedFields.join(', ') : 'None'}
+                      </td>
+                      <td className="max-w-52 break-all p-3">{item.requestId ?? 'Not recorded'}</td>
+                      <td className="p-3">
+                        <Link
+                          aria-label={`View audit event ${item.id}`}
+                          className={buttonClass}
+                          href={`/admin/audit/${item.id}`}
+                        >
+                          <Eye aria-hidden="true" className="size-4" /> View
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : null}
       </div>
       {audit.data ? (

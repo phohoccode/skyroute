@@ -58,6 +58,7 @@
     "verify:m12-admin-complete": "pnpm --filter @skyroute/api verify:m12-admin-complete",
     "verify:m13-dashboard-navigation": "pnpm --filter @skyroute/api verify:m13-dashboard-navigation",
     "verify:m13-error-pages": "pnpm build && pnpm --filter @skyroute/api verify:m13-error-pages",
+    "verify:m13-landing-responsive": "pnpm --filter @skyroute/web exec vitest run --config test/vitest.config.ts test/page.spec.tsx test/landing-actions.spec.tsx test/loading-skeletons.spec.tsx && pnpm --filter @skyroute/api verify:m13-landing-responsive",
     "infra:up": "docker compose --env-file .env.docker up -d --wait mysql redis object-storage && docker compose --env-file .env.docker run --rm object-storage-init",
     "infra:down": "docker compose --env-file .env.docker down",
     "infra:logs": "docker compose --env-file .env.docker logs --follow",
