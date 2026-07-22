@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FlightLogDetailPage } from '@web/features/flight-logs/components/flight-log-detail-page';
 import { FlightLogListPage } from '@web/features/flight-logs/components/flight-log-list-page';
 import type { FlightLog, FlightLogDetail } from '@web/features/flight-logs/types';
+import { ApiClientError } from '@web/features/auth/api/api-client';
 
 const request = vi.fn();
 const push = vi.fn();
@@ -15,7 +16,7 @@ vi.mock('@web/features/auth/hooks/use-auth', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ back: vi.fn(), push, replace: vi.fn() }),
 }));
 
 const baseLog: FlightLog = {
@@ -147,5 +148,21 @@ describe('Flight Log pages', () => {
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/flight-logs/log-1/confirm', { method: 'POST' }),
     );
+  });
+
+  it('keeps an ownership-hidden Flight Log response as a non-retryable 404', async () => {
+    request.mockRejectedValue(
+      new ApiClientError('resource belongs to another owner', {
+        code: 'FLIGHT_LOG_NOT_FOUND',
+        correlationId: 'flight-log-404',
+        status: 404,
+      }),
+    );
+    renderPage(<FlightLogDetailPage id="foreign-log" />);
+    expect(
+      await screen.findByRole('heading', { name: 'flight log not found' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/another owner/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /retry|try again/i })).not.toBeInTheDocument();
   });
 });

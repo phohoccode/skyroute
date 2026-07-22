@@ -40,6 +40,7 @@ import { getBatteries, getDrones, droneQueryKeys } from '@web/features/drones/ap
 import type { UserDrone } from '@web/features/drones/types';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
+import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { cn } from '@web/lib/utils';
 
 const inputClassName =
@@ -496,20 +497,11 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   }
   if (detailQuery.isError) {
     return (
-      <section className="mx-auto max-w-5xl border p-5" role="alert">
-        <p className="flex gap-2 text-sm text-destructive">
-          <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-          {getFlightPlanErrorMessage(detailQuery.error, 'load')}
-        </p>
-        <button
-          className={`${secondaryButtonClassName} mt-4`}
-          onClick={() => void detailQuery.refetch()}
-          type="button"
-        >
-          <RefreshCw aria-hidden="true" className="size-4" />
-          Retry
-        </button>
-      </section>
+      <QueryErrorState
+        error={detailQuery.error}
+        onRetry={() => void detailQuery.refetch()}
+        resourceName="flight plan"
+      />
     );
   }
 

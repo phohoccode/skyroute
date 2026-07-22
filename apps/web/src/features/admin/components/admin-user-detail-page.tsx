@@ -16,13 +16,13 @@ import {
   AdminDialog,
   buttonClass,
   destructiveButtonClass,
-  ErrorState,
   formatDate,
   inputClass,
   primaryButtonClass,
   StatusBadge,
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { QueryErrorState } from '@web/features/errors/components/error-states';
 
 type Action = 'archive' | 'lock' | 'unlock';
 
@@ -52,7 +52,12 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
   if (user.isLoading) return <p role="status">Loading user...</p>;
   if (user.isError)
     return (
-      <ErrorState message={getAdminErrorMessage(user.error)} retry={() => void user.refetch()} />
+      <QueryErrorState
+        context="ADMIN"
+        error={user.error}
+        onRetry={() => void user.refetch()}
+        resourceName="user"
+      />
     );
   const value = user.data;
   if (value === undefined) return <p role="status">Loading user...</p>;

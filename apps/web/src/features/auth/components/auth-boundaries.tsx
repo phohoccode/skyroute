@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { ForbiddenState } from '@web/features/errors/components/error-states';
+
 import { useAuth } from '../hooks/use-auth';
 import type { UserRole } from '../types';
 
@@ -86,7 +88,7 @@ export function RoleBoundary({ allowedRoles, children }: RoleBoundaryProps) {
   const allowed = state.status === 'authenticated' && allowedRoles.includes(state.user.role);
 
   useEffect(() => {
-    if (state.status === 'authenticated' && !allowed) router.replace('/dashboard');
+    if (state.status === 'authenticated' && !allowed) router.replace('/forbidden');
   }, [allowed, router, state.status]);
 
   if (state.status !== 'authenticated') {
@@ -94,16 +96,7 @@ export function RoleBoundary({ allowedRoles, children }: RoleBoundaryProps) {
   }
 
   if (!allowed) {
-    return (
-      <main className="grid min-h-[16rem] place-items-center p-6 text-center">
-        <div>
-          <h1 className="text-lg font-semibold">Access restricted</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Your account does not have access to this workspace.
-          </p>
-        </div>
-      </main>
-    );
+    return <ForbiddenState compact />;
   }
 
   return <>{children}</>;

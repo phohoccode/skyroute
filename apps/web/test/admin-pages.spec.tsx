@@ -9,6 +9,10 @@ import { AdminUserDetailPage } from '@web/features/admin/components/admin-user-d
 import { AdminUsersPage } from '@web/features/admin/components/admin-users-page';
 import { ApiClientError } from '@web/features/auth/api/api-client';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ back: vi.fn(), replace: vi.fn() }),
+}));
+
 const request = vi.fn();
 vi.mock('@web/features/auth/hooks/use-auth', () => ({
   useAuth: () => ({

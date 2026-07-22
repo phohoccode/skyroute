@@ -4,9 +4,10 @@ import { ArrowLeft, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 
-import { adminKeys, getAdminErrorMessage, getAuditLog } from '@web/features/admin/api/admin-api';
-import { buttonClass, ErrorState, formatDate } from '@web/features/admin/components/admin-ui';
+import { adminKeys, getAuditLog } from '@web/features/admin/api/admin-api';
+import { buttonClass, formatDate } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { QueryErrorState } from '@web/features/errors/components/error-states';
 
 const entityRoutes: Readonly<Record<string, string>> = {
   DRONE_MODEL: '/admin/drone-models',
@@ -39,7 +40,12 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
     );
   if (audit.isError)
     return (
-      <ErrorState message={getAdminErrorMessage(audit.error)} retry={() => void audit.refetch()} />
+      <QueryErrorState
+        context="ADMIN"
+        error={audit.error}
+        onRetry={() => void audit.refetch()}
+        resourceName="audit event"
+      />
     );
   const item = audit.data;
   const entityRoute = entityRoutes[item.entityType];

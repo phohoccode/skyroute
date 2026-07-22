@@ -20,13 +20,13 @@ import {
   AdminDialog,
   buttonClass,
   destructiveButtonClass,
-  ErrorState,
   formatDate,
   inputClass,
   primaryButtonClass,
   StatusBadge,
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { QueryErrorState } from '@web/features/errors/components/error-states';
 
 type LifecycleAction = 'archive' | 'publish' | 'version';
 
@@ -66,7 +66,12 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
   if (model.isLoading) return <p role="status">Loading drone model...</p>;
   if (model.isError)
     return (
-      <ErrorState message={getAdminErrorMessage(model.error)} retry={() => void model.refetch()} />
+      <QueryErrorState
+        context="ADMIN"
+        error={model.error}
+        onRetry={() => void model.refetch()}
+        resourceName="drone model"
+      />
     );
   const value = model.data;
   if (value === undefined) return <p role="status">Loading drone model...</p>;

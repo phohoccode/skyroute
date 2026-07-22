@@ -17,7 +17,7 @@ const replace = vi.fn();
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/dashboard',
-  useRouter: () => ({ replace }),
+  useRouter: () => ({ back: vi.fn(), replace }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -176,9 +176,9 @@ describe('navigation and route boundaries', () => {
 
   it('blocks a User from an Admin-only direct URL without rendering its content', async () => {
     const userView = renderWithAuth(<AdminRouteFixture />, 'USER');
-    await waitFor(() => expect(screen.getByText('Access restricted')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Access forbidden')).toBeInTheDocument());
     expect(screen.queryByText('Administrative fixture')).not.toBeInTheDocument();
-    expect(replace).toHaveBeenCalledWith('/dashboard');
+    expect(replace).toHaveBeenCalledWith('/forbidden');
     userView.unmount();
 
     window.sessionStorage.clear();

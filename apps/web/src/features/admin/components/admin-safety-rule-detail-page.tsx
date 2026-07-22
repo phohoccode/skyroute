@@ -23,13 +23,13 @@ import {
   AdminDialog,
   buttonClass,
   destructiveButtonClass,
-  ErrorState,
   formatDate,
   inputClass,
   primaryButtonClass,
   StatusBadge,
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { QueryErrorState } from '@web/features/errors/components/error-states';
 
 type Action = 'archive' | 'publish' | 'version' | null;
 
@@ -100,9 +100,11 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
   if (ruleSet.isLoading) return <p role="status">Loading safety rule set...</p>;
   if (ruleSet.isError)
     return (
-      <ErrorState
-        message={getAdminErrorMessage(ruleSet.error)}
-        retry={() => void ruleSet.refetch()}
+      <QueryErrorState
+        context="ADMIN"
+        error={ruleSet.error}
+        onRetry={() => void ruleSet.refetch()}
+        resourceName="safety rule set"
       />
     );
   if (!ruleSet.data) return null;

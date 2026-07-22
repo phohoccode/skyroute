@@ -21,7 +21,6 @@ import {
   AdminDialog,
   buttonClass,
   destructiveButtonClass,
-  ErrorState,
   formatDate,
   inputClass,
   primaryButtonClass,
@@ -29,6 +28,7 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { RestrictedZoneMapEditor } from '@web/features/admin/components/restricted-zone-map-editor';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { QueryErrorState } from '@web/features/errors/components/error-states';
 
 type Action = 'archive' | 'publish' | 'version' | null;
 
@@ -73,7 +73,12 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
   if (zone.isLoading) return <p role="status">Loading restricted zone...</p>;
   if (zone.isError)
     return (
-      <ErrorState message={getAdminErrorMessage(zone.error)} retry={() => void zone.refetch()} />
+      <QueryErrorState
+        context="ADMIN"
+        error={zone.error}
+        onRetry={() => void zone.refetch()}
+        resourceName="restricted zone"
+      />
     );
   if (!zone.data) return null;
   const value = zone.data;

@@ -8,7 +8,6 @@ import {
   Clock3,
   FileWarning,
   LoaderCircle,
-  RefreshCw,
   ShieldAlert,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -23,6 +22,7 @@ import {
 import { getFlightLogErrorMessage } from '../errors/flight-log-error-messages';
 import type { FlightLogDetail, FlightLogMetric } from '../types';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { QueryErrorState } from '@web/features/errors/components/error-states';
 
 const secondaryButtonClassName =
   'inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
@@ -417,26 +417,11 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
     );
   if (detailQuery.isError)
     return (
-      <section className="mx-auto max-w-3xl" role="alert">
-        <h1 className="text-xl font-semibold">Flight Log unavailable</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {getFlightLogErrorMessage(detailQuery.error, 'load')}
-        </p>
-        <div className="mt-4 flex gap-3">
-          <Link className={secondaryButtonClassName} href="/flight-logs">
-            <ArrowLeft aria-hidden="true" className="size-4" />
-            Back to Flight Logs
-          </Link>
-          <button
-            className={secondaryButtonClassName}
-            onClick={() => void detailQuery.refetch()}
-            type="button"
-          >
-            <RefreshCw aria-hidden="true" className="size-4" />
-            Retry
-          </button>
-        </div>
-      </section>
+      <QueryErrorState
+        error={detailQuery.error}
+        onRetry={() => void detailQuery.refetch()}
+        resourceName="flight log"
+      />
     );
   const log = detailQuery.data;
   if (log === undefined) return null;
