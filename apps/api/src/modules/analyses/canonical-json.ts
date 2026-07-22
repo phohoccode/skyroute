@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 type CanonicalJsonPrimitive = boolean | null | number | string;
-type CanonicalJsonValue =
+export type CanonicalJsonValue =
   CanonicalJsonObject | CanonicalJsonPrimitive | readonly CanonicalJsonValue[];
 
 interface CanonicalJsonObject {

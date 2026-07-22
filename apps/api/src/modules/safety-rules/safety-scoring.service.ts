@@ -22,11 +22,6 @@ import {
   calculateSafetyConfidence,
   calculateSafetyScore,
   resolveSafetyStatus,
-  SAFETY_CONFIDENCE_VERSION,
-  SAFETY_SCORE_CONFIG_HASH,
-  SAFETY_SCORE_CONFIG_VERSION,
-  SAFETY_SCORE_FORMULA_VERSION,
-  SAFETY_STATUS_POLICY_VERSION,
   type ScoringPenalty,
 } from './safety-scoring.policy';
 import type { SafetyPenaltyCondition } from './safety-rule.types';
@@ -176,7 +171,11 @@ export class SafetyScoringService {
       points: penalty.points,
       ruleCode: penalty.rule.code,
     }));
-    const score = calculateSafetyScore(scoringPenalties);
+    const score = calculateSafetyScore(
+      scoringPenalties,
+      ruleSet.policyConfig,
+      ruleSet.scoreFormulaVersion,
+    );
     const confidence = calculateSafetyConfidence({
       batteryConfidence: battery?.confidenceScore ?? null,
       hasCompleteRuleEvidence: unresolved.length === 0 && evaluation.unresolvedCount === 0,
@@ -186,14 +185,17 @@ export class SafetyScoringService {
     const requiredProvidersPresent = this.providerStates(providers).every(
       (provider) => provider.present,
     );
-    const status = resolveSafetyStatus({
-      confidence,
-      hasBlockers: evaluation.hasBlockers,
-      penalties: scoringPenalties,
-      requiredProvidersPresent,
-      score,
-      unresolvedCount: unresolved.length + evaluation.unresolvedCount,
-    });
+    const status = resolveSafetyStatus(
+      {
+        confidence,
+        hasBlockers: evaluation.hasBlockers,
+        penalties: scoringPenalties,
+        requiredProvidersPresent,
+        score,
+        unresolvedCount: unresolved.length + evaluation.unresolvedCount,
+      },
+      ruleSet.policyConfig,
+    );
     const now = new Date();
     const penaltyRepository = manager.getRepository(AnalysisSafetyPenalty);
     await penaltyRepository.save(
@@ -216,7 +218,7 @@ export class SafetyScoringService {
           ruleCode: penalty.rule.code,
           ruleSetVersion: ruleSet.version,
           safetyRuleId: penalty.rule.id,
-          scoreFormulaVersion: SAFETY_SCORE_FORMULA_VERSION,
+          scoreFormulaVersion: ruleSet.scoreFormulaVersion,
           sourceReferences: penalty.sourceReferences,
           thresholdValue: penalty.thresholdValue?.toFixed(6) ?? null,
         }),
@@ -227,7 +229,7 @@ export class SafetyScoringService {
     evaluation.confidenceLevel = confidence.level;
     evaluation.confidenceReasons = confidence.reasons;
     evaluation.confidenceScore = confidence.score;
-    evaluation.confidenceVersion = SAFETY_CONFIDENCE_VERSION;
+    evaluation.confidenceVersion = ruleSet.confidencePolicyVersion;
     evaluation.failureCode = null;
     evaluation.providerCoverage = {
       ...evaluation.providerCoverage,
@@ -244,12 +246,12 @@ export class SafetyScoringService {
       penaltyCount: score.penaltyCount,
       unresolvedPenaltyCandidates: unique(unresolved),
     };
-    evaluation.scoreConfigHash = SAFETY_SCORE_CONFIG_HASH;
-    evaluation.scoreConfigVersion = SAFETY_SCORE_CONFIG_VERSION;
-    evaluation.scoreFormulaVersion = SAFETY_SCORE_FORMULA_VERSION;
+    evaluation.scoreConfigHash = sha256CanonicalJson(ruleSet.policyConfig);
+    evaluation.scoreConfigVersion = `${ruleSet.version}:policy`;
+    evaluation.scoreFormulaVersion = ruleSet.scoreFormulaVersion;
     evaluation.scoringCalculatedAt = now;
     evaluation.status = 'COMPLETED';
-    evaluation.statusPolicyVersion = SAFETY_STATUS_POLICY_VERSION;
+    evaluation.statusPolicyVersion = ruleSet.statusPolicyVersion;
     evaluation.statusReasons = status.reasons;
     evaluation.statusResolvedAt = now;
     evaluation.totalPenalty = score.totalPenalty.toFixed(3);

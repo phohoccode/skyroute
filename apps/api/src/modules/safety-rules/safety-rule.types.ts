@@ -9,6 +9,13 @@ export type SafetyRuleCategory =
 export type SafetyRuleType = 'HARD_BLOCKER' | 'NON_BLOCKING' | 'DATA_QUALITY' | 'SCORE_PENALTY';
 export type SafetyRuleStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
+export type SafetyRulePolicyConfig = Readonly<{
+  baseScore: number;
+  categoryCaps: Readonly<Record<SafetyRuleCategory, number>>;
+  minimumConfidence: number;
+  minimumScore: number;
+}>;
+
 export type SafetyRuleEvidenceField =
   'location' | 'measuredValue' | 'sourceVersion' | 'thresholdValue' | 'timeline';
 
@@ -66,10 +73,32 @@ export type SafetyRuleSetDefinition = Readonly<{
   displayName: string;
   effectiveFrom: string;
   effectiveUntil: string | null;
-  key: typeof SAFETY_RULE_SET_KEY_MVP;
+  key: string;
+  policyConfig?: SafetyRulePolicyConfig;
   rules: readonly SafetyRuleDefinition[];
   schemaVersion: typeof SAFETY_RULE_SCHEMA_VERSION;
-  source: 'MVP_SEED';
+  source: string;
   supersedesVersion: string | null;
   version: string;
 }>;
+
+export type SafetyRuleDraftDefinition = Readonly<{
+  confidencePolicyVersion: string;
+  description: string;
+  displayName: string;
+  effectiveFrom: string;
+  effectiveUntil: string | null;
+  policyConfig: SafetyRulePolicyConfig;
+  rules: readonly SafetyRuleDefinition[];
+  schemaVersion: string;
+  scoreFormulaVersion: string;
+  statusPolicyVersion: string;
+  version: string;
+}>;
+
+export type SafetyRuleCanonicalConfig = SafetyRuleDraftDefinition &
+  Readonly<{
+    key: string;
+    source: string;
+    supersedesVersion: string | null;
+  }>;

@@ -116,3 +116,21 @@ export class AnalysisRetryInputOutdatedException extends ConflictException {
     });
   }
 }
+
+export class SafetyRuleSnapshotMissingException extends ConflictException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.SAFETY_RULE_SNAPSHOT_MISSING,
+      message: 'The original safety rule snapshot is unavailable. Start a new analysis.',
+    });
+  }
+}
+
+export class SafetyRuleSnapshotHashMismatchException extends ConflictException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.SAFETY_RULE_SNAPSHOT_HASH_MISMATCH,
+      message: 'The original safety rule snapshot failed its integrity check.',
+    });
+  }
+}

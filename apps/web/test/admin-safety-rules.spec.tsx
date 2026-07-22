@@ -1,0 +1,186 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AdminSafetyRuleDetailPage } from '@web/features/admin/components/admin-safety-rule-detail-page';
+import { AdminSafetyRulesPage } from '@web/features/admin/components/admin-safety-rules-page';
+import type { AdminSafetyRuleSet } from '@web/features/admin/api/admin-api';
+
+const request = vi.fn();
+vi.mock('@web/features/auth/hooks/use-auth', () => ({
+  useAuth: () => ({
+    request,
+    state: {
+      status: 'authenticated',
+      user: { displayName: 'Admin', email: 'admin@example.test', id: '99', role: 'ADMIN' },
+    },
+  }),
+}));
+
+const rule = {
+  category: 'WEATHER' as const,
+  code: 'WIND_LIMIT',
+  condition: {
+    evaluator: 'WEATHER_SUSTAINED_WIND_LIMIT' as const,
+    schemaVersion: 'safety-rule-schema-v1',
+  },
+  enabled: true,
+  evaluationOrder: 1,
+  evidenceRequired: ['measuredValue', 'thresholdValue', 'sourceVersion'] as const,
+  isBlocker: true,
+  message: 'Wind exceeds the aircraft limit.',
+  reasonCode: 'WIND_LIMIT',
+  recommendation: 'Delay the flight.',
+  severity: 'CRITICAL' as const,
+  type: 'HARD_BLOCKER' as const,
+};
+const ruleSet = {
+  archivedAt: null,
+  canonicalHash: 'a'.repeat(64),
+  confidencePolicyVersion: 'confidence-v1',
+  counts: { blockerCount: 1, enabledCount: 1, penaltyCount: 1, ruleCount: 2 },
+  createdAt: '2026-01-01T00:00:00.000Z',
+  description: 'MVP policy',
+  displayName: 'SkyRoute safety policy',
+  effectiveFrom: '2026-01-01T00:00:00.000Z',
+  effectiveUntil: null,
+  id: '41',
+  key: 'skyroute-mvp',
+  policyConfig: {
+    baseScore: 100,
+    categoryCaps: {
+      BATTERY: 15,
+      DATA_QUALITY: 15,
+      RESTRICTED_ZONE: 35,
+      SYSTEM: 15,
+      TERRAIN: 30,
+      WEATHER: 35,
+    },
+    minimumConfidence: 80,
+    minimumScore: 80,
+  },
+  publishedAt: null,
+  revision: 2,
+  rules: [
+    rule,
+    {
+      ...rule,
+      code: 'WEATHER_PENALTY',
+      condition: {
+        aggregation: 'SUM_CAPPED' as const,
+        basePenalty: 5,
+        evaluator: 'FINDING_CODE' as const,
+        findingCodes: ['WEATHER_WARNING'],
+        maximumPenalty: 15,
+        scaling: { mode: 'FIXED' as const },
+        schemaVersion: 'safety-rule-schema-v1',
+      },
+      evaluationOrder: 2,
+      isBlocker: false,
+      type: 'SCORE_PENALTY' as const,
+    },
+  ],
+  schemaVersion: 'safety-rule-schema-v1',
+  scoreFormulaVersion: 'score-v1',
+  source: 'ADMIN',
+  sourceRuleSetId: '40',
+  sourceVersion: 'mvp-v1',
+  status: 'DRAFT' as const,
+  statusPolicyVersion: 'status-v1',
+  updatedAt: '2026-01-02T00:00:00.000Z',
+  version: 'mvp-v2',
+};
+
+function renderPage(children: ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
+  });
+  return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
+}
+
+describe('Admin safety rule management', () => {
+  beforeEach(() => request.mockReset());
+
+  it('renders server-side lifecycle filters and compact list metadata', async () => {
+    request.mockResolvedValue({
+      items: [{ ...ruleSet, rules: undefined }],
+      page: 1,
+      pageSize: 25,
+      total: 1,
+    });
+    renderPage(<AdminSafetyRulesPage />);
+
+    expect(await screen.findByText('SkyRoute safety policy')).toBeInTheDocument();
+    expect(screen.getByText('mvp-v2')).toBeInTheDocument();
+    expect(screen.getAllByText('DRAFT').length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText('Filter by lifecycle'), { target: { value: 'DRAFT' } });
+    await waitFor(() =>
+      expect(request.mock.calls.some(([path]) => String(path).includes('status=DRAFT'))).toBe(true),
+    );
+    expect(request.mock.calls.every(([, init]) => init === undefined)).toBe(true);
+  });
+
+  it('requires a current preview hash and sends that exact hash when publishing', async () => {
+    let current: AdminSafetyRuleSet = ruleSet;
+    request.mockImplementation((path?: string, init?: RequestInit) => {
+      if (path === undefined) return Promise.resolve(current);
+      if (path === '/admin/safety-rules/41' && init === undefined) return Promise.resolve(current);
+      if (path.endsWith('/actions/preview'))
+        return Promise.resolve({
+          baseVersion: 'mvp-v1',
+          diff: {
+            addedRules: ['WEATHER_PENALTY'],
+            changedRules: [],
+            items: [
+              {
+                after: 80,
+                before: 75,
+                changeType: 'CHANGED',
+                impact: 'HIGH',
+                path: 'policyConfig.minimumScore',
+                warning: 'This change can alter new analysis outcomes.',
+              },
+            ],
+            removedRules: [],
+          },
+          previewHash: ruleSet.canonicalHash,
+          validation: { errors: [], publishable: true, valid: true, warnings: [] },
+        });
+      if (path.endsWith('/actions/publish')) {
+        current = {
+          ...ruleSet,
+          publishedAt: '2026-01-02T01:00:00.000Z',
+          revision: 3,
+          status: 'PUBLISHED',
+        };
+        return Promise.resolve(current);
+      }
+      return Promise.reject(new Error(`Unexpected request: ${path}`));
+    });
+    renderPage(<AdminSafetyRuleDetailPage ruleSetId="41" />);
+
+    const publish = await screen.findByRole('button', { name: 'Publish' });
+    expect(publish).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview diff' }));
+    expect(await screen.findByText('policyConfig.minimumScore')).toBeInTheDocument();
+    expect(publish).toBeEnabled();
+    fireEvent.click(publish);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm publish' }));
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        '/admin/safety-rules/41/actions/publish',
+        expect.objectContaining({
+          body: JSON.stringify({
+            expectedCanonicalHash: ruleSet.canonicalHash,
+            expectedRevision: 2,
+          }),
+          method: 'POST',
+        }),
+      ),
+    );
+    expect(await screen.findByText('PUBLISHED')).toBeInTheDocument();
+    expect(screen.getByText(/Published and archived versions are immutable/)).toBeInTheDocument();
+  });
+});

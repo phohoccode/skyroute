@@ -42,6 +42,37 @@ describe('safety scoring policy', () => {
     expect(score.cappedCategories).toEqual(['TERRAIN', 'WEATHER']);
   });
 
+  it('uses the immutable rule-set policy passed by the analysis snapshot', () => {
+    const policy = {
+      baseScore: 90,
+      categoryCaps: {
+        BATTERY: 15,
+        DATA_QUALITY: 15,
+        RESTRICTED_ZONE: 35,
+        SYSTEM: 15,
+        TERRAIN: 30,
+        WEATHER: 5,
+      },
+      minimumConfidence: 90,
+      minimumScore: 88,
+    } as const;
+    const score = calculateSafetyScore([penalty({ points: 20 })], policy, 'custom-v1');
+    expect(score).toMatchObject({ finalScore: 85, formulaVersion: 'custom-v1' });
+    expect(
+      resolveSafetyStatus(
+        {
+          confidence: { ...highConfidence(), score: 89 },
+          hasBlockers: false,
+          penalties: [],
+          requiredProvidersPresent: true,
+          score: calculateSafetyScore([], policy),
+          unresolvedCount: 0,
+        },
+        policy,
+      ).status,
+    ).toBe('WARNING');
+  });
+
   it('keeps a blocker BLOCKED even with a score of 100 and high confidence', () => {
     const score = calculateSafetyScore([]);
     expect(

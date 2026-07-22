@@ -12,14 +12,23 @@ import { RefreshTokenSession } from '@api/modules/auth/entities/refresh-token-se
 import { DroneModel } from '@api/modules/drone-catalog/entities/drone-model.entity';
 import { AdminRestrictedZonesController } from './admin-restricted-zones.controller';
 import { AdminRestrictedZonesService } from './admin-restricted-zones.service';
+import { SafetyRulesModule } from '@api/modules/safety-rules/safety-rules.module';
+import { AdminSafetyRulesController } from './admin-safety-rules.controller';
+import { AdminSafetyRulesService } from './admin-safety-rules.service';
 
 @Module({
   imports: [
     AuditModule,
     RestrictedZonesModule,
+    SafetyRulesModule,
     TypeOrmModule.forFeature([User, RefreshTokenSession, DroneModel]),
   ],
-  controllers: [AdminController, AdminManagementController, AdminRestrictedZonesController],
-  providers: [AdminManagementService, AdminRestrictedZonesService],
+  controllers: [
+    AdminController,
+    AdminManagementController,
+    AdminRestrictedZonesController,
+    AdminSafetyRulesController,
+  ],
+  providers: [AdminManagementService, AdminRestrictedZonesService, AdminSafetyRulesService],
 })
 export class AdminModule {}

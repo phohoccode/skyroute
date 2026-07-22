@@ -7,9 +7,11 @@ import {
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
+  UpdateDateColumn,
 } from 'typeorm';
 
 import type { SafetyRuleStatus } from '../safety-rule.types';
+import type { SafetyRulePolicyConfig } from '../safety-rule.types';
 import { SafetyRule } from './safety-rule.entity';
 
 @Entity({ name: 'safety_rule_sets' })
@@ -52,11 +54,32 @@ export class SafetyRuleSet {
   @Column({ name: 'config_hash', type: 'char', length: 64 })
   public configHash!: string;
 
+  @Column({ name: 'canonical_config', type: 'json' })
+  public canonicalConfig!: Record<string, unknown>;
+
+  @Column({ name: 'policy_config', type: 'json' })
+  public policyConfig!: SafetyRulePolicyConfig;
+
+  @Column({ name: 'score_formula_version', type: 'varchar', length: 80 })
+  public scoreFormulaVersion!: string;
+
+  @Column({ name: 'confidence_policy_version', type: 'varchar', length: 80 })
+  public confidencePolicyVersion!: string;
+
+  @Column({ name: 'status_policy_version', type: 'varchar', length: 80 })
+  public statusPolicyVersion!: string;
+
+  @Column({ type: 'int', unsigned: true, default: 1 })
+  public revision!: number;
+
   @Column({ type: 'varchar', length: 80 })
   public source!: string;
 
   @CreateDateColumn({ name: 'created_at', type: 'datetime', precision: 3 })
   public createdAt!: Date;
+
+  @UpdateDateColumn({ name: 'updated_at', type: 'datetime', precision: 3 })
+  public updatedAt!: Date;
 
   @Column({ name: 'archived_at', type: 'datetime', precision: 3, nullable: true })
   public archivedAt!: Date | null;

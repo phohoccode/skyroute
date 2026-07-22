@@ -15,6 +15,7 @@ import { FindingNormalizer } from './finding-normalizer.service';
 import { SafetyHardRuleEvaluator } from './safety-hard-rule-evaluator.service';
 import { SafetyScoringService } from './safety-scoring.service';
 import { SafetyRuleResolver } from './safety-rule-resolver.service';
+import { SafetyRuleDraftValidator } from './safety-rule-draft-validator.service';
 
 @Module({
   imports: [
@@ -35,7 +36,13 @@ import { SafetyRuleResolver } from './safety-rule-resolver.service';
     SafetyHardRuleEvaluator,
     SafetyScoringService,
     SafetyRuleResolver,
+    SafetyRuleDraftValidator,
   ],
-  exports: [SafetyHardRuleEvaluator, SafetyScoringService, SafetyRuleResolver],
+  exports: [
+    SafetyHardRuleEvaluator,
+    SafetyScoringService,
+    SafetyRuleResolver,
+    SafetyRuleDraftValidator,
+  ],
 })
 export class SafetyRulesModule {}

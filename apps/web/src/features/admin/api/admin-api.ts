@@ -139,6 +139,109 @@ export type RestrictedZoneImportPreview = Readonly<{
   }>[];
 }>;
 
+export type AdminSafetyRuleStatus = 'ARCHIVED' | 'DRAFT' | 'PUBLISHED';
+export type SafetyRuleCategory =
+  'BATTERY' | 'DATA_QUALITY' | 'RESTRICTED_ZONE' | 'SYSTEM' | 'TERRAIN' | 'WEATHER';
+export type SafetyRuleCondition =
+  | Readonly<{
+      evaluator:
+        | 'BATTERY_CAPACITY'
+        | 'BATTERY_RETURN_RESERVE'
+        | 'RESTRICTED_ZONE_PROHIBITED_INTERSECTION'
+        | 'WEATHER_GUST_LIMIT'
+        | 'WEATHER_SUSTAINED_WIND_LIMIT';
+      schemaVersion: string;
+    }>
+  | Readonly<{
+      aggregation: 'COUNT_CAPPED' | 'MAXIMUM' | 'SUM_CAPPED';
+      basePenalty: number;
+      evaluator: 'BATTERY_CONFIDENCE' | 'FINDING_CODE';
+      findingCodes?: readonly string[];
+      maximumPenalty: number;
+      scaling: Readonly<{ mode: 'FIXED' }>;
+      schemaVersion: string;
+    }>;
+export type SafetyRuleInput = Readonly<{
+  category: SafetyRuleCategory;
+  code: string;
+  condition: SafetyRuleCondition;
+  enabled: boolean;
+  evaluationOrder: number;
+  evidenceRequired: readonly (
+    'location' | 'measuredValue' | 'sourceVersion' | 'thresholdValue' | 'timeline'
+  )[];
+  isBlocker: boolean;
+  message: string;
+  reasonCode: string;
+  recommendation: string;
+  severity: 'CRITICAL' | 'INFO' | 'WARNING';
+  type: 'DATA_QUALITY' | 'HARD_BLOCKER' | 'NON_BLOCKING' | 'SCORE_PENALTY';
+}>;
+export type SafetyRulePolicyInput = Readonly<{
+  baseScore: number;
+  categoryCaps: Readonly<Record<SafetyRuleCategory, number>>;
+  minimumConfidence: number;
+  minimumScore: number;
+}>;
+export type SafetyRuleDraftInput = Readonly<{
+  confidencePolicyVersion: string;
+  description: string;
+  displayName: string;
+  effectiveFrom: string;
+  effectiveUntil: string | null;
+  policyConfig: SafetyRulePolicyInput;
+  rules: readonly SafetyRuleInput[];
+  schemaVersion: string;
+  scoreFormulaVersion: string;
+  statusPolicyVersion: string;
+  version: string;
+}>;
+export type AdminSafetyRuleSet = SafetyRuleDraftInput &
+  Readonly<{
+    archivedAt: string | null;
+    canonicalHash: string;
+    counts: Readonly<{
+      blockerCount: number;
+      enabledCount: number;
+      penaltyCount: number;
+      ruleCount: number;
+    }>;
+    createdAt: string;
+    id: string;
+    key: string;
+    publishedAt: string | null;
+    revision: number;
+    rules?: readonly SafetyRuleInput[];
+    source: string;
+    sourceRuleSetId: string | null;
+    sourceVersion: string | null;
+    status: AdminSafetyRuleStatus;
+    updatedAt: string;
+  }>;
+export type SafetyRulePreview = Readonly<{
+  baseVersion: string | null;
+  diff: Readonly<{
+    addedRules: readonly string[];
+    changedRules: readonly string[];
+    items: readonly Readonly<{
+      after: unknown;
+      before: unknown;
+      changeType: 'ADDED' | 'CHANGED' | 'REMOVED';
+      impact: 'HIGH' | 'LOW' | 'MEDIUM';
+      path: string;
+      warning: string | null;
+    }>[];
+    removedRules: readonly string[];
+  }>;
+  previewHash: string | null;
+  validation: Readonly<{
+    errors: readonly Readonly<{ code: string; message: string; path: string }>[];
+    publishable: boolean;
+    valid: boolean;
+    warnings: readonly Readonly<{ code: string; message: string; path: string }>[];
+  }>;
+}>;
+
 export const adminKeys = {
   all: ['admin'] as const,
   users: () => ['admin', 'users'] as const,
@@ -150,6 +253,11 @@ export const adminKeys = {
   zones: () => ['admin', 'restricted-zones'] as const,
   zoneList: (query: string) => ['admin', 'restricted-zones', 'list', query] as const,
   zone: (id: string) => ['admin', 'restricted-zones', 'detail', id] as const,
+  safetyRules: () => ['admin', 'safety-rules'] as const,
+  safetyRuleList: (query: string) => ['admin', 'safety-rules', 'list', query] as const,
+  safetyRule: (id: string) => ['admin', 'safety-rules', 'detail', id] as const,
+  safetyRulePreview: (id: string, revision: number) =>
+    ['admin', 'safety-rules', 'preview', id, revision] as const,
 };
 
 const jsonHeaders = { 'content-type': 'application/json' };
@@ -343,6 +451,93 @@ export function commitRestrictedZoneImport(
   });
 }
 
+export function listAdminSafetyRules(request: RequestWithSession, query: string) {
+  return request<Page<AdminSafetyRuleSet>>(`/admin/safety-rules?${query}`);
+}
+
+export function getAdminSafetyRule(request: RequestWithSession, id: string) {
+  return request<AdminSafetyRuleSet>(`/admin/safety-rules/${id}`);
+}
+
+export function createAdminSafetyRule(request: RequestWithSession, input: SafetyRuleDraftInput) {
+  return request<AdminSafetyRuleSet>('/admin/safety-rules', {
+    body: JSON.stringify(input),
+    headers: jsonHeaders,
+    method: 'POST',
+  });
+}
+
+export function updateAdminSafetyRule(
+  request: RequestWithSession,
+  current: AdminSafetyRuleSet,
+  input: SafetyRuleDraftInput,
+) {
+  return request<AdminSafetyRuleSet>(`/admin/safety-rules/${current.id}`, {
+    body: JSON.stringify({
+      confidencePolicyVersion: input.confidencePolicyVersion,
+      description: input.description,
+      displayName: input.displayName,
+      effectiveFrom: input.effectiveFrom,
+      effectiveUntil: input.effectiveUntil,
+      expectedRevision: current.revision,
+      policyConfig: input.policyConfig,
+      rules: input.rules,
+      schemaVersion: input.schemaVersion,
+      scoreFormulaVersion: input.scoreFormulaVersion,
+      statusPolicyVersion: input.statusPolicyVersion,
+    }),
+    headers: jsonHeaders,
+    method: 'PATCH',
+  });
+}
+
+export function previewAdminSafetyRule(
+  request: RequestWithSession,
+  current: AdminSafetyRuleSet,
+  input: SafetyRuleDraftInput,
+) {
+  return request<SafetyRulePreview>(`/admin/safety-rules/${current.id}/actions/preview`, {
+    body: JSON.stringify({ ...input, expectedRevision: current.revision }),
+    headers: jsonHeaders,
+    method: 'POST',
+  });
+}
+
+export function publishAdminSafetyRule(
+  request: RequestWithSession,
+  current: AdminSafetyRuleSet,
+  previewHash: string,
+) {
+  return request<AdminSafetyRuleSet>(`/admin/safety-rules/${current.id}/actions/publish`, {
+    body: JSON.stringify({
+      expectedCanonicalHash: previewHash,
+      expectedRevision: current.revision,
+    }),
+    headers: jsonHeaders,
+    method: 'POST',
+  });
+}
+
+export function archiveAdminSafetyRule(request: RequestWithSession, current: AdminSafetyRuleSet) {
+  return request<AdminSafetyRuleSet>(`/admin/safety-rules/${current.id}/actions/archive`, {
+    body: JSON.stringify({ expectedRevision: current.revision }),
+    headers: jsonHeaders,
+    method: 'POST',
+  });
+}
+
+export function createAdminSafetyRuleVersion(
+  request: RequestWithSession,
+  current: AdminSafetyRuleSet,
+  version: string,
+) {
+  return request<AdminSafetyRuleSet>(`/admin/safety-rules/${current.id}/actions/create-version`, {
+    body: JSON.stringify({ expectedRevision: current.revision, version }),
+    headers: jsonHeaders,
+    method: 'POST',
+  });
+}
+
 const adminErrorMessages: Readonly<Record<string, string>> = {
   ADMIN_LAST_ACTIVE_ADMIN_REQUIRED: 'At least one active administrator must remain.',
   ADMIN_USER_SELF_STATUS_CHANGE_FORBIDDEN: 'You cannot lock or archive your own account.',
@@ -362,6 +557,19 @@ const adminErrorMessages: Readonly<Record<string, string>> = {
   RESTRICTED_ZONE_IMPORT_CONFLICT:
     'The file changed after preview. Preview it again before import.',
   RESTRICTED_ZONE_IMPORT_INVALID: 'The GeoJSON contains blocking validation errors.',
+  SAFETY_RULE_SET_NOT_FOUND: 'That safety rule set no longer exists.',
+  SAFETY_RULE_DRAFT_REQUIRED: 'Only draft safety rule sets can be edited.',
+  SAFETY_RULE_PUBLISHED_IMMUTABLE:
+    'Published safety rules are immutable. Create a new version to make changes.',
+  SAFETY_RULE_STATUS_TRANSITION_INVALID: 'This lifecycle action is no longer available.',
+  SAFETY_RULE_VERSION_ALREADY_EXISTS: 'That safety rule version already exists.',
+  SAFETY_RULE_VERSION_CONFLICT:
+    'This safety rule draft changed since the page loaded. Refresh and try again.',
+  SAFETY_RULE_VALIDATION_FAILED: 'Review the safety rule validation errors and try again.',
+  SAFETY_RULE_PREVIEW_STALE: 'The draft changed after preview. Preview it again before publishing.',
+  SAFETY_RULE_EFFECTIVE_WINDOW_INVALID: 'The effective window is invalid.',
+  SAFETY_RULE_EFFECTIVE_WINDOW_CONFLICT:
+    'This effective window conflicts with a published safety rule version.',
 };
 
 export function getAdminErrorMessage(error: unknown): string {

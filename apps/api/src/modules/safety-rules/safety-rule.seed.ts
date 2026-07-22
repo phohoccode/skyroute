@@ -11,6 +11,13 @@ import {
   SAFETY_RULE_SET_VERSION_MVP_SCORING,
   type SafetyRuleSetDefinition,
 } from './safety-rule.types';
+import {
+  SAFETY_CONFIDENCE_VERSION,
+  SAFETY_SCORE_CONFIG,
+  SAFETY_SCORE_FORMULA_VERSION,
+  SAFETY_STATUS_POLICY,
+  SAFETY_STATUS_POLICY_VERSION,
+} from './safety-scoring.policy';
 
 export const MVP_SAFETY_RULE_SET: SafetyRuleSetDefinition = {
   description: 'Versioned MVP hard rules evaluated from immutable provider outputs.',
@@ -376,6 +383,8 @@ async function seedSafetyRulesWithManager(
   const ruleSet = await sets.save(
     sets.create({
       archivedAt: null,
+      canonicalConfig: definition,
+      confidencePolicyVersion: SAFETY_CONFIDENCE_VERSION,
       configHash: hash,
       description: definition.description,
       displayName: definition.displayName,
@@ -384,9 +393,17 @@ async function seedSafetyRulesWithManager(
         definition.effectiveUntil === null ? null : new Date(definition.effectiveUntil),
       key: definition.key,
       publishedAt: new Date(),
+      policyConfig: definition.policyConfig ?? {
+        ...SAFETY_SCORE_CONFIG,
+        minimumConfidence: SAFETY_STATUS_POLICY.minimumConfidence,
+        minimumScore: SAFETY_STATUS_POLICY.minimumScore,
+      },
+      revision: 1,
       schemaVersion: definition.schemaVersion,
+      scoreFormulaVersion: SAFETY_SCORE_FORMULA_VERSION,
       source: definition.source,
       status: 'PUBLISHED',
+      statusPolicyVersion: SAFETY_STATUS_POLICY_VERSION,
       supersedesSafetyRuleSetId: supersedes?.id ?? null,
       version: definition.version,
     }),

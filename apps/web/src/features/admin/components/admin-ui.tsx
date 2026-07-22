@@ -26,6 +26,7 @@ export function StatusBadge({ status }: Readonly<{ status: string }>) {
         'inline-flex rounded px-2 py-1 text-xs font-semibold',
         status === 'ACTIVE' && 'bg-emerald-100 text-emerald-900',
         status === 'DRAFT' && 'bg-amber-100 text-amber-900',
+        status === 'PUBLISHED' && 'bg-emerald-100 text-emerald-900',
         status === 'LOCKED' && 'bg-orange-100 text-orange-900',
         status === 'ARCHIVED' && 'bg-muted text-muted-foreground',
       )}

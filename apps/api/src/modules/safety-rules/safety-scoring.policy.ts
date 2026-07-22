@@ -1,5 +1,7 @@
 import { sha256CanonicalJson } from '@api/modules/analyses/canonical-json';
 
+import type { SafetyRulePolicyConfig } from './safety-rule.types';
+
 export const SAFETY_SCORE_FORMULA_VERSION = 'safety-score-mvp-v1';
 export const SAFETY_SCORE_CONFIG_VERSION = 'safety-score-config-mvp-v1';
 export const SAFETY_CONFIDENCE_VERSION = 'safety-confidence-mvp-v1';
@@ -44,12 +46,19 @@ export type ScoreSummary = Readonly<{
   cappedCategories: readonly string[];
   categoryTotals: Readonly<Record<SafetyPenaltyCategory, number>>;
   finalScore: number;
-  formulaVersion: typeof SAFETY_SCORE_FORMULA_VERSION;
+  formulaVersion: string;
   penaltyCount: number;
   totalPenalty: number;
 }>;
 
-export function calculateSafetyScore(penalties: readonly ScoringPenalty[]): ScoreSummary {
+export function calculateSafetyScore(
+  penalties: readonly ScoringPenalty[],
+  policy: SafetyRulePolicyConfig = {
+    ...SAFETY_SCORE_CONFIG,
+    ...SAFETY_STATUS_POLICY,
+  },
+  formulaVersion = SAFETY_SCORE_FORMULA_VERSION,
+): ScoreSummary {
   const categoryTotals: Record<SafetyPenaltyCategory, number> = {
     BATTERY: 0,
     DATA_QUALITY: 0,
@@ -61,7 +70,7 @@ export function calculateSafetyScore(penalties: readonly ScoringPenalty[]): Scor
   for (const penalty of penalties) categoryTotals[penalty.category] += penalty.points;
   const cappedCategories: string[] = [];
   for (const category of Object.keys(categoryTotals) as SafetyPenaltyCategory[]) {
-    const cap = SAFETY_SCORE_CONFIG.categoryCaps[category];
+    const cap = policy.categoryCaps[category];
     if (categoryTotals[category] > cap) {
       categoryTotals[category] = cap;
       cappedCategories.push(category);
@@ -69,11 +78,11 @@ export function calculateSafetyScore(penalties: readonly ScoringPenalty[]): Scor
   }
   const totalPenalty = Object.values(categoryTotals).reduce((total, value) => total + value, 0);
   return {
-    baseScore: SAFETY_SCORE_CONFIG.baseScore,
+    baseScore: policy.baseScore,
     cappedCategories,
     categoryTotals,
-    finalScore: Math.max(0, Math.min(100, SAFETY_SCORE_CONFIG.baseScore - totalPenalty)),
-    formulaVersion: SAFETY_SCORE_FORMULA_VERSION,
+    finalScore: Math.max(0, Math.min(100, policy.baseScore - totalPenalty)),
+    formulaVersion,
     penaltyCount: penalties.length,
     totalPenalty,
   };
@@ -167,15 +176,14 @@ export type SafetyStatusInput = Readonly<{
 
 export type SafetyStatusSummary = Readonly<{ reasons: readonly string[]; status: SafetyStatus }>;
 
-export function resolveSafetyStatus(input: SafetyStatusInput): SafetyStatusSummary {
+export function resolveSafetyStatus(
+  input: SafetyStatusInput,
+  policy: Pick<SafetyRulePolicyConfig, 'minimumConfidence' | 'minimumScore'> = SAFETY_STATUS_POLICY,
+): SafetyStatusSummary {
   if (input.hasBlockers) return { reasons: ['HARD_RULE_BLOCKER_PRESENT'], status: 'BLOCKED' };
   const reasons: string[] = [];
-  if (input.score.finalScore < SAFETY_STATUS_POLICY.minimumScore)
-    reasons.push('SCORE_BELOW_READY_THRESHOLD');
-  if (
-    input.confidence.score === null ||
-    input.confidence.score < SAFETY_STATUS_POLICY.minimumConfidence
-  ) {
+  if (input.score.finalScore < policy.minimumScore) reasons.push('SCORE_BELOW_READY_THRESHOLD');
+  if (input.confidence.score === null || input.confidence.score < policy.minimumConfidence) {
     reasons.push('CONFIDENCE_BELOW_READY_THRESHOLD');
   }
   if (input.penalties.length > 0) reasons.push('NON_BLOCKING_PENALTIES_PRESENT');

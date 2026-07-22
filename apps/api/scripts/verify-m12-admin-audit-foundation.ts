@@ -96,6 +96,7 @@ async function run(): Promise<void> {
     await dataSource.undoLastMigration();
     await dataSource.undoLastMigration();
     await dataSource.undoLastMigration();
+    await dataSource.undoLastMigration();
     assert.equal(
       count(
         await dataSource.query(

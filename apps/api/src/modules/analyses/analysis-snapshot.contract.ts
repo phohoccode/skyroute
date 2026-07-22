@@ -49,9 +49,14 @@ export type AnalysisBatterySnapshot = Readonly<{
 
 export type AnalysisInputSnapshot = Readonly<{
   analysisConfig: Readonly<{
+    confidencePolicyVersion?: string;
     ruleSetHash?: string;
     ruleSetId?: string;
+    ruleSetEffectiveFrom?: string;
+    ruleSetEffectiveUntil?: string | null;
     ruleVersion: string;
+    scoreFormulaVersion?: string;
+    statusPolicyVersion?: string;
     version: typeof ANALYSIS_CONFIG_VERSION;
   }>;
   battery: AnalysisBatterySnapshot;

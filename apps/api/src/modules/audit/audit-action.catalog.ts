@@ -35,9 +35,21 @@ const definitions: readonly AuditActionDefinition[] = [
   },
   { action: AuditAction.RESTRICTED_ZONE_ARCHIVED, entityType: AuditEntityType.RESTRICTED_ZONE },
   { action: AuditAction.RESTRICTED_ZONE_IMPORTED, entityType: AuditEntityType.RESTRICTED_ZONE },
-  { action: AuditAction.SAFETY_RULE_DRAFT_CREATED, entityType: AuditEntityType.SAFETY_RULE },
-  { action: AuditAction.SAFETY_RULE_VERSION_PUBLISHED, entityType: AuditEntityType.SAFETY_RULE },
-  { action: AuditAction.SAFETY_RULE_ARCHIVED, entityType: AuditEntityType.SAFETY_RULE },
+  { action: AuditAction.SAFETY_RULE_DRAFT_CREATED, entityType: AuditEntityType.SAFETY_RULE_SET },
+  {
+    action: AuditAction.SAFETY_RULE_DRAFT_UPDATED,
+    entityType: AuditEntityType.SAFETY_RULE_SET,
+  },
+  {
+    action: AuditAction.SAFETY_RULE_VERSION_CREATED,
+    entityType: AuditEntityType.SAFETY_RULE_SET,
+  },
+  { action: AuditAction.SAFETY_RULE_PUBLISHED, entityType: AuditEntityType.SAFETY_RULE_SET },
+  {
+    action: AuditAction.SAFETY_RULE_VERSION_PUBLISHED,
+    entityType: AuditEntityType.SAFETY_RULE_SET,
+  },
+  { action: AuditAction.SAFETY_RULE_ARCHIVED, entityType: AuditEntityType.SAFETY_RULE_SET },
 ].map((definition) => ({ ...definition, requiresSnapshots: true, requiresTransaction: true }));
 
 export const auditActionCatalog = new Map(

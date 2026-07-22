@@ -51,6 +51,8 @@ import {
   AnalysisInputOutdatedException,
   AnalysisRetryInputOutdatedException,
   AnalysisRetryNotAllowedException,
+  SafetyRuleSnapshotHashMismatchException,
+  SafetyRuleSnapshotMissingException,
   AnalysisSnapshotInvalidException,
   AnalysisStateConflictException,
 } from './analysis.exceptions';
@@ -111,6 +113,35 @@ function normalizeSnapshotValue(value: unknown): unknown {
 
 function normalizeAnalysisSnapshot(snapshot: AnalysisInputSnapshot): AnalysisInputSnapshot {
   return normalizeSnapshotValue(snapshot) as AnalysisInputSnapshot;
+}
+
+export function immutableRetryRuleConfig(
+  analysis: Pick<
+    FlightAnalysis,
+    'inputSnapshot' | 'ruleVersion' | 'safetyRuleSetHash' | 'safetyRuleSetId'
+  >,
+): AnalysisInputSnapshot['analysisConfig'] {
+  const ruleConfig = analysis.inputSnapshot.analysisConfig;
+  const ruleSetId = ruleConfig.ruleSetId;
+  const ruleSetHash = ruleConfig.ruleSetHash;
+  if (
+    analysis.safetyRuleSetId === null ||
+    analysis.safetyRuleSetHash === null ||
+    ruleSetId === undefined ||
+    ruleSetHash === undefined ||
+    ruleSetId.length === 0 ||
+    ruleSetHash.length === 0
+  ) {
+    throw new SafetyRuleSnapshotMissingException();
+  }
+  if (
+    ruleSetId !== analysis.safetyRuleSetId ||
+    ruleSetHash !== analysis.safetyRuleSetHash ||
+    ruleConfig.ruleVersion !== analysis.ruleVersion
+  ) {
+    throw new SafetyRuleSnapshotHashMismatchException();
+  }
+  return ruleConfig;
 }
 
 function snapshotWaypoints(
@@ -306,7 +337,8 @@ export class AnalysisSnapshotService {
         principal.userId,
         failed.flightPlanId,
       );
-      const snapshot = await this.buildSnapshot(manager, principal.userId, flightPlan);
+      const ruleConfig = await this.retryRuleConfig(manager, failed);
+      const snapshot = await this.buildSnapshot(manager, principal.userId, flightPlan, ruleConfig);
       const inputHash = sha256CanonicalJson(snapshot);
       if (
         flightPlan.routeVersion !== failed.routeVersion ||
@@ -374,7 +406,8 @@ export class AnalysisSnapshotService {
         principal.userId,
         completed.flightPlanId,
       );
-      const snapshot = await this.buildSnapshot(manager, principal.userId, flightPlan);
+      const ruleConfig = await this.retryRuleConfig(manager, completed);
+      const snapshot = await this.buildSnapshot(manager, principal.userId, flightPlan, ruleConfig);
       const inputHash = sha256CanonicalJson(snapshot);
       if (
         flightPlan.routeVersion !== completed.routeVersion ||
@@ -508,6 +541,7 @@ export class AnalysisSnapshotService {
     manager: EntityManager,
     ownerId: string,
     flightPlan: FlightPlan,
+    ruleConfig?: AnalysisInputSnapshot['analysisConfig'],
   ): Promise<AnalysisInputSnapshot> {
     if (flightPlan.routeGeometry === null) throw new AnalysisInputIncompleteException();
 
@@ -538,10 +572,8 @@ export class AnalysisSnapshotService {
 
     try {
       return normalizeAnalysisSnapshot({
-        analysisConfig: {
-          ...(await this.safetyRuleConfig(manager, flightPlan.scheduledAt)),
-          version: ANALYSIS_CONFIG_VERSION,
-        },
+        analysisConfig:
+          ruleConfig ?? (await this.safetyRuleConfig(manager, flightPlan.scheduledAt)),
         battery: {
           effectiveSpecifications: getBatteryEffectiveSpecifications(
             dependencies.battery,
@@ -572,13 +604,39 @@ export class AnalysisSnapshotService {
   private async safetyRuleConfig(
     manager: EntityManager,
     scheduledAt: Date,
-  ): Promise<Readonly<{ ruleSetHash: string; ruleSetId: string; ruleVersion: string }>> {
+  ): Promise<AnalysisInputSnapshot['analysisConfig']> {
     const ruleSet = await this.safetyRules.resolveFor(scheduledAt, manager);
     return {
+      confidencePolicyVersion: ruleSet.confidencePolicyVersion,
+      ruleSetEffectiveFrom: ruleSet.effectiveFrom.toISOString(),
+      ruleSetEffectiveUntil: ruleSet.effectiveUntil?.toISOString() ?? null,
       ruleSetHash: ruleSet.configHash,
       ruleSetId: ruleSet.id,
       ruleVersion: ruleSet.version,
+      scoreFormulaVersion: ruleSet.scoreFormulaVersion,
+      statusPolicyVersion: ruleSet.statusPolicyVersion,
+      version: ANALYSIS_CONFIG_VERSION,
     };
+  }
+
+  private async retryRuleConfig(
+    manager: EntityManager,
+    analysis: FlightAnalysis,
+  ): Promise<AnalysisInputSnapshot['analysisConfig']> {
+    const ruleConfig = immutableRetryRuleConfig(analysis);
+    const ruleSetId = ruleConfig.ruleSetId!;
+    const ruleSetHash = ruleConfig.ruleSetHash!;
+
+    try {
+      await this.safetyRules.resolveExact(ruleSetId, ruleConfig.ruleVersion, ruleSetHash, manager);
+    } catch (error: unknown) {
+      if (error instanceof SafetyRuleResolutionError) {
+        throw new SafetyRuleSnapshotHashMismatchException();
+      }
+      throw error;
+    }
+
+    return ruleConfig;
   }
 
   private async loadOwnedActivePlan(

@@ -5,7 +5,10 @@ import { SafetyRuleSet } from './entities/safety-rule-set.entity';
 
 export class SafetyRuleResolutionError extends Error {
   public constructor(
-    public readonly code: 'SAFETY_RULE_SET_NOT_FOUND' | 'SAFETY_RULE_SET_AMBIGUOUS',
+    public readonly code:
+      | 'SAFETY_RULE_SET_NOT_FOUND'
+      | 'SAFETY_RULE_NO_APPLICABLE_VERSION'
+      | 'SAFETY_RULE_AMBIGUOUS_VERSION',
   ) {
     super(code);
     this.name = 'SafetyRuleResolutionError';
@@ -30,12 +33,14 @@ export class SafetyRuleResolver {
       })
       .orderBy('ruleSet.effective_from', 'DESC')
       .getMany();
-    if (candidates.length === 0) throw new SafetyRuleResolutionError('SAFETY_RULE_SET_NOT_FOUND');
+    if (candidates.length === 0)
+      throw new SafetyRuleResolutionError('SAFETY_RULE_NO_APPLICABLE_VERSION');
     if (candidates.length > 1 && !this.isSupersessionChain(candidates)) {
-      throw new SafetyRuleResolutionError('SAFETY_RULE_SET_AMBIGUOUS');
+      throw new SafetyRuleResolutionError('SAFETY_RULE_AMBIGUOUS_VERSION');
     }
     const [ruleSet] = candidates;
-    if (ruleSet === undefined) throw new SafetyRuleResolutionError('SAFETY_RULE_SET_NOT_FOUND');
+    if (ruleSet === undefined)
+      throw new SafetyRuleResolutionError('SAFETY_RULE_NO_APPLICABLE_VERSION');
     return ruleSet;
   }
 
@@ -48,7 +53,7 @@ export class SafetyRuleResolver {
     const ruleSet = await manager.getRepository(SafetyRuleSet).findOne({ where: { id } });
     if (
       ruleSet === null ||
-      ruleSet.status !== 'PUBLISHED' ||
+      (ruleSet.status !== 'PUBLISHED' && ruleSet.status !== 'ARCHIVED') ||
       ruleSet.version !== version ||
       ruleSet.configHash !== configHash
     ) {
