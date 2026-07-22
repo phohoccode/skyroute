@@ -23,7 +23,7 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const returnTo = getSafeReturnTo(searchParams.get('returnTo'));
+  const requestedReturnTo = searchParams.get('returnTo');
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
@@ -31,16 +31,16 @@ export function LoginForm() {
 
   useEffect(() => {
     if (state.status === 'authenticated') {
-      router.replace(returnTo);
+      router.replace(getSafeReturnTo(requestedReturnTo, state.user.role));
     }
-  }, [returnTo, router, state.status]);
+  }, [requestedReturnTo, router, state]);
 
   const onSubmit = form.handleSubmit(async (input) => {
     setSubmitError(null);
 
     try {
-      await login(loginSchema.parse(input));
-      router.replace(returnTo);
+      const user = await login(loginSchema.parse(input));
+      router.replace(getSafeReturnTo(requestedReturnTo, user.role));
     } catch (error) {
       setSubmitError(getAuthErrorMessage(error, 'login'));
     }

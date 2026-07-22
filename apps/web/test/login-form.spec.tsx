@@ -74,6 +74,10 @@ describe('LoginForm', () => {
     expect(getSafeReturnTo('/dashboard')).toBe('/dashboard');
     expect(getSafeReturnTo('//outside.example')).toBe('/dashboard');
     expect(getSafeReturnTo('https://outside.example')).toBe('/dashboard');
+    expect(getSafeReturnTo('/admin/audit', 'USER')).toBe('/dashboard');
+    expect(getSafeReturnTo('/admin/audit', 'ADMIN')).toBe('/admin/audit');
+    expect(getSafeReturnTo('/dashboard?access_token=secret')).toBe('/dashboard');
+    expect(getSafeReturnTo('/dashboard#token')).toBe('/dashboard');
     expect(getSafeReturnTo(null)).toBe('/dashboard');
   });
 

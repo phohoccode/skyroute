@@ -261,8 +261,8 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Depends on:** `M1`, `M2`, `M3`, `M10`.
 
-- [ ] [P0] `M13.1` Tạo dashboard với recent plans, drones, quick actions và stale/outdated alerts.
-- [ ] [P0] `M13.2` Hoàn thiện navigation theo role và trạng thái đăng nhập.
+- [x] [P0] `M13.1` Tạo dashboard với recent plans, drones, quick actions và stale/outdated alerts.
+- [x] [P0] `M13.2` Hoàn thiện navigation theo role và trạng thái đăng nhập.
 - [ ] [P0] `M13.3` Tạo 403, 404 và generic error pages.
 - [ ] [P1] `M13.4` Tạo landing page nêu đúng giá trị và giới hạn trách nhiệm.
 - [ ] [P1] `M13.5` Tạo skeleton đúng layout, tránh layout shift và responsive table/card mode.

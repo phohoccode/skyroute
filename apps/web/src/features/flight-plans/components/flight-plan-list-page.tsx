@@ -22,6 +22,7 @@ import {
 import { getFlightPlanErrorMessage } from '../errors/flight-plan-error-messages';
 import { flightPlanStatuses, type FlightPlanListFilter, type FlightPlanListItem } from '../types';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { cn } from '@web/lib/utils';
 
 const inputClassName =
@@ -222,6 +223,7 @@ export function FlightPlanListPage() {
     onSuccess: async () => {
       setMutationError(null);
       await queryClient.invalidateQueries({ queryKey: flightPlanQueryKeys.all });
+      await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
     },
     onError: (error: unknown) => setMutationError(getFlightPlanErrorMessage(error, 'clone')),
   });
@@ -231,6 +233,7 @@ export function FlightPlanListPage() {
       setArchiveTarget(null);
       setMutationError(null);
       await queryClient.invalidateQueries({ queryKey: flightPlanQueryKeys.all });
+      await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
     },
     onError: (error: unknown) => setMutationError(getFlightPlanErrorMessage(error, 'archive')),
   });

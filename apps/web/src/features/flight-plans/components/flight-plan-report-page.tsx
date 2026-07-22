@@ -11,6 +11,7 @@ import {
 } from '../api/flight-plan-api';
 import { getFindingActionHref } from '../report-actions';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 
 function formatDate(value: string | null): string {
   return value === null ? 'Not available' : new Date(value).toLocaleString();
@@ -39,6 +40,7 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
       await queryClient.invalidateQueries({
         queryKey: [...flightPlanQueryKeys.detail(planId), 'report'],
       });
+      await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
     },
   });
 

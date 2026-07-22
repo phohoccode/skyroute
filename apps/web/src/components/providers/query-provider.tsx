@@ -19,6 +19,12 @@ export function clearAdminQueryCache(): void {
   browserQueryClient?.removeQueries({ queryKey: ['admin'] });
 }
 
+export function clearProtectedQueryCache(): void {
+  browserQueryClient?.removeQueries({
+    predicate: (query) => query.queryKey[0] !== 'public',
+  });
+}
+
 function getQueryClient(): QueryClient {
   if (environmentManager.isServer()) {
     return makeQueryClient();

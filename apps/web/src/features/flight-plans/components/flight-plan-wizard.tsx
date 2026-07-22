@@ -39,6 +39,7 @@ import { RouteEditor, type PlannerTab } from './route-editor';
 import { getBatteries, getDrones, droneQueryKeys } from '@web/features/drones/api/drone-api';
 import type { UserDrone } from '@web/features/drones/types';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { cn } from '@web/lib/utils';
 
 const inputClassName =
@@ -346,6 +347,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       setPersistedPlan(plan);
       setSaveConfirmation(true);
       await queryClient.invalidateQueries({ queryKey: flightPlanQueryKeys.all });
+      await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
       queryClient.setQueryData(flightPlanQueryKeys.detail(plan.id), plan);
       if (isCreateMode) router.replace(`/flight-plans/${plan.id}`);
     },

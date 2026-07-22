@@ -5,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProtectedRoute, RoleBoundary } from '@web/features/auth/components/auth-boundaries';
 import { AuthProvider } from '@web/features/auth/providers/auth-provider';
 import { authTokenStorage } from '@web/features/auth/storage/auth-token-storage';
-import { getNavigationForRole } from '@web/features/navigation/navigation';
+import {
+  getAnonymousNavigation,
+  getNavigationForRole,
+  isNavigationItemActive,
+  navigationItems,
+} from '@web/features/navigation/navigation';
 import type { CurrentUser } from '@web/features/auth/types';
 
 const replace = vi.fn();
@@ -69,20 +74,39 @@ describe('navigation and route boundaries', () => {
 
   it('exposes only routes that exist for each currently supported role', () => {
     expect(getNavigationForRole('USER').map((item) => item.href)).toEqual([
+      '/dashboard',
       '/flight-plans',
       '/drones',
       '/flight-logs',
-      '/dashboard',
       '/settings/security',
     ]);
     expect(getNavigationForRole('ADMIN').map((item) => item.href)).toEqual([
+      '/dashboard',
       '/flight-plans',
       '/drones',
       '/flight-logs',
-      '/dashboard',
       '/settings/security',
       '/admin',
+      '/admin/users',
+      '/admin/drone-models',
+      '/admin/restricted-zones',
+      '/admin/safety-rules',
+      '/admin/audit',
     ]);
+    expect(getAnonymousNavigation().map((item) => item.href)).toEqual(['/login', '/register']);
+    expect(new Set(navigationItems.map((item) => item.id)).size).toBe(navigationItems.length);
+    expect(new Set(navigationItems.map((item) => item.href)).size).toBe(navigationItems.length);
+  });
+
+  it('matches list/detail routes without making parent dashboards active everywhere', () => {
+    const flightPlans = navigationItems.find((item) => item.id === 'flight-plans');
+    const dashboard = navigationItems.find((item) => item.id === 'dashboard');
+    const adminOverview = navigationItems.find((item) => item.id === 'admin-overview');
+    const audit = navigationItems.find((item) => item.id === 'admin-audit');
+    expect(flightPlans && isNavigationItemActive(flightPlans, '/flight-plans/12')).toBe(true);
+    expect(dashboard && isNavigationItemActive(dashboard, '/drones')).toBe(false);
+    expect(adminOverview && isNavigationItemActive(adminOverview, '/admin/users')).toBe(false);
+    expect(audit && isNavigationItemActive(audit, '/admin/audit/44')).toBe(true);
   });
 
   it('does not render protected content while the user is unauthenticated and redirects safely', async () => {
@@ -154,6 +178,7 @@ describe('navigation and route boundaries', () => {
     const userView = renderWithAuth(<AdminRouteFixture />, 'USER');
     await waitFor(() => expect(screen.getByText('Access restricted')).toBeInTheDocument());
     expect(screen.queryByText('Administrative fixture')).not.toBeInTheDocument();
+    expect(replace).toHaveBeenCalledWith('/dashboard');
     userView.unmount();
 
     window.sessionStorage.clear();

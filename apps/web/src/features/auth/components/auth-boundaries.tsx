@@ -82,12 +82,18 @@ type RoleBoundaryProps = Readonly<{
 
 export function RoleBoundary({ allowedRoles, children }: RoleBoundaryProps) {
   const { state } = useAuth();
+  const router = useRouter();
+  const allowed = state.status === 'authenticated' && allowedRoles.includes(state.user.role);
+
+  useEffect(() => {
+    if (state.status === 'authenticated' && !allowed) router.replace('/dashboard');
+  }, [allowed, router, state.status]);
 
   if (state.status !== 'authenticated') {
     return null;
   }
 
-  if (!allowedRoles.includes(state.user.role)) {
+  if (!allowed) {
     return (
       <main className="grid min-h-[16rem] place-items-center p-6 text-center">
         <div>

@@ -25,7 +25,7 @@ function response(body: unknown, status = 200): Response {
   });
 }
 
-function error(code: string): Response {
+function error(code: string, status = 401): Response {
   return response(
     {
       success: false,
@@ -38,7 +38,7 @@ function error(code: string): Response {
       timestamp: '2026-07-19T00:00:00.000Z',
       path: '/auth/me',
     },
-    401,
+    status,
   );
 }
 
@@ -191,6 +191,24 @@ describe('AuthProvider', () => {
       refreshToken: 'refresh-token',
     });
   });
+
+  it.each(['ACCOUNT_LOCKED', 'ACCOUNT_ARCHIVED'])(
+    'clears protected identity when /auth/me reports %s',
+    async (code) => {
+      authTokenStorage.write({ accessToken: 'access-token', refreshToken: 'refresh-token' });
+      vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(error(code, 403)));
+
+      renderProvider();
+
+      await waitFor(() => expect(auth?.state.status).toBe('unauthenticated'));
+      expect(authTokenStorage.read()).toBeNull();
+      expect(auth?.state).toEqual({
+        reason: 'SESSION_EXPIRED',
+        status: 'unauthenticated',
+        user: null,
+      });
+    },
+  );
 
   it('does not restore tokens when a refresh resolves after a password-change logout', async () => {
     authTokenStorage.write({ accessToken: 'access-token', refreshToken: 'refresh-token' });

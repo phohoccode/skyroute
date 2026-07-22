@@ -7,6 +7,7 @@ import { authTokenStorage } from '@web/features/auth/storage/auth-token-storage'
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/dashboard',
+  useRouter: () => ({ replace: vi.fn() }),
 }));
 
 function response(body: unknown): Response {
@@ -54,12 +55,17 @@ describe('AppShell', () => {
 
     await waitFor(() => expect(screen.getByText('SkyRoute Pilot')).toBeInTheDocument());
     expect(screen.getByText('Main workspace content')).toBeInTheDocument();
-    expect(screen.getAllByText('Workspace')).not.toHaveLength(0);
+    expect(screen.getAllByText('Dashboard')).not.toHaveLength(0);
     expect(screen.getByText('pilot@example.com')).toBeInTheDocument();
     expect(screen.queryByText('access-token')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText('Open navigation'));
-    expect(screen.getByLabelText('Mobile navigation')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Workspace navigation' })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Workspace navigation' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('Open navigation'));
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Sign out' }).at(0)!);
     await waitFor(() => expect(authTokenStorage.read()).toBeNull());

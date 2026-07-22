@@ -43,6 +43,7 @@ import type {
 } from '../types';
 import { batteryFormSchema, droneFormSchema } from '../validation/drone-schemas';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { cn } from '@web/lib/utils';
 
 type DroneEditor = Readonly<{ drone: UserDrone | null; open: boolean }>;
@@ -877,6 +878,7 @@ export function DroneManagementPage() {
       droneId === null ? createDrone(request, payload) : updateDrone(request, droneId, payload),
     onSuccess: async (drone) => {
       await queryClient.invalidateQueries({ queryKey: droneQueryKeys.drones, exact: true });
+      await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
       setSelectedDroneId(drone.id);
       setDroneEditor({ drone: null, open: false });
     },
@@ -892,6 +894,7 @@ export function DroneManagementPage() {
         : updateBattery(request, batteryId, payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: droneQueryKeys.batteries, exact: true });
+      await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
       setBatteryEditor({ battery: null, open: false });
     },
   });
@@ -910,6 +913,7 @@ export function DroneManagementPage() {
         setSelectedDroneId((current) => (current === target.id ? null : current));
         setBatteryEditor({ battery: null, open: false });
       }
+      await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
       setArchiveTarget(null);
     },
   });

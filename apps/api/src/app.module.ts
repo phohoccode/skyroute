@@ -32,6 +32,7 @@ import { WeatherModule } from '@api/modules/weather/weather.module';
 import { TerrainModule } from '@api/modules/terrain/terrain.module';
 import { AuditModule } from '@api/modules/audit/audit.module';
 import { AdminModule } from '@api/modules/admin/admin.module';
+import { DashboardModule } from '@api/modules/dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -71,6 +72,7 @@ import { AdminModule } from '@api/modules/admin/admin.module';
     TerrainModule,
     AuditModule,
     AdminModule,
+    DashboardModule,
   ],
 })
 export class AppModule implements NestModule {

@@ -1,0 +1,364 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import {
+  AlertCircle,
+  ArrowRight,
+  BatteryMedium,
+  CircleAlert,
+  CircleCheck,
+  Clock3,
+  LoaderCircle,
+  Plane,
+  Plus,
+  RefreshCw,
+  Route,
+  ShieldAlert,
+} from 'lucide-react';
+import Link from 'next/link';
+import type { LucideIcon } from 'lucide-react';
+
+import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { cn } from '@web/lib/utils';
+
+import { dashboardQueryKeys, getDashboard } from '../api/dashboard-api';
+import type { DashboardAlertSeverity } from '../types';
+
+const dateTimeFormatter = new Intl.DateTimeFormat('en', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+
+function formatDateTime(value: string): string {
+  return dateTimeFormatter.format(new Date(value));
+}
+
+function severityPresentation(severity: DashboardAlertSeverity) {
+  if (severity === 'BLOCKING') {
+    return { Icon: ShieldAlert, className: 'border-destructive/40 bg-destructive/5' };
+  }
+  if (severity === 'WARNING') {
+    return { Icon: CircleAlert, className: 'border-warning/50 bg-warning/5' };
+  }
+  return { Icon: AlertCircle, className: 'border-border bg-muted/30' };
+}
+
+function DashboardLoading() {
+  return (
+    <div aria-label="Loading dashboard" className="space-y-6" role="status">
+      <div className="h-20 animate-pulse rounded-md bg-muted" />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div className="h-24 animate-pulse rounded-md bg-muted" key={index} />
+        ))}
+      </div>
+      <div className="h-72 animate-pulse rounded-md bg-muted" />
+    </div>
+  );
+}
+
+function statusLabel(value: string): string {
+  return value
+    .replaceAll('_', ' ')
+    .toLowerCase()
+    .replace(/^./, (letter) => letter.toUpperCase());
+}
+
+export function DashboardPage() {
+  const { request } = useAuth();
+  const dashboard = useQuery({
+    queryKey: dashboardQueryKeys.overview(),
+    queryFn: () => getDashboard(request),
+    refetchOnWindowFocus: true,
+    staleTime: 30_000,
+  });
+
+  if (dashboard.isPending) return <DashboardLoading />;
+  if (dashboard.isError) {
+    return (
+      <section className="mx-auto max-w-xl py-16 text-center" role="alert">
+        <AlertCircle aria-hidden="true" className="mx-auto size-6 text-destructive" />
+        <h1 className="mt-4 text-xl font-semibold">Dashboard unavailable</h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          SkyRoute could not load your workspace summary. No placeholder data is being shown.
+        </p>
+        <button
+          className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => void dashboard.refetch()}
+          type="button"
+        >
+          <RefreshCw aria-hidden="true" className="size-4" />
+          Try again
+        </button>
+      </section>
+    );
+  }
+
+  const data = dashboard.data;
+  const isNewWorkspace = data.droneSummary.activeDroneCount === 0;
+  const summaryCards: readonly Readonly<{
+    Icon: LucideIcon;
+    label: string;
+    value: number;
+  }>[] = [
+    { Icon: Plane, label: 'Active drones', value: data.droneSummary.activeDroneCount },
+    {
+      Icon: BatteryMedium,
+      label: 'Active batteries',
+      value: data.droneSummary.activeBatteryCount,
+    },
+    {
+      Icon: CircleAlert,
+      label: 'Missing battery',
+      value: data.droneSummary.dronesMissingBatteryCount,
+    },
+    {
+      Icon: ShieldAlert,
+      label: 'Low-health battery',
+      value: data.droneSummary.lowHealthBatteryCount,
+    },
+  ];
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-8">
+      <header className="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm font-medium text-primary">Flight workspace</p>
+          <h1 className="mt-1 text-2xl font-semibold">Welcome, {data.currentUser.displayName}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Updated {formatDateTime(data.generatedAt)}
+          </p>
+        </div>
+        <button
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          disabled={dashboard.isFetching}
+          onClick={() => void dashboard.refetch()}
+          type="button"
+        >
+          {dashboard.isFetching ? (
+            <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+          ) : (
+            <RefreshCw aria-hidden="true" className="size-4" />
+          )}
+          {dashboard.isFetching ? 'Refreshing...' : 'Refresh'}
+        </button>
+      </header>
+
+      {data.alerts.length > 0 ? (
+        <section aria-labelledby="attention-heading" className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold" id="attention-heading">
+              Needs attention
+            </h2>
+            <span className="text-xs text-muted-foreground">{data.alerts.length} alerts</span>
+          </div>
+          <div className="space-y-2">
+            {data.alerts.map((alert, index) => {
+              const presentation = severityPresentation(alert.severity);
+              return (
+                <article
+                  className={cn(
+                    'flex flex-col gap-3 rounded-md border p-4 sm:flex-row sm:items-center',
+                    presentation.className,
+                  )}
+                  key={`${alert.code}-${alert.relatedEntity.id ?? 'workspace'}-${index}`}
+                >
+                  <presentation.Icon aria-hidden="true" className="size-5 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-semibold">{alert.title}</h3>
+                      <span className="text-xs font-medium">{alert.severity}</span>
+                    </div>
+                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                      {alert.description}
+                    </p>
+                  </div>
+                  <Link
+                    className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    href={alert.cta.href}
+                  >
+                    {alert.cta.label}
+                    <ArrowRight aria-hidden="true" className="size-4" />
+                  </Link>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ) : (
+        <section
+          className="flex items-center gap-3 rounded-md border bg-success/5 p-4"
+          role="status"
+        >
+          <CircleCheck aria-hidden="true" className="size-5 text-success" />
+          <div>
+            <h2 className="text-sm font-semibold">No dashboard alerts</h2>
+            <p className="text-sm text-muted-foreground">
+              Your current workspace data does not require attention.
+            </p>
+          </div>
+        </section>
+      )}
+
+      <section aria-labelledby="quick-actions-heading">
+        <h2 className="text-lg font-semibold" id="quick-actions-heading">
+          Quick actions
+        </h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {data.quickActions.map((action) => {
+            const Icon =
+              action.code === 'ADD_DRONE' ? Plus : action.code.includes('DRONE') ? Plane : Route;
+            return action.enabled ? (
+              <Link
+                className="flex min-h-20 items-center gap-3 rounded-md border bg-card p-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                href={action.href}
+                key={action.code}
+              >
+                <Icon aria-hidden="true" className="size-5 text-primary" />
+                <span className="flex-1">{action.label}</span>
+                <ArrowRight aria-hidden="true" className="size-4 text-muted-foreground" />
+              </Link>
+            ) : (
+              <div
+                aria-disabled="true"
+                className="min-h-20 rounded-md border bg-muted/40 p-4 text-sm"
+                key={action.code}
+              >
+                <div className="flex items-center gap-3 font-medium text-muted-foreground">
+                  <Icon aria-hidden="true" className="size-5" />
+                  {action.label}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">{action.reason}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section aria-labelledby="recent-plans-heading">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold" id="recent-plans-heading">
+            Recent flight plans
+          </h2>
+          <Link className="text-sm font-medium text-primary hover:underline" href="/flight-plans">
+            View all
+          </Link>
+        </div>
+        {data.recentPlans.length === 0 ? (
+          <div className="mt-3 rounded-md border border-dashed p-8 text-center">
+            <Route aria-hidden="true" className="mx-auto size-6 text-muted-foreground" />
+            <h3 className="mt-3 text-sm font-semibold">No flight plans yet</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {isNewWorkspace
+                ? 'Add your first drone and battery to begin planning.'
+                : 'Create your first flight plan when you are ready.'}
+            </p>
+            <Link
+              className="mt-4 inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"
+              href={isNewWorkspace ? '/drones' : '/flight-plans/new'}
+            >
+              {isNewWorkspace ? 'Add your first drone' : 'Create first flight plan'}
+            </Link>
+          </div>
+        ) : (
+          <div className="mt-3 overflow-x-auto rounded-md border">
+            <table className="w-full min-w-[48rem] text-left text-sm">
+              <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3 font-medium" scope="col">
+                    Plan
+                  </th>
+                  <th className="px-4 py-3 font-medium" scope="col">
+                    Drone
+                  </th>
+                  <th className="px-4 py-3 font-medium" scope="col">
+                    Scheduled
+                  </th>
+                  <th className="px-4 py-3 font-medium" scope="col">
+                    Status
+                  </th>
+                  <th className="px-4 py-3 font-medium" scope="col">
+                    Data
+                  </th>
+                  <th className="px-4 py-3 text-right font-medium" scope="col">
+                    Action
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {data.recentPlans.map((plan) => (
+                  <tr key={plan.id}>
+                    <td className="px-4 py-3">
+                      <p className="font-medium">{plan.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Updated {formatDateTime(plan.updatedAt)}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3">{plan.selectedDrone.displayName}</td>
+                    <td className="px-4 py-3">{formatDateTime(plan.scheduledAt)}</td>
+                    <td className="px-4 py-3">{statusLabel(plan.status)}</td>
+                    <td className="px-4 py-3">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock3 aria-hidden="true" className="size-4" />
+                        {statusLabel(plan.dataState)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Link
+                        className="font-medium text-primary hover:underline"
+                        href={plan.action.href}
+                      >
+                        {plan.action.label}
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section aria-labelledby="aircraft-heading">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold" id="aircraft-heading">
+            Aircraft overview
+          </h2>
+          <Link className="text-sm font-medium text-primary hover:underline" href="/drones">
+            Manage drones
+          </Link>
+        </div>
+        <dl className="mt-3 grid gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-2 lg:grid-cols-4">
+          {summaryCards.map(({ Icon, label, value }) => (
+            <div className="bg-card p-4" key={label}>
+              <dt className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Icon aria-hidden="true" className="size-4" />
+                {label}
+              </dt>
+              <dd className="mt-2 text-2xl font-semibold">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {data.droneSummary.recentDrones.length > 0 ? (
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {data.droneSummary.recentDrones.map((drone) => (
+              <article className="rounded-md border bg-card p-4" key={drone.id}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-semibold">{drone.displayName}</h3>
+                    <p className="mt-1 text-xs text-muted-foreground">{drone.configurationLabel}</p>
+                  </div>
+                  <span className="shrink-0 text-xs font-medium">{drone.source}</span>
+                </div>
+                <p className="mt-3 text-sm text-muted-foreground">
+                  {drone.activeBatteryCount} active batter
+                  {drone.activeBatteryCount === 1 ? 'y' : 'ies'}
+                </p>
+              </article>
+            ))}
+          </div>
+        ) : null}
+      </section>
+    </div>
+  );
+}

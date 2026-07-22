@@ -11,7 +11,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 
-import { clearAdminQueryCache } from '@web/components/providers/query-provider';
+import { clearProtectedQueryCache } from '@web/components/providers/query-provider';
 
 import { ApiClientError, requestJson, requestStream } from '../api/api-client';
 import { authTokenStorage } from '../storage/auth-token-storage';
@@ -25,7 +25,7 @@ import type {
 
 type AuthContextValue = Readonly<{
   clearAfterPasswordChange(): void;
-  login(input: LoginInput): Promise<void>;
+  login(input: LoginInput): Promise<CurrentUser>;
   logout(): Promise<void>;
   refreshSession(): Promise<void>;
   request<T>(path: string, init?: RequestInit): Promise<T>;
@@ -44,7 +44,9 @@ function isSessionInvalidationError(error: unknown): boolean {
       error.options.code === 'INVALID_ACCESS_TOKEN' ||
       error.options.code === 'REFRESH_TOKEN_EXPIRED' ||
       error.options.code === 'REFRESH_TOKEN_REVOKED' ||
-      error.options.code === 'INVALID_REFRESH_TOKEN')
+      error.options.code === 'INVALID_REFRESH_TOKEN' ||
+      error.options.code === 'ACCOUNT_LOCKED' ||
+      error.options.code === 'ACCOUNT_ARCHIVED')
   );
 }
 
@@ -69,7 +71,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     sessionVersionRef.current += 1;
     tokensRef.current = null;
     authTokenStorage.clear();
-    clearAdminQueryCache();
+    clearProtectedQueryCache();
     setState(
       reason === undefined
         ? unauthenticatedState
@@ -81,7 +83,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     sessionVersionRef.current += 1;
     tokensRef.current = null;
     authTokenStorage.clear();
-    clearAdminQueryCache();
+    clearProtectedQueryCache();
     setState({ reason: 'PASSWORD_CHANGED', status: 'unauthenticated', user: null });
   }, []);
 
@@ -230,7 +232,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   );
 
   const login = useCallback(
-    async (input: LoginInput): Promise<void> => {
+    async (input: LoginInput): Promise<CurrentUser> => {
       const response = await requestJson<AuthenticationResponse>('/auth/login', {
         init: {
           method: 'POST',
@@ -244,6 +246,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       try {
         const user = await loadCurrentUser(tokens.accessToken);
         setState({ status: 'authenticated', user });
+        return user;
       } catch (error) {
         if (isSessionInvalidationError(error)) {
           clearSession('SESSION_EXPIRED');

@@ -1,39 +1,25 @@
 'use client';
 
-import {
-  ArrowLeft,
-  ClipboardList,
-  FileText,
-  MapPinned,
-  Menu,
-  Plane,
-  ShieldCheck,
-  Users,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { Separator } from '@web/components/ui/separator';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { getNavigationForRole, isNavigationItemActive } from '@web/features/navigation/navigation';
 import { cn } from '@web/lib/utils';
 
 type AdminShellProps = Readonly<{ children: ReactNode }>;
 
-const adminNavigation = [
-  { href: '/admin', icon: ShieldCheck, label: 'Overview' },
-  { href: '/admin/users', icon: Users, label: 'Users' },
-  { href: '/admin/drone-models', icon: Plane, label: 'Drone models' },
-  { href: '/admin/restricted-zones', icon: MapPinned, label: 'Restricted zones' },
-  { href: '/admin/safety-rules', icon: ClipboardList, label: 'Safety rules' },
-  { href: '/admin/audit', icon: FileText, label: 'Audit log' },
-] as const;
-
 function AdminNavigation({ onNavigate }: Readonly<{ onNavigate?: () => void }>) {
   const pathname = usePathname();
-  const { state } = useAuth();
+  const router = useRouter();
+  const { logout, state } = useAuth();
+
+  if (state.status !== 'authenticated') return null;
+  const adminNavigation = getNavigationForRole(state.user.role, ['ADMINISTRATION']);
 
   return (
     <div className="flex h-full flex-col">
@@ -47,9 +33,7 @@ function AdminNavigation({ onNavigate }: Readonly<{ onNavigate?: () => void }>) 
       <nav aria-label="Administration navigation" className="flex-1 space-y-1 p-3">
         {adminNavigation.map((item) => {
           const Icon = item.icon;
-          const active =
-            pathname === item.href ||
-            (item.href !== '/admin' && pathname.startsWith(`${item.href}/`));
+          const active = isNavigationItemActive(item, pathname);
           return (
             <Link
               aria-current={active ? 'page' : undefined}
@@ -60,7 +44,7 @@ function AdminNavigation({ onNavigate }: Readonly<{ onNavigate?: () => void }>) 
                   : 'text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
               href={item.href}
-              key={item.href}
+              key={item.id}
               onClick={onNavigate}
             >
               <Icon aria-hidden="true" className="size-4" />
@@ -79,13 +63,22 @@ function AdminNavigation({ onNavigate }: Readonly<{ onNavigate?: () => void }>) 
           <ArrowLeft aria-hidden="true" className="size-4" />
           Back to workspace
         </Link>
-        {state.status === 'authenticated' ? (
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{state.user.displayName}</p>
-            <p className="truncate text-xs text-muted-foreground">{state.user.email}</p>
-            <p className="mt-1 text-xs font-medium text-muted-foreground">Administrator</p>
-          </div>
-        ) : null}
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium">{state.user.displayName}</p>
+          <p className="truncate text-xs text-muted-foreground">{state.user.email}</p>
+          <p className="mt-1 text-xs font-medium text-muted-foreground">Administrator</p>
+        </div>
+        <button
+          className="flex h-10 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => {
+            onNavigate?.();
+            void logout().finally(() => router.replace('/login'));
+          }}
+          type="button"
+        >
+          <LogOut aria-hidden="true" className="size-4" />
+          Sign out
+        </button>
       </div>
     </div>
   );
@@ -94,9 +87,21 @@ function AdminNavigation({ onNavigate }: Readonly<{ onNavigate?: () => void }>) 
 export function AdminShell({ children }: AdminShellProps) {
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  const closeMobileNavigation = () => {
+    setMobileNavigationOpen(false);
+    requestAnimationFrame(() => menuButtonRef.current?.focus());
+  };
 
   useEffect(() => {
-    if (mobileNavigationOpen) closeButtonRef.current?.focus();
+    if (!mobileNavigationOpen) return;
+    closeButtonRef.current?.focus();
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeMobileNavigation();
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
   }, [mobileNavigationOpen]);
 
   return (
@@ -118,6 +123,7 @@ export function AdminShell({ children }: AdminShellProps) {
             aria-label="Open administration navigation"
             className="grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
             onClick={() => setMobileNavigationOpen(true)}
+            ref={menuButtonRef}
             type="button"
           >
             <Menu aria-hidden="true" className="size-5" />
@@ -138,7 +144,7 @@ export function AdminShell({ children }: AdminShellProps) {
           <button
             aria-label="Close administration navigation"
             className="absolute inset-0 bg-foreground/30"
-            onClick={() => setMobileNavigationOpen(false)}
+            onClick={closeMobileNavigation}
             type="button"
           />
           <aside
@@ -148,13 +154,13 @@ export function AdminShell({ children }: AdminShellProps) {
             <button
               aria-label="Close administration navigation"
               className="absolute right-3 top-3 grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => setMobileNavigationOpen(false)}
+              onClick={closeMobileNavigation}
               ref={closeButtonRef}
               type="button"
             >
               <X aria-hidden="true" className="size-5" />
             </button>
-            <AdminNavigation onNavigate={() => setMobileNavigationOpen(false)} />
+            <AdminNavigation onNavigate={closeMobileNavigation} />
           </aside>
         </div>
       ) : null}

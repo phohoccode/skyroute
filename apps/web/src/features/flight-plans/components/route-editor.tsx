@@ -36,6 +36,7 @@ import {
 } from '../api/analysis-api';
 import { ApiClientError } from '@web/features/auth/api/api-client';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 
 export type PlannerTab = 'ANALYSIS' | 'MAP' | 'WAYPOINTS';
 
@@ -163,6 +164,7 @@ export function RouteEditor({
   const analysisIsTerminal =
     analysisState?.status === 'COMPLETED' || analysisState?.status === 'FAILED';
   const batteryStageReached = analysisState?.progressStage === 'BATTERY_ESTIMATION';
+  const currentAnalysisStatus = analysisState?.status;
   const batteryQuery = useQuery({
     enabled: analysisId !== null && (analysisIsTerminal || batteryStageReached),
     queryFn: () => {
@@ -221,6 +223,7 @@ export function RouteEditor({
     },
     onSuccess: (submission) => {
       queryClient.invalidateQueries({ queryKey: analysisQueryKeys.weather(submission.id) });
+      queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
       selectAnalysis(submission.id);
     },
   });
@@ -252,6 +255,11 @@ export function RouteEditor({
     if (analysisId === null || refreshSignal === null) return;
     void queryClient.invalidateQueries({ queryKey: analysisQueryKeys.battery(analysisId) });
   }, [analysisId, analysisIsTerminal, analysisState?.status, batteryStageReached, queryClient]);
+
+  useEffect(() => {
+    if (currentAnalysisStatus === undefined) return;
+    void queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
+  }, [currentAnalysisStatus, queryClient]);
 
   useEffect(() => {
     if (activeTab !== 'ANALYSIS' || selectedBatteryTimelineKey === null) return;
