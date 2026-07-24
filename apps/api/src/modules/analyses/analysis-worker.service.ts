@@ -9,6 +9,10 @@ import {
   ANALYSIS_QUEUE_NAME,
 } from '@api/config/analysis-queue.config';
 import { StructuredLoggerService } from '@api/common/logging/structured-logger.service';
+import { CorrelationContextService } from '@api/common/context/correlation-context.service';
+import { DeadLetterQueueService } from '@api/common/operations/dead-letter-queue.service';
+import { jobBackoffStrategy, withJobTimeout } from '@api/common/operations/job-backoff';
+import { OperationalMetricsService } from '@api/common/operations/operational-metrics.service';
 import { sha256CanonicalJson } from '@api/modules/analyses/canonical-json';
 import { AnalysisSegment } from '@api/modules/analyses/entities/analysis-segment.entity';
 import { AnalysisProgressStage } from '@api/modules/analyses/entities/analysis.enums';
@@ -114,6 +118,9 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
     private readonly safetyRules: SafetyHardRuleEvaluator,
     private readonly safetyScoring: SafetyScoringService,
     private readonly logger: StructuredLoggerService,
+    private readonly correlationContext: CorrelationContextService,
+    private readonly metrics: OperationalMetricsService,
+    private readonly deadLetters: DeadLetterQueueService,
     @Inject(analysisQueueConfig.KEY)
     private readonly queueConfig: ConfigType<typeof analysisQueueConfig>,
   ) {}
@@ -129,11 +136,17 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
 
     this.worker = new Worker<AnalysisJobPayload, AnalysisJobResult>(
       ANALYSIS_QUEUE_NAME,
-      async (job) => this.process(job),
+      async (job) => {
+        const correlationId = job.data.correlationId ?? `analysis-job-${job.id ?? 'unknown'}`;
+        return this.correlationContext.run(correlationId, () =>
+          withJobTimeout(this.process(job), this.queueConfig.timeoutMs),
+        );
+      },
       {
         connection: this.queue.getQueue().opts.connection,
         concurrency: this.queueConfig.workerConcurrency,
         prefix: this.queue.getQueue().opts.prefix,
+        settings: { backoffStrategy: jobBackoffStrategy },
       },
     );
     this.worker.on('error', (error: Error) => {
@@ -163,8 +176,19 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
   ): Promise<AnalysisJobResult> {
     const start = await this.lifecycle.markRunning(job.data.analysisId);
     if (!start.shouldProcess) {
+      this.metrics.increment('jobs_idempotent_noop_total', {
+        jobName: ANALYSIS_JOB_NAME,
+        queue: ANALYSIS_QUEUE_NAME,
+        result: 'terminal-state',
+      });
       return { analysisId: start.analysis.id, outcome: 'SKIPPED_TERMINAL' };
     }
+    this.metrics.increment('jobs_started_total', {
+      jobName: ANALYSIS_JOB_NAME,
+      queue: ANALYSIS_QUEUE_NAME,
+      result: 'started',
+    });
+    const startedAt = performance.now();
 
     try {
       await this.assertPayloadMatchesAnalysis(job, start.analysis);
@@ -217,6 +241,16 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
       const safetyScore = await this.safetyScoring.evaluate(start.analysis);
       await this.lifecycle.advance(start.analysis.id, AnalysisProgressStage.FINALIZING, 99);
       await this.lifecycle.complete(start.analysis.id);
+      this.metrics.increment('jobs_completed_total', {
+        jobName: ANALYSIS_JOB_NAME,
+        queue: ANALYSIS_QUEUE_NAME,
+        result: 'completed',
+      });
+      this.metrics.observe('job_duration_ms', performance.now() - startedAt, {
+        jobName: ANALYSIS_JOB_NAME,
+        queue: ANALYSIS_QUEUE_NAME,
+        result: 'completed',
+      });
       this.logger.log(
         'Analysis job completed',
         {
@@ -254,6 +288,28 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
         isNonRetryable(error) || job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
       if (finalAttempt) {
         await this.lifecycle.fail(start.analysis.id, toFailure(error));
+        await this.deadLetters.record({
+          correlationId: job.data.correlationId,
+          errorCode: toFailure(error).code,
+          failedAt: new Date().toISOString(),
+          jobName: ANALYSIS_JOB_NAME,
+          queue: ANALYSIS_QUEUE_NAME,
+          replayable: !isNonRetryable(error),
+          sourceJobId: String(job.id ?? start.analysis.jobId ?? start.analysis.id),
+        });
+        this.metrics.increment('jobs_failed_total', {
+          errorCategory: toFailure(error).code,
+          jobName: ANALYSIS_JOB_NAME,
+          queue: ANALYSIS_QUEUE_NAME,
+          result: 'exhausted',
+        });
+      } else {
+        this.metrics.increment('jobs_retried_total', {
+          errorCategory: toFailure(error).code,
+          jobName: ANALYSIS_JOB_NAME,
+          queue: ANALYSIS_QUEUE_NAME,
+          result: 'retry',
+        });
       }
       this.logger.warn(
         'Analysis foundation job did not complete',

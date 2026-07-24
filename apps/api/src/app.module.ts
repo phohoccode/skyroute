@@ -19,6 +19,7 @@ import { objectStorageConfig } from '@api/config/object-storage.config';
 import { passwordHashConfig } from '@api/config/password-hash.config';
 import { redisConfig } from '@api/config/redis.config';
 import { restrictedZoneAnalysisConfig } from '@api/config/restricted-zone-analysis.config';
+import { runtimeOperationsConfig } from '@api/config/runtime-operations.config';
 import { securityRateLimitConfig } from '@api/config/security-rate-limit.config';
 import { weatherConfig } from '@api/config/weather.config';
 import { terrainConfig } from '@api/config/terrain.config';
@@ -36,6 +37,7 @@ import { TerrainModule } from '@api/modules/terrain/terrain.module';
 import { AuditModule } from '@api/modules/audit/audit.module';
 import { AdminModule } from '@api/modules/admin/admin.module';
 import { DashboardModule } from '@api/modules/dashboard/dashboard.module';
+import { OperationsModule } from '@api/common/operations/operations.module';
 
 @Module({
   imports: [
@@ -53,6 +55,7 @@ import { DashboardModule } from '@api/modules/dashboard/dashboard.module';
         flightLogMalwareScanConfig,
         redisConfig,
         restrictedZoneAnalysisConfig,
+        runtimeOperationsConfig,
         securityRateLimitConfig,
         weatherConfig,
         terrainConfig,
@@ -63,6 +66,7 @@ import { DashboardModule } from '@api/modules/dashboard/dashboard.module';
       validate: validateEnvironment,
     }),
     ObservabilityModule,
+    OperationsModule,
     TypeOrmModule.forRootAsync(databaseConfig.asProvider()),
     HealthModule,
     AuthModule,

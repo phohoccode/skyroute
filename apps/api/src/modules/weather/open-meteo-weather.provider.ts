@@ -1,8 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
-import type { ConfigType } from '@nestjs/config';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ConfigService, type ConfigType } from '@nestjs/config';
 import { z } from 'zod';
 
 import { weatherConfig } from '@api/config/weather.config';
+import {
+  ProviderExecutionService,
+  ProviderExecutionTimeoutError,
+} from '@api/common/operations/provider-execution.service';
 
 import {
   freezeWeatherSnapshot,
@@ -289,6 +293,8 @@ export class OpenMeteoWeatherProvider implements WeatherProvider {
     private readonly config: ConfigType<typeof weatherConfig>,
     @Inject(WEATHER_FETCH) private readonly weatherFetch: WeatherFetch,
     @Inject(WEATHER_CLOCK) private readonly clock: WeatherClock = weatherClock,
+    @Optional() private readonly execution?: ProviderExecutionService,
+    @Optional() private readonly nestConfig?: ConfigService,
   ) {}
 
   public async fetchForecast(request: WeatherProviderRequest): Promise<NormalizedWeatherSnapshot> {
@@ -305,14 +311,72 @@ export class OpenMeteoWeatherProvider implements WeatherProvider {
       throw new WeatherProviderError('WEATHER_FORECAST_TIME_UNSUPPORTED', { provider: this.name });
     }
 
-    const response = await this.requestForecast(
-      validated.location,
-      validated.targetForecastAt,
-      validated.signal,
-    );
-    const data = await this.parseResponse(response);
-    validateUnits(data);
-    ensureArrayLengths(data.hourly);
+    const retryPolicy = this.nestConfig?.get<
+      Readonly<{
+        baseDelayMs: number;
+        maxAttempts: number;
+        maxDelayMs: number;
+        totalBudgetMs: number;
+      }>
+    >('runtimeOperations.provider') ?? {
+      baseDelayMs: 250,
+      maxAttempts: 3,
+      maxDelayMs: 2_000,
+      totalBudgetMs: 15_000,
+    };
+    const data = await (this.execution ?? new ProviderExecutionService())
+      .execute(
+        {
+          baseDelayMs: retryPolicy.baseDelayMs,
+          maxAttempts:
+            this.execution === undefined && this.nestConfig === undefined
+              ? 1
+              : retryPolicy.maxAttempts,
+          maxDelayMs: retryPolicy.maxDelayMs,
+          operation: 'forecast',
+          provider: this.name,
+          timeoutMs: this.config.requestTimeoutMs,
+          totalBudgetMs: retryPolicy.totalBudgetMs,
+        },
+        async (signal) => {
+          const response = await this.requestForecast(
+            validated.location,
+            validated.targetForecastAt,
+            signal,
+          );
+          const payload = await this.parseResponse(response);
+          validateUnits(payload);
+          ensureArrayLengths(payload.hourly);
+          return payload;
+        },
+        (error) =>
+          error instanceof WeatherProviderError
+            ? {
+                code: error.code,
+                retryAfterMs:
+                  error.retryAfterSeconds === undefined
+                    ? undefined
+                    : error.retryAfterSeconds * 1_000,
+                retryable: error.retryable,
+              }
+            : {
+                code:
+                  error instanceof ProviderExecutionTimeoutError
+                    ? 'WEATHER_PROVIDER_TIMEOUT'
+                    : 'WEATHER_PROVIDER_UNAVAILABLE',
+                retryable: true,
+              },
+        validated.signal,
+      )
+      .catch((error: unknown) => {
+        if (error instanceof ProviderExecutionTimeoutError) {
+          throw new WeatherProviderError('WEATHER_PROVIDER_TIMEOUT', {
+            cause: error,
+            provider: this.name,
+          });
+        }
+        throw error;
+      });
     const selectedIndex = selectHourlyIndex(data.hourly, validated.targetForecastAt);
     const forecastAt = parseHourlyTimestamp(data.hourly.time[selectedIndex] ?? '');
 

@@ -95,6 +95,15 @@ function asRows(value: unknown): readonly SqlRow[] {
   return value as readonly SqlRow[];
 }
 
+async function deleteRedisPrefix(redis: Redis, prefix: string): Promise<void> {
+  let cursor = '0';
+  do {
+    const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', `${prefix}:*`, 'COUNT', 200);
+    cursor = nextCursor;
+    if (keys.length > 0) await redis.del(...keys);
+  } while (cursor !== '0');
+}
+
 function schema(rows: readonly SqlRow[]): string {
   const value = rows[0]?.['Create Table'];
   if (typeof value !== 'string') throw new Error('Expected SHOW CREATE TABLE output');
@@ -205,13 +214,16 @@ async function run(): Promise<void> {
   const originalDatabase = process.env.DB_DATABASE;
   const originalAccessSecret = process.env.JWT_ACCESS_SECRET;
   const originalRateLimitKeyPrefix = process.env.AUTH_RATE_LIMIT_KEY_PREFIX;
+  const originalSecurityRateLimitKeyPrefix = process.env.SECURITY_RATE_LIMIT_KEY_PREFIX;
   const originalQueuePrefix = process.env.ANALYSIS_QUEUE_PREFIX;
   const originalWorkerEnabled = process.env.ANALYSIS_WORKER_ENABLED;
   const originalWeatherApiBaseUrl = process.env.WEATHER_API_BASE_URL;
   const rateLimitKeyPrefix = `skyroute:m5:${database}:rate-limit`;
+  const securityRateLimitKeyPrefix = `skyroute:m5:${database}:security-rate-limit`;
   const queuePrefix = `skyroute:m5:${database}:queue`;
   process.env.JWT_ACCESS_SECRET = accessSecret;
   process.env.AUTH_RATE_LIMIT_KEY_PREFIX = rateLimitKeyPrefix;
+  process.env.SECURITY_RATE_LIMIT_KEY_PREFIX = securityRateLimitKeyPrefix;
   process.env.ANALYSIS_QUEUE_PREFIX = queuePrefix;
   process.env.ANALYSIS_WORKER_ENABLED = 'false';
   const options = createDatabaseOptions(process.env);
@@ -1609,8 +1621,9 @@ async function run(): Promise<void> {
     }
     if (migration?.isInitialized) await migration.destroy();
     if (redis !== undefined) {
-      const keys = await redis.keys(`${rateLimitKeyPrefix}:*`);
-      if (keys.length > 0) await redis.del(...keys);
+      await deleteRedisPrefix(redis, rateLimitKeyPrefix);
+      await deleteRedisPrefix(redis, securityRateLimitKeyPrefix);
+      await deleteRedisPrefix(redis, queuePrefix);
       await redis.quit();
     }
     if (databaseCreated) await administrator.query(`DROP DATABASE \`${database}\``);
@@ -1621,6 +1634,9 @@ async function run(): Promise<void> {
     else process.env.JWT_ACCESS_SECRET = originalAccessSecret;
     if (originalRateLimitKeyPrefix === undefined) delete process.env.AUTH_RATE_LIMIT_KEY_PREFIX;
     else process.env.AUTH_RATE_LIMIT_KEY_PREFIX = originalRateLimitKeyPrefix;
+    if (originalSecurityRateLimitKeyPrefix === undefined)
+      delete process.env.SECURITY_RATE_LIMIT_KEY_PREFIX;
+    else process.env.SECURITY_RATE_LIMIT_KEY_PREFIX = originalSecurityRateLimitKeyPrefix;
     if (originalQueuePrefix === undefined) delete process.env.ANALYSIS_QUEUE_PREFIX;
     else process.env.ANALYSIS_QUEUE_PREFIX = originalQueuePrefix;
     if (originalWorkerEnabled === undefined) delete process.env.ANALYSIS_WORKER_ENABLED;

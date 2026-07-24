@@ -110,6 +110,81 @@ export type ProviderStatusResponse = Readonly<{
   overallStatus: ProviderComponentStatus;
   policyVersion: string;
 }>;
+export type AdminOperationsResponse = Readonly<{
+  alerts: readonly Readonly<{
+    code: string;
+    component: string;
+    firstSeenAt: string;
+    lastSeenAt: string;
+    occurrenceCount: number;
+    resolvedAt: string | null;
+    runbookKey: string;
+    severity: 'CRITICAL' | 'INFO' | 'WARNING';
+    state: 'ACTIVE' | 'RESOLVED';
+    summary: string;
+  }>[];
+  deadLetters: Readonly<{
+    count: number;
+    items: readonly Readonly<{
+      id: string;
+      payload: Readonly<{
+        correlationId: string | null;
+        errorCode: string;
+        failedAt: string;
+        jobName: string;
+        queue: string;
+        replayable: boolean;
+        sourceJobId: string;
+      }>;
+    }>[];
+  }>;
+  errors: readonly Readonly<{
+    category: string;
+    component: string;
+    correlationId: string | null;
+    count: number;
+    errorCode: string;
+    fingerprint: string;
+    firstSeenAt: string;
+    lastSeenAt: string;
+    severity: 'ERROR' | 'WARNING';
+  }>[];
+  generatedAt: string;
+  metrics: readonly Readonly<{
+    count: number;
+    labels: Readonly<Record<string, string>>;
+    maximum: number;
+    name: string;
+    total: number;
+  }>[];
+  providers: ProviderStatusResponse;
+  queues: readonly Readonly<{
+    counts: Readonly<{
+      active: number;
+      completed: number;
+      delayed: number;
+      failed: number;
+      waiting: number;
+    }> | null;
+    jobName: string;
+    name: string;
+    status: 'DOWN' | 'UP';
+  }>[];
+  readiness: Readonly<{
+    components: readonly Readonly<{
+      code: string;
+      key: string;
+      lastFailureAt: string | null;
+      lastSuccessAt: string | null;
+      latencyMs: number | null;
+      message: string;
+      required: boolean;
+      status: ProviderComponentStatus;
+    }>[];
+    status: 'NOT_READY' | 'READY';
+    timestamp: string;
+  }>;
+}>;
 
 export type DroneModelInput = Readonly<{
   cruiseSpeedMps: number;
@@ -335,6 +410,7 @@ export const adminKeys = {
   audit: (id: string) => ['admin', 'audit', 'detail', id] as const,
   auditOptions: () => ['admin', 'audit', 'options'] as const,
   providerStatus: () => ['admin', 'provider-status'] as const,
+  operations: () => ['admin', 'operations'] as const,
 };
 
 const jsonHeaders = { 'content-type': 'application/json' };
@@ -364,6 +440,12 @@ export function getAuditOptions(request: RequestWithSession) {
 export function getProviderStatus(request: RequestWithSession, refresh = false) {
   return request<ProviderStatusResponse>(
     refresh ? '/admin/provider-status?refresh=true' : '/admin/provider-status',
+  );
+}
+
+export function getAdminOperations(request: RequestWithSession, refresh = false) {
+  return request<AdminOperationsResponse>(
+    refresh ? '/admin/operations?refresh=true' : '/admin/operations',
   );
 }
 

@@ -1,4 +1,10 @@
-import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Optional,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
@@ -7,13 +13,16 @@ import { createAnalysisQueueConnection } from '@api/modules/analyses/analysis-qu
 import { analysisQueueConfig } from '@api/config/analysis-queue.config';
 import { CorrelationContextService } from '@api/common/context/correlation-context.service';
 import { StructuredLoggerService } from '@api/common/logging/structured-logger.service';
+import { SKYROUTE_JOB_BACKOFF_TYPE } from '@api/common/operations/job-backoff';
+import { OperationalMetricsService } from '@api/common/operations/operational-metrics.service';
 import { redisConfig } from '@api/config/redis.config';
 import {
-  FLIGHT_LOG_PROCESSING_JOB_ATTEMPTS,
-  FLIGHT_LOG_PROCESSING_JOB_BACKOFF_DELAY_MS,
   FLIGHT_LOG_PROCESSING_JOB_NAME,
   FLIGHT_LOG_PROCESSING_QUEUE_NAME,
   FLIGHT_LOG_PROCESSING_VERSION,
+  FLIGHT_LOG_PROCESSING_JOB_ATTEMPTS,
+  FLIGHT_LOG_PROCESSING_JOB_BACKOFF_DELAY_MS,
+  flightLogProcessingConfig,
 } from '@api/config/flight-log-processing.config';
 
 import { FlightLogProcessingRun } from './entities/flight-log-processing-run.entity';
@@ -38,9 +47,17 @@ export class FlightLogProcessingQueueService implements OnModuleInit, OnModuleDe
     private readonly dataSource: DataSource,
     @Inject(redisConfig.KEY) private readonly redis: ConfigType<typeof redisConfig>,
     @Inject(analysisQueueConfig.KEY)
-    private readonly queueConfig: ConfigType<typeof analysisQueueConfig>,
+    private readonly queueConfig: Readonly<{
+      prefix: string;
+      workerConcurrency?: number;
+      workerEnabled?: boolean;
+    }>,
     private readonly correlationContext: CorrelationContextService,
     private readonly logger: StructuredLoggerService,
+    @Optional()
+    @Inject(flightLogProcessingConfig.KEY)
+    private readonly processingConfig?: ConfigType<typeof flightLogProcessingConfig>,
+    @Optional() private readonly metrics?: OperationalMetricsService,
   ) {}
   public async onModuleInit(): Promise<void> {
     this.queue = new Queue(FLIGHT_LOG_PROCESSING_QUEUE_NAME, {
@@ -112,14 +129,30 @@ export class FlightLogProcessingQueueService implements OnModuleInit, OnModuleDe
       const existingJob = await queue.getJob(result.run.jobId!);
       if (existingJob === undefined || existingJob === null) {
         await queue.add(FLIGHT_LOG_PROCESSING_JOB_NAME, payload, {
-          attempts: FLIGHT_LOG_PROCESSING_JOB_ATTEMPTS,
-          backoff: { type: 'fixed', delay: FLIGHT_LOG_PROCESSING_JOB_BACKOFF_DELAY_MS },
+          attempts: this.processingConfig?.attempts ?? FLIGHT_LOG_PROCESSING_JOB_ATTEMPTS,
+          backoff: {
+            delay: this.processingConfig?.backoffMs ?? FLIGHT_LOG_PROCESSING_JOB_BACKOFF_DELAY_MS,
+            type: SKYROUTE_JOB_BACKOFF_TYPE,
+          },
           jobId: result.run.jobId!,
-          removeOnComplete: false,
-          removeOnFail: false,
+          removeOnComplete: {
+            count: this.processingConfig?.completedRetentionCount ?? 1_000,
+          },
+          removeOnFail: { count: this.processingConfig?.failedRetentionCount ?? 1_000 },
+        });
+        this.metrics?.increment('jobs_enqueued_total', {
+          jobName: FLIGHT_LOG_PROCESSING_JOB_NAME,
+          queue: FLIGHT_LOG_PROCESSING_QUEUE_NAME,
+          result: 'enqueued',
         });
       } else if (await existingJob.isFailed()) {
         await existingJob.retry();
+      } else {
+        this.metrics?.increment('jobs_idempotent_noop_total', {
+          jobName: FLIGHT_LOG_PROCESSING_JOB_NAME,
+          queue: FLIGHT_LOG_PROCESSING_QUEUE_NAME,
+          result: 'duplicate-job',
+        });
       }
       await this.dataSource
         .getRepository(FlightLogProcessingRun)

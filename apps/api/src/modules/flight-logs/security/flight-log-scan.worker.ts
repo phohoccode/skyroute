@@ -1,13 +1,24 @@
 import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 
-import { Inject, Injectable, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Optional,
+  type OnApplicationShutdown,
+  type OnModuleInit,
+} from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { Job, Worker } from 'bullmq';
 import { DataSource } from 'typeorm';
 
 import { StructuredLoggerService } from '@api/common/logging/structured-logger.service';
+import { CorrelationContextService } from '@api/common/context/correlation-context.service';
+import { DeadLetterQueueService } from '@api/common/operations/dead-letter-queue.service';
+import { jobBackoffStrategy, withJobTimeout } from '@api/common/operations/job-backoff';
+import { OperationalMetricsService } from '@api/common/operations/operational-metrics.service';
 import {
+  FLIGHT_LOG_SCAN_JOB_NAME,
   FLIGHT_LOG_SCAN_QUEUE_NAME,
   flightLogMalwareScanConfig,
 } from '@api/config/flight-log-malware-scan.config';
@@ -46,15 +57,31 @@ export class FlightLogScanWorker implements OnModuleInit, OnApplicationShutdown 
     @Inject(flightLogMalwareScanConfig.KEY)
     private readonly config: ConfigType<typeof flightLogMalwareScanConfig>,
     private readonly logger: StructuredLoggerService,
+    @Optional() private readonly correlationContext?: CorrelationContextService,
+    @Optional() private readonly metrics?: OperationalMetricsService,
+    @Optional() private readonly deadLetters?: DeadLetterQueueService,
   ) {}
 
   public onModuleInit(): void {
     if (!this.config.workerEnabled) return;
-    this.worker = new Worker(FLIGHT_LOG_SCAN_QUEUE_NAME, (job) => this.process(job), {
-      connection: this.queue.getQueue().opts.connection,
-      concurrency: this.config.workerConcurrency,
-      prefix: this.queue.getQueue().opts.prefix,
-    });
+    this.worker = new Worker(
+      FLIGHT_LOG_SCAN_QUEUE_NAME,
+      (job) => {
+        const execute = () => withJobTimeout(this.process(job), this.config.timeoutMs);
+        return this.correlationContext === undefined
+          ? execute()
+          : this.correlationContext.run(
+              job.data.correlationId ?? `flight-log-scan-job-${job.id ?? 'unknown'}`,
+              execute,
+            );
+      },
+      {
+        connection: this.queue.getQueue().opts.connection,
+        concurrency: this.config.workerConcurrency,
+        prefix: this.queue.getQueue().opts.prefix,
+        settings: { backoffStrategy: jobBackoffStrategy },
+      },
+    );
   }
 
   public async onApplicationShutdown(): Promise<void> {
@@ -62,9 +89,22 @@ export class FlightLogScanWorker implements OnModuleInit, OnApplicationShutdown 
   }
 
   public async process(job: Job<FlightLogScanJobPayload>): Promise<void> {
+    const startedAt = performance.now();
     const claimed = await this.claim(job.data);
-    if (claimed === null) return;
+    if (claimed === null) {
+      this.metrics?.increment('jobs_idempotent_noop_total', {
+        jobName: FLIGHT_LOG_SCAN_JOB_NAME,
+        queue: FLIGHT_LOG_SCAN_QUEUE_NAME,
+        result: 'terminal-state',
+      });
+      return;
+    }
     if (claimed.alreadyClean) {
+      this.metrics?.increment('jobs_idempotent_noop_total', {
+        jobName: FLIGHT_LOG_SCAN_JOB_NAME,
+        queue: FLIGHT_LOG_SCAN_QUEUE_NAME,
+        result: 'already-clean',
+      });
       await this.processingQueue.enqueueUploadedLog(
         claimed.source.flightLogId,
         job.data.correlationId,
@@ -72,6 +112,11 @@ export class FlightLogScanWorker implements OnModuleInit, OnApplicationShutdown 
       return;
     }
     const source = claimed.source;
+    this.metrics?.increment('jobs_started_total', {
+      jobName: FLIGHT_LOG_SCAN_JOB_NAME,
+      queue: FLIGHT_LOG_SCAN_QUEUE_NAME,
+      result: 'started',
+    });
     try {
       const bytes = await this.readQuarantine(source);
       const actualHash = createHash('sha256').update(bytes).digest('hex');
@@ -81,6 +126,7 @@ export class FlightLogScanWorker implements OnModuleInit, OnApplicationShutdown 
           job.data.correlationId,
           'UPLOAD_SOURCE_INTEGRITY_MISMATCH',
         );
+        await this.recordTerminalFailure(job, 'UPLOAD_SOURCE_INTEGRITY_MISMATCH', false);
         return;
       }
       const result = await this.scanner.scan({
@@ -99,6 +145,16 @@ export class FlightLogScanWorker implements OnModuleInit, OnApplicationShutdown 
       } else {
         await this.retryOrFail(source, result, job);
       }
+      this.metrics?.increment('jobs_completed_total', {
+        jobName: FLIGHT_LOG_SCAN_JOB_NAME,
+        queue: FLIGHT_LOG_SCAN_QUEUE_NAME,
+        result: result.verdict.toLowerCase(),
+      });
+      this.metrics?.observe('job_duration_ms', performance.now() - startedAt, {
+        jobName: FLIGHT_LOG_SCAN_JOB_NAME,
+        queue: FLIGHT_LOG_SCAN_QUEUE_NAME,
+        result: result.verdict.toLowerCase(),
+      });
       this.logger.log(
         'Flight Log security scan completed',
         {
@@ -121,9 +177,16 @@ export class FlightLogScanWorker implements OnModuleInit, OnApplicationShutdown 
       const finalAttempt = source.scanAttemptCount >= this.config.maxAttempts;
       if (finalAttempt) {
         await this.completeFailure(source, job.data.correlationId, 'FLIGHT_LOG_SCAN_FAILED');
+        await this.recordTerminalFailure(job, 'FLIGHT_LOG_SCAN_FAILED', true);
         return;
       }
       await this.markRetryPending(source.id, 'FLIGHT_LOG_SCAN_UNAVAILABLE');
+      this.metrics?.increment('jobs_retried_total', {
+        errorCategory: 'FLIGHT_LOG_SCAN_UNAVAILABLE',
+        jobName: FLIGHT_LOG_SCAN_JOB_NAME,
+        queue: FLIGHT_LOG_SCAN_QUEUE_NAME,
+        result: 'retry',
+      });
       throw error;
     }
   }
@@ -285,10 +348,39 @@ export class FlightLogScanWorker implements OnModuleInit, OnApplicationShutdown 
   ): Promise<void> {
     if (source.scanAttemptCount >= this.config.maxAttempts) {
       await this.completeFailure(source, job.data.correlationId, result.reasonCode, result);
+      await this.recordTerminalFailure(job, result.reasonCode, true);
       return;
     }
     await this.markRetryPending(source.id, result.reasonCode, result);
+    this.metrics?.increment('jobs_retried_total', {
+      errorCategory: result.reasonCode,
+      jobName: FLIGHT_LOG_SCAN_JOB_NAME,
+      queue: FLIGHT_LOG_SCAN_QUEUE_NAME,
+      result: 'retry',
+    });
     throw new Error('FLIGHT_LOG_SCAN_RETRYABLE');
+  }
+
+  private async recordTerminalFailure(
+    job: Job<FlightLogScanJobPayload>,
+    errorCode: string,
+    replayable: boolean,
+  ): Promise<void> {
+    await this.deadLetters?.record({
+      correlationId: job.data.correlationId,
+      errorCode,
+      failedAt: new Date().toISOString(),
+      jobName: FLIGHT_LOG_SCAN_JOB_NAME,
+      queue: FLIGHT_LOG_SCAN_QUEUE_NAME,
+      replayable,
+      sourceJobId: String(job.id ?? job.data.sourceFileId),
+    });
+    this.metrics?.increment('jobs_failed_total', {
+      errorCategory: errorCode,
+      jobName: FLIGHT_LOG_SCAN_JOB_NAME,
+      queue: FLIGHT_LOG_SCAN_QUEUE_NAME,
+      result: 'exhausted',
+    });
   }
 
   private async markRetryPending(

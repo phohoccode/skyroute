@@ -2,6 +2,7 @@ import {
   Catch,
   HttpException,
   HttpStatus,
+  Optional,
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
@@ -11,8 +12,15 @@ import { MulterError } from 'multer';
 import { CorrelationContextService } from '../context/correlation-context.service';
 import { redactSensitiveText, StructuredLoggerService } from '../logging/structured-logger.service';
 import { API_ERROR_CODES, type ApiErrorCode, type ApiErrorResponse } from './api-error-response';
+import { RuntimeErrorTrackerService } from '../operations/runtime-error-tracker.service';
+import { OperationalMetricsService } from '../operations/operational-metrics.service';
 import { CORRELATION_ID_HEADER } from './correlation-id.middleware';
-import { getRequestPath, type HttpRequest, type HttpResponse } from './http.types';
+import {
+  getRequestPath,
+  getRequestRouteTemplate,
+  type HttpRequest,
+  type HttpResponse,
+} from './http.types';
 
 type NormalizedError = Readonly<{
   code: ApiErrorCode;
@@ -266,6 +274,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
   public constructor(
     private readonly correlationContext: CorrelationContextService,
     private readonly logger: StructuredLoggerService,
+    @Optional() private readonly errors?: RuntimeErrorTrackerService,
+    @Optional() private readonly metrics?: OperationalMetricsService,
   ) {}
 
   public catch(exception: unknown, host: ArgumentsHost): void {
@@ -297,6 +307,20 @@ export class ApiExceptionFilter implements ExceptionFilter {
       path,
       statusCode: normalized.statusCode,
     });
+    if (normalized.statusCode >= Number(HttpStatus.INTERNAL_SERVER_ERROR)) {
+      this.errors?.capture(exception, {
+        category: 'HTTP_UNEXPECTED_ERROR',
+        component: `${request.method} ${getRequestRouteTemplate(request)}`,
+        correlationId,
+        errorCode: normalized.code,
+      });
+      this.metrics?.increment('http_errors_total', {
+        errorCategory: normalized.code,
+        method: request.method.toUpperCase(),
+        route: getRequestRouteTemplate(request),
+        statusClass: `${Math.floor(normalized.statusCode / 100)}xx`,
+      });
+    }
     response.status(normalized.statusCode).json(body);
   }
 }

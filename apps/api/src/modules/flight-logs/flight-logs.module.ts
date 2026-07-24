@@ -85,6 +85,6 @@ import { flightLogMalwareScanConfig } from '@api/config/flight-log-malware-scan.
     S3FlightLogObjectStorage,
     { provide: FLIGHT_LOG_OBJECT_STORAGE, useExisting: S3FlightLogObjectStorage },
   ],
-  exports: [FLIGHT_LOG_MALWARE_SCANNER],
+  exports: [FLIGHT_LOG_MALWARE_SCANNER, FlightLogProcessingQueueService, FlightLogScanQueueService],
 })
 export class FlightLogsModule {}

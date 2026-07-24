@@ -22,6 +22,8 @@ import { HealthModule } from '@api/modules/health/health.module';
 import { AdminProviderStatusController } from './admin-provider-status.controller';
 import { AdminProviderStatusService } from './admin-provider-status.service';
 import { FlightLogsModule } from '@api/modules/flight-logs/flight-logs.module';
+import { AdminOperationsController } from './admin-operations.controller';
+import { AdminOperationsService } from './admin-operations.service';
 
 @Module({
   imports: [
@@ -40,12 +42,14 @@ import { FlightLogsModule } from '@api/modules/flight-logs/flight-logs.module';
     AdminRestrictedZonesController,
     AdminSafetyRulesController,
     AdminProviderStatusController,
+    AdminOperationsController,
   ],
   providers: [
     AdminManagementService,
     AdminRestrictedZonesService,
     AdminSafetyRulesService,
     AdminProviderStatusService,
+    AdminOperationsService,
   ],
 })
 export class AdminModule {}

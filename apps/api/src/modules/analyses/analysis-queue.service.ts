@@ -1,14 +1,20 @@
-import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Optional,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { Queue } from 'bullmq';
 
 import {
   analysisQueueConfig,
-  ANALYSIS_JOB_ATTEMPTS,
-  ANALYSIS_JOB_BACKOFF_DELAY_MS,
   ANALYSIS_JOB_NAME,
   ANALYSIS_QUEUE_NAME,
 } from '@api/config/analysis-queue.config';
+import { SKYROUTE_JOB_BACKOFF_TYPE } from '@api/common/operations/job-backoff';
+import { OperationalMetricsService } from '@api/common/operations/operational-metrics.service';
 import { redisConfig } from '@api/config/redis.config';
 import { FlightAnalysis } from '@api/modules/analyses/entities/flight-analysis.entity';
 
@@ -33,7 +39,16 @@ export class AnalysisQueueService implements OnModuleInit, OnModuleDestroy {
     @Inject(redisConfig.KEY)
     private readonly redis: ConfigType<typeof redisConfig>,
     @Inject(analysisQueueConfig.KEY)
-    private readonly queueConfig: ConfigType<typeof analysisQueueConfig>,
+    private readonly queueConfig: Readonly<{
+      attempts?: number;
+      backoffMs?: number;
+      completedRetentionCount?: number;
+      failedRetentionCount?: number;
+      prefix: string;
+      workerConcurrency: number;
+      workerEnabled: boolean;
+    }>,
+    @Optional() private readonly metrics?: OperationalMetricsService,
   ) {}
 
   public onModuleInit(): void {
@@ -65,13 +80,21 @@ export class AnalysisQueueService implements OnModuleInit, OnModuleDestroy {
           routeVersion: analysis.routeVersion,
         },
         {
-          attempts: ANALYSIS_JOB_ATTEMPTS,
-          backoff: { delay: ANALYSIS_JOB_BACKOFF_DELAY_MS, type: 'fixed' },
+          attempts: this.queueConfig.attempts ?? 3,
+          backoff: {
+            delay: this.queueConfig.backoffMs ?? 1_000,
+            type: SKYROUTE_JOB_BACKOFF_TYPE,
+          },
           jobId: analysis.jobId,
-          removeOnComplete: false,
-          removeOnFail: false,
+          removeOnComplete: { count: this.queueConfig.completedRetentionCount ?? 1_000 },
+          removeOnFail: { count: this.queueConfig.failedRetentionCount ?? 1_000 },
         },
       );
+      this.metrics?.increment('jobs_enqueued_total', {
+        jobName: ANALYSIS_JOB_NAME,
+        queue: ANALYSIS_QUEUE_NAME,
+        result: 'enqueued',
+      });
     } catch {
       throw new AnalysisQueueUnavailableException();
     }

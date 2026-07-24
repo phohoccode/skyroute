@@ -1,12 +1,22 @@
 import { createHash } from 'node:crypto';
 
-import { Inject, Injectable, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
-import type { ConfigType } from '@nestjs/config';
+import {
+  Inject,
+  Injectable,
+  Optional,
+  type OnApplicationShutdown,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { Job, UnrecoverableError, Worker } from 'bullmq';
 import { DataSource } from 'typeorm';
 
 import { StructuredLoggerService } from '@api/common/logging/structured-logger.service';
+import { CorrelationContextService } from '@api/common/context/correlation-context.service';
+import { DeadLetterQueueService } from '@api/common/operations/dead-letter-queue.service';
+import { jobBackoffStrategy, withJobTimeout } from '@api/common/operations/job-backoff';
+import { OperationalMetricsService } from '@api/common/operations/operational-metrics.service';
 import {
+  FLIGHT_LOG_PROCESSING_JOB_NAME,
   FLIGHT_LOG_PROCESSING_QUEUE_NAME,
   FLIGHT_LOG_PROCESSING_VERSION,
   flightLogProcessingConfig,
@@ -45,24 +55,57 @@ export class FlightLogProcessingWorker implements OnModuleInit, OnApplicationShu
     private readonly queue: FlightLogProcessingQueueService,
     @Inject(FLIGHT_LOG_OBJECT_STORAGE) private readonly storage: FlightLogObjectStorage,
     @Inject(flightLogProcessingConfig.KEY)
-    private readonly config: ConfigType<typeof flightLogProcessingConfig>,
+    private readonly config: Readonly<{
+      timeoutMs?: number;
+      workerConcurrency: number;
+      workerEnabled: boolean;
+    }>,
     private readonly logger: StructuredLoggerService,
+    @Optional() private readonly correlationContext?: CorrelationContextService,
+    @Optional() private readonly metrics?: OperationalMetricsService,
+    @Optional() private readonly deadLetters?: DeadLetterQueueService,
   ) {}
   public onModuleInit(): void {
     if (!this.config.workerEnabled) return;
-    this.worker = new Worker(FLIGHT_LOG_PROCESSING_QUEUE_NAME, async (job) => this.process(job), {
-      connection: this.queue.getQueue().opts.connection,
-      concurrency: this.config.workerConcurrency,
-      prefix: this.queue.getQueue().opts.prefix,
-    });
+    this.worker = new Worker(
+      FLIGHT_LOG_PROCESSING_QUEUE_NAME,
+      (job) => {
+        const execute = () => withJobTimeout(this.process(job), this.config.timeoutMs ?? 120_000);
+        return this.correlationContext === undefined
+          ? execute()
+          : this.correlationContext.run(
+              job.data.correlationId ?? `flight-log-processing-job-${job.id ?? 'unknown'}`,
+              execute,
+            );
+      },
+      {
+        connection: this.queue.getQueue().opts.connection,
+        concurrency: this.config.workerConcurrency,
+        prefix: this.queue.getQueue().opts.prefix,
+        settings: { backoffStrategy: jobBackoffStrategy },
+      },
+    );
   }
   public async onApplicationShutdown(): Promise<void> {
     await this.worker?.close();
   }
   public async process(job: Job<FlightLogProcessingJobPayload>): Promise<void> {
+    const startedAt = performance.now();
     try {
       const context = await this.claim(job.data, job.id ?? null);
-      if (context === null) return;
+      if (context === null) {
+        this.metrics?.increment('jobs_idempotent_noop_total', {
+          jobName: FLIGHT_LOG_PROCESSING_JOB_NAME,
+          queue: FLIGHT_LOG_PROCESSING_QUEUE_NAME,
+          result: 'terminal-state',
+        });
+        return;
+      }
+      this.metrics?.increment('jobs_started_total', {
+        jobName: FLIGHT_LOG_PROCESSING_JOB_NAME,
+        queue: FLIGHT_LOG_PROCESSING_QUEUE_NAME,
+        result: 'started',
+      });
       this.logger.log(
         'Flight Log processing started',
         {
@@ -88,6 +131,16 @@ export class FlightLogProcessingWorker implements OnModuleInit, OnApplicationShu
         throw new UnrecoverableError('FLIGHT_LOG_SOURCE_PARSE_INVALID');
       }
       await this.persist(context.log, context.run, normalized.samples, normalized.validation, job);
+      this.metrics?.increment('jobs_completed_total', {
+        jobName: FLIGHT_LOG_PROCESSING_JOB_NAME,
+        queue: FLIGHT_LOG_PROCESSING_QUEUE_NAME,
+        result: 'completed',
+      });
+      this.metrics?.observe('job_duration_ms', performance.now() - startedAt, {
+        jobName: FLIGHT_LOG_PROCESSING_JOB_NAME,
+        queue: FLIGHT_LOG_PROCESSING_QUEUE_NAME,
+        result: 'completed',
+      });
       this.logger.log(
         'Flight Log processing completed',
         {
@@ -99,12 +152,37 @@ export class FlightLogProcessingWorker implements OnModuleInit, OnApplicationShu
         FlightLogProcessingWorker.name,
       );
     } catch (error) {
-      await this.fail(
-        job.data.flightLogId,
-        job.data.expectedRevision,
-        error instanceof Error ? error.message : 'FLIGHT_LOG_PROCESSING_FAILED',
-        error instanceof UnrecoverableError,
-      );
+      const invalid = error instanceof UnrecoverableError;
+      const finalAttempt = invalid || job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+      const errorCode =
+        error instanceof Error && /^[A-Z][A-Z0-9_]{2,79}$/.test(error.message)
+          ? error.message
+          : 'FLIGHT_LOG_PROCESSING_FAILED';
+      if (finalAttempt) {
+        await this.fail(job.data.flightLogId, job.data.expectedRevision, errorCode, invalid);
+        await this.deadLetters?.record({
+          correlationId: job.data.correlationId,
+          errorCode,
+          failedAt: new Date().toISOString(),
+          jobName: FLIGHT_LOG_PROCESSING_JOB_NAME,
+          queue: FLIGHT_LOG_PROCESSING_QUEUE_NAME,
+          replayable: !invalid,
+          sourceJobId: String(job.id ?? job.data.flightLogId),
+        });
+        this.metrics?.increment('jobs_failed_total', {
+          errorCategory: errorCode,
+          jobName: FLIGHT_LOG_PROCESSING_JOB_NAME,
+          queue: FLIGHT_LOG_PROCESSING_QUEUE_NAME,
+          result: 'exhausted',
+        });
+      } else {
+        this.metrics?.increment('jobs_retried_total', {
+          errorCategory: errorCode,
+          jobName: FLIGHT_LOG_PROCESSING_JOB_NAME,
+          queue: FLIGHT_LOG_PROCESSING_QUEUE_NAME,
+          result: 'retry',
+        });
+      }
       this.logger.error(
         'Flight Log processing failed',
         undefined,
@@ -116,6 +194,7 @@ export class FlightLogProcessingWorker implements OnModuleInit, OnApplicationShu
         },
         FlightLogProcessingWorker.name,
       );
+      if (invalid) throw new UnrecoverableError(errorCode);
       throw error;
     }
   }

@@ -1,10 +1,18 @@
-import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Optional,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
 
 import { CorrelationContextService } from '@api/common/context/correlation-context.service';
 import { StructuredLoggerService } from '@api/common/logging/structured-logger.service';
+import { SKYROUTE_JOB_BACKOFF_TYPE } from '@api/common/operations/job-backoff';
+import { OperationalMetricsService } from '@api/common/operations/operational-metrics.service';
 import { analysisQueueConfig } from '@api/config/analysis-queue.config';
 import {
   FLIGHT_LOG_SCAN_CONTRACT_VERSION,
@@ -33,9 +41,15 @@ export class FlightLogScanQueueService implements OnModuleInit, OnModuleDestroy 
     @Inject(analysisQueueConfig.KEY)
     private readonly queueConfig: ConfigType<typeof analysisQueueConfig>,
     @Inject(flightLogMalwareScanConfig.KEY)
-    private readonly scanConfig: ConfigType<typeof flightLogMalwareScanConfig>,
+    private readonly scanConfig: Readonly<{
+      backoffMs: number;
+      completedRetentionCount?: number;
+      failedRetentionCount?: number;
+      maxAttempts: number;
+    }>,
     private readonly correlationContext: CorrelationContextService,
     private readonly logger: StructuredLoggerService,
+    @Optional() private readonly metrics?: OperationalMetricsService,
   ) {}
 
   public async onModuleInit(): Promise<void> {
@@ -83,13 +97,24 @@ export class FlightLogScanQueueService implements OnModuleInit, OnModuleDestroy 
     if (existing === undefined || existing === null) {
       await queue.add(FLIGHT_LOG_SCAN_JOB_NAME, payload, {
         attempts: this.scanConfig.maxAttempts,
-        backoff: { type: 'exponential', delay: this.scanConfig.backoffMs },
+        backoff: { delay: this.scanConfig.backoffMs, type: SKYROUTE_JOB_BACKOFF_TYPE },
         jobId,
-        removeOnComplete: false,
-        removeOnFail: false,
+        removeOnComplete: { count: this.scanConfig.completedRetentionCount ?? 1_000 },
+        removeOnFail: { count: this.scanConfig.failedRetentionCount ?? 1_000 },
+      });
+      this.metrics?.increment('jobs_enqueued_total', {
+        jobName: FLIGHT_LOG_SCAN_JOB_NAME,
+        queue: FLIGHT_LOG_SCAN_QUEUE_NAME,
+        result: 'enqueued',
       });
     } else if (await existing.isFailed()) {
       await existing.retry();
+    } else {
+      this.metrics?.increment('jobs_idempotent_noop_total', {
+        jobName: FLIGHT_LOG_SCAN_JOB_NAME,
+        queue: FLIGHT_LOG_SCAN_QUEUE_NAME,
+        result: 'duplicate-job',
+      });
     }
   }
 

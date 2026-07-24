@@ -212,29 +212,60 @@ describe('Admin audit and provider status', () => {
   });
 
   it('renders textual provider states and performs a forced manual refresh', async () => {
+    const provider = {
+      key: 'MYSQL',
+      label: 'MySQL',
+      latencyMs: 3,
+      lastSuccessfulCheck: item.occurredAt,
+      message: 'MySQL is reachable.',
+      status: 'UP',
+    };
     const response = {
-      components: [
+      alerts: [],
+      deadLetters: { count: 0, items: [] },
+      errors: [],
+      generatedAt: item.occurredAt,
+      metrics: [{ count: 1, labels: {}, maximum: 1, name: 'readiness_status', total: 1 }],
+      providers: {
+        components: [provider],
+        generatedAt: item.occurredAt,
+        overallStatus: 'UP',
+        policyVersion: 'admin-provider-status-v1',
+      },
+      queues: [
         {
-          key: 'MYSQL',
-          label: 'MySQL',
-          latencyMs: 3,
-          lastSuccessfulCheck: item.occurredAt,
-          message: 'MySQL is reachable.',
+          counts: { active: 0, completed: 3, delayed: 0, failed: 0, waiting: 0 },
+          jobName: 'execute-foundation-v1',
+          name: 'flight-analysis',
           status: 'UP',
         },
       ],
-      generatedAt: item.occurredAt,
-      overallStatus: 'UP',
-      policyVersion: 'admin-provider-status-v1',
+      readiness: {
+        components: [
+          {
+            code: 'MYSQL_READY',
+            key: 'MYSQL',
+            lastFailureAt: null,
+            lastSuccessAt: item.occurredAt,
+            latencyMs: 3,
+            message: 'MYSQL is ready.',
+            required: true,
+            status: 'UP',
+          },
+        ],
+        status: 'READY',
+        timestamp: item.occurredAt,
+      },
     };
     request.mockResolvedValue(response);
     renderPage(<AdminProviderStatusPage />);
 
     expect(await screen.findByText('MySQL is reachable.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Queue activity' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Waiting' })).toBeInTheDocument();
+    expect(screen.getByText('No alerts have been recorded.')).toBeInTheDocument();
     expect(screen.getAllByText('UP').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }));
-    await waitFor(() =>
-      expect(request).toHaveBeenCalledWith('/admin/provider-status?refresh=true'),
-    );
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/admin/operations?refresh=true'));
   });
 });

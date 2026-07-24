@@ -71,7 +71,8 @@
     "verify:m14-security-baseline": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m14-security-baseline.ts",
     "verify:m14-upload-quarantine": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m14-upload-quarantine.ts",
     "benchmark:m14-spatial": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/benchmark-m14-spatial.ts",
-    "verify:m14-performance": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m14-performance.ts"
+    "verify:m14-performance": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m14-performance.ts",
+    "verify:m14-operations": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m14-operations.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.990.0",

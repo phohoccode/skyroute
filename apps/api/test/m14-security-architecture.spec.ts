@@ -22,7 +22,7 @@ describe('M14 security architecture', () => {
       source('modules/drone-catalog/drone-models.controller.ts'),
       source('modules/flight-logs/flight-logs.controller.ts'),
     ].join('\n');
-    expect(publicControllers.match(/@Public\(\)/g)?.length).toBe(6);
+    expect(publicControllers.match(/@Public\(\)/g)?.length).toBe(8);
   });
 
   it('documents all raw body exceptions as strict domain parsing boundaries', () => {

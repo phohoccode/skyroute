@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 
 import { CorrelationContextService } from './context/correlation-context.service';
@@ -8,6 +8,7 @@ import { RequestLoggingInterceptor } from './http/request-logging.interceptor';
 import { SecurityHeadersMiddleware } from './http/security-headers.middleware';
 import { StructuredLoggerService } from './logging/structured-logger.service';
 
+@Global()
 @Module({
   providers: [
     CorrelationContextService,

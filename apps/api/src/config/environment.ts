@@ -114,6 +114,11 @@ const flightLogCsvFileSizeSchema = z.coerce
 const flightLogProcessingConcurrencySchema = z.coerce.number().int().min(1).max(4).default(1);
 const flightLogScanDurationSchema = z.coerce.number().int().min(100).max(120_000);
 const flightLogScanRetentionSchema = z.coerce.number().int().min(3_600).max(7_776_000);
+const providerAttemptSchema = z.coerce.number().int().min(1).max(5).default(3);
+const providerBackoffSchema = z.coerce.number().int().min(10).max(10_000);
+const providerBudgetSchema = z.coerce.number().int().min(100).max(120_000);
+const jobAttemptSchema = z.coerce.number().int().min(1).max(10).default(3);
+const jobTimeoutSchema = z.coerce.number().int().min(1_000).max(900_000);
 
 const booleanSchema = z.enum(['true', 'false']).transform((value) => value === 'true');
 
@@ -203,6 +208,10 @@ const applicationEnvironmentSchema = z
     WEATHER_PROVIDER: z.literal('OPEN_METEO').default('OPEN_METEO'),
     WEATHER_API_BASE_URL: weatherApiBaseUrlSchema.default('https://api.open-meteo.com/v1/forecast'),
     WEATHER_REQUEST_TIMEOUT_MS: weatherRequestTimeoutSchema,
+    PROVIDER_MAX_ATTEMPTS: providerAttemptSchema,
+    PROVIDER_RETRY_BASE_DELAY_MS: providerBackoffSchema.default(250),
+    PROVIDER_RETRY_MAX_DELAY_MS: providerBackoffSchema.default(2_000),
+    PROVIDER_TOTAL_BUDGET_MS: providerBudgetSchema.default(15_000),
     WEATHER_MAX_SAMPLE_POINTS: weatherSampleLimitSchema,
     WEATHER_FETCH_CONCURRENCY: weatherFetchConcurrencySchema,
     WEATHER_CACHE_TTL_SECONDS: weatherCacheTtlSchema,
@@ -222,6 +231,16 @@ const applicationEnvironmentSchema = z
     TERRAIN_MIN_COVERAGE_RATIO: terrainCoverageRatioSchema,
     TERRAIN_MAX_HORIZONTAL_RESOLUTION_METERS: terrainResolutionSchema,
     FLIGHT_LOG_CSV_MAX_FILE_BYTES: flightLogCsvFileSizeSchema,
+    ANALYSIS_JOB_MAX_ATTEMPTS: jobAttemptSchema,
+    ANALYSIS_JOB_BACKOFF_MS: providerBackoffSchema.default(1_000),
+    ANALYSIS_JOB_TIMEOUT_MS: jobTimeoutSchema.default(300_000),
+    FLIGHT_LOG_PROCESSING_MAX_ATTEMPTS: jobAttemptSchema,
+    FLIGHT_LOG_PROCESSING_BACKOFF_MS: providerBackoffSchema.default(1_000),
+    FLIGHT_LOG_PROCESSING_TIMEOUT_MS: jobTimeoutSchema.default(120_000),
+    JOB_RETENTION_COMPLETED_COUNT: z.coerce.number().int().min(10).max(10_000).default(1_000),
+    JOB_RETENTION_FAILED_COUNT: z.coerce.number().int().min(10).max(10_000).default(1_000),
+    OPERATIONS_QUEUE_BACKLOG_WARNING: z.coerce.number().int().min(1).max(100_000).default(100),
+    OPERATIONS_QUEUE_BACKLOG_CRITICAL: z.coerce.number().int().min(1).max(100_000).default(500),
     FLIGHT_LOG_PROCESSING_WORKER_ENABLED: booleanSchema.optional(),
     FLIGHT_LOG_PROCESSING_WORKER_CONCURRENCY: flightLogProcessingConcurrencySchema,
     FLIGHT_LOG_MALWARE_SCANNER_MODE: z.enum(['CLAMAV', 'DETERMINISTIC_TEST']).optional(),
@@ -258,6 +277,33 @@ const applicationEnvironmentSchema = z
     OBJECT_STORAGE_FORCE_PATH_STYLE: booleanSchema,
   })
   .superRefine((environment, context) => {
+    if (environment.PROVIDER_RETRY_MAX_DELAY_MS < environment.PROVIDER_RETRY_BASE_DELAY_MS) {
+      context.addIssue({
+        code: 'custom',
+        message: 'must be greater than or equal to PROVIDER_RETRY_BASE_DELAY_MS',
+        path: ['PROVIDER_RETRY_MAX_DELAY_MS'],
+      });
+    }
+    if (
+      environment.PROVIDER_TOTAL_BUDGET_MS <
+      Math.max(environment.WEATHER_REQUEST_TIMEOUT_MS, environment.ELEVATION_REQUEST_TIMEOUT_MS)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'must cover at least one configured provider attempt',
+        path: ['PROVIDER_TOTAL_BUDGET_MS'],
+      });
+    }
+    if (
+      environment.OPERATIONS_QUEUE_BACKLOG_CRITICAL <= environment.OPERATIONS_QUEUE_BACKLOG_WARNING
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'must be greater than OPERATIONS_QUEUE_BACKLOG_WARNING',
+        path: ['OPERATIONS_QUEUE_BACKLOG_CRITICAL'],
+      });
+    }
+
     if (environment.NODE_ENV !== 'production') {
       return;
     }

@@ -1,4 +1,4 @@
-import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Optional, type OnModuleDestroy } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import Redis from 'ioredis';
 
@@ -6,6 +6,7 @@ import { healthConfig } from '@api/config/health.config';
 import { redisConfig } from '@api/config/redis.config';
 import { weatherConfig } from '@api/config/weather.config';
 import { StructuredLoggerService } from '@api/common/logging/structured-logger.service';
+import { OperationalMetricsService } from '@api/common/operations/operational-metrics.service';
 
 import type {
   NormalizedWeatherSnapshot,
@@ -128,6 +129,7 @@ export class WeatherCacheService implements OnModuleDestroy {
     @Inject(healthConfig.KEY) health: ConfigType<typeof healthConfig>,
     @Inject(weatherConfig.KEY) private readonly config: ConfigType<typeof weatherConfig>,
     private readonly logger: StructuredLoggerService,
+    @Optional() private readonly metrics?: OperationalMetricsService,
   ) {
     this.client = new Redis({
       host: redis.host,
@@ -179,7 +181,12 @@ export class WeatherCacheService implements OnModuleDestroy {
       if (raw !== null) {
         try {
           const value: unknown = JSON.parse(raw);
-          if (validCachedWeather(value, input.providerName))
+          if (validCachedWeather(value, input.providerName)) {
+            this.metrics?.increment('cache_operations_total', {
+              cacheDomain: 'weather',
+              operation: 'read',
+              result: 'hit',
+            });
             return {
               cacheHit: true,
               cacheReadAt,
@@ -188,6 +195,7 @@ export class WeatherCacheService implements OnModuleDestroy {
               staleAgeSeconds: null,
               staleFallback: false,
             };
+          }
         } catch {
           /* corrupt cache is a safe miss */
         }
@@ -198,7 +206,17 @@ export class WeatherCacheService implements OnModuleDestroy {
       this.logger.warn('Weather cache unavailable; continuing without cache.', {
         operation: 'read',
       });
+      this.metrics?.increment('cache_operations_total', {
+        cacheDomain: 'weather',
+        operation: 'read',
+        result: 'error',
+      });
     }
+    this.metrics?.increment('cache_operations_total', {
+      cacheDomain: 'weather',
+      operation: 'read',
+      result: 'miss',
+    });
     let snapshot: NormalizedWeatherSnapshot;
     try {
       snapshot = await input.fetch();
@@ -236,10 +254,20 @@ export class WeatherCacheService implements OnModuleDestroy {
         'EX',
         this.config.cacheTtlSeconds + this.config.maxStaleAgeSeconds,
       );
+      this.metrics?.increment('cache_operations_total', {
+        cacheDomain: 'weather',
+        operation: 'write',
+        result: 'success',
+      });
     } catch {
       /* cache outage must not block weather */
       this.logger.warn('Weather cache unavailable; weather snapshot was not cached.', {
         operation: 'write',
+      });
+      this.metrics?.increment('cache_operations_total', {
+        cacheDomain: 'weather',
+        operation: 'write',
+        result: 'error',
       });
     }
     return {
@@ -268,6 +296,11 @@ export class WeatherCacheService implements OnModuleDestroy {
       if (!Number.isFinite(expiresAt) || staleAgeSeconds > this.config.maxStaleAgeSeconds) {
         return null;
       }
+      this.metrics?.increment('cache_operations_total', {
+        cacheDomain: 'weather',
+        operation: 'stale-read',
+        result: 'hit',
+      });
       return {
         cacheHit: true,
         cacheReadAt,
@@ -278,6 +311,11 @@ export class WeatherCacheService implements OnModuleDestroy {
       };
     } catch {
       this.logger.warn('Weather stale-cache lookup unavailable.', { operation: 'stale-read' });
+      this.metrics?.increment('cache_operations_total', {
+        cacheDomain: 'weather',
+        operation: 'stale-read',
+        result: 'error',
+      });
       return null;
     }
   }

@@ -1,8 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
-import type { ConfigType } from '@nestjs/config';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ConfigService, type ConfigType } from '@nestjs/config';
 import { z } from 'zod';
 
 import { terrainConfig } from '@api/config/terrain.config';
+import {
+  ProviderExecutionService,
+  ProviderExecutionTimeoutError,
+} from '@api/common/operations/provider-execution.service';
 
 import {
   freezeElevationResult,
@@ -55,14 +59,71 @@ export class OpenMeteoElevationProvider implements ElevationProvider {
     @Inject(terrainConfig.KEY) private readonly config: ConfigType<typeof terrainConfig>,
     @Inject(ELEVATION_FETCH) private readonly elevationFetch: ElevationFetch,
     @Inject(ELEVATION_CLOCK) private readonly clock: ElevationClock = elevationClock,
+    @Optional() private readonly execution?: ProviderExecutionService,
+    @Optional() private readonly nestConfig?: ConfigService,
   ) {}
 
   public async getElevations(
     request: ElevationProviderRequest,
   ): Promise<NormalizedElevationResult> {
     const validated = validateElevationProviderRequest(request, this.capabilities.maxBatchSize);
-    const response = await this.requestElevations(validated);
-    const payload = await this.parseResponse(response);
+    const retryPolicy = this.nestConfig?.get<
+      Readonly<{
+        baseDelayMs: number;
+        maxAttempts: number;
+        maxDelayMs: number;
+        totalBudgetMs: number;
+      }>
+    >('runtimeOperations.provider') ?? {
+      baseDelayMs: 250,
+      maxAttempts: 3,
+      maxDelayMs: 2_000,
+      totalBudgetMs: 15_000,
+    };
+    const payload = await (this.execution ?? new ProviderExecutionService())
+      .execute(
+        {
+          baseDelayMs: retryPolicy.baseDelayMs,
+          maxAttempts:
+            this.execution === undefined && this.nestConfig === undefined
+              ? 1
+              : retryPolicy.maxAttempts,
+          maxDelayMs: retryPolicy.maxDelayMs,
+          operation: 'elevation',
+          provider: this.name,
+          timeoutMs: this.config.requestTimeoutMs,
+          totalBudgetMs: retryPolicy.totalBudgetMs,
+        },
+        async (signal) =>
+          this.parseResponse(await this.requestElevations({ ...validated, signal })),
+        (error) =>
+          error instanceof ElevationProviderError
+            ? {
+                code: error.code,
+                retryAfterMs:
+                  error.retryAfterSeconds === undefined
+                    ? undefined
+                    : error.retryAfterSeconds * 1_000,
+                retryable: error.retryable,
+              }
+            : {
+                code:
+                  error instanceof ProviderExecutionTimeoutError
+                    ? 'ELEVATION_PROVIDER_TIMEOUT'
+                    : 'ELEVATION_PROVIDER_UNAVAILABLE',
+                retryable: true,
+              },
+        validated.signal,
+      )
+      .catch((error: unknown) => {
+        if (error instanceof ProviderExecutionTimeoutError) {
+          throw new ElevationProviderError('ELEVATION_PROVIDER_TIMEOUT', {
+            cause: error,
+            provider: this.name,
+          });
+        }
+        throw error;
+      });
     if (payload.elevation.length !== validated.points.length) {
       throw new ElevationProviderError('ELEVATION_PROVIDER_RESPONSE_INVALID', {
         provider: this.name,

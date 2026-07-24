@@ -64,6 +64,29 @@ describe('environment validation', () => {
     ).toThrow('AUTH_RATE_LIMIT_KEY_PREFIX');
   });
 
+  it('rejects inconsistent provider retry budgets and queue alert thresholds', () => {
+    expect(() =>
+      parseApplicationEnvironment({
+        ...validEnvironment,
+        PROVIDER_RETRY_BASE_DELAY_MS: '2000',
+        PROVIDER_RETRY_MAX_DELAY_MS: '1000',
+      }),
+    ).toThrow('PROVIDER_RETRY_MAX_DELAY_MS');
+    expect(() =>
+      parseApplicationEnvironment({
+        ...validEnvironment,
+        PROVIDER_TOTAL_BUDGET_MS: '1000',
+      }),
+    ).toThrow('PROVIDER_TOTAL_BUDGET_MS');
+    expect(() =>
+      parseApplicationEnvironment({
+        ...validEnvironment,
+        OPERATIONS_QUEUE_BACKLOG_CRITICAL: '10',
+        OPERATIONS_QUEUE_BACKLOG_WARNING: '10',
+      }),
+    ).toThrow('OPERATIONS_QUEUE_BACKLOG_CRITICAL');
+  });
+
   it('normalizes an exact CORS allowlist and rejects malformed or credentialed origins', () => {
     expect(
       parseApplicationEnvironment({

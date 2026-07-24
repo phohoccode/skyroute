@@ -6,6 +6,11 @@ import { HealthController } from '@api/modules/health/health.controller';
 import { HealthService } from '@api/modules/health/health.service';
 import type { RedisClientService } from '@api/modules/health/redis-client.service';
 import { RedisHealthIndicator } from '@api/modules/health/redis-health.indicator';
+import type { MigrationHealthIndicator } from '@api/modules/health/migration-health.indicator';
+import type { ObjectStorageHealthIndicator } from '@api/modules/health/object-storage-health.indicator';
+import type { QueueHealthIndicator } from '@api/modules/health/queue-health.indicator';
+import { OperationalAlertService } from '@api/common/operations/operational-alert.service';
+import { OperationalMetricsService } from '@api/common/operations/operational-metrics.service';
 
 const healthConfig = { timeoutMs: 50 };
 
@@ -81,5 +86,54 @@ describe('health checks', () => {
 
     expect(response.statusCode).toBe(503);
     expect(result.status).toBe('error');
+  });
+
+  it('keeps liveness independent and fails readiness for pending migrations', async () => {
+    const database = {
+      check: vi.fn().mockResolvedValue({ status: 'up' as const }),
+    } as unknown as DatabaseHealthIndicator;
+    const redis = {
+      check: vi.fn().mockResolvedValue({ status: 'up' as const }),
+    } as unknown as RedisHealthIndicator;
+    const migrations = {
+      check: vi.fn().mockResolvedValue({ pending: true, status: 'down' as const }),
+    } as unknown as MigrationHealthIndicator;
+    const queue = {
+      check: vi.fn().mockResolvedValue({ status: 'up' as const }),
+    } as unknown as QueueHealthIndicator;
+    const storage = {
+      check: vi.fn().mockResolvedValue({ status: 'up' as const }),
+    } as unknown as ObjectStorageHealthIndicator;
+    const alerts = new OperationalAlertService();
+    const service = new HealthService(
+      database,
+      redis,
+      migrations,
+      queue,
+      storage,
+      {
+        scan: vi.fn(),
+        status: () => ({
+          configured: true,
+          lastFailureAt: null,
+          lastSuccessfulScanAt: null,
+          provider: 'CLAMAV',
+        }),
+      },
+      alerts,
+      new OperationalMetricsService(),
+    );
+
+    expect(service.liveness().status).toBe('UP');
+    const readiness = await service.readiness();
+    expect(readiness.status).toBe('NOT_READY');
+    expect(readiness.components.find((item) => item.key === 'MIGRATIONS')).toMatchObject({
+      code: 'MIGRATIONS_PENDING',
+      status: 'DOWN',
+    });
+    expect(alerts.list().find((alert) => alert.code === 'READINESS_MIGRATIONS')).toMatchObject({
+      runbookKey: 'migration-failure',
+      state: 'ACTIVE',
+    });
   });
 });

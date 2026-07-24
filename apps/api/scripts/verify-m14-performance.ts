@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import { hash } from 'bcryptjs';
 import { config as loadEnvironmentFile } from 'dotenv';
+import Redis from 'ioredis';
 import { createConnection } from 'mysql2/promise';
 import { DataSource } from 'typeorm';
 
@@ -224,15 +225,26 @@ async function asJson<T>(response: Response): Promise<Readonly<{ body: T; status
   return { body: (await response.json()) as T, status: response.status };
 }
 
+async function deleteRedisPrefix(redis: Redis, prefix: string): Promise<void> {
+  let cursor = '0';
+  do {
+    const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', `${prefix}:*`, 'COUNT', 200);
+    cursor = nextCursor;
+    if (keys.length > 0) await redis.del(...keys);
+  } while (cursor !== '0');
+}
+
 async function assertApiPagination(database: string): Promise<void> {
   const originalDatabase = process.env.DB_DATABASE;
   const originalAccessSecret = process.env.JWT_ACCESS_SECRET;
   const originalQueuePrefix = process.env.ANALYSIS_QUEUE_PREFIX;
   const originalRateLimitPrefix = process.env.AUTH_RATE_LIMIT_KEY_PREFIX;
+  const queuePrefix = `m14-${process.pid}-${Date.now()}`;
+  const rateLimitPrefix = `skyroute:m14:${process.pid}:${Date.now()}`;
   process.env.DB_DATABASE = database;
   process.env.JWT_ACCESS_SECRET = 'm14-verifier-access-secret-at-least-32-characters';
-  process.env.ANALYSIS_QUEUE_PREFIX = `m14-${process.pid}-${Date.now()}`;
-  process.env.AUTH_RATE_LIMIT_KEY_PREFIX = `skyroute:m14:${process.pid}:${Date.now()}`;
+  process.env.ANALYSIS_QUEUE_PREFIX = queuePrefix;
+  process.env.AUTH_RATE_LIMIT_KEY_PREFIX = rateLimitPrefix;
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
 
   try {
@@ -307,6 +319,21 @@ async function assertApiPagination(database: string): Promise<void> {
     assert.equal(invalid.status, 400);
   } finally {
     if (app !== undefined) await app.close();
+    const redis = new Redis({
+      host: process.env.REDIS_HOST ?? '127.0.0.1',
+      lazyConnect: true,
+      maxRetriesPerRequest: 1,
+      password: process.env.REDIS_PASSWORD || undefined,
+      port: Number(process.env.REDIS_PORT ?? 6379),
+    });
+    try {
+      await redis.connect();
+      await deleteRedisPrefix(redis, queuePrefix);
+      await deleteRedisPrefix(redis, rateLimitPrefix);
+      await redis.quit();
+    } finally {
+      if (redis.status !== 'end') redis.disconnect();
+    }
     if (originalDatabase === undefined) delete process.env.DB_DATABASE;
     else process.env.DB_DATABASE = originalDatabase;
     if (originalAccessSecret === undefined) delete process.env.JWT_ACCESS_SECRET;
