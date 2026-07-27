@@ -12,13 +12,13 @@ export function PasswordInput({ className, ...props }: PasswordInputProps) {
   return (
     <div className="relative">
       <input
-        className={`h-10 w-full rounded-md border bg-background px-3 pr-11 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring ${className ?? ''}`}
+        className={`h-11 w-full rounded-md border bg-background px-3 pr-12 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring ${className ?? ''}`}
         type={visible ? 'text' : 'password'}
         {...props}
       />
       <button
         aria-label={visible ? 'Hide password' : 'Show password'}
-        className="absolute inset-y-0 right-0 grid w-10 place-items-center text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="absolute inset-y-0 right-0 grid min-w-11 place-items-center text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => setVisible((current) => !current)}
         onMouseDown={(event) => event.preventDefault()}
         type="button"
@@ -55,7 +55,7 @@ type SubmitButtonProps = Readonly<{
 export function SubmitButton({ idleLabel, isSubmitting, loadingLabel }: SubmitButtonProps) {
   return (
     <button
-      className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
       disabled={isSubmitting}
       type="submit"
     >

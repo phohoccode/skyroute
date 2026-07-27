@@ -194,6 +194,19 @@ describe('FlightPlanWizard', () => {
     vi.unstubAllGlobals();
   });
 
+  it('summarizes validation errors and focuses the first invalid field without changing steps', async () => {
+    renderWizard();
+    await screen.findByRole('option', { name: 'Standard drone (Standard model)' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByText('Check the following before continuing:')).toBeInTheDocument();
+    expect(screen.getByLabelText('Plan name')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Plan name')).toHaveFocus();
+    expect(screen.getByText('1. Drone')).toBeInTheDocument();
+    expect(flightPlanMutationCalls()).toHaveLength(0);
+  });
+
   it('shows standard and custom labels, resets the battery when the drone changes, and exposes speed source', async () => {
     renderWizard();
     const droneSelect = await screen.findByLabelText('Active drone');

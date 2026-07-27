@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { cloneElement, isValidElement, useId, useMemo, useState, type ReactNode } from 'react';
 
 import type {
   AdminSafetyRuleSet,
@@ -317,7 +317,7 @@ function RuleEditor({
           onClick={() => move(index, -1)}
           type="button"
         >
-          <ArrowUp className="size-4" />
+          <ArrowUp aria-hidden="true" className="size-4" />
         </button>
         <button
           aria-label={`Move ${rule.code} down`}
@@ -325,7 +325,7 @@ function RuleEditor({
           onClick={() => move(index, 1)}
           type="button"
         >
-          <ArrowDown className="size-4" />
+          <ArrowDown aria-hidden="true" className="size-4" />
         </button>
         <button
           aria-label={`Remove ${rule.code}`}
@@ -333,7 +333,7 @@ function RuleEditor({
           onClick={remove}
           type="button"
         >
-          <Trash2 className="size-4" />
+          <Trash2 aria-hidden="true" className="size-4" />
         </button>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
@@ -438,7 +438,7 @@ function RuleEditor({
             <option>CRITICAL</option>
           </select>
         </Field>
-        <label className="flex h-10 items-center gap-2 self-end text-sm font-medium">
+        <label className="flex min-h-11 items-center gap-2 self-end text-sm font-medium">
           <input
             checked={rule.enabled}
             onChange={(event) => update({ ...rule, enabled: event.target.checked })}
@@ -527,11 +527,16 @@ function RuleEditor({
   );
 }
 
-function Field({ children, label }: Readonly<{ children: React.ReactNode; label: string }>) {
+function Field({ children, label }: Readonly<{ children: ReactNode; label: string }>) {
+  const generatedId = useId();
+  const fieldId = `safety-rule-${generatedId.replaceAll(':', '')}`;
+  const control = isValidElement<{ id?: string }>(children)
+    ? cloneElement(children, { id: fieldId })
+    : children;
   return (
-    <label className="block text-sm font-medium">
-      {label}
-      <span className="mt-1 block">{children}</span>
-    </label>
+    <div className="block text-sm font-medium">
+      <label htmlFor={fieldId}>{label}</label>
+      <span className="mt-1 block">{control}</span>
+    </div>
   );
 }

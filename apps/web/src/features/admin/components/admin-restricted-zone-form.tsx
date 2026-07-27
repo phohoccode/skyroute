@@ -3,7 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { cloneElement, isValidElement, useId, useMemo, useState, type ReactNode } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -262,13 +262,31 @@ function Field({
   children,
   error,
   label,
-}: Readonly<{ children: React.ReactNode; error?: string; label: string }>) {
+}: Readonly<{ children: ReactNode; error?: string; label: string }>) {
+  const generatedId = useId();
+  const fieldId = `restricted-zone-${generatedId.replaceAll(':', '')}`;
+  const errorId = `${fieldId}-error`;
+  const control = isValidElement<{
+    'aria-describedby'?: string;
+    'aria-invalid'?: boolean;
+    id?: string;
+  }>(children)
+    ? cloneElement(children, {
+        'aria-describedby': error === undefined ? undefined : errorId,
+        'aria-invalid': error === undefined ? undefined : true,
+        id: fieldId,
+      })
+    : children;
   return (
-    <label className="text-sm font-medium">
-      {label}
-      <span className="mt-1 block">{children}</span>
-      {error ? <span className="mt-1 block text-xs text-destructive">{error}</span> : null}
-    </label>
+    <div className="text-sm font-medium">
+      <label htmlFor={fieldId}>{label}</label>
+      <span className="mt-1 block">{control}</span>
+      {error ? (
+        <span className="mt-1 block text-xs text-destructive" id={errorId}>
+          {error}
+        </span>
+      ) : null}
+    </div>
   );
 }
 

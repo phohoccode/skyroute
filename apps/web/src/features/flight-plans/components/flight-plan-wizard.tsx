@@ -42,13 +42,14 @@ import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { cn } from '@web/lib/utils';
+import { ValidationSummary } from '@web/components/shared/accessibility';
 
 const inputClassName =
-  'h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'h-11 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const secondaryButtonClassName =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const primaryButtonClassName =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 
 type WizardStep = 1 | 2 | 3;
 type RoutePointValues = FlightPlanFormValues['waypoints'][number];
@@ -137,6 +138,13 @@ function FormError({ message }: Readonly<{ message: string | undefined }>) {
   );
 }
 
+function collectValidationMessages(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null) return [];
+  const record = value as Readonly<Record<string, unknown>>;
+  if (typeof record.message === 'string') return [record.message];
+  return Object.values(record).flatMap(collectValidationMessages);
+}
+
 function StepIndicator({ step }: Readonly<{ step: WizardStep }>) {
   const steps: readonly Readonly<{ id: WizardStep; label: string }>[] = [
     { id: 1, label: 'Drone' },
@@ -177,10 +185,12 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [saveConfirmation, setSaveConfirmation] = useState(false);
+  const [validationErrors, setValidationErrors] = useState<readonly string[]>([]);
   const initializedPlan = useRef(false);
   const appliedFocus = useRef(false);
   const rootErrorRef = useRef<HTMLDivElement | null>(null);
   const conflictRef = useRef<HTMLDivElement | null>(null);
+  const validationSummaryRef = useRef<HTMLDivElement | null>(null);
   const form = useForm<FlightPlanFormValues>({
     defaultValues: emptyFormValues(),
     mode: 'onChange',
@@ -377,9 +387,51 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
     if (step === 3) return;
     if (step === 2 && batteryReferenceError !== undefined) {
       form.setError('batteryId', { message: batteryReferenceError, type: 'battery-reference' });
+      setValidationErrors([batteryReferenceError]);
+      requestAnimationFrame(() => form.setFocus('batteryId'));
       return;
     }
-    if (await form.trigger(fields[step])) setStep((step + 1) as WizardStep);
+    const valid = await form.trigger(fields[step], { shouldFocus: true });
+    if (valid) {
+      setValidationErrors([]);
+      setStep((step + 1) as WizardStep);
+      return;
+    }
+    setValidationErrors(
+      fields[step].flatMap((field) => {
+        const message = form.getFieldState(field).error?.message;
+        return message === undefined ? [] : [message];
+      }),
+    );
+  };
+
+  const handleInvalidFinalSave = (): void => {
+    const errors = form.formState.errors;
+    const metadataError = errors.name ?? errors.userDroneId;
+    const scheduleError = errors.batteryId ?? errors.scheduledAt ?? errors.reservePercent;
+    const nextStep: WizardStep =
+      metadataError === undefined ? (scheduleError === undefined ? 3 : 2) : 1;
+    setValidationErrors([...new Set(collectValidationMessages(errors))]);
+    setStep(nextStep);
+    requestAnimationFrame(() => {
+      const firstFieldId =
+        nextStep === 1
+          ? errors.name === undefined
+            ? 'flight-plan-drone'
+            : 'flight-plan-name'
+          : nextStep === 2
+            ? errors.batteryId !== undefined
+              ? 'flight-plan-battery'
+              : errors.scheduledAt !== undefined
+                ? 'flight-plan-scheduled-at'
+                : 'flight-plan-reserve'
+            : undefined;
+      const firstField =
+        firstFieldId === undefined
+          ? document.querySelector<HTMLElement>('[aria-invalid="true"]')
+          : document.getElementById(firstFieldId);
+      firstField?.focus({ preventScroll: false });
+    });
   };
 
   const saveFinalRoute = async (input: FlightPlanFormValues): Promise<void> => {
@@ -425,6 +477,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
     submittingForms.add(currentForm);
     const submitFinalAction = form.handleSubmit(
       activePlan === null ? createFlightPlanFromFinalAction : updateFlightPlanFromFinalAction,
+      handleInvalidFinalSave,
     );
     void submitFinalAction()
       .catch(() => undefined)
@@ -601,6 +654,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
               </button>
             </div>
           ) : null}
+          <ValidationSummary errors={validationErrors} summaryRef={validationSummaryRef} />
           {step === 1 ? (
             <fieldset className="space-y-5" disabled={isSaving}>
               <div className="space-y-2">
@@ -724,8 +778,8 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 <input
                   aria-describedby={
                     form.formState.errors.scheduledAt === undefined
-                      ? undefined
-                      : 'flight-plan-scheduled-at-error'
+                      ? 'flight-plan-scheduled-at-help'
+                      : 'flight-plan-scheduled-at-help flight-plan-scheduled-at-error'
                   }
                   aria-invalid={form.formState.errors.scheduledAt === undefined ? undefined : true}
                   className={inputClassName}
@@ -733,7 +787,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                   type="datetime-local"
                   {...form.register('scheduledAt')}
                 />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground" id="flight-plan-scheduled-at-help">
                   Saved as an ISO timestamp from your local timezone.
                 </p>
                 <FieldError
@@ -748,8 +802,8 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 <input
                   aria-describedby={
                     form.formState.errors.reservePercent === undefined
-                      ? undefined
-                      : 'flight-plan-reserve-error'
+                      ? 'flight-plan-reserve-help'
+                      : 'flight-plan-reserve-help flight-plan-reserve-error'
                   }
                   aria-invalid={
                     form.formState.errors.reservePercent === undefined ? undefined : true
@@ -762,6 +816,9 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                   type="number"
                   {...form.register('reservePercent', { valueAsNumber: true })}
                 />
+                <p className="text-xs text-muted-foreground" id="flight-plan-reserve-help">
+                  Percentage kept after the planned return leg.
+                </p>
                 <FieldError
                   id="flight-plan-reserve-error"
                   message={form.formState.errors.reservePercent?.message}
@@ -774,7 +831,10 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
               <button
                 className={secondaryButtonClassName}
                 disabled={step === 1 || isSaving}
-                onClick={() => setStep((step - 1) as WizardStep)}
+                onClick={() => {
+                  setValidationErrors([]);
+                  setStep((step - 1) as WizardStep);
+                }}
                 type="button"
               >
                 <ArrowLeft aria-hidden="true" className="size-4" />
@@ -833,7 +893,10 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 <button
                   className={secondaryButtonClassName}
                   disabled={isSaving}
-                  onClick={() => setStep(2)}
+                  onClick={() => {
+                    setValidationErrors([]);
+                    setStep(2);
+                  }}
                   type="button"
                 >
                   <ArrowLeft aria-hidden="true" className="size-4" />

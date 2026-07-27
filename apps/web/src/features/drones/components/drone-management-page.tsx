@@ -13,7 +13,7 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { FormEvent } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
@@ -46,6 +46,7 @@ import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { cn } from '@web/lib/utils';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { ValidationSummary } from '@web/components/shared/accessibility';
 
 type DroneEditor = Readonly<{ drone: UserDrone | null; open: boolean }>;
 type BatteryEditor = Readonly<{ battery: Battery | null; open: boolean }>;
@@ -54,11 +55,11 @@ type ArchiveTarget =
   | Readonly<{ id: string; kind: 'battery'; name: string }>;
 
 const inputClassName =
-  'h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'h-11 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const secondaryButtonClassName =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const primaryButtonClassName =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const emptyDrones: readonly UserDrone[] = [];
 const emptyBatteries: readonly Battery[] = [];
 const submittingForms = new WeakSet<HTMLFormElement>();
@@ -162,6 +163,13 @@ function FormError({ message }: Readonly<{ message: string | null }>) {
   );
 }
 
+function collectValidationMessages(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null) return [];
+  const record = value as Readonly<Record<string, unknown>>;
+  if (typeof record.message === 'string') return [record.message];
+  return Object.values(record).flatMap(collectValidationMessages);
+}
+
 function LoadingSkeleton({ label }: Readonly<{ label: string }>) {
   return <CollectionSkeleton label={label} />;
 }
@@ -177,6 +185,7 @@ type DroneFormProps = Readonly<{
 
 function DroneForm({ drone, isCatalogLoading, isSaving, models, onClose, onSave }: DroneFormProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const validationSummaryRef = useRef<HTMLDivElement>(null);
   const form = useForm<DroneFormValues>({
     resolver: zodResolver(droneFormSchema),
     defaultValues: getDroneFormValues(drone),
@@ -240,6 +249,12 @@ function DroneForm({ drone, isCatalogLoading, isSaving, models, onClose, onSave 
         </button>
       </div>
       <form className="mt-5 space-y-5" noValidate onSubmit={onSubmit}>
+        {form.formState.isSubmitted ? (
+          <ValidationSummary
+            errors={[...new Set(collectValidationMessages(form.formState.errors))]}
+            summaryRef={validationSummaryRef}
+          />
+        ) : null}
         <fieldset disabled={isSaving}>
           <div className="grid gap-5 md:grid-cols-2">
             <div className="space-y-2 md:col-span-2">
@@ -274,7 +289,7 @@ function DroneForm({ drone, isCatalogLoading, isSaving, models, onClose, onSave 
                 <button
                   aria-pressed={mode === 'STANDARD'}
                   className={cn(
-                    'h-8 rounded-sm px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'min-h-11 rounded-sm px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     mode === 'STANDARD'
                       ? 'bg-accent text-accent-foreground'
                       : 'text-muted-foreground hover:bg-muted',
@@ -287,7 +302,7 @@ function DroneForm({ drone, isCatalogLoading, isSaving, models, onClose, onSave 
                 <button
                   aria-pressed={mode === 'CUSTOM'}
                   className={cn(
-                    'h-8 rounded-sm px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'min-h-11 rounded-sm px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     mode === 'CUSTOM'
                       ? 'bg-accent text-accent-foreground'
                       : 'text-muted-foreground hover:bg-muted',
@@ -470,6 +485,7 @@ function BatteryForm({
   onSave,
 }: BatteryFormProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const validationSummaryRef = useRef<HTMLDivElement>(null);
   const form = useForm<BatteryFormValues>({
     resolver: zodResolver(batteryFormSchema),
     defaultValues: getBatteryFormValues(battery, selectedDroneId),
@@ -527,6 +543,12 @@ function BatteryForm({
         </button>
       </div>
       <form className="mt-5 space-y-5" noValidate onSubmit={onSubmit}>
+        {form.formState.isSubmitted ? (
+          <ValidationSummary
+            errors={[...new Set(collectValidationMessages(form.formState.errors))]}
+            summaryRef={validationSummaryRef}
+          />
+        ) : null}
         <fieldset disabled={isSaving}>
           <div className="grid gap-5 md:grid-cols-2">
             <div className="space-y-2 md:col-span-2">

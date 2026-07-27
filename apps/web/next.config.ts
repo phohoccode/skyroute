@@ -72,6 +72,7 @@ const securityHeaders = createWebSecurityHeaders({
 });
 
 const nextConfig: NextConfig = {
+  distDir: process.env.SKYROUTE_NEXT_DIST_DIR ?? '.next',
   poweredByHeader: false,
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

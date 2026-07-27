@@ -92,14 +92,15 @@ export function RestrictedZoneMapEditor({
             <div className="mt-3 grid gap-2">
               {vertices.map((position, index) => (
                 <div
-                  className="grid grid-cols-[3rem_1fr_1fr_auto] items-end gap-2"
+                  className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[3rem_1fr_1fr_auto]"
                   key={`${index}-${position.join('-')}`}
                 >
                   <span className="pb-2 text-xs font-medium">#{index + 1}</span>
-                  <label className="text-xs font-medium">
+                  <label className="text-xs font-medium" htmlFor={`zone-longitude-${index}`}>
                     Longitude
                     <input
                       className={`${inputClass} mt-1`}
+                      id={`zone-longitude-${index}`}
                       max="180"
                       min="-180"
                       onChange={(event) => updateVertex(index, 0, Number(event.target.value))}
@@ -108,10 +109,11 @@ export function RestrictedZoneMapEditor({
                       value={position[0]}
                     />
                   </label>
-                  <label className="text-xs font-medium">
+                  <label className="text-xs font-medium" htmlFor={`zone-latitude-${index}`}>
                     Latitude
                     <input
                       className={`${inputClass} mt-1`}
+                      id={`zone-latitude-${index}`}
                       max="90"
                       min="-90"
                       onChange={(event) => updateVertex(index, 1, Number(event.target.value))}

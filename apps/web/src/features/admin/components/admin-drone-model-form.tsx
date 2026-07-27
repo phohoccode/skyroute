@@ -2,10 +2,12 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { useRef } from 'react';
 import { z } from 'zod';
 
 import type { AdminDroneModel, DroneModelInput } from '@web/features/admin/api/admin-api';
 import { inputClass, primaryButtonClass } from '@web/features/admin/components/admin-ui';
+import { ValidationSummary } from '@web/components/shared/accessibility';
 
 const positive = z.coerce.number().finite().positive().max(100000);
 const schema = z.object({
@@ -58,68 +60,103 @@ export function AdminDroneModelForm({
         },
   });
   const lockedIdentity = model !== undefined;
+  const validationSummaryRef = useRef<HTMLDivElement>(null);
+  const validationErrors = Object.values(form.formState.errors).flatMap((error) =>
+    typeof error?.message === 'string' ? [error.message] : [],
+  );
   return (
     <form className="grid gap-4" noValidate onSubmit={form.handleSubmit(submit)}>
+      {form.formState.isSubmitted ? (
+        <ValidationSummary errors={validationErrors} summaryRef={validationSummaryRef} />
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="text-sm font-medium">
-          Manufacturer
+        <div className="text-sm font-medium">
+          <label htmlFor="drone-model-manufacturer">Manufacturer</label>
           <input
+            aria-describedby={
+              form.formState.errors.manufacturer ? 'drone-model-manufacturer-error' : undefined
+            }
+            aria-invalid={form.formState.errors.manufacturer ? true : undefined}
             className={`${inputClass} mt-1`}
             disabled={lockedIdentity}
+            id="drone-model-manufacturer"
             {...form.register('manufacturer')}
           />
           {form.formState.errors.manufacturer ? (
-            <span className="mt-1 block text-xs text-destructive">
+            <span
+              className="mt-1 block text-xs text-destructive"
+              id="drone-model-manufacturer-error"
+            >
               {form.formState.errors.manufacturer.message}
             </span>
           ) : null}
-        </label>
-        <label className="text-sm font-medium">
-          Model name
+        </div>
+        <div className="text-sm font-medium">
+          <label htmlFor="drone-model-name">Model name</label>
           <input
+            aria-describedby={
+              form.formState.errors.modelName ? 'drone-model-name-error' : undefined
+            }
+            aria-invalid={form.formState.errors.modelName ? true : undefined}
             className={`${inputClass} mt-1`}
             disabled={lockedIdentity}
+            id="drone-model-name"
             {...form.register('modelName')}
           />
           {form.formState.errors.modelName ? (
-            <span className="mt-1 block text-xs text-destructive">
+            <span className="mt-1 block text-xs text-destructive" id="drone-model-name-error">
               {form.formState.errors.modelName.message}
             </span>
           ) : null}
-        </label>
-        <label className="text-sm font-medium">
-          Version
+        </div>
+        <div className="text-sm font-medium">
+          <label htmlFor="drone-model-version">Version</label>
           <input
+            aria-describedby={
+              form.formState.errors.version ? 'drone-model-version-error' : undefined
+            }
+            aria-invalid={form.formState.errors.version ? true : undefined}
             className={`${inputClass} mt-1`}
             disabled={lockedIdentity}
+            id="drone-model-version"
             inputMode="numeric"
             type="number"
             {...form.register('version')}
           />
           {form.formState.errors.version ? (
-            <span className="mt-1 block text-xs text-destructive">
+            <span className="mt-1 block text-xs text-destructive" id="drone-model-version-error">
               Enter a positive whole number.
             </span>
           ) : null}
-        </label>
-        {fields.map(([name, label, unit]) => (
-          <label className="text-sm font-medium" key={name}>
-            {label} ({unit})
-            <input
-              className={`${inputClass} mt-1`}
-              inputMode="decimal"
-              min={name === 'maxWindSpeedMps' ? 0 : undefined}
-              step="any"
-              type="number"
-              {...form.register(name)}
-            />
-            {form.formState.errors[name] ? (
-              <span className="mt-1 block text-xs text-destructive">
-                Enter a valid {label.toLowerCase()}.
-              </span>
-            ) : null}
-          </label>
-        ))}
+        </div>
+        {fields.map(([name, label, unit]) => {
+          const fieldId = `drone-model-${name}`;
+          const errorId = `${fieldId}-error`;
+          const error = form.formState.errors[name];
+          return (
+            <div className="text-sm font-medium" key={name}>
+              <label htmlFor={fieldId}>
+                {label} ({unit})
+              </label>
+              <input
+                aria-describedby={error ? errorId : undefined}
+                aria-invalid={error ? true : undefined}
+                className={`${inputClass} mt-1`}
+                id={fieldId}
+                inputMode="decimal"
+                min={name === 'maxWindSpeedMps' ? 0 : undefined}
+                step="any"
+                type="number"
+                {...form.register(name)}
+              />
+              {error ? (
+                <span className="mt-1 block text-xs text-destructive" id={errorId}>
+                  Enter a valid {label.toLowerCase()}.
+                </span>
+              ) : null}
+            </div>
+          );
+        })}
       </div>
       <button className={primaryButtonClass} disabled={pending} type="submit">
         {pending ? 'Saving...' : model ? 'Save draft' : 'Create draft'}

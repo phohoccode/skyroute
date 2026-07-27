@@ -60,7 +60,7 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
   const canMarkReady = report.analysis !== null && report.readyEligibility.eligible;
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 p-6 print:max-w-none print:p-0">
+    <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 print:max-w-none print:p-0">
       <header className="border-b pb-5 print:border-black">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -73,20 +73,20 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
           </div>
           <div className="flex flex-wrap gap-2 print:hidden">
             <Link
-              className="inline-flex h-10 items-center border px-3 text-sm"
+              className="inline-flex min-h-11 min-w-11 items-center border px-3 text-sm"
               href={`/flight-plans/${planId}`}
             >
               Edit plan
             </Link>
             <button
-              className="inline-flex h-10 items-center gap-2 border px-3 text-sm"
+              className="inline-flex min-h-11 min-w-11 items-center gap-2 border px-3 text-sm"
               onClick={() => window.print()}
               type="button"
             >
               <Printer aria-hidden="true" className="size-4" /> Print
             </button>
             <button
-              className="inline-flex h-10 items-center gap-2 bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"
+              className="inline-flex min-h-11 min-w-11 items-center gap-2 bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"
               disabled={!canMarkReady || readyMutation.isPending}
               onClick={() => void readyMutation.mutate()}
               type="button"
@@ -192,7 +192,28 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
         <h2 className="font-semibold" id="freshness">
           Data freshness
         </h2>
-        <div className="mt-4 overflow-x-auto">
+        <dl className="mt-4 space-y-3 md:hidden">
+          {report.providers.map((provider) => (
+            <div className="border p-4" key={`${provider.type}-${provider.name}-mobile`}>
+              <dt className="font-semibold">{provider.name}</dt>
+              <dd className="mt-2 grid gap-2 text-sm">
+                <span>
+                  <span className="text-muted-foreground">Freshness: </span>
+                  {provider.freshnessStatus}
+                </span>
+                <span>
+                  <span className="text-muted-foreground">Fetched: </span>
+                  {formatDate(provider.fetchedAt)}
+                </span>
+                <span>
+                  <span className="text-muted-foreground">Expires: </span>
+                  {formatDate(provider.expiresAt)}
+                </span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-4 hidden md:block">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b">

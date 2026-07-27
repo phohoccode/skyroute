@@ -76,9 +76,9 @@ type RouteEditorProps = Readonly<{
 }>;
 
 const inputClassName =
-  'h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'h-11 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const secondaryButtonClassName =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 
 function FieldError({ message, id }: Readonly<{ id: string; message: string | undefined }>) {
   return message === undefined ? null : (
@@ -427,8 +427,8 @@ export function RouteEditor({
             aria-selected={activeTab === tab.id}
             className={
               activeTab === tab.id
-                ? 'min-w-24 border-b-2 border-primary px-3 py-2 text-sm font-medium'
-                : 'min-w-24 px-3 py-2 text-sm text-muted-foreground'
+                ? 'min-h-11 min-w-24 border-b-2 border-primary px-3 py-2 text-sm font-medium'
+                : 'min-h-11 min-w-24 px-3 py-2 text-sm text-muted-foreground'
             }
             id={`planner-${tab.id.toLowerCase()}-tab`}
             key={tab.id}
@@ -704,7 +704,7 @@ export function RouteEditor({
               </div>
               <button
                 aria-label="Close analysis drawer"
-                className="inline-flex size-10 items-center justify-center rounded-md border bg-background transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex size-11 items-center justify-center rounded-md border bg-background transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => {
                   onAnalysisOpenChange(false);
                   onActiveTabChange('MAP');

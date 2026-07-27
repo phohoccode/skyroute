@@ -34,8 +34,8 @@
 
 .route-map-marker {
   display: grid;
-  width: 2rem;
-  height: 2rem;
+  width: 2.75rem;
+  height: 2.75rem;
   place-items: center;
   border: 2px solid var(--background);
   border-radius: 9999px;
@@ -62,8 +62,8 @@
 
 .weather-map-marker {
   display: grid;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 2.75rem;
+  height: 2.75rem;
   place-items: center;
   border: 2px solid var(--background);
   border-radius: 9999px;
@@ -86,8 +86,8 @@
 
 .battery-map-marker {
   display: grid;
-  width: 2rem;
-  height: 2rem;
+  width: 2.75rem;
+  height: 2.75rem;
   place-items: center;
   border: 2px solid var(--foreground);
   border-radius: 9999px;

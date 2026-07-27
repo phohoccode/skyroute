@@ -754,7 +754,11 @@ export function RouteMap({
           Demo base map. Configure a production map style before deployment.
         </p>
       </div>
-      <div className="relative min-h-80 overflow-hidden border bg-muted" role="application">
+      <div
+        aria-describedby="route-map-keyboard-help"
+        className="relative h-[clamp(20rem,55vh,36rem)] min-h-80 overflow-hidden border bg-muted"
+        role="application"
+      >
         <div className={`absolute inset-0 ${cursorClassName}`} ref={containerRef} />
         <details
           className="absolute left-3 top-3 z-10 max-w-64 border bg-background/95 p-2 text-xs"
@@ -816,7 +820,7 @@ export function RouteMap({
               </p>
               <button
                 aria-label="Close restricted-zone detail"
-                className="inline-flex size-8 items-center justify-center border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex size-11 items-center justify-center border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={onClearRestrictedZoneSelection}
                 type="button"
               >
@@ -882,7 +886,7 @@ export function RouteMap({
                 {mapError}
               </p>
               <button
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => {
                   routeWasFittedRef.current = false;
                   setMapError(null);
@@ -897,7 +901,10 @@ export function RouteMap({
           </div>
         )}
       </div>
-      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+      <p
+        className="flex items-center gap-2 text-xs text-muted-foreground"
+        id="route-map-keyboard-help"
+      >
         <LocateFixed aria-hidden="true" className="size-3" />
         Map position is only used when you set, add, or drag a route point.
       </p>

@@ -14,8 +14,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import type { ReactNode } from 'react';
+import { cloneElement, isValidElement, useId, useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -43,13 +42,14 @@ import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 import { cn } from '@web/lib/utils';
+import { ValidationSummary } from '@web/components/shared/accessibility';
 
 const inputClassName =
-  'h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'h-11 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const secondaryButtonClassName =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const primaryButtonClassName =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 
 const manualSchema = z.object({
   actualBatteryEndPercent: z.string(),
@@ -223,6 +223,7 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
     },
     resolver: zodResolver(manualSchema),
   });
+  const validationSummaryRef = useRef<HTMLDivElement>(null);
   const mutation = useMutation({
     mutationFn: (values: ManualFormValues) =>
       createManualFlightLog(request, {
@@ -279,6 +280,16 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
         className="mt-5 grid gap-4 md:grid-cols-2"
         onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
       >
+        {form.formState.isSubmitted ? (
+          <div className="md:col-span-2">
+            <ValidationSummary
+              errors={Object.values(form.formState.errors).flatMap((error) =>
+                typeof error?.message === 'string' ? [error.message] : [],
+              )}
+              summaryRef={validationSummaryRef}
+            />
+          </div>
+        ) : null}
         <Field label="Flight Plan" error={form.formState.errors.flightPlanId?.message}>
           <select className={inputClassName} {...form.register('flightPlanId')}>
             <option value="">Choose a Flight Plan</option>
@@ -456,7 +467,7 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
         <Field label="CSV file">
           <input
             accept=".csv,text/csv"
-            className="block h-10 w-full text-sm"
+            className="block min-h-11 w-full text-sm"
             onChange={(event) => onFileChange(event.target.files?.item(0) ?? null)}
             type="file"
           />
@@ -515,15 +526,33 @@ function Field({
   className,
   error,
   label,
-}: Readonly<{ children: React.ReactNode; className?: string; error?: string; label: string }>) {
+}: Readonly<{ children: ReactNode; className?: string; error?: string; label: string }>) {
+  const generatedId = useId();
+  const fieldId = `flight-log-${generatedId.replaceAll(':', '')}`;
+  const errorId = `${fieldId}-error`;
+  const control = isValidElement<{
+    'aria-describedby'?: string;
+    'aria-invalid'?: boolean;
+    id?: string;
+  }>(children)
+    ? cloneElement(children, {
+        'aria-describedby': error === undefined ? undefined : errorId,
+        'aria-invalid': error === undefined ? undefined : true,
+        id: fieldId,
+      })
+    : children;
   return (
-    <label className={cn('block', className)}>
-      <span className="mb-1 block text-sm font-medium">{label}</span>
-      {children}
+    <div className={cn('block', className)}>
+      <label className="mb-1 block text-sm font-medium" htmlFor={fieldId}>
+        {label}
+      </label>
+      {control}
       {error === undefined ? null : (
-        <span className="mt-1 block text-sm text-destructive">{error}</span>
+        <span className="mt-1 block text-sm text-destructive" id={errorId}>
+          {error}
+        </span>
       )}
-    </label>
+    </div>
   );
 }
 

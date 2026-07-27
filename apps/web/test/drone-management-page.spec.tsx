@@ -200,8 +200,9 @@ describe('DroneManagementPage', () => {
     fireEvent.change(screen.getByLabelText('Maximum speed (m/s)'), { target: { value: '10' } });
     fireEvent.click(submitButton('Add drone'));
     expect(
-      await screen.findByText('Maximum speed must be greater than or equal to cruise speed.'),
-    ).toBeInTheDocument();
+      await screen.findAllByText('Maximum speed must be greater than or equal to cruise speed.'),
+    ).toHaveLength(2);
+    expect(screen.getByLabelText('Maximum speed (m/s)')).toHaveAttribute('aria-invalid', 'true');
 
     fireEvent.change(screen.getByLabelText('Maximum speed (m/s)'), { target: { value: '20' } });
     fireEvent.click(submitButton('Add drone'));

@@ -280,8 +280,8 @@ M0-M14             -> M15 MVP acceptance and release
 - [x] [P1] `M14.5` Thêm index ownerId/status/scheduledAt và MySQL spatial index; benchmark spatial query với dữ liệu mẫu.
 - [x] [P1] `M14.6` Cấu hình provider timeout/retry và BullMQ retry/backoff/dead-letter; xác minh job idempotent.
 - [x] [P1] `M14.7` Lazy-load MapLibre/chart, pagination/filter server-side cho list lớn.
-- [ ] [P0] `M14.8` Kiểm tra form labels/errors, keyboard focus, tab order, touch target và status không phụ thuộc màu.
-- [ ] [P0] `M14.9` Kiểm tra Flight Planner trên desktop/tablet; mobile hỗ trợ xem report và chỉnh sửa cơ bản.
+- [x] [P0] `M14.8` Kiểm tra form labels/errors, keyboard focus, tab order, touch target và status không phụ thuộc màu.
+- [x] [P0] `M14.9` Kiểm tra Flight Planner trên desktop/tablet; mobile hỗ trợ xem report và chỉnh sửa cơ bản.
 - [x] [P1] `M14.10` Hoàn thiện request/job correlation, metrics API/provider/job/queue/cache và error tracking.
 - [x] [P1] `M14.11` Tạo health/readiness, alert cơ bản và runbook cho provider outage, failed job, migration failure.
 

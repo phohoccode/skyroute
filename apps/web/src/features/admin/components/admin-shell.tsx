@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 
 import { Separator } from '@web/components/ui/separator';
 import { ViewportShell } from '@web/components/shared/viewport-shell';
+import { useModalFocus } from '@web/components/shared/accessibility';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { getNavigationForRole, isNavigationItemActive } from '@web/features/navigation/navigation';
 import { cn } from '@web/lib/utils';
@@ -42,7 +43,7 @@ function AdminNavigation({ onNavigate }: Readonly<{ onNavigate?: () => void }>) 
             <Link
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 active
                   ? 'bg-accent text-accent-foreground'
                   : 'text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -60,7 +61,7 @@ function AdminNavigation({ onNavigate }: Readonly<{ onNavigate?: () => void }>) 
       <footer className="shrink-0 space-y-3 p-4">
         <Separator />
         <Link
-          className="flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           href="/dashboard"
           onClick={onNavigate}
         >
@@ -73,7 +74,7 @@ function AdminNavigation({ onNavigate }: Readonly<{ onNavigate?: () => void }>) 
           <p className="mt-1 text-xs font-medium text-muted-foreground">Administrator</p>
         </div>
         <button
-          className="flex h-10 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => {
             onNavigate?.();
             void logout().finally(() => router.replace('/login'));
@@ -92,6 +93,8 @@ export function AdminShell({ children }: AdminShellProps) {
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileDialogRef = useRef<HTMLElement>(null);
+  useModalFocus(mobileNavigationOpen, mobileDialogRef, closeButtonRef);
 
   const closeMobileNavigation = () => {
     setMobileNavigationOpen(false);
@@ -124,10 +127,12 @@ export function AdminShell({ children }: AdminShellProps) {
       <aside
         className="relative h-full w-72 max-w-[calc(100%-3rem)] border-r bg-card shadow-xl"
         id="admin-mobile-navigation"
+        ref={mobileDialogRef}
+        tabIndex={-1}
       >
         <button
           aria-label="Close administration navigation"
-          className="absolute right-3 top-3 grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute right-3 top-3 grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={closeMobileNavigation}
           ref={closeButtonRef}
           type="button"
@@ -148,7 +153,7 @@ export function AdminShell({ children }: AdminShellProps) {
             aria-controls="admin-mobile-navigation"
             aria-expanded={mobileNavigationOpen}
             aria-label="Open administration navigation"
-            className="grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            className="grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
             onClick={() => setMobileNavigationOpen(true)}
             ref={menuButtonRef}
             type="button"

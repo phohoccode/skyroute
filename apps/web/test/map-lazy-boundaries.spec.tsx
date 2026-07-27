@@ -22,7 +22,7 @@ describe('map lazy-loading boundaries', () => {
     expect(screen.getByRole('status', { name: 'Loading restricted zone map' })).toHaveClass('h-72');
   });
 
-  it('contains a map chunk failure and offers one explicit reload action', () => {
+  it('contains a map chunk failure and offers a retry without replacing the page', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     render(
       <MapChunkBoundary fallbackClassName="h-72">
@@ -32,7 +32,8 @@ describe('map lazy-loading boundaries', () => {
 
     expect(screen.getByRole('alert')).toHaveClass('h-72');
     expect(screen.getByText('The map component could not load.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Reload map' })).toBeEnabled();
+    expect(screen.getByText(/continue with the coordinate editor/i)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Retry map' })).toBeEnabled();
   });
 
   it('keeps MapLibre behind explicit dynamic source boundaries', () => {

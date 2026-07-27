@@ -5,11 +5,12 @@ import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 
 import { cn } from '@web/lib/utils';
+import { useModalFocus } from '@web/components/shared/accessibility';
 
 export const inputClass =
-  'h-10 w-full rounded-md border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
+  'h-11 w-full rounded-md border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
 export const buttonClass =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
 export const primaryButtonClass = cn(
   buttonClass,
   'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
@@ -82,17 +83,15 @@ export function AdminDialog({
   title,
 }: Readonly<{ children: ReactNode; close(): void; title: string }>) {
   const closeRef = useRef<HTMLButtonElement>(null);
-  const previousFocus = useRef<HTMLElement | null>(null);
+  const dialogRef = useRef<HTMLElement>(null);
+  useModalFocus(true, dialogRef, closeRef);
   useEffect(() => {
-    previousFocus.current = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      previousFocus.current?.focus();
     };
   }, [close]);
   return (
@@ -107,7 +106,11 @@ export function AdminDialog({
         className="absolute inset-0 bg-foreground/35"
         onClick={close}
       />
-      <section className="absolute left-1/2 top-1/2 max-h-[90vh] w-[min(36rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md border bg-background p-5 shadow-xl">
+      <section
+        className="absolute left-1/2 top-1/2 max-h-[90vh] w-[min(36rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md border bg-background p-5 shadow-xl"
+        ref={dialogRef}
+        tabIndex={-1}
+      >
         <div className="flex items-start justify-between gap-4">
           <h2 className="text-lg font-semibold" id="admin-dialog-title">
             {title}
