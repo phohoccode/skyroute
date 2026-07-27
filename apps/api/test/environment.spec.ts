@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { getEnvironmentFilePaths, parseApplicationEnvironment } from '@api/config/environment';
+import {
+  getEnvironmentFilePaths,
+  parseApplicationEnvironment,
+  validateEnvironment,
+} from '@api/config/environment';
 
 const validEnvironment = {
   NODE_ENV: 'test',
@@ -106,6 +110,15 @@ describe('environment validation', () => {
         WEB_ORIGIN: 'https://user:pass@web.test',
       }),
     ).toThrow('WEB_ORIGIN');
+  });
+
+  it('serializes the normalized CORS allowlist for ConfigModule process assignment', () => {
+    expect(
+      validateEnvironment({
+        ...validEnvironment,
+        WEB_ORIGIN: 'http://localhost:3000, http://localhost:3001, http://localhost:3000',
+      }).WEB_ORIGIN,
+    ).toBe('http://localhost:3000,http://localhost:3001');
   });
 
   it('requires production secrets without weakening non-production validation', () => {

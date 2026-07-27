@@ -143,8 +143,13 @@ const corsOriginSchema = z
 
 const webOriginsSchema = z
   .string()
-  .transform((value) => value.split(',').map((origin) => origin.trim()))
-  .pipe(z.array(corsOriginSchema).min(1).max(20))
+  .transform((value) =>
+    value
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter((origin) => origin.length > 0),
+  )
+  .pipe(z.array(corsOriginSchema).max(20))
   .transform((origins) => [...new Set(origins)])
   .optional();
 
@@ -382,9 +387,14 @@ export function parseDatabaseEnvironment(environment: EnvironmentSource): Databa
 }
 
 export function validateEnvironment(environment: EnvironmentSource): Record<string, unknown> {
+  const validatedEnvironment = parseApplicationEnvironment(environment);
+
   return {
     ...environment,
-    ...parseApplicationEnvironment(environment),
+    ...validatedEnvironment,
+    ...(validatedEnvironment.WEB_ORIGIN === undefined
+      ? {}
+      : { WEB_ORIGIN: validatedEnvironment.WEB_ORIGIN.join(',') }),
   };
 }
 
