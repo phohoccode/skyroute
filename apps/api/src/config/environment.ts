@@ -351,7 +351,7 @@ const applicationEnvironmentSchema = z
 export type ApplicationEnvironment = z.infer<typeof applicationEnvironmentSchema>;
 export type DatabaseEnvironment = z.infer<typeof databaseEnvironmentSchema>;
 
-const workspaceRoot = resolve(__dirname, '../../../..');
+const apiRoot = resolve(__dirname, '../..');
 
 function formatValidationError(error: z.ZodError): Error {
   const details = error.issues
@@ -393,10 +393,10 @@ export function getEnvironmentFilePaths(environment: EnvironmentSource = process
   const name = nodeEnvironment.success ? nodeEnvironment.data : 'development';
 
   return [
-    resolve(workspaceRoot, `.env.${name}.local`),
-    resolve(workspaceRoot, '.env.local'),
-    resolve(workspaceRoot, `.env.${name}`),
-    resolve(workspaceRoot, '.env'),
+    resolve(apiRoot, `.env.${name}.local`),
+    resolve(apiRoot, '.env.local'),
+    resolve(apiRoot, `.env.${name}`),
+    resolve(apiRoot, '.env'),
   ];
 }
 

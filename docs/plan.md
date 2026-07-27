@@ -358,11 +358,13 @@ Chỉ tạo các thư mục nền cần cho task khởi tạo; module nghiệp v
 .
 ├─ apps/
 │  ├─ web/
+│  │  ├─ .env.example
 │  │  ├─ src/app/
 │  │  ├─ src/components/ui/
 │  │  ├─ src/features/
 │  │  └─ src/lib/
 │  └─ api/
+│     ├─ .env.example
 │     ├─ src/common/
 │     ├─ src/config/
 │     ├─ src/modules/
@@ -379,7 +381,7 @@ Chỉ tạo các thư mục nền cần cho task khởi tạo; module nghiệp v
 ├─ pnpm-workspace.yaml
 ├─ tsconfig.base.json
 ├─ docker-compose.yml
-└─ .env.example
+└─ .env.docker.example
 ```
 
 `packages/contracts` chỉ chứa contract/schema thực sự dùng chung giữa web và API; không đặt domain logic hoặc tạo package dùng chung chung.

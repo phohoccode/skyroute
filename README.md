@@ -50,7 +50,7 @@ Create local environment files. In Windows PowerShell:
 
 ```powershell
 Copy-Item .env.docker.example .env.docker
-Copy-Item .env.example .env
+Copy-Item apps/api/.env.example apps/api/.env
 Copy-Item apps/web/.env.example apps/web/.env.local
 ```
 
@@ -58,18 +58,22 @@ On macOS or Linux:
 
 ```bash
 cp .env.docker.example .env.docker
-cp .env.example .env
+cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
 ```
 
 The files have different purposes:
 
-- `.env.example` is the application configuration template for the API and local CORS origin.
-- `apps/web/.env.example` configures the browser-visible API base URL for Next.js.
+- `apps/api/.env.example` is the API runtime configuration template.
+- `apps/web/.env.example` contains only Web server settings and browser-safe public values.
 - `.env.docker.example` is the Docker Compose infrastructure template.
-- `.env` and `.env.docker` are local files and must not be committed.
-- Environment-specific files such as `.env.local` or `.env.development` are
-  also local overrides when supported by the API configuration.
+- `apps/api/.env`, `apps/web/.env.local` and `.env.docker` are local files and must not be
+  committed.
+- Environment-specific API files such as `apps/api/.env.local` or
+  `apps/api/.env.development` are local overrides.
+
+See [Environment configuration](docs/environment-configuration.md) for load order,
+build-time versus runtime behavior, verifier isolation and production guidance.
 
 Keep the database settings aligned between the two local files:
 
@@ -105,7 +109,7 @@ The default loopback endpoints are:
 | MinIO console | `http://localhost:9001` |
 
 If port `3306` is occupied, change `MYSQL_HOST_PORT` in `.env.docker` and set
-`DB_PORT` in `.env` to the same available port. Do not stop an unrelated
+`DB_PORT` in `apps/api/.env` to the same available port. Do not stop an unrelated
 database service just to free the port.
 
 Stop services while preserving their named volumes:
@@ -165,7 +169,8 @@ Do not run development credentials against production.
 The MVP weather adapter uses the [Open-Meteo Forecast API](https://open-meteo.com/en/docs)
 through the server-side `OPEN_METEO` provider. It requests UTC hourly forecasts only,
 never browser credentials or a user-supplied provider URL. Open-Meteo does not require
-an API key for this endpoint. Configure its allowlisted base URL and timeout in `.env`:
+an API key for this endpoint. Configure its allowlisted base URL and timeout in
+`apps/api/.env`:
 
 ```env
 WEATHER_PROVIDER=OPEN_METEO
@@ -253,13 +258,14 @@ Start Docker Desktop or Docker Engine, then run `pnpm infra:up` again. Use
 
 ### MySQL is not healthy or migrations fail
 
-Confirm that the MySQL container is healthy, that `.env` matches
+Confirm that the MySQL container is healthy, that `apps/api/.env` matches
 `.env.docker`, and that `DB_PORT` is available. Then run
 `pnpm migration:show` followed by `pnpm migration:run`.
 
 ### Environment validation fails
 
-Ensure `.env` exists and contains the required values from `.env.example`.
+Ensure `apps/api/.env` exists and contains the required values from
+`apps/api/.env.example`.
 Ports must be numeric, boolean values must use the accepted `true`/`false`
 forms, and production must provide non-empty database and object-storage
 credentials.

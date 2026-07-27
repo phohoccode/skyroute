@@ -6,10 +6,15 @@ dist/
 coverage/
 *.tsbuildinfo
 
+# Local environment files in the workspace and applications.
 .env
 .env.*
 !.env.example
 !.env.docker.example
+!apps/api/.env.example
+!apps/api/.env.test.example
+!apps/web/.env.example
+!apps/web/.env.test.example
 
 npm-debug.log*
 pnpm-debug.log*

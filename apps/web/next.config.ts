@@ -1,6 +1,4 @@
-import { config } from 'dotenv';
 import type { NextConfig } from 'next';
-import { resolve } from 'node:path';
 
 export type WebSecurityHeaderEnvironment = Readonly<{
   apiBaseUrl?: string;
@@ -60,9 +58,6 @@ export function createWebSecurityHeaders(environment: WebSecurityHeaderEnvironme
       : []),
   ];
 }
-
-// The workspace keeps shared development configuration at its root, outside the Next app root.
-config({ path: resolve(__dirname, '../..', '.env'), quiet: true });
 
 const securityHeaders = createWebSecurityHeaders({
   apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL,

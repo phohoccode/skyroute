@@ -145,9 +145,9 @@ describe('environment validation', () => {
   it('selects test environment files before shared files', () => {
     const paths = getEnvironmentFilePaths({ NODE_ENV: 'test' });
 
-    expect(paths[0]).toMatch(/\.env\.test\.local$/);
-    expect(paths[1]).toMatch(/\.env\.local$/);
-    expect(paths[2]).toMatch(/\.env\.test$/);
-    expect(paths[3]).toMatch(/\.env$/);
+    expect(paths[0]).toMatch(/apps[\\/]api[\\/]\.env\.test\.local$/);
+    expect(paths[1]).toMatch(/apps[\\/]api[\\/]\.env\.local$/);
+    expect(paths[2]).toMatch(/apps[\\/]api[\\/]\.env\.test$/);
+    expect(paths[3]).toMatch(/apps[\\/]api[\\/]\.env$/);
   });
 });
