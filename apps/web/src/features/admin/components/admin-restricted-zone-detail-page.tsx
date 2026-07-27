@@ -28,6 +28,8 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { RestrictedZoneMapEditor } from '@web/features/admin/components/restricted-zone-map-editor';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { formatUiNumber } from '@web/lib/date-time';
+import { getStatusLabel } from '@web/content/vi/common';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 
@@ -71,14 +73,14 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
     },
   });
   if (state.status !== 'authenticated') return null;
-  if (zone.isLoading) return <DetailSkeleton label="Loading restricted zone" withMap />;
+  if (zone.isLoading) return <DetailSkeleton label="Đang tải khu vực hạn chế" withMap />;
   if (zone.isError)
     return (
       <QueryErrorState
         context="ADMIN"
         error={zone.error}
         onRetry={() => void zone.refetch()}
-        resourceName="restricted zone"
+        resourceName="khu vực hạn chế"
       />
     );
   if (!zone.data) return null;
@@ -88,12 +90,12 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
     <section>
       <Link className={buttonClass} href="/admin/restricted-zones">
         <ArrowLeft aria-hidden="true" className="size-4" />
-        Restricted zones
+        Khu vực hạn chế
       </Link>
       <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-sm text-muted-foreground">
-            {value.code} · version {value.version}
+            {value.code} · phiên bản {value.version}
           </p>
           <h1 className="text-2xl font-semibold">{value.name}</h1>
           <div className="mt-2">
@@ -110,7 +112,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
               }}
               type="button"
             >
-              Publish
+              Phát hành
             </button>
           ) : null}
           {!draft ? (
@@ -123,7 +125,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
               }}
               type="button"
             >
-              Create version
+              Tạo phiên bản
             </button>
           ) : null}
           {value.status !== 'ARCHIVED' ? (
@@ -135,33 +137,36 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
               }}
               type="button"
             >
-              Archive
+              Lưu trữ
             </button>
           ) : null}
         </div>
       </div>
       <div className="mt-6 grid gap-3 border-y py-4 text-sm md:grid-cols-3">
-        <Info label="Type / severity" value={`${value.restrictionType} / ${value.severity}`} />
         <Info
-          label="Effective window"
-          value={`${formatDate(value.effectiveFrom)} to ${formatDate(value.effectiveTo)}`}
+          label="Loại / mức độ"
+          value={`${getStatusLabel(value.restrictionType)} / ${getStatusLabel(value.severity)}`}
         />
         <Info
-          label="Altitude (meters)"
-          value={`${value.altitudeFloorM ?? 'Unbounded'} to ${value.altitudeCeilingM ?? 'Unbounded'}`}
+          label="Khoảng hiệu lực"
+          value={`${formatDate(value.effectiveFrom)} đến ${formatDate(value.effectiveTo)}`}
         />
-        <Info label="Source" value={value.source} />
-        <Info label="Published" value={formatDate(value.publishedAt)} />
-        <Info label="Archived" value={formatDate(value.archivedAt)} />
+        <Info
+          label="Độ cao (mét)"
+          value={`${value.altitudeFloorM ?? 'Không giới hạn'} đến ${value.altitudeCeilingM ?? 'Không giới hạn'}`}
+        />
+        <Info label="Nguồn" value={value.source} />
+        <Info label="Đã phát hành" value={formatDate(value.publishedAt)} />
+        <Info label="Đã lưu trữ" value={formatDate(value.archivedAt)} />
       </div>
       <div className="mt-7">
         <h2 className="text-lg font-semibold">
-          {draft ? 'Draft editor' : 'Geometry and metadata'}
+          {draft ? 'Trình chỉnh sửa bản nháp' : 'Hình học và metadata'}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {draft
-            ? 'Preview the current geometry before saving. Drafts do not affect analysis.'
-            : 'Active and archived versions are immutable. Create a version to make changes.'}
+            ? 'Xem trước hình học hiện tại trước khi lưu. Bản nháp không ảnh hưởng phân tích.'
+            : 'Phiên bản đang hoạt động và đã lưu trữ là bất biến. Hãy tạo phiên bản để thay đổi.'}
         </p>
         <div className="mt-5">
           {draft ? (
@@ -176,15 +181,15 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
               <RestrictedZoneMapEditor geometry={value.geometry} readOnly />
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 <Info
-                  label="Polygons / rings / vertices"
+                  label="Đa giác / vòng / đỉnh"
                   value={`${value.geometrySummary.polygonCount} / ${value.geometrySummary.ringCount} / ${value.geometrySummary.vertexCount}`}
                 />
                 <Info
-                  label="Area estimate"
-                  value={`${value.geometrySummary.areaSquareMeters.toLocaleString()} m²`}
+                  label="Diện tích ước tính"
+                  value={`${formatUiNumber(value.geometrySummary.areaSquareMeters)} m²`}
                 />
-                <Info label="Bbox" value={value.geometrySummary.bbox.join(', ')} />
-                <Info label="Geometry hash" value={`${value.geometryHash.slice(0, 20)}...`} />
+                <Info label="Hộp giới hạn" value={value.geometrySummary.bbox.join(', ')} />
+                <Info label="Hash hình học" value={`${value.geometryHash.slice(0, 20)}...`} />
               </dl>
             </>
           ) : null}
@@ -202,25 +207,25 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
           }}
           title={
             action === 'publish'
-              ? `Publish ${value.name} v${value.version}?`
+              ? `Xuất bản ${value.name} v${value.version}?`
               : action === 'archive'
-                ? `Archive ${value.name} v${value.version}?`
-                : 'Create restricted zone version'
+                ? `Lưu trữ ${value.name} v${value.version}?`
+                : 'Tạo phiên bản khu vực hạn chế'
           }
         >
           {action === 'publish' ? (
             <p className="text-sm text-muted-foreground">
-              This version becomes available to new analyses only within its effective window.
-              Historical reports remain unchanged.
+              Phiên bản này chỉ dùng cho phân tích mới trong khoảng hiệu lực. Báo cáo lịch sử không
+              thay đổi.
             </p>
           ) : action === 'archive' ? (
             <p className="text-sm text-muted-foreground">
-              Archiving is not deletion. New analyses stop selecting this version; historical
-              reports keep their original evidence.
+              Lưu trữ không phải xóa. Phân tích mới sẽ không chọn phiên bản này; báo cáo lịch sử vẫn
+              giữ bằng chứng gốc.
             </p>
           ) : (
             <label className="text-sm font-medium">
-              New version
+              Phiên bản mới
               <input
                 className={`${inputClass} mt-1`}
                 min="1"
@@ -242,7 +247,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
               onClick={() => setAction(null)}
               type="button"
             >
-              Cancel
+              Hủy
             </button>
             <button
               className={action === 'archive' ? destructiveButtonClass : primaryButtonClass}
@@ -254,10 +259,12 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
               type="button"
             >
               {lifecycle.isPending
-                ? 'Saving...'
+                ? 'Đang lưu...'
                 : action === 'version'
-                  ? 'Create draft version'
-                  : `Confirm ${action}`}
+                  ? 'Tạo phiên bản nháp'
+                  : action === 'publish'
+                    ? 'Xác nhận xuất bản'
+                    : 'Xác nhận lưu trữ'}
             </button>
           </div>
         </AdminDialog>

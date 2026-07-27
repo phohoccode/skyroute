@@ -52,7 +52,7 @@ describe('FlightPlanListPage', () => {
     await act(async () => Promise.resolve());
     request.mockClear();
 
-    const searchInput = screen.getByLabelText('Search flight plans');
+    const searchInput = screen.getByLabelText('Tìm kế hoạch bay');
     fireEvent.change(searchInput, { target: { value: 's' } });
     fireEvent.change(searchInput, { target: { value: 'sur' } });
     fireEvent.change(searchInput, { target: { value: 'survey' } });
@@ -60,7 +60,7 @@ describe('FlightPlanListPage', () => {
     expect(searchInput).toHaveValue('survey');
     expect(request).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'DRAFT' } });
+    fireEvent.change(screen.getByLabelText('Lọc theo trạng thái'), { target: { value: 'DRAFT' } });
     await act(async () => Promise.resolve());
     expect(request).toHaveBeenCalledTimes(1);
     expect(request).toHaveBeenLastCalledWith(
@@ -86,15 +86,15 @@ describe('FlightPlanListPage', () => {
     request.mockResolvedValue(pageResponse);
     renderPage();
 
-    expect(screen.getByRole('status', { name: 'Loading flight plans' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Đang tải kế hoạch bay' })).toBeInTheDocument();
     expect((await screen.findAllByText('Survey route')).length).toBe(2);
-    expect(screen.getAllByText('Status: Draft').length).toBe(2);
-    expect(screen.getAllByText('Route complete').length).toBe(2);
+    expect(screen.getAllByText('Trạng thái: Bản nháp').length).toBe(2);
+    expect(screen.getAllByText('Lộ trình hoàn chỉnh').length).toBe(2);
     expect(screen.getByText('Drone: Drone A')).toBeInTheDocument();
-    expect(screen.getByText('Battery: Battery A')).toBeInTheDocument();
+    expect(screen.getByText('Pin: Battery A')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Search flight plans'), { target: { value: 'survey' } });
-    fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'DRAFT' } });
+    fireEvent.change(screen.getByLabelText('Tìm kế hoạch bay'), { target: { value: 'survey' } });
+    fireEvent.change(screen.getByLabelText('Lọc theo trạng thái'), { target: { value: 'DRAFT' } });
 
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith(
@@ -112,11 +112,11 @@ describe('FlightPlanListPage', () => {
     renderPage();
     await screen.findAllByText('Survey route');
 
-    fireEvent.change(screen.getByLabelText('Search flight plans'), {
+    fireEvent.change(screen.getByLabelText('Tìm kế hoạch bay'), {
       target: { value: 'missing' },
     });
-    expect(await screen.findByRole('alert')).toHaveTextContent('We could not load flight plans');
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tải kế hoạch bay');
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
   });
 
@@ -135,17 +135,17 @@ describe('FlightPlanListPage', () => {
     await screen.findAllByText('Survey route');
 
     const table = screen.getByRole('table');
-    fireEvent.click(within(table).getByRole('button', { name: 'Archive' }));
-    expect(screen.getByRole('alertdialog')).toHaveTextContent('Archive Survey route?');
+    fireEvent.click(within(table).getByRole('button', { name: 'Lưu trữ' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Lưu trữ Survey route?');
     expect(request).not.toHaveBeenCalledWith('/flight-plans/1', { method: 'DELETE' });
-    fireEvent.click(screen.getByRole('button', { name: 'Archive flight plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ kế hoạch bay' }));
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/flight-plans/1', { method: 'DELETE' }),
     );
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 
-    fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'Clone' }));
-    const cloningButtons = await screen.findAllByRole('button', { name: 'Cloning...' });
+    fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'Sao chép' }));
+    const cloningButtons = await screen.findAllByRole('button', { name: 'Đang sao chép...' });
     expect(cloningButtons).toHaveLength(2);
     expect(cloningButtons.every((button) => button.hasAttribute('disabled'))).toBe(true);
     fireEvent.click(cloningButtons[0]!);
@@ -176,8 +176,8 @@ describe('FlightPlanListPage', () => {
     renderPage();
 
     await screen.findAllByText('Survey route');
-    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Trang 1 trên 2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp theo' }));
 
     expect((await screen.findAllByText('Second page')).length).toBe(2);
     expect(request).toHaveBeenLastCalledWith(

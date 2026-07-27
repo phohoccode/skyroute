@@ -27,9 +27,9 @@ export class MapChunkBoundary extends Component<MapChunkBoundaryProps, MapChunkB
     return (
       <div className={this.props.fallbackClassName} role="alert">
         <div className="space-y-3 text-center">
-          <p className="text-sm font-medium">The map component could not load.</p>
+          <p className="text-sm font-medium">Không thể tải thành phần bản đồ.</p>
           <p className="max-w-sm text-sm text-muted-foreground">
-            Continue with the coordinate editor, or retry the map without leaving this form.
+            Tiếp tục bằng trình chỉnh sửa tọa độ hoặc thử tải lại bản đồ mà không rời khỏi biểu mẫu.
           </p>
           <button
             className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium"
@@ -40,7 +40,7 @@ export class MapChunkBoundary extends Component<MapChunkBoundaryProps, MapChunkB
             type="button"
           >
             <RefreshCw aria-hidden="true" className="size-4" />
-            Retry map
+            Thử tải lại bản đồ
           </button>
         </div>
       </div>

@@ -72,8 +72,8 @@ export function AdminSafetyRulesPage() {
     <section>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-muted-foreground">Analysis governance</p>
-          <h1 className="text-2xl font-semibold">Safety rules</h1>
+          <p className="text-sm font-medium text-muted-foreground">Quản trị phân tích</p>
+          <h1 className="text-2xl font-semibold">Quy tắc an toàn</h1>
         </div>
         <button
           className={primaryButtonClass}
@@ -83,12 +83,12 @@ export function AdminSafetyRulesPage() {
           }}
           type="button"
         >
-          <Plus aria-hidden="true" className="size-4" /> Create draft
+          <Plus aria-hidden="true" className="size-4" /> Tạo bản nháp
         </button>
       </div>
       <div className="mt-5 grid gap-3 lg:grid-cols-[minmax(14rem,1fr)_10rem_11rem_13rem_10rem]">
         <label className="relative">
-          <span className="sr-only">Search safety rules</span>
+          <span className="sr-only">Tìm quy tắc an toàn</span>
           <Search
             aria-hidden="true"
             className="absolute left-3 top-3 size-4 text-muted-foreground"
@@ -98,23 +98,23 @@ export function AdminSafetyRulesPage() {
             onChange={(event) => {
               setSearchInput(event.target.value);
             }}
-            placeholder="Search name or version"
+            placeholder="Tìm theo tên hoặc phiên bản"
             value={searchInput}
           />
         </label>
         <label>
-          <span className="sr-only">Filter by version</span>
+          <span className="sr-only">Lọc theo phiên bản</span>
           <input
             className={inputClass}
             onChange={(event) => {
               setVersionInput(event.target.value);
             }}
-            placeholder="Version"
+            placeholder="Phiên bản"
             value={versionInput}
           />
         </label>
         <label>
-          <span className="sr-only">Filter by lifecycle</span>
+          <span className="sr-only">Lọc theo vòng đời</span>
           <select
             className={inputClass}
             onChange={(event) => {
@@ -123,14 +123,14 @@ export function AdminSafetyRulesPage() {
             }}
             value={status}
           >
-            <option value="">All lifecycles</option>
-            <option>DRAFT</option>
-            <option>PUBLISHED</option>
-            <option>ARCHIVED</option>
+            <option value="">Tất cả vòng đời</option>
+            <option value="DRAFT">Bản nháp</option>
+            <option value="PUBLISHED">Đã phát hành</option>
+            <option value="ARCHIVED">Đã lưu trữ</option>
           </select>
         </label>
         <label>
-          <span className="sr-only">Effective at</span>
+          <span className="sr-only">Có hiệu lực tại</span>
           <input
             className={inputClass}
             onChange={(event) => {
@@ -142,28 +142,28 @@ export function AdminSafetyRulesPage() {
           />
         </label>
         <label>
-          <span className="sr-only">Sort safety rules</span>
+          <span className="sr-only">Sắp xếp quy tắc an toàn</span>
           <select
             className={inputClass}
             onChange={(event) => setSort(event.target.value)}
             value={sort}
           >
-            <option value="newest">Newest</option>
-            <option value="effective">Effective date</option>
-            <option value="version">Version</option>
+            <option value="newest">Mới nhất</option>
+            <option value="effective">Ngày hiệu lực</option>
+            <option value="version">Phiên bản</option>
           </select>
         </label>
       </div>
       <div className="mt-5">
         {rules.isLoading ? (
-          <CollectionSkeleton label="Loading safety rules" />
+          <CollectionSkeleton label="Đang tải quy tắc an toàn" />
         ) : rules.isError ? (
           <ErrorState
             message={getAdminErrorMessage(rules.error)}
             retry={() => void rules.refetch()}
           />
         ) : !rules.data ? null : rules.data.items.length === 0 ? (
-          <EmptyState>No safety rule sets match these filters.</EmptyState>
+          <EmptyState>Không có bộ quy tắc an toàn phù hợp bộ lọc.</EmptyState>
         ) : (
           <>
             <ul className="divide-y border-y md:hidden" data-testid="admin-rules-mobile-list">
@@ -178,18 +178,18 @@ export function AdminSafetyRulesPage() {
                   </div>
                   <dl className="grid grid-cols-2 gap-3 text-sm">
                     <div>
-                      <dt className="text-muted-foreground">Rules</dt>
+                      <dt className="text-muted-foreground">Quy tắc</dt>
                       <dd>
                         {item.counts.ruleCount} total, {item.counts.blockerCount} blockers
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-muted-foreground">Effective</dt>
+                      <dt className="text-muted-foreground">Đang có hiệu lực</dt>
                       <dd>{formatDate(item.effectiveFrom)}</dd>
                     </div>
                   </dl>
                   <Link className={buttonClass} href={`/admin/safety-rules/${item.id}`}>
-                    <Eye aria-hidden="true" className="size-4" /> View
+                    <Eye aria-hidden="true" className="size-4" /> Xem
                   </Link>
                 </li>
               ))}
@@ -198,14 +198,14 @@ export function AdminSafetyRulesPage() {
               <table className="w-full min-w-[76rem] border-collapse text-left text-sm">
                 <thead className="border-y bg-muted/50">
                   <tr>
-                    <th className="p-3">Rule set</th>
-                    <th className="p-3">Lifecycle</th>
-                    <th className="p-3">Effective window</th>
-                    <th className="p-3">Rules</th>
-                    <th className="p-3">Policy versions</th>
+                    <th className="p-3">Bộ quy tắc</th>
+                    <th className="p-3">Vòng đời</th>
+                    <th className="p-3">Khoảng hiệu lực</th>
+                    <th className="p-3">Quy tắc</th>
+                    <th className="p-3">Phiên bản chính sách</th>
                     <th className="p-3">Hash</th>
-                    <th className="p-3">Updated</th>
-                    <th className="p-3 text-right">Actions</th>
+                    <th className="p-3">Đã cập nhật</th>
+                    <th className="p-3 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -221,7 +221,7 @@ export function AdminSafetyRulesPage() {
                       <td className="p-3">
                         <p>{formatDate(item.effectiveFrom)}</p>
                         <p className="text-muted-foreground">
-                          to {formatDate(item.effectiveUntil)}
+                          đến {formatDate(item.effectiveUntil)}
                         </p>
                       </td>
                       <td className="p-3">
@@ -239,7 +239,7 @@ export function AdminSafetyRulesPage() {
                       <td className="p-3 text-right">
                         <Link className={buttonClass} href={`/admin/safety-rules/${item.id}`}>
                           <Eye aria-hidden="true" className="size-4" />
-                          View
+                          Xem
                         </Link>
                       </td>
                     </tr>
@@ -263,11 +263,11 @@ export function AdminSafetyRulesPage() {
           close={() => {
             if (!create.isPending) setCreating(false);
           }}
-          title="Create safety rule draft"
+          title="Tạo bản nháp quy tắc an toàn"
         >
           <p className="mb-5 text-sm text-muted-foreground">
-            Drafts are not used by analyses until they pass preview validation and are explicitly
-            published.
+            Phân tích không dùng bản nháp cho đến khi bản nháp vượt qua xác thực xem trước và được
+            phát hành.
           </p>
           <AdminSafetyRuleForm
             pending={create.isPending}

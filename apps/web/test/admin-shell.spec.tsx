@@ -14,7 +14,7 @@ vi.mock('@web/features/auth/hooks/use-auth', () => ({
     state: {
       status: 'authenticated',
       user: {
-        displayName: 'SkyRoute Admin',
+        displayName: 'Quản trị SkyRoute',
         email: 'admin@example.test',
         role: 'ADMIN',
       },
@@ -35,7 +35,7 @@ describe('AdminShell', () => {
     const main = document.querySelector<HTMLElement>('#admin-content');
     const sidebar = screen.getByRole('complementary');
     const navigation = screen.getByRole('navigation', {
-      name: 'Administration navigation',
+      name: 'Điều hướng quản trị',
     });
     const header = rightColumn.querySelector('header');
     const footer = sidebar.querySelector('footer');
@@ -59,16 +59,16 @@ describe('AdminShell', () => {
       </AdminShell>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open administration navigation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mở điều hướng quản trị' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'Administration navigation' });
+    const dialog = screen.getByRole('dialog', { name: 'Điều hướng quản trị' });
     const drawer = dialog.querySelector('aside');
     const drawerNavigation = screen
-      .getAllByRole('navigation', { name: 'Administration navigation' })
+      .getAllByRole('navigation', { name: 'Điều hướng quản trị' })
       .at(-1);
 
     expect(drawer).toHaveClass('h-full');
     expect(drawerNavigation).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto');
-    expect(screen.getAllByText('Back to workspace')).toHaveLength(2);
+    expect(screen.getAllByText('Quay lại không gian làm việc')).toHaveLength(2);
   });
 });

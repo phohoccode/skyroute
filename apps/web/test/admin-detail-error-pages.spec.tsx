@@ -31,8 +31,8 @@ describe('Admin detail error mapping', () => {
   beforeEach(() => useQuery.mockReset());
 
   it.each([
-    ['user', <AdminUserDetailPage key="user" userId="404" />],
-    ['audit event', <AdminAuditDetailPage auditId="404" key="audit" />],
+    ['người dùng', <AdminUserDetailPage key="user" userId="404" />],
+    ['sự kiện kiểm toán', <AdminAuditDetailPage auditId="404" key="audit" />],
   ])('maps a missing %s to contextual 404 without retry', (resourceName, component) => {
     useQuery.mockReturnValue({
       error: new ApiClientError('raw backend resource detail', {
@@ -47,8 +47,10 @@ describe('Admin detail error mapping', () => {
     });
 
     render(component);
-    expect(screen.getByRole('heading', { name: `${resourceName} not found` })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /retry|try again/i })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: `Không tìm thấy ${resourceName}` }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /thử lại/i })).not.toBeInTheDocument();
     expect(screen.queryByText('raw backend resource detail')).not.toBeInTheDocument();
   });
 });

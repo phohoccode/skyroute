@@ -68,7 +68,7 @@ export function PageErrorState({
         role="alert"
       >
         <CircleAlert aria-hidden="true" className="mx-auto size-7 text-destructive" />
-        <p className="mt-4 text-sm font-semibold text-muted-foreground">Error {code}</p>
+        <p className="mt-4 text-sm font-semibold text-muted-foreground">Lỗi {code}</p>
         <h1
           className="mt-2 text-2xl font-semibold outline-none"
           id="page-error-title"
@@ -83,7 +83,7 @@ export function PageErrorState({
         {children}
         {referenceId ? (
           <p className="mt-4 break-all text-xs text-muted-foreground">
-            Support reference: <span className="font-mono">{referenceId}</span>
+            Mã hỗ trợ: <span className="font-mono">{referenceId}</span>
           </p>
         ) : null}
         <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
@@ -129,7 +129,7 @@ export function PageErrorState({
               type="button"
             >
               <ArrowLeft aria-hidden="true" className="size-4" />
-              Back
+              Quay lại
             </button>
           ) : null}
         </div>

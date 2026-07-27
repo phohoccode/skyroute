@@ -25,6 +25,7 @@ import {
   StatusBadge,
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { getStatusLabel } from '@web/content/vi/common';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 
@@ -77,12 +78,12 @@ export function AdminUsersPage() {
   return (
     <section>
       <div>
-        <p className="text-sm font-medium text-muted-foreground">Identity and access</p>
-        <h1 className="text-2xl font-semibold">Users</h1>
+        <p className="text-sm font-medium text-muted-foreground">Danh tính và quyền truy cập</p>
+        <h1 className="text-2xl font-semibold">Người dùng</h1>
       </div>
       <div className="mt-5 grid gap-3 md:grid-cols-[minmax(14rem,1fr)_12rem_12rem]">
         <label className="relative">
-          <span className="sr-only">Search users</span>
+          <span className="sr-only">Tìm người dùng</span>
           <Search
             aria-hidden="true"
             className="absolute left-3 top-3 size-4 text-muted-foreground"
@@ -92,12 +93,12 @@ export function AdminUsersPage() {
             onChange={(event) => {
               setSearchInput(event.target.value);
             }}
-            placeholder="Search name or email"
+            placeholder="Tìm theo tên hoặc email"
             value={searchInput}
           />
         </label>
         <label>
-          <span className="sr-only">Filter by role</span>
+          <span className="sr-only">Lọc theo vai trò</span>
           <select
             className={inputClass}
             onChange={(event) => {
@@ -106,13 +107,13 @@ export function AdminUsersPage() {
             }}
             value={role}
           >
-            <option value="">All roles</option>
-            <option value="ADMIN">ADMIN</option>
-            <option value="USER">USER</option>
+            <option value="">Tất cả vai trò</option>
+            <option value="ADMIN">Quản trị viên</option>
+            <option value="USER">Người dùng</option>
           </select>
         </label>
         <label>
-          <span className="sr-only">Filter by status</span>
+          <span className="sr-only">Lọc theo trạng thái</span>
           <select
             className={inputClass}
             onChange={(event) => {
@@ -121,25 +122,25 @@ export function AdminUsersPage() {
             }}
             value={status}
           >
-            <option value="">All statuses</option>
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="LOCKED">LOCKED</option>
-            <option value="ARCHIVED">ARCHIVED</option>
+            <option value="">Tất cả trạng thái</option>
+            <option value="ACTIVE">Đang hoạt động</option>
+            <option value="LOCKED">Đã khóa</option>
+            <option value="ARCHIVED">Đã lưu trữ</option>
           </select>
         </label>
       </div>
       <div className="mt-5">
         {users.isLoading ? (
-          <CollectionSkeleton label="Loading users" />
+          <CollectionSkeleton label="Đang tải người dùng" />
         ) : users.isError ? (
           <ErrorState
             message={getAdminErrorMessage(users.error)}
             retry={() => void users.refetch()}
           />
         ) : userPage === undefined ? (
-          <CollectionSkeleton label="Loading users" />
+          <CollectionSkeleton label="Đang tải người dùng" />
         ) : userPage.items.length === 0 ? (
-          <EmptyState>No users match these filters.</EmptyState>
+          <EmptyState>Không có người dùng phù hợp bộ lọc.</EmptyState>
         ) : (
           <>
             <ul className="divide-y border-y md:hidden" data-testid="admin-users-mobile-list">
@@ -156,27 +157,27 @@ export function AdminUsersPage() {
                     </div>
                     <dl className="grid grid-cols-2 gap-3 text-sm">
                       <div>
-                        <dt className="text-muted-foreground">Role</dt>
-                        <dd>{user.role}</dd>
+                        <dt className="text-muted-foreground">Vai trò</dt>
+                        <dd>{getStatusLabel(user.role)}</dd>
                       </div>
                       <div>
-                        <dt className="text-muted-foreground">Updated</dt>
+                        <dt className="text-muted-foreground">Đã cập nhật</dt>
                         <dd>{formatDate(user.updatedAt)}</dd>
                       </div>
                     </dl>
                     <div className="flex flex-wrap gap-2">
                       <Link className={buttonClass} href={`/admin/users/${user.id}`}>
-                        <Eye aria-hidden="true" className="size-4" /> View
+                        <Eye aria-hidden="true" className="size-4" /> Xem
                       </Link>
                       {user.status === 'ACTIVE' ? (
                         <button
                           className={buttonClass}
                           disabled={self}
                           onClick={() => openAction(user, 'lock')}
-                          title={self ? 'You cannot lock your own account' : undefined}
+                          title={self ? 'Bạn không thể khóa tài khoản của mình' : undefined}
                           type="button"
                         >
-                          Lock
+                          Khóa
                         </button>
                       ) : user.status === 'LOCKED' ? (
                         <button
@@ -184,7 +185,7 @@ export function AdminUsersPage() {
                           onClick={() => openAction(user, 'unlock')}
                           type="button"
                         >
-                          Unlock
+                          Mở khóa
                         </button>
                       ) : null}
                       {user.status !== 'ARCHIVED' ? (
@@ -192,10 +193,10 @@ export function AdminUsersPage() {
                           className={destructiveButtonClass}
                           disabled={self}
                           onClick={() => openAction(user, 'archive')}
-                          title={self ? 'You cannot archive your own account' : undefined}
+                          title={self ? 'Bạn không thể lưu trữ tài khoản của mình' : undefined}
                           type="button"
                         >
-                          Archive
+                          Lưu trữ
                         </button>
                       ) : null}
                     </div>
@@ -207,12 +208,12 @@ export function AdminUsersPage() {
               <table className="w-full min-w-[54rem] border-collapse text-left text-sm">
                 <thead className="border-y bg-muted/50">
                   <tr>
-                    <th className="p-3">User</th>
-                    <th className="p-3">Role</th>
-                    <th className="p-3">Status</th>
-                    <th className="p-3">Created</th>
-                    <th className="p-3">Updated</th>
-                    <th className="p-3 text-right">Actions</th>
+                    <th className="p-3">Người dùng</th>
+                    <th className="p-3">Vai trò</th>
+                    <th className="p-3">Trạng thái</th>
+                    <th className="p-3">Đã tạo</th>
+                    <th className="p-3">Đã cập nhật</th>
+                    <th className="p-3 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -224,7 +225,7 @@ export function AdminUsersPage() {
                           <p className="font-medium">{user.displayName}</p>
                           <p className="text-muted-foreground">{user.email}</p>
                         </td>
-                        <td className="p-3">{user.role}</td>
+                        <td className="p-3">{getStatusLabel(user.role)}</td>
                         <td className="p-3">
                           <StatusBadge status={user.status} />
                         </td>
@@ -233,38 +234,40 @@ export function AdminUsersPage() {
                         <td className="p-3">
                           <div className="flex justify-end gap-2">
                             <Link
-                              aria-label={`View ${user.displayName}`}
+                              aria-label={`Xem ${user.displayName}`}
                               className={buttonClass}
                               href={`/admin/users/${user.id}`}
                             >
                               <Eye aria-hidden="true" className="size-4" />
-                              View
+                              Xem
                             </Link>
                             {user.status === 'ACTIVE' ? (
                               <button
                                 className={buttonClass}
                                 disabled={self}
-                                title={self ? 'You cannot lock your own account' : undefined}
+                                title={self ? 'Bạn không thể khóa tài khoản của mình' : undefined}
                                 onClick={() => openAction(user, 'lock')}
                               >
-                                Lock
+                                Khóa
                               </button>
                             ) : user.status === 'LOCKED' ? (
                               <button
                                 className={buttonClass}
                                 onClick={() => openAction(user, 'unlock')}
                               >
-                                Unlock
+                                Mở khóa
                               </button>
                             ) : null}
                             {user.status !== 'ARCHIVED' ? (
                               <button
                                 className={destructiveButtonClass}
                                 disabled={self}
-                                title={self ? 'You cannot archive your own account' : undefined}
+                                title={
+                                  self ? 'Bạn không thể lưu trữ tài khoản của mình' : undefined
+                                }
                                 onClick={() => openAction(user, 'archive')}
                               >
-                                Archive
+                                Lưu trữ
                               </button>
                             ) : null}
                           </div>
@@ -291,29 +294,29 @@ export function AdminUsersPage() {
           close={() => {
             if (!mutation.isPending) setPending(null);
           }}
-          title={`${pending.action[0].toUpperCase()}${pending.action.slice(1)} ${pending.user.displayName}?`}
+          title={`${pending.action === 'lock' ? 'Khóa' : pending.action === 'unlock' ? 'Mở khóa' : 'Lưu trữ'} ${pending.user.displayName}?`}
         >
           <p className="text-sm text-muted-foreground">
             {pending.action === 'unlock'
-              ? 'The user can sign in again, but revoked sessions remain revoked.'
-              : 'This immediately revokes active sessions. The user must sign in again after an administrator restores access.'}
+              ? 'Người dùng có thể đăng nhập lại, nhưng các phiên đã thu hồi vẫn không được khôi phục.'
+              : 'Thao tác này thu hồi ngay các phiên đang hoạt động. Người dùng phải đăng nhập lại sau khi quản trị viên khôi phục quyền truy cập.'}
           </p>
           <div className="mt-4 grid gap-4">
             <label className="text-sm font-medium">
-              Reason
+              Lý do
               <select
                 className={`${inputClass} mt-1`}
                 onChange={(event) => setReasonCode(event.target.value as typeof reasonCode)}
                 value={reasonCode}
               >
-                <option value="POLICY">Policy</option>
-                <option value="SECURITY">Security</option>
-                <option value="REQUESTED">User requested</option>
-                <option value="OTHER">Other</option>
+                <option value="POLICY">Chính sách</option>
+                <option value="SECURITY">Bảo mật</option>
+                <option value="REQUESTED">Theo yêu cầu người dùng</option>
+                <option value="OTHER">Khác</option>
               </select>
             </label>
             <label className="text-sm font-medium">
-              Note (optional)
+              Ghi chú (không bắt buộc)
               <textarea
                 className="mt-1 min-h-24 w-full rounded-md border bg-background p-3 text-sm"
                 maxLength={500}
@@ -332,7 +335,7 @@ export function AdminUsersPage() {
                 disabled={mutation.isPending}
                 onClick={() => setPending(null)}
               >
-                Cancel
+                Hủy
               </button>
               <button
                 className={
@@ -341,7 +344,13 @@ export function AdminUsersPage() {
                 disabled={mutation.isPending}
                 onClick={() => mutation.mutate(pending)}
               >
-                {mutation.isPending ? 'Saving...' : `Confirm ${pending.action}`}
+                {mutation.isPending
+                  ? 'Đang lưu...'
+                  : pending.action === 'lock'
+                    ? 'Xác nhận khóa'
+                    : pending.action === 'unlock'
+                      ? 'Xác nhận mở khóa'
+                      : 'Xác nhận lưu trữ'}
               </button>
             </div>
           </div>

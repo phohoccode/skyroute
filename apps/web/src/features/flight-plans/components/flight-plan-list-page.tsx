@@ -24,6 +24,7 @@ import { flightPlanStatuses, type FlightPlanListFilter, type FlightPlanListItem 
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { formatUiDateTime } from '@web/lib/date-time';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 import { cn } from '@web/lib/utils';
 
@@ -36,26 +37,23 @@ const primaryButtonClassName =
 const pageSize = 20;
 
 const statusLabels: Record<(typeof flightPlanStatuses)[number], string> = {
-  DRAFT: 'Draft',
-  ANALYZING: 'Analyzing',
-  ANALYZED: 'Analyzed',
-  ANALYSIS_FAILED: 'Analysis failed',
-  READY: 'Ready',
-  COMPLETED: 'Completed',
-  CANCELLED: 'Cancelled',
+  DRAFT: 'Bản nháp',
+  ANALYZING: 'Đang phân tích',
+  ANALYZED: 'Đã phân tích',
+  ANALYSIS_FAILED: 'Phân tích thất bại',
+  READY: 'Sẵn sàng',
+  COMPLETED: 'Hoàn thành',
+  CANCELLED: 'Đã hủy',
 };
 
 function formatScheduledAt(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? 'Scheduled time unavailable'
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return formatUiDateTime(value, 'Không có thời gian dự kiến');
 }
 
 function RouteState({ complete }: Readonly<{ complete: boolean }>) {
   return (
     <span className={cn('text-sm font-medium', complete ? 'text-success' : 'text-warning')}>
-      {complete ? 'Route complete' : 'Route incomplete'}
+      {complete ? 'Lộ trình hoàn chỉnh' : 'Lộ trình chưa hoàn chỉnh'}
     </span>
   );
 }
@@ -63,7 +61,7 @@ function RouteState({ complete }: Readonly<{ complete: boolean }>) {
 function StatusBadge({ status }: Readonly<{ status: FlightPlanListItem['status'] }>) {
   return (
     <span className="inline-flex items-center rounded-md border bg-muted px-2 py-1 text-xs font-medium">
-      Status: {statusLabels[status]}
+      Trạng thái: {statusLabels[status]}
     </span>
   );
 }
@@ -91,11 +89,11 @@ function ArchiveDialog({ isArchiving, plan, onCancel, onConfirm }: ArchiveDialog
     >
       <section className="w-full max-w-md rounded-md border bg-card p-5 shadow-lg">
         <h2 className="text-lg font-semibold" id="archive-flight-plan-title">
-          Archive {plan.name}?
+          Lưu trữ {plan.name}?
         </h2>
         <p className="mt-2 text-sm text-muted-foreground" id="archive-flight-plan-description">
-          This removes the flight plan from your active list. Existing history is kept and the plan
-          cannot be edited afterwards.
+          Thao tác này loại kế hoạch bay khỏi danh sách đang hoạt động. Lịch sử vẫn được giữ và kế
+          hoạch không thể chỉnh sửa sau đó.
         </p>
         <div className="mt-5 flex flex-wrap justify-end gap-3">
           <button
@@ -104,7 +102,7 @@ function ArchiveDialog({ isArchiving, plan, onCancel, onConfirm }: ArchiveDialog
             onClick={onCancel}
             type="button"
           >
-            Cancel
+            Hủy
           </button>
           <button
             className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground transition hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
@@ -116,7 +114,7 @@ function ArchiveDialog({ isArchiving, plan, onCancel, onConfirm }: ArchiveDialog
             {isArchiving ? (
               <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
             ) : null}
-            {isArchiving ? 'Archiving...' : 'Archive flight plan'}
+            {isArchiving ? 'Đang lưu trữ...' : 'Lưu trữ kế hoạch bay'}
           </button>
         </div>
       </section>
@@ -156,18 +154,18 @@ function FlightPlanRow({
             <dd>Drone: {plan.userDroneName}</dd>
           </div>
           <div>
-            <dt className="sr-only">Battery</dt>
-            <dd>Battery: {plan.batteryName}</dd>
+            <dt className="sr-only">Pin</dt>
+            <dd>Pin: {plan.batteryName}</dd>
           </div>
           <div>
-            <dt className="sr-only">Scheduled time</dt>
-            <dd>Scheduled: {formatScheduledAt(plan.scheduledAt)}</dd>
+            <dt className="sr-only">Thời gian dự kiến</dt>
+            <dd>Dự kiến: {formatScheduledAt(plan.scheduledAt)}</dd>
           </div>
         </dl>
       </div>
       <div className="flex flex-wrap gap-2 sm:justify-end">
         <Link className={secondaryButtonClassName} href={`/flight-plans/${plan.id}`}>
-          Edit
+          Chỉnh sửa
         </Link>
         <button
           className={secondaryButtonClassName}
@@ -180,7 +178,7 @@ function FlightPlanRow({
           ) : (
             <Copy aria-hidden="true" className="size-4" />
           )}
-          {isCloning ? 'Cloning...' : 'Clone'}
+          {isCloning ? 'Đang sao chép...' : 'Sao chép'}
         </button>
         <button
           className={secondaryButtonClassName}
@@ -189,7 +187,7 @@ function FlightPlanRow({
           type="button"
         >
           <Archive aria-hidden="true" className="size-4" />
-          Archive
+          Lưu trữ
         </button>
       </div>
     </article>
@@ -226,7 +224,7 @@ function FlightPlanTableRow({
       <td className="p-3">
         <div className="flex flex-wrap justify-end gap-2">
           <Link className={secondaryButtonClassName} href={`/flight-plans/${plan.id}`}>
-            Edit
+            Chỉnh sửa
           </Link>
           <button
             className={secondaryButtonClassName}
@@ -239,7 +237,7 @@ function FlightPlanTableRow({
             ) : (
               <Copy aria-hidden="true" className="size-4" />
             )}
-            {isCloning ? 'Cloning...' : 'Clone'}
+            {isCloning ? 'Đang sao chép...' : 'Sao chép'}
           </button>
           <button
             className={secondaryButtonClassName}
@@ -247,7 +245,7 @@ function FlightPlanTableRow({
             onClick={() => onArchive(plan)}
             type="button"
           >
-            <Archive aria-hidden="true" className="size-4" /> Archive
+            <Archive aria-hidden="true" className="size-4" /> Lưu trữ
           </button>
         </div>
       </td>
@@ -303,20 +301,20 @@ export function FlightPlanListPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold" id="flight-plans-heading">
-            Flight plans
+            Kế hoạch bay
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create, review, clone, and archive your active plans.
+            Tạo, xem xét, sao chép và lưu trữ các kế hoạch đang hoạt động.
           </p>
         </div>
         <Link className={primaryButtonClassName} href="/flight-plans/new">
           <ClipboardPlus aria-hidden="true" className="size-4" />
-          New flight plan
+          Kế hoạch bay mới
         </Link>
       </div>
       <div className="mt-6 grid gap-3 border-y py-4 md:grid-cols-[minmax(0,1fr)_14rem]">
         <label className="relative block" htmlFor="flight-plan-search">
-          <span className="sr-only">Search flight plans</span>
+          <span className="sr-only">Tìm kế hoạch bay</span>
           <Search
             aria-hidden="true"
             className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground"
@@ -325,12 +323,12 @@ export function FlightPlanListPage() {
             className={`${inputClassName} pl-9`}
             id="flight-plan-search"
             onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Search plan names"
+            placeholder="Tìm theo tên kế hoạch"
             value={searchInput}
           />
         </label>
         <label className="block" htmlFor="flight-plan-status">
-          <span className="sr-only">Filter by status</span>
+          <span className="sr-only">Lọc theo trạng thái</span>
           <select
             className={inputClassName}
             id="flight-plan-status"
@@ -340,7 +338,7 @@ export function FlightPlanListPage() {
             }}
             value={status}
           >
-            <option value="">All active statuses</option>
+            <option value="">Tất cả trạng thái đang hoạt động</option>
             {flightPlanStatuses.map((value) => (
               <option key={value} value={value}>
                 {statusLabels[value]}
@@ -356,7 +354,7 @@ export function FlightPlanListPage() {
         </p>
       )}
       <div className="mt-4" aria-live="polite">
-        {plansQuery.isLoading ? <CollectionSkeleton label="Loading flight plans" /> : null}
+        {plansQuery.isLoading ? <CollectionSkeleton label="Đang tải kế hoạch bay" /> : null}
         {plansQuery.isError ? (
           <div className="border p-5" role="alert">
             <p className="flex gap-2 text-sm text-destructive">
@@ -369,24 +367,26 @@ export function FlightPlanListPage() {
               type="button"
             >
               <RefreshCw aria-hidden="true" className="size-4" />
-              Retry
+              Thử lại
             </button>
           </div>
         ) : null}
         {plansQuery.isFetching && !plansQuery.isLoading ? (
           <p className="mb-3 text-sm text-muted-foreground" role="status">
-            Updating flight plans...
+            Đang cập nhật kế hoạch bay...
           </p>
         ) : null}
         {plansQuery.data !== undefined && plansQuery.data.items.length === 0 ? (
           <div className="border p-6 text-sm text-muted-foreground" role="status">
             <p className="font-medium text-foreground">
-              {hasFilter ? 'No matching active flight plans' : 'No active flight plans'}
+              {hasFilter
+                ? 'Không có kế hoạch bay đang hoạt động phù hợp'
+                : 'Chưa có kế hoạch bay đang hoạt động'}
             </p>
             <p className="mt-1">
               {hasFilter
-                ? 'Change the search or status filter to view other plans.'
-                : 'Create a plan when your drone and battery are ready.'}
+                ? 'Hãy thay đổi tìm kiếm hoặc bộ lọc trạng thái để xem kế hoạch khác.'
+                : 'Tạo kế hoạch khi drone và pin đã sẵn sàng.'}
             </p>
           </div>
         ) : null}
@@ -412,11 +412,11 @@ export function FlightPlanListPage() {
               <table className="w-full min-w-[60rem] text-left text-sm">
                 <thead className="bg-muted/50">
                   <tr>
-                    <th className="p-3">Flight plan</th>
+                    <th className="p-3">Kế hoạch bay</th>
                     <th className="p-3">Drone</th>
-                    <th className="p-3">Battery</th>
-                    <th className="p-3">Scheduled</th>
-                    <th className="p-3 text-right">Actions</th>
+                    <th className="p-3">Pin</th>
+                    <th className="p-3">Lịch bay</th>
+                    <th className="p-3 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -441,11 +441,11 @@ export function FlightPlanListPage() {
       </div>
       {plansQuery.data === undefined || totalPages <= 1 ? null : (
         <nav
-          aria-label="Flight plan pagination"
+          aria-label="Phân trang kế hoạch bay"
           className="mt-4 flex items-center justify-between gap-3"
         >
           <p className="text-sm text-muted-foreground">
-            Page {queryPage} of {totalPages}
+            Trang {queryPage} trên {totalPages}
           </p>
           <div className="flex gap-2">
             <button
@@ -454,7 +454,7 @@ export function FlightPlanListPage() {
               onClick={() => setPage((current) => Math.max(1, current - 1))}
               type="button"
             >
-              Previous
+              Trước
             </button>
             <button
               className={secondaryButtonClassName}
@@ -462,7 +462,7 @@ export function FlightPlanListPage() {
               onClick={() => setPage((current) => current + 1)}
               type="button"
             >
-              Next
+              Tiếp theo
             </button>
           </div>
         </nav>

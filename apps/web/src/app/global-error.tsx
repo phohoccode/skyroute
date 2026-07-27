@@ -16,7 +16,7 @@ export default function GlobalError({
   }, [referenceId]);
 
   return (
-    <html lang="en">
+    <html lang="vi">
       <body>
         <main className="grid min-h-screen place-items-center bg-background px-4 py-10 text-foreground">
           <section
@@ -24,16 +24,17 @@ export default function GlobalError({
             className="w-full max-w-xl border-y py-10 text-center"
             role="alert"
           >
-            <p className="text-sm font-semibold text-muted-foreground">Error 500</p>
+            <p className="text-sm font-semibold text-muted-foreground">Lỗi 500</p>
             <h1 className="mt-2 text-2xl font-semibold" id="global-error-title">
-              SkyRoute could not start
+              Không thể khởi động SkyRoute
             </h1>
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
-              An unexpected problem interrupted the application. Try again, or return home.
+              Một sự cố không mong muốn đã làm gián đoạn ứng dụng. Vui lòng thử lại hoặc về trang
+              chủ.
             </p>
             {referenceId ? (
               <p className="mt-4 break-all text-xs text-muted-foreground">
-                Support reference: <span className="font-mono">{referenceId}</span>
+                Mã hỗ trợ: <span className="font-mono">{referenceId}</span>
               </p>
             ) : null}
             <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
@@ -42,7 +43,7 @@ export default function GlobalError({
                 onClick={reset}
                 type="button"
               >
-                Try again
+                Thử lại
               </button>
               {/* This fallback must remain usable when Next providers and routing have failed. */}
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
@@ -50,7 +51,7 @@ export default function GlobalError({
                 className="inline-flex min-h-10 items-center justify-center rounded-md border px-4 text-sm font-medium"
                 href="/"
               >
-                Go home
+                Về trang chủ
               </a>
             </div>
           </section>

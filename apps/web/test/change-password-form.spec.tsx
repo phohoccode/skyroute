@@ -57,13 +57,13 @@ function renderForm() {
 }
 
 function fillValidForm() {
-  fireEvent.change(screen.getByLabelText('Current password'), {
+  fireEvent.change(screen.getByLabelText('Mật khẩu hiện tại'), {
     target: { value: 'current-password' },
   });
-  fireEvent.change(screen.getByLabelText('New password'), {
+  fireEvent.change(screen.getByLabelText('Mật khẩu mới'), {
     target: { value: 'a-new-safe-password' },
   });
-  fireEvent.change(screen.getByLabelText('Confirm new password'), {
+  fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu mới'), {
     target: { value: 'a-new-safe-password' },
   });
 }
@@ -83,19 +83,19 @@ describe('ChangePasswordForm', () => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(response(user)));
     renderForm();
 
-    await waitFor(() => expect(screen.getByLabelText('Current password')).toBeInTheDocument());
-    fireEvent.change(screen.getByLabelText('Current password'), {
+    await waitFor(() => expect(screen.getByLabelText('Mật khẩu hiện tại')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Mật khẩu hiện tại'), {
       target: { value: 'current-password' },
     });
-    fireEvent.change(screen.getByLabelText('New password'), {
+    fireEvent.change(screen.getByLabelText('Mật khẩu mới'), {
       target: { value: 'a-new-safe-password' },
     });
-    fireEvent.change(screen.getByLabelText('Confirm new password'), {
+    fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu mới'), {
       target: { value: 'different-password' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
 
-    expect(await screen.findByText('New passwords do not match.')).toBeInTheDocument();
+    expect(await screen.findByText('Mật khẩu mới xác nhận không khớp.')).toBeInTheDocument();
   });
 
   it('clears tokens and redirects to login after a successful password change', async () => {
@@ -106,9 +106,9 @@ describe('ChangePasswordForm', () => {
     vi.stubGlobal('fetch', fetcher);
     renderForm();
 
-    await waitFor(() => expect(screen.getByLabelText('Current password')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('Mật khẩu hiện tại')).toBeInTheDocument());
     fillValidForm();
-    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/login?passwordChanged=1'));
     expect(authTokenStorage.read()).toBeNull();
@@ -123,14 +123,11 @@ describe('ChangePasswordForm', () => {
   });
 
   it.each([
-    ['INVALID_CURRENT_PASSWORD', 'Your current password is incorrect.'],
-    [
-      'PASSWORD_REUSE_NOT_ALLOWED',
-      'Your new password must be different from your current password.',
-    ],
-    ['ACCOUNT_LOCKED', 'This account is locked.'],
-    ['ACCOUNT_ARCHIVED', 'This account is archived.'],
-    ['INVALID_ACCESS_TOKEN', 'Your session has expired. Please sign in again.'],
+    ['INVALID_CURRENT_PASSWORD', 'Mật khẩu hiện tại không đúng.'],
+    ['PASSWORD_REUSE_NOT_ALLOWED', 'Mật khẩu mới phải khác mật khẩu hiện tại.'],
+    ['ACCOUNT_LOCKED', 'Tài khoản này đã bị khóa.'],
+    ['ACCOUNT_ARCHIVED', 'Tài khoản này đã được lưu trữ.'],
+    ['INVALID_ACCESS_TOKEN', 'Phiên đã hết hạn. Vui lòng đăng nhập lại.'],
   ])('maps %s to a safe message', async (code, message) => {
     const fetcher = vi
       .fn<typeof fetch>()
@@ -139,9 +136,9 @@ describe('ChangePasswordForm', () => {
     vi.stubGlobal('fetch', fetcher);
     renderForm();
 
-    await waitFor(() => expect(screen.getByLabelText('Current password')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('Mật khẩu hiện tại')).toBeInTheDocument());
     fillValidForm();
-    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
   });

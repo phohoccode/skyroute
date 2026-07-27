@@ -16,10 +16,14 @@ afterEach(() => vi.restoreAllMocks());
 describe('map lazy-loading boundaries', () => {
   it('keeps stable dimensions while route and restricted-zone maps load', () => {
     const { rerender } = render(<RouteMapLoading />);
-    expect(screen.getByRole('status', { name: 'Loading route map' })).toHaveClass('min-h-80');
+    expect(screen.getByRole('status', { name: 'Đang tải bản đồ lộ trình' })).toHaveClass(
+      'min-h-80',
+    );
 
     rerender(<RestrictedZoneMapLoading />);
-    expect(screen.getByRole('status', { name: 'Loading restricted zone map' })).toHaveClass('h-72');
+    expect(screen.getByRole('status', { name: 'Đang tải bản đồ khu vực hạn chế' })).toHaveClass(
+      'h-72',
+    );
   });
 
   it('contains a map chunk failure and offers a retry without replacing the page', () => {
@@ -31,9 +35,9 @@ describe('map lazy-loading boundaries', () => {
     );
 
     expect(screen.getByRole('alert')).toHaveClass('h-72');
-    expect(screen.getByText('The map component could not load.')).toBeVisible();
-    expect(screen.getByText(/continue with the coordinate editor/i)).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Retry map' })).toBeEnabled();
+    expect(screen.getByText('Không thể tải thành phần bản đồ.')).toBeVisible();
+    expect(screen.getByText(/tiếp tục bằng trình chỉnh sửa tọa độ/i)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Thử tải lại bản đồ' })).toBeEnabled();
   });
 
   it('keeps MapLibre behind explicit dynamic source boundaries', () => {

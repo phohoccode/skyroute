@@ -43,7 +43,7 @@ export function ChangePasswordForm() {
     <form className="mt-6 max-w-md space-y-5" noValidate onSubmit={onSubmit}>
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="current-password">
-          Current password
+          Mật khẩu hiện tại
         </label>
         <PasswordInput
           autoComplete="current-password"
@@ -64,7 +64,7 @@ export function ChangePasswordForm() {
       </div>
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="new-password">
-          New password
+          Mật khẩu mới
         </label>
         <PasswordInput
           autoComplete="new-password"
@@ -83,7 +83,7 @@ export function ChangePasswordForm() {
       </div>
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="confirm-new-password">
-          Confirm new password
+          Xác nhận mật khẩu mới
         </label>
         <PasswordInput
           autoComplete="new-password"
@@ -104,9 +104,9 @@ export function ChangePasswordForm() {
       </div>
       {submitError === null ? null : <FormErrorAlert>{submitError}</FormErrorAlert>}
       <SubmitButton
-        idleLabel="Change password"
+        idleLabel="Đổi mật khẩu"
         isSubmitting={form.formState.isSubmitting}
-        loadingLabel="Changing password..."
+        loadingLabel="Đang đổi mật khẩu..."
       />
     </form>
   );

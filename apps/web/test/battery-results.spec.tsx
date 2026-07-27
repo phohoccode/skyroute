@@ -136,27 +136,29 @@ describe('BatteryResults', () => {
     renderResults();
 
     expect(screen.getByText('76.0% / 114.0%')).toBeInTheDocument();
-    expect(screen.getAllByText(/Not available/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Không có dữ liệu/).length).toBeGreaterThan(0);
     expect(
-      screen.getByText(/high-confidence estimate can still show insufficient battery/i),
+      screen.getByText(/ước tính có mức tin cậy cao vẫn có thể cho thấy pin không đủ/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/do not guarantee safe operation/i)).toBeInTheDocument();
-    expect(screen.getByText('Reported breach')).toBeInTheDocument();
+    expect(screen.getByText(/không bảo đảm vận hành an toàn/i)).toBeInTheDocument();
+    expect(screen.getByText('Vi phạm được ghi nhận')).toBeInTheDocument();
   });
 
   it('supports keyboard timeline selection and directs the selection to the map callback', () => {
     const onSelectTimelinePoint = vi.fn();
     renderResults({ onSelectTimelinePoint });
 
-    fireEvent.keyDown(screen.getByLabelText(/Return Home begins at 20m 0s/i), { key: 'Enter' });
-    fireEvent.click(screen.getByRole('button', { name: 'Focus Return Home begins on map' }));
+    fireEvent.keyDown(screen.getByLabelText(/Bắt đầu quay về tại 20 phút 0 giây/i), {
+      key: 'Enter',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tập trung Bắt đầu quay về trên bản đồ' }));
 
     expect(onSelectTimelinePoint).toHaveBeenCalledWith('return-home');
   });
 
   it('renders loading, error retry, previous-result, and outdated states without hiding the prior result', () => {
     const { rerender } = renderResults({ analysis: undefined, isLoading: true });
-    expect(screen.getByRole('status', { name: 'Loading battery estimate' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Đang tải ước tính pin' })).toBeInTheDocument();
 
     rerender(
       <BatteryResults
@@ -172,7 +174,7 @@ describe('BatteryResults', () => {
         selectedTimelineKey={null}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Retry battery details' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Thử tải lại chi tiết pin' })).toBeInTheDocument();
 
     rerender(
       <BatteryResults
@@ -188,7 +190,7 @@ describe('BatteryResults', () => {
         selectedTimelineKey="home"
       />,
     );
-    expect(screen.getByText(/Showing the previous battery result/)).toBeInTheDocument();
-    expect(screen.getByText(/Outdated: this battery estimate/)).toBeInTheDocument();
+    expect(screen.getByText(/Đang hiển thị kết quả pin trước đó/)).toBeInTheDocument();
+    expect(screen.getByText(/Đã lỗi thời: ước tính pin này/)).toBeInTheDocument();
   });
 });

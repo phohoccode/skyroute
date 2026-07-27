@@ -20,7 +20,7 @@ export function LandingActions({ compact = false, inverse = false }: LandingActi
   if (state.status === 'loading') {
     return (
       <div
-        aria-label="Checking session"
+        aria-label="Đang kiểm tra phiên"
         className={cn('flex min-h-10 gap-3', compact ? 'w-44' : 'w-full sm:w-80')}
         role="status"
       >
@@ -46,7 +46,7 @@ export function LandingActions({ compact = false, inverse = false }: LandingActi
           href="/dashboard"
         >
           <LayoutDashboard aria-hidden="true" className="size-4" />
-          Open dashboard
+          Mở trang tổng quan
         </Link>
         {state.user.role === 'ADMIN' && !compact ? (
           <Link
@@ -59,7 +59,7 @@ export function LandingActions({ compact = false, inverse = false }: LandingActi
             href="/admin"
           >
             <ShieldUser aria-hidden="true" className="size-4" />
-            Administration
+            Quản trị
           </Link>
         ) : null}
       </div>
@@ -78,7 +78,7 @@ export function LandingActions({ compact = false, inverse = false }: LandingActi
         )}
         href="/register"
       >
-        Create account
+        Tạo tài khoản
         <ArrowRight aria-hidden="true" className="size-4" />
       </Link>
       <Link
@@ -91,7 +91,7 @@ export function LandingActions({ compact = false, inverse = false }: LandingActi
         )}
         href="/login"
       >
-        Sign in
+        Đăng nhập
       </Link>
     </div>
   );

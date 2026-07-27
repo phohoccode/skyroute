@@ -30,7 +30,7 @@ export function ViewportShell({
         )}
         href={`#${contentId}`}
       >
-        Skip to content
+        Chuyển đến nội dung
       </a>
       <aside className="hidden h-full w-60 shrink-0 border-r bg-card lg:block">{navigation}</aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid={`${shellTestId}-content`}>

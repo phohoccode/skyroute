@@ -40,9 +40,11 @@ import {
 import { getFlightPlans } from '@web/features/flight-plans/api/flight-plan-api';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { formatUiDateTime } from '@web/lib/date-time';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 import { cn } from '@web/lib/utils';
 import { ValidationSummary } from '@web/components/shared/accessibility';
+import { getStatusLabel } from '@web/content/vi/common';
 
 const inputClassName =
   'h-11 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
@@ -57,54 +59,50 @@ const manualSchema = z.object({
   actualDistanceMeters: z.string(),
   analysisId: z.string(),
   endedAt: z.string(),
-  flightPlanId: z.string().min(1, 'Choose a Flight Plan.'),
-  notes: z.string().max(4_000, 'Notes must not exceed 4,000 characters.'),
-  startedAt: z.string().min(1, 'Enter the actual flight start time.'),
+  flightPlanId: z.string().min(1, 'Vui lòng chọn kế hoạch bay.'),
+  notes: z.string().max(4_000, 'Ghi chú không được dài quá 4.000 ký tự.'),
+  startedAt: z.string().min(1, 'Vui lòng nhập thời gian bắt đầu chuyến bay thực tế.'),
   title: z
     .string()
     .trim()
-    .min(1, 'Enter a title.')
-    .max(160, 'Title must not exceed 160 characters.'),
+    .min(1, 'Vui lòng nhập tiêu đề.')
+    .max(160, 'Tiêu đề không được dài quá 160 ký tự.'),
 });
 type ManualFormValues = z.infer<typeof manualSchema>;
 
 const qualityLabels: Record<FlightLogQualityStatus, string> = {
-  CONFIRMED: 'Confirmed',
-  INCOMPLETE: 'Incomplete',
-  INVALID: 'Invalid',
+  CONFIRMED: 'Đã xác nhận',
+  INCOMPLETE: 'Chưa hoàn chỉnh',
+  INVALID: 'Không hợp lệ',
 };
 const sourceLabels: Record<FlightLogSourceType, string> = {
-  CSV_UPLOAD: 'CSV upload',
-  MANUAL: 'Manual',
+  CSV_UPLOAD: 'Tải lên CSV',
+  MANUAL: 'Thủ công',
 };
 const processingLabels: Record<FlightLogProcessingStatus, string> = {
-  COMPLETED: 'Completed',
-  ENQUEUE_FAILED: 'Queue retry needed',
-  FAILED: 'Failed',
-  PROCESSING: 'Processing',
-  QUEUED: 'Queued',
-  VALIDATED: 'Validated',
+  COMPLETED: 'Hoàn thành',
+  ENQUEUE_FAILED: 'Cần thử lại hàng đợi',
+  FAILED: 'Thất bại',
+  PROCESSING: 'Đang xử lý',
+  QUEUED: 'Đang chờ xử lý',
+  VALIDATED: 'Đã xác thực',
 };
 const scanLabels: Record<FlightLogScanStatus, string> = {
-  CLEAN: 'Clean',
-  INFECTED: 'Rejected',
-  LEGACY_TRUSTED: 'Legacy trusted',
-  QUARANTINED: 'Quarantined',
-  SCANNING: 'Scanning',
-  SCAN_FAILED: 'Scan unavailable',
-  SCAN_QUEUED: 'Scan queued',
+  CLEAN: 'An toàn',
+  INFECTED: 'Bị từ chối',
+  LEGACY_TRUSTED: 'Tin cậy cũ',
+  QUARANTINED: 'Đang cách ly',
+  SCANNING: 'Đang quét',
+  SCAN_FAILED: 'Không thể quét',
+  SCAN_QUEUED: 'Đang chờ quét',
 };
 
 function formatDate(value: string | null): string {
-  if (value === null) return 'Unavailable';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? 'Unavailable'
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return formatUiDateTime(value, 'Không khả dụng');
 }
 
 function formatActual(value: string | null, suffix: string): string {
-  return value === null ? 'Not processed' : `${value} ${suffix}`;
+  return value === null ? 'Chưa xử lý' : `${value} ${suffix}`;
 }
 
 function StatusBadge({ children }: Readonly<{ children: ReactNode }>) {
@@ -126,39 +124,37 @@ function FlightLogRow({ log }: Readonly<{ log: FlightLog }>) {
           >
             {log.title}
           </Link>
-          <StatusBadge>Quality: {qualityLabels[log.quality.status]}</StatusBadge>
-          <StatusBadge>Source: {sourceLabels[log.sourceType]}</StatusBadge>
+          <StatusBadge>Chất lượng: {qualityLabels[log.quality.status]}</StatusBadge>
+          <StatusBadge>Nguồn: {sourceLabels[log.sourceType]}</StatusBadge>
           <StatusBadge>
-            Processing:{' '}
-            {log.processing === null ? 'Not required' : processingLabels[log.processing.status]}
+            Xử lý:{' '}
+            {log.processing === null ? 'Không bắt buộc' : processingLabels[log.processing.status]}
           </StatusBadge>
           {log.securityScan === null ? null : (
-            <StatusBadge>Security: {scanLabels[log.securityScan.status]}</StatusBadge>
+            <StatusBadge>Bảo mật: {scanLabels[log.securityScan.status]}</StatusBadge>
           )}
         </div>
         <p className="text-sm text-muted-foreground">
-          Flight Plan: {log.flightPlan.name} | Flight: {formatDate(log.actual.startedAt)}
+          Kế hoạch bay: {log.flightPlan.name} | Chuyến bay: {formatDate(log.actual.startedAt)}
         </p>
         <dl className="grid gap-x-5 gap-y-1 text-sm text-muted-foreground sm:grid-cols-3">
           <div>
-            <dt className="sr-only">Actual duration</dt>
-            <dd>Duration: {formatActual(log.actual.durationSeconds, 'seconds')}</dd>
+            <dt className="sr-only">Thời lượng thực tế</dt>
+            <dd>Thời lượng: {formatActual(log.actual.durationSeconds, 'seconds')}</dd>
           </div>
           <div>
-            <dt className="sr-only">Actual distance</dt>
-            <dd>Distance: {formatActual(log.actual.distanceMeters, 'm')}</dd>
+            <dt className="sr-only">Quãng đường thực tế</dt>
+            <dd>Quãng đường: {formatActual(log.actual.distanceMeters, 'm')}</dd>
           </div>
           <div>
-            <dt className="sr-only">Battery consumed</dt>
-            <dd>Battery: {formatActual(log.actual.batteryConsumedPercent, 'percentage points')}</dd>
+            <dt className="sr-only">Pin đã tiêu thụ</dt>
+            <dd>Pin: {formatActual(log.actual.batteryConsumedPercent, 'điểm phần trăm')}</dd>
           </div>
         </dl>
       </div>
       <div className="text-sm text-muted-foreground sm:text-right">
-        <p>
-          {log.predictionAvailable ? 'Prediction snapshot available' : 'Prediction unavailable'}
-        </p>
-        <p className="mt-1">Updated {formatDate(log.updatedAt)}</p>
+        <p>{log.predictionAvailable ? 'Có snapshot dự đoán' : 'Không có dự đoán'}</p>
+        <p className="mt-1">Đã cập nhật {formatDate(log.updatedAt)}</p>
       </div>
     </article>
   );
@@ -178,15 +174,15 @@ function FlightLogTableRow({ log }: Readonly<{ log: FlightLog }>) {
       </td>
       <td className="p-3">{sourceLabels[log.sourceType]}</td>
       <td className="p-3">
-        {log.processing === null ? 'Not required' : processingLabels[log.processing.status]}
+        {log.processing === null ? 'Không bắt buộc' : processingLabels[log.processing.status]}
       </td>
       <td className="p-3">
-        {log.securityScan === null ? 'Not required' : scanLabels[log.securityScan.status]}
+        {log.securityScan === null ? 'Không bắt buộc' : scanLabels[log.securityScan.status]}
       </td>
       <td className="p-3">{formatDate(log.actual.startedAt)}</td>
       <td className="p-3 text-right">
         <Link className={secondaryButtonClassName} href={`/flight-logs/${log.id}`}>
-          View details
+          Xem chi tiết
         </Link>
       </td>
     </tr>
@@ -227,20 +223,20 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
   const mutation = useMutation({
     mutationFn: (values: ManualFormValues) =>
       createManualFlightLog(request, {
-        ...(optionalNumber(values.actualBatteryEndPercent, 'battery end') === undefined
+        ...(optionalNumber(values.actualBatteryEndPercent, 'pin lúc kết thúc') === undefined
           ? {}
           : {
               actualBatteryEndPercent: optionalNumber(
                 values.actualBatteryEndPercent,
-                'battery end',
+                'pin lúc kết thúc',
               ),
             }),
-        ...(optionalNumber(values.actualBatteryStartPercent, 'battery start') === undefined
+        ...(optionalNumber(values.actualBatteryStartPercent, 'pin lúc bắt đầu') === undefined
           ? {}
           : {
               actualBatteryStartPercent: optionalNumber(
                 values.actualBatteryStartPercent,
-                'battery start',
+                'pin lúc bắt đầu',
               ),
             }),
         ...(optionalNumber(values.actualDistanceMeters, 'distance') === undefined
@@ -261,10 +257,10 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold" id="manual-log-heading">
-            Add manual Flight Log
+            Thêm nhật ký chuyến bay thủ công
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            The log remains incomplete until you explicitly confirm it.
+            Nhật ký vẫn ở trạng thái chưa hoàn chỉnh cho đến khi bạn xác nhận.
           </p>
         </div>
         <button
@@ -273,7 +269,7 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
           onClick={onClose}
           type="button"
         >
-          Cancel
+          Hủy
         </button>
       </div>
       <form
@@ -290,9 +286,9 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
             />
           </div>
         ) : null}
-        <Field label="Flight Plan" error={form.formState.errors.flightPlanId?.message}>
+        <Field label="Kế hoạch bay" error={form.formState.errors.flightPlanId?.message}>
           <select className={inputClassName} {...form.register('flightPlanId')}>
-            <option value="">Choose a Flight Plan</option>
+            <option value="">Chọn kế hoạch bay</option>
             {(plansQuery.data?.items ?? []).map((plan) => (
               <option key={plan.id} value={plan.id}>
                 {plan.name}
@@ -300,40 +296,40 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
             ))}
           </select>
         </Field>
-        <Field label="Title" error={form.formState.errors.title?.message}>
+        <Field label="Tiêu đề" error={form.formState.errors.title?.message}>
           <input className={inputClassName} {...form.register('title')} />
         </Field>
-        <Field label="Started at" error={form.formState.errors.startedAt?.message}>
+        <Field label="Bắt đầu lúc" error={form.formState.errors.startedAt?.message}>
           <input className={inputClassName} type="datetime-local" {...form.register('startedAt')} />
         </Field>
-        <Field label="Ended at">
+        <Field label="Kết thúc lúc">
           <input className={inputClassName} type="datetime-local" {...form.register('endedAt')} />
         </Field>
-        <Field label="Actual distance (meters)">
+        <Field label="Quãng đường thực tế (mét)">
           <input
             className={inputClassName}
             inputMode="decimal"
             {...form.register('actualDistanceMeters')}
           />
         </Field>
-        <Field label="Battery start (percent)">
+        <Field label="Pin lúc bắt đầu (%)">
           <input
             className={inputClassName}
             inputMode="decimal"
             {...form.register('actualBatteryStartPercent')}
           />
         </Field>
-        <Field label="Battery end (percent)">
+        <Field label="Pin lúc kết thúc (%)">
           <input
             className={inputClassName}
             inputMode="decimal"
             {...form.register('actualBatteryEndPercent')}
           />
         </Field>
-        <Field label="Analysis reference (optional)">
+        <Field label="Tham chiếu phân tích (không bắt buộc)">
           <input className={inputClassName} inputMode="numeric" {...form.register('analysisId')} />
         </Field>
-        <Field className="md:col-span-2" label="Notes">
+        <Field className="md:col-span-2" label="Ghi chú">
           <textarea
             className="min-h-24 w-full rounded-md border bg-background p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             {...form.register('notes')}
@@ -355,7 +351,7 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
             ) : (
               <Plus aria-hidden="true" className="size-4" />
             )}
-            {mutation.isPending ? 'Creating...' : 'Create manual log'}
+            {mutation.isPending ? 'Đang tạo...' : 'Tạo nhật ký thủ công'}
           </button>
         </div>
       </form>
@@ -398,10 +394,11 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
     setLocalError(null);
     if (selected === null) return setFile(null);
     const maxFileBytes = schemaQuery.data?.maxFileBytes;
-    if (!selected.name.toLowerCase().endsWith('.csv')) return setLocalError('Choose a .csv file.');
-    if (selected.size === 0) return setLocalError('Choose a non-empty CSV file.');
+    if (!selected.name.toLowerCase().endsWith('.csv'))
+      return setLocalError('Vui lòng chọn tệp .csv.');
+    if (selected.size === 0) return setLocalError('Vui lòng chọn tệp CSV không rỗng.');
     if (maxFileBytes !== undefined && selected.size > maxFileBytes)
-      return setLocalError(`The CSV must be no larger than ${formatFileSize(maxFileBytes)}.`);
+      return setLocalError(`Tệp CSV không được lớn hơn ${formatFileSize(maxFileBytes)}.`);
     setFile(selected);
   };
   const templateHref = `${process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '') ?? ''}/flight-logs/csv-template`;
@@ -411,10 +408,10 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold" id="csv-upload-heading">
-            Upload Flight Log CSV
+            Tải lên CSV nhật ký chuyến bay
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            CSV-derived fields are immutable after processing.
+            Các trường lấy từ CSV sẽ không thể thay đổi sau khi xử lý.
           </p>
         </div>
         <button
@@ -423,7 +420,7 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
           onClick={onClose}
           type="button"
         >
-          Cancel
+          Hủy
         </button>
       </div>
       <form
@@ -431,17 +428,17 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
         onSubmit={(event) => {
           event.preventDefault();
           setLocalError(null);
-          if (flightPlanId.length === 0) return setLocalError('Choose a Flight Plan.');
+          if (flightPlanId.length === 0) return setLocalError('Vui lòng chọn kế hoạch bay.');
           mutation.mutate();
         }}
       >
-        <Field label="Flight Plan">
+        <Field label="Kế hoạch bay">
           <select
             className={inputClassName}
             onChange={(event) => setFlightPlanId(event.target.value)}
             value={flightPlanId}
           >
-            <option value="">Choose a Flight Plan</option>
+            <option value="">Chọn kế hoạch bay</option>
             {(plansQuery.data?.items ?? []).map((plan) => (
               <option key={plan.id} value={plan.id}>
                 {plan.name}
@@ -449,14 +446,14 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             ))}
           </select>
         </Field>
-        <Field label="Title (optional)">
+        <Field label="Tiêu đề (không bắt buộc)">
           <input
             className={inputClassName}
             onChange={(event) => setTitle(event.target.value)}
             value={title}
           />
         </Field>
-        <Field label="Analysis reference (optional)">
+        <Field label="Tham chiếu phân tích (không bắt buộc)">
           <input
             className={inputClassName}
             inputMode="numeric"
@@ -464,7 +461,7 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             value={analysisId}
           />
         </Field>
-        <Field label="CSV file">
+        <Field label="Tệp CSV">
           <input
             accept=".csv,text/csv"
             className="block min-h-11 w-full text-sm"
@@ -472,7 +469,7 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             type="file"
           />
         </Field>
-        <Field className="md:col-span-2" label="Notes">
+        <Field className="md:col-span-2" label="Ghi chú">
           <textarea
             className="min-h-24 w-full rounded-md border bg-background p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onChange={(event) => setNotes(event.target.value)}
@@ -480,16 +477,16 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
           />
         </Field>
         <div className="md:col-span-2 text-sm text-muted-foreground">
-          <p>Schema: {schemaQuery.data?.version ?? 'Loading...'}</p>
-          <p>Required headers: {schemaQuery.data?.requiredHeaders.join(', ') ?? 'Loading...'}</p>
+          <p>Schema: {schemaQuery.data?.version ?? 'Đang tải...'}</p>
+          <p>Header bắt buộc: {schemaQuery.data?.requiredHeaders.join(', ') ?? 'Đang tải...'}</p>
           <p>
-            Maximum file size:{' '}
+            Kích thước tệp tối đa:{' '}
             {schemaQuery.data === undefined
-              ? 'Loading...'
+              ? 'Đang tải...'
               : formatFileSize(schemaQuery.data.maxFileBytes)}
           </p>
           <a className="mt-2 inline-block text-primary hover:underline" href={templateHref}>
-            Download CSV template
+            Tải mẫu CSV
           </a>
         </div>
         {localError === null ? null : (
@@ -513,7 +510,7 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             ) : (
               <Upload aria-hidden="true" className="size-4" />
             )}
-            {mutation.isPending ? 'Uploading...' : 'Upload CSV'}
+            {mutation.isPending ? 'Đang tải lên...' : 'Tải CSV lên'}
           </button>
         </div>
       </form>
@@ -559,7 +556,7 @@ function Field({
 function optionalNumber(value: string, label: string): number | undefined {
   if (value.trim().length === 0) return undefined;
   const parsed = Number(value);
-  if (!Number.isFinite(parsed)) throw new Error(`${label} must be a number.`);
+  if (!Number.isFinite(parsed)) throw new Error(`${label} phải là một số.`);
   return parsed;
 }
 
@@ -609,10 +606,10 @@ export function FlightLogListPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold" id="flight-logs-heading">
-            Flight Logs
+            Nhật ký chuyến bay
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Review actual flights against their immutable prediction snapshots.
+            Đối chiếu chuyến bay thực tế với snapshot dự đoán bất biến.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -622,7 +619,7 @@ export function FlightLogListPage() {
             type="button"
           >
             <ClipboardPlus aria-hidden="true" className="size-4" />
-            Add manual log
+            Thêm nhật ký thủ công
           </button>
           <button
             className={primaryButtonClassName}
@@ -630,7 +627,7 @@ export function FlightLogListPage() {
             type="button"
           >
             <FileUp aria-hidden="true" className="size-4" />
-            Upload CSV
+            Tải CSV lên
           </button>
         </div>
       </div>
@@ -638,7 +635,7 @@ export function FlightLogListPage() {
       {editor === 'upload' ? <CsvUploadForm onClose={() => setEditor(null)} /> : null}
       <div className="mt-6 grid gap-3 border-y py-4 md:grid-cols-4">
         <label className="relative block md:col-span-2">
-          <span className="sr-only">Search Flight Logs</span>
+          <span className="sr-only">Tìm nhật ký chuyến bay</span>
           <Search
             aria-hidden="true"
             className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground"
@@ -648,12 +645,12 @@ export function FlightLogListPage() {
             onChange={(event) => {
               setSearchInput(event.target.value);
             }}
-            placeholder="Search Flight Log titles"
+            placeholder="Tìm theo tiêu đề nhật ký chuyến bay"
             value={searchInput}
           />
         </label>
         <FilterSelect
-          label="Quality"
+          label="Chất lượng"
           options={flightLogQualityStatuses}
           value={qualityStatus}
           onChange={(value) => {
@@ -662,7 +659,7 @@ export function FlightLogListPage() {
           }}
         />
         <FilterSelect
-          label="Source"
+          label="Nguồn"
           options={flightLogSourceTypes}
           value={sourceType}
           onChange={(value) => {
@@ -671,7 +668,7 @@ export function FlightLogListPage() {
           }}
         />
         <FilterSelect
-          label="Processing"
+          label="Đang xử lý"
           options={flightLogProcessingStatuses}
           value={processingStatus}
           onChange={(value) => {
@@ -681,7 +678,7 @@ export function FlightLogListPage() {
         />
       </div>
       <div aria-live="polite" className="mt-4">
-        {logsQuery.isLoading ? <CollectionSkeleton label="Loading Flight Logs" /> : null}
+        {logsQuery.isLoading ? <CollectionSkeleton label="Đang tải nhật ký chuyến bay" /> : null}
         {logsQuery.isError ? (
           <div className="border p-5" role="alert">
             <FormError message={getFlightLogErrorMessage(logsQuery.error, 'load')} />
@@ -691,19 +688,19 @@ export function FlightLogListPage() {
               type="button"
             >
               <RefreshCw aria-hidden="true" className="size-4" />
-              Retry
+              Thử lại
             </button>
           </div>
         ) : null}
         {logsQuery.data !== undefined && logsQuery.data.items.length === 0 ? (
           <div className="border border-dashed p-6 text-center">
             <p className="font-medium">
-              {hasFilter ? 'No matching Flight Logs' : 'No Flight Logs yet'}
+              {hasFilter ? 'Không có nhật ký chuyến bay phù hợp' : 'Chưa có nhật ký chuyến bay'}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
               {hasFilter
-                ? 'Change the filters to see other Flight Logs.'
-                : 'Add a manual log or upload a CSV when a flight is complete.'}
+                ? 'Hãy thay đổi bộ lọc để xem các nhật ký chuyến bay khác.'
+                : 'Thêm nhật ký thủ công hoặc tải CSV lên sau khi hoàn thành chuyến bay.'}
             </p>
           </div>
         ) : null}
@@ -720,13 +717,13 @@ export function FlightLogListPage() {
               <table className="w-full min-w-[64rem] text-left text-sm">
                 <thead className="bg-muted/50">
                   <tr>
-                    <th className="p-3">Flight log</th>
-                    <th className="p-3">Quality</th>
-                    <th className="p-3">Source</th>
-                    <th className="p-3">Processing</th>
-                    <th className="p-3">Security scan</th>
-                    <th className="p-3">Flight time</th>
-                    <th className="p-3 text-right">Action</th>
+                    <th className="p-3">Nhật ký chuyến bay</th>
+                    <th className="p-3">Chất lượng</th>
+                    <th className="p-3">Nguồn</th>
+                    <th className="p-3">Đang xử lý</th>
+                    <th className="p-3">Quét bảo mật</th>
+                    <th className="p-3">Thời gian bay</th>
+                    <th className="p-3 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -741,11 +738,11 @@ export function FlightLogListPage() {
       </div>
       {logsQuery.data === undefined || totalPages <= 1 ? null : (
         <nav
-          aria-label="Flight Log pagination"
+          aria-label="Phân trang nhật ký chuyến bay"
           className="mt-5 flex flex-col items-center justify-between gap-3 sm:flex-row"
         >
           <p className="text-sm text-muted-foreground">
-            Page {queryPage} of {totalPages}
+            Trang {queryPage} trên {totalPages}
           </p>
           <div className="flex gap-2">
             <button
@@ -754,7 +751,7 @@ export function FlightLogListPage() {
               onClick={() => setPage((current) => current - 1)}
               type="button"
             >
-              Previous
+              Trước
             </button>
             <button
               className={secondaryButtonClassName}
@@ -762,7 +759,7 @@ export function FlightLogListPage() {
               onClick={() => setPage((current) => current + 1)}
               type="button"
             >
-              Next
+              Tiếp theo
             </button>
           </div>
         </nav>
@@ -784,17 +781,17 @@ function FilterSelect({
 }>) {
   return (
     <label>
-      <span className="sr-only">Filter by {label}</span>
+      <span className="sr-only">Lọc theo {label}</span>
       <select
-        aria-label={`Filter by ${label}`}
+        aria-label={`Lọc theo ${label}`}
         className={inputClassName}
         onChange={(event) => onChange(event.target.value)}
         value={value}
       >
-        <option value="">All {label.toLowerCase()}</option>
+        <option value="">Tất cả {label.toLowerCase()}</option>
         {options.map((option) => (
           <option key={option} value={option}>
-            {option.replaceAll('_', ' ')}
+            {getStatusLabel(option)}
           </option>
         ))}
       </select>

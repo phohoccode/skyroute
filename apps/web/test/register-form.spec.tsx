@@ -57,16 +57,16 @@ describe('RegisterForm', () => {
   it('validates password confirmation before submitting', async () => {
     renderForm();
 
-    await screen.findByLabelText('Display name');
-    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Pilot' } });
+    await screen.findByLabelText('Tên hiển thị');
+    fireEvent.change(screen.getByLabelText('Tên hiển thị'), { target: { value: 'Pilot' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'pilot@example.com' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-safe-password' } });
-    fireEvent.change(screen.getByLabelText('Confirm password'), {
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'a-safe-password' } });
+    fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu'), {
       target: { value: 'another-password' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
 
-    expect(await screen.findByText('Passwords do not match.')).toBeInTheDocument();
+    expect(await screen.findByText('Mật khẩu xác nhận không khớp.')).toBeInTheDocument();
   });
 
   it('submits only the backend register payload and redirects to login after success', async () => {
@@ -74,16 +74,16 @@ describe('RegisterForm', () => {
     vi.stubGlobal('fetch', fetcher);
     renderForm();
 
-    await screen.findByLabelText('Display name');
-    fireEvent.change(screen.getByLabelText('Display name'), {
+    await screen.findByLabelText('Tên hiển thị');
+    fireEvent.change(screen.getByLabelText('Tên hiển thị'), {
       target: { value: ' SkyRoute Pilot ' },
     });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: ' Pilot@Example.COM ' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-safe-password' } });
-    fireEvent.change(screen.getByLabelText('Confirm password'), {
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'a-safe-password' } });
+    fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu'), {
       target: { value: 'a-safe-password' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/login?registered=1'));
     expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({
@@ -101,17 +101,17 @@ describe('RegisterForm', () => {
     );
     renderForm();
 
-    await screen.findByLabelText('Display name');
-    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Pilot' } });
+    await screen.findByLabelText('Tên hiển thị');
+    fireEvent.change(screen.getByLabelText('Tên hiển thị'), { target: { value: 'Pilot' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'pilot@example.com' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-safe-password' } });
-    fireEvent.change(screen.getByLabelText('Confirm password'), {
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'a-safe-password' } });
+    fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu'), {
       target: { value: 'a-safe-password' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'An account with this email already exists.',
+      'Đã có tài khoản sử dụng email này.',
     );
   });
 

@@ -1,0 +1,330 @@
+type FindingCopy = Readonly<{ message: string; recommendation?: string }>;
+
+const findingCopy: Readonly<Record<string, FindingCopy>> = {
+  BATTERY_RETURN_RESERVE_NOT_MET: {
+    message: 'Ước tính mức cao không giữ được tỷ lệ pin dự phòng quay về đã cấu hình.',
+    recommendation: 'Giảm yêu cầu nhiệm vụ hoặc dùng pin phù hợp, sau đó chạy phân tích mới.',
+  },
+  BATTERY_UPPER_CONSUMPTION_EXCEEDS_CAPACITY: {
+    message: 'Ước tính mức cao vượt quá dung lượng pin khả dụng.',
+    recommendation: 'Giảm yêu cầu nhiệm vụ hoặc dùng pin phù hợp, sau đó chạy phân tích mới.',
+  },
+  RESTRICTED_ZONE_INTERSECTION_PROHIBITED: {
+    message: 'Chặng lộ trình này giao cắt khu vực hạn chế cấm bay.',
+    recommendation: 'Điều chỉnh lộ trình hoặc điểm hành trình để tránh khu vực hạn chế.',
+  },
+  RESTRICTED_ZONE_INTERSECTION_WARNING: {
+    message: 'Chặng lộ trình này giao cắt khu vực hạn chế cần lưu ý.',
+    recommendation: 'Xem điều kiện hoặc giấy phép của khu vực và cân nhắc đổi lộ trình.',
+  },
+  RESTRICTED_ZONE_PROXIMITY_WARNING: {
+    message: 'Chặng lộ trình này ở gần khu vực hạn chế cấm bay.',
+    recommendation: 'Tăng khoảng cách giữa lộ trình và ranh giới khu vực hạn chế.',
+  },
+  SAFETY_BATTERY_CAPACITY_INSUFFICIENT: {
+    message: 'Ước tính mức cao vượt quá dung lượng pin khả dụng.',
+    recommendation: 'Giảm yêu cầu nhiệm vụ hoặc dùng pin phù hợp, sau đó chạy phân tích mới.',
+  },
+  SAFETY_BATTERY_CONFIDENCE: {
+    message: 'Mức tin cậy của ước tính pin bị giảm.',
+    recommendation: 'Kiểm tra tải trọng, tình trạng pin và dữ liệu thời tiết trước chuyến bay.',
+  },
+  SAFETY_BATTERY_RETURN_RESERVE_NOT_MET: {
+    message: 'Ước tính mức cao không giữ được mức dự phòng quay về đã cấu hình.',
+    recommendation: 'Giảm yêu cầu nhiệm vụ hoặc dùng pin phù hợp, sau đó chạy phân tích mới.',
+  },
+  SAFETY_RESTRICTED_ZONE_PROHIBITED_INTERSECTION: {
+    message: 'Lộ trình giao cắt khu vực hạn chế cấm bay.',
+    recommendation: 'Điều chỉnh lộ trình hoặc điểm hành trình để tránh khu vực cấm.',
+  },
+  SAFETY_RESTRICTED_ZONE_PROXIMITY: {
+    message: 'Lộ trình ở gần khu vực hạn chế cấm bay.',
+    recommendation: 'Tăng khoảng cách giữa lộ trình và ranh giới khu vực hạn chế.',
+  },
+  SAFETY_RESTRICTED_ZONE_WARNING_INTERSECTION: {
+    message: 'Lộ trình giao cắt khu vực hạn chế cần lưu ý.',
+    recommendation: 'Xem điều kiện của khu vực hoặc đổi chặng lộ trình.',
+  },
+  SAFETY_TERRAIN_CLEARANCE: {
+    message: 'Đã phát hiện cảnh báo khoảng hở địa hình trên lộ trình.',
+    recommendation: 'Xem lại độ cao lộ trình và dữ liệu địa hình trước chuyến bay.',
+  },
+  SAFETY_TERRAIN_DATA_QUALITY: {
+    message: 'Mức bao phủ hoặc độ phân giải dữ liệu địa hình bị giảm.',
+    recommendation: 'Xem mức bao phủ địa hình và chạy lại phân tích khi có dữ liệu tốt hơn.',
+  },
+  SAFETY_WEATHER_DATA_QUALITY: {
+    message: 'Chất lượng dữ liệu thời tiết bị giảm.',
+    recommendation: 'Làm mới phân tích gần giờ khởi hành hơn và kiểm tra điều kiện tại chỗ.',
+  },
+  SAFETY_WEATHER_GUST_LIMIT_EXCEEDED: {
+    message: 'Gió giật dự báo vượt giới hạn gió của drone.',
+    recommendation: 'Đổi thời gian hoặc lộ trình dự kiến, sau đó chạy phân tích mới.',
+  },
+  SAFETY_WEATHER_LOW_VISIBILITY: {
+    message: 'Dự báo tầm nhìn thấp gần lộ trình.',
+    recommendation: 'Xác nhận điều kiện quan sát trước chuyến bay.',
+  },
+  SAFETY_WEATHER_PRECIPITATION: {
+    message: 'Dự báo có mưa gần lộ trình.',
+    recommendation: 'Xem thời tiết hiện tại và hướng dẫn vận hành drone trước chuyến bay.',
+  },
+  SAFETY_WEATHER_WIND_APPROACHING_LIMIT: {
+    message: 'Gió dự báo đang tiến gần giới hạn vận hành của drone.',
+    recommendation: 'Xem điều kiện gần giờ khởi hành và cân nhắc thời gian bay khác.',
+  },
+  SAFETY_WEATHER_WIND_LIMIT_EXCEEDED: {
+    message: 'Gió duy trì dự báo vượt giới hạn gió của drone.',
+    recommendation: 'Đổi thời gian hoặc lộ trình dự kiến, sau đó chạy phân tích mới.',
+  },
+  TERRAIN_CLEARANCE_LOW: {
+    message: 'Khoảng hở địa hình ước tính thấp hơn ngưỡng lập kế hoạch đã cấu hình.',
+    recommendation: 'Xem lại độ cao lộ trình và hồ sơ địa hình trước chuyến bay.',
+  },
+  TERRAIN_COVERAGE_LOW: {
+    message: 'Mức bao phủ dữ liệu địa hình thấp hơn yêu cầu.',
+    recommendation: 'Xem phần dữ liệu địa hình còn thiếu và kiểm tra lộ trình trước chuyến bay.',
+  },
+  TERRAIN_DATA_LOW_RESOLUTION: {
+    message: 'Độ phân giải dữ liệu địa hình thấp hơn yêu cầu lập kế hoạch.',
+    recommendation: 'Dùng dữ liệu địa hình có độ phân giải phù hợp trước khi dựa vào ước tính này.',
+  },
+  TERRAIN_DATA_UNAVAILABLE: {
+    message: 'Dữ liệu địa hình không khả dụng cho lộ trình.',
+    recommendation: 'Chạy phân tích mới khi có dữ liệu địa hình và kiểm tra điều kiện tại chỗ.',
+  },
+  TERRAIN_ELEVATION_CHANGE_LARGE: {
+    message: 'Độ cao địa hình thay đổi đáng kể giữa các mẫu lộ trình gần nhau.',
+    recommendation: 'Xem thay đổi địa hình và độ cao lộ trình dự kiến trước chuyến bay.',
+  },
+  TERRAIN_ROUTE_BELOW_SURFACE_ESTIMATE: {
+    message: 'Độ cao lộ trình dự kiến thấp hơn bề mặt địa hình ước tính tại mẫu này.',
+    recommendation: 'Xem lại độ cao lộ trình và dữ liệu địa hình trước chuyến bay.',
+  },
+  WEATHER_CONFIDENCE_LOW: {
+    message: 'Mức tin cậy của dữ liệu thời tiết cho phân tích này bị giảm.',
+    recommendation: 'Làm mới phân tích gần giờ khởi hành hơn và kiểm tra điều kiện tại chỗ.',
+  },
+  WEATHER_DATA_QUALITY_REDUCED: {
+    message:
+      'Một số mẫu thời tiết đã cũ, không khả dụng, không được hỗ trợ hoặc thiếu trường bắt buộc.',
+    recommendation: 'Làm mới phân tích gần giờ khởi hành hơn và kiểm tra điều kiện tại chỗ.',
+  },
+  WEATHER_GUST_LIMIT_APPROACHING: {
+    message: 'Gió giật đang tiến gần giới hạn gió hiệu dụng của drone.',
+    recommendation: 'Xem điều kiện gần giờ khởi hành và cân nhắc thời gian bay phù hợp hơn.',
+  },
+  WEATHER_GUST_LIMIT_EXCEEDED: {
+    message: 'Gió giật vượt giới hạn gió hiệu dụng của drone.',
+    recommendation: 'Đổi thời gian hoặc lộ trình dự kiến, sau đó chạy phân tích mới.',
+  },
+  WEATHER_LOW_VISIBILITY_ADVISORY: {
+    message: 'Dự báo tầm nhìn thấp gần mẫu lộ trình này.',
+    recommendation:
+      'Xác nhận điều kiện quan sát trước chuyến bay và hoãn nếu tầm nhìn không phù hợp.',
+  },
+  WEATHER_PRECIPITATION_ADVISORY: {
+    message: 'Dự báo có mưa gần mẫu lộ trình này.',
+    recommendation: 'Xem thời tiết hiện tại và hướng dẫn vận hành drone trước chuyến bay.',
+  },
+  WEATHER_WIND_LIMIT_APPROACHING: {
+    message: 'Gió đang tiến gần giới hạn gió hiệu dụng của drone.',
+    recommendation: 'Xem điều kiện gần giờ khởi hành và cân nhắc thời gian bay phù hợp hơn.',
+  },
+  WEATHER_WIND_BLOCKER: {
+    message: 'Gió vượt giới hạn gió hiệu dụng của drone.',
+    recommendation: 'Đổi thời gian hoặc lộ trình dự kiến, sau đó chạy phân tích mới.',
+  },
+  WEATHER_WIND_LIMIT_EXCEEDED: {
+    message: 'Gió vượt giới hạn gió hiệu dụng của drone.',
+    recommendation: 'Đổi thời gian hoặc lộ trình dự kiến, sau đó chạy phân tích mới.',
+  },
+};
+
+const analysisFailureMessages: Readonly<Record<string, string>> = {
+  ANALYSIS_BATTERY_ESTIMATION_FAILED: 'Không thể hoàn tất ước tính pin cho phân tích này.',
+  ANALYSIS_ENQUEUE_FAILED: 'Không thể đưa phân tích vào hàng đợi. Vui lòng thử lại sau.',
+  ANALYSIS_JOB_INVALID: 'Dữ liệu đầu vào của tác vụ phân tích không còn hợp lệ.',
+  ANALYSIS_PROCESSING_FAILED: 'Không thể hoàn tất xử lý phân tích. Vui lòng thử lại sau.',
+  ANALYSIS_RESTRICTED_ZONE_FAILED: 'Không thể hoàn tất phân tích khu vực hạn chế.',
+  ANALYSIS_SAFETY_EVALUATION_FAILED: 'Không thể hoàn tất đánh giá quy tắc an toàn.',
+  ANALYSIS_STATE_CONFLICT: 'Phân tích không còn ở trạng thái có thể xử lý.',
+  ANALYSIS_WEATHER_FAILED: 'Không thể thu thập dữ liệu thời tiết cho phân tích này.',
+};
+
+const batteryAssumptions: Readonly<Record<string, string>> = {
+  'Only positive planned altitude gain is penalized; descent is not treated as regenerative energy.':
+    'Chỉ phần tăng độ cao dự kiến mới bị tính thêm; hạ độ cao không được xem là năng lượng tái tạo.',
+  'Payload is unknown and is not replaced with an invented payload value.':
+    'Không có dữ liệu tải trọng và hệ thống không tự tạo giá trị thay thế.',
+  'Payload uses a bounded linear ratio against an immutable reference payload.':
+    'Tải trọng dùng tỷ lệ tuyến tính có giới hạn so với tải trọng tham chiếu bất biến.',
+  'Temperature is a versioned battery-efficiency heuristic and not a manufacturer operating-range assessment.':
+    'Nhiệt độ dùng quy tắc ước tính hiệu suất pin có phiên bản, không phải đánh giá dải vận hành của nhà sản xuất.',
+  'Temperature uses a versioned MVP battery-efficiency heuristic, not a manufacturer chemistry or operating-range model.':
+    'Nhiệt độ dùng quy tắc ước tính hiệu suất pin MVP có phiên bản, không phải mô hình hóa học hoặc dải vận hành của nhà sản xuất.',
+  'Temperature was unavailable; expected efficiency is neutral and the upper band is widened.':
+    'Không có dữ liệu nhiệt độ; hiệu suất kỳ vọng được giữ trung tính và biên trên được mở rộng.',
+  'The battery estimate needs a positive nominal flight-time basis.':
+    'Ước tính pin cần thời gian bay danh định lớn hơn không làm cơ sở.',
+  'This MVP model estimates consumption from nominal flight time, not an electrochemical model.':
+    'Mô hình MVP này ước tính mức tiêu thụ từ thời gian bay danh định, không phải mô hình điện hóa.',
+  'Upper consumption is conservative but is not a guaranteed worst case.':
+    'Mức tiêu thụ cao được tính thận trọng nhưng không bảo đảm là trường hợp xấu nhất.',
+  'Weather was unavailable; expected wind is neutral and the upper band is widened.':
+    'Không có dữ liệu thời tiết; gió kỳ vọng được giữ trung tính và biên trên được mở rộng.',
+  'Wind uses duration-weighted sustained samples and worst sustained or gust conditions for the upper band.':
+    'Gió dùng mẫu duy trì có trọng số theo thời lượng và điều kiện gió duy trì hoặc gió giật xấu nhất cho biên trên.',
+};
+
+const batteryFactorLabels: Readonly<Record<string, string>> = {
+  climb: 'Leo cao',
+  payload: 'Tải trọng',
+  temperature: 'Nhiệt độ',
+  wind: 'Gió',
+};
+
+const routeDiagnosticMessages: Readonly<Record<string, string>> = {
+  SELF_INTERSECTION: 'Các chặng lộ trình đi không liền kề đang giao cắt nhau.',
+  ZERO_LENGTH_SEGMENT: 'Chặng lộ trình có tọa độ đầu và cuối giống nhau.',
+};
+
+const validationIssueMessages: Readonly<Record<string, string>> = {
+  COORDINATE_INVALID: 'Tọa độ không hợp lệ.',
+  DUPLICATE_RULE_CODE: 'Mã quy tắc bị trùng.',
+  GEOMETRY_TOO_COMPLEX: 'Hình học vượt quá giới hạn độ phức tạp được hỗ trợ.',
+  GEOMETRY_TYPE_INVALID: 'Loại hình học không hợp lệ.',
+  HOLE_INVALID: 'Phần rỗng bên trong đa giác không hợp lệ.',
+  IMPORT_INVALID: 'Đối tượng nhập không hợp lệ.',
+  INVALID_BASE_SCORE: 'Điểm cơ sở không hợp lệ.',
+  INVALID_EFFECTIVE_WINDOW: 'Khoảng thời gian hiệu lực không hợp lệ.',
+  INVALID_PENALTY_CAP: 'Giới hạn mức phạt không hợp lệ.',
+  INVALID_STATUS_THRESHOLD: 'Ngưỡng trạng thái không hợp lệ.',
+  INVALID_THRESHOLD: 'Ngưỡng quy tắc không hợp lệ.',
+  INVALID_VERSION: 'Phiên bản không hợp lệ.',
+  MISSING_FINDING_CODE: 'Quy tắc cần có mã phát hiện.',
+  MISSING_METADATA: 'Thiếu metadata bắt buộc.',
+  MULTIPOLYGON_OVERLAP: 'Các đa giác đang chồng lấn nhau.',
+  NEGATIVE_PENALTY: 'Mức phạt phải là số hữu hạn không âm.',
+  NO_ENABLED_BLOCKERS: 'Không có quy tắc chặn nào đang được bật.',
+  RING_INVALID: 'Vòng đa giác không hợp lệ.',
+  SELF_INTERSECTION: 'Hình học không được tự giao cắt.',
+  UNSUPPORTED_OPERATOR: 'Toán tử quy tắc không được hỗ trợ.',
+  UNSUPPORTED_RULE: 'Loại hoặc nhóm quy tắc không được hỗ trợ.',
+};
+
+const dashboardAlertCopy: Readonly<
+  Record<string, Readonly<{ cta: string; description: string; title: string }>>
+> = {
+  ANALYSIS_FAILED: {
+    cta: 'Xem kế hoạch',
+    description: 'Một kế hoạch không thể phân tích. Hãy xem lỗi trước khi thử lại.',
+    title: 'Phân tích cần được xem xét',
+  },
+  ANALYSIS_INPUT_STALE: {
+    cta: 'Xem kế hoạch',
+    description: 'Kế hoạch đã thay đổi sau lần phân tích mới nhất. Hãy chạy phân tích mới.',
+    title: 'Kế hoạch đã thay đổi sau phân tích',
+  },
+  BLOCKING_FINDINGS: {
+    cta: 'Xem báo cáo',
+    description: 'Kế hoạch có vấn đề chặn và không thể được đánh dấu sẵn sàng.',
+    title: 'Cần xem xét vấn đề chặn',
+  },
+  DRAFT_PLAN_INCOMPLETE: {
+    cta: 'Tiếp tục kế hoạch',
+    description: 'Kế hoạch vẫn là bản nháp và chưa được đánh giá đầy đủ.',
+    title: 'Tiếp tục kế hoạch nháp',
+  },
+  DRONE_MISSING_BATTERY: {
+    cta: 'Thêm pin',
+    description: 'Có drone đang hoạt động cần pin đang hoạt động trước khi lập kế hoạch.',
+    title: 'Cần thiết lập pin',
+  },
+  HISTORICAL_POLICY_VERSION: {
+    cta: 'Xem báo cáo',
+    description:
+      'Báo cáo lịch sử vẫn hợp lệ; phân tích mới có thể dùng phiên bản chính sách mới hơn.',
+    title: 'Phiên bản chính sách lịch sử',
+  },
+  LOW_BATTERY_HEALTH: {
+    cta: 'Xem pin',
+    description: 'Có pin đang hoạt động có sức khỏe thấp hơn ngưỡng cảnh báo của trang tổng quan.',
+    title: 'Sức khỏe pin thấp',
+  },
+  NO_ACTIVE_DRONE: {
+    cta: 'Thêm drone đầu tiên',
+    description: 'Hãy thêm drone trước khi tạo kế hoạch bay.',
+    title: 'Không có drone đang hoạt động',
+  },
+  PROVIDER_DATA_OUTDATED: {
+    cta: 'Xem báo cáo',
+    description: 'Kế hoạch dùng dữ liệu nhà cung cấp không còn mới cho lần đánh giá tiếp theo.',
+    title: 'Dữ liệu nhà cung cấp đã cũ',
+  },
+  UPCOMING_PLAN_NOT_READY: {
+    cta: 'Xem kế hoạch',
+    description: 'Kế hoạch sắp đến giờ nhưng chưa READY. Đây chỉ là lời nhắc vận hành.',
+    title: 'Kế hoạch sắp tới chưa sẵn sàng',
+  },
+};
+
+const dashboardActionLabels: Readonly<Record<string, string>> = {
+  ADD_DRONE: 'Thêm drone',
+  'Add drone': 'Thêm drone',
+  CONTINUE_DRAFT: 'Tiếp tục bản nháp',
+  'Continue latest draft': 'Tiếp tục bản nháp mới nhất',
+  'Continue planning': 'Tiếp tục lập kế hoạch',
+  CREATE_FLIGHT_PLAN: 'Tạo kế hoạch bay',
+  'Create flight plan': 'Tạo kế hoạch bay',
+  'Edit plan': 'Chỉnh sửa kế hoạch',
+  'Open report': 'Mở báo cáo',
+  'Review analysis error': 'Xem lỗi phân tích',
+  'Review findings': 'Xem các phát hiện',
+  'View analysis progress': 'Xem tiến trình phân tích',
+  'View flight plan': 'Xem kế hoạch bay',
+  'View report': 'Xem báo cáo',
+  VIEW_DRONES: 'Xem drone',
+  'View drones': 'Xem drone',
+  VIEW_FLIGHT_PLANS: 'Xem kế hoạch bay',
+  'View flight plans': 'Xem kế hoạch bay',
+};
+
+export function getFindingMessage(code: string, fallback: string): string {
+  return findingCopy[code]?.message ?? fallback;
+}
+
+export function getFindingRecommendation(code: string, fallback: string | null): string | null {
+  return findingCopy[code]?.recommendation ?? fallback;
+}
+
+export function getAnalysisFailureMessage(code: string): string {
+  return (
+    analysisFailureMessages[code] ??
+    'Không thể hoàn tất phân tích. Vui lòng xem kế hoạch và thử lại.'
+  );
+}
+
+export function getBatteryAssumption(value: string): string {
+  return batteryAssumptions[value] ?? 'Giả định mô hình pin có phiên bản cần được xem xét.';
+}
+
+export function getBatteryFactorLabel(value: string): string {
+  return batteryFactorLabels[value] ?? value;
+}
+
+export function getRouteDiagnosticMessage(code: string): string {
+  return routeDiagnosticMessages[code] ?? 'Lộ trình có vấn đề cần được xem xét.';
+}
+
+export function getValidationIssueMessage(code: string): string {
+  return validationIssueMessages[code] ?? 'Dữ liệu không hợp lệ. Hãy kiểm tra trường được chỉ ra.';
+}
+
+export function getDashboardAlertCopy(code: string) {
+  return dashboardAlertCopy[code];
+}
+
+export function getDashboardActionLabel(code: string, fallback: string): string {
+  return dashboardActionLabels[code] ?? dashboardActionLabels[fallback] ?? 'Mở chi tiết';
+}

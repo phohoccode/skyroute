@@ -47,14 +47,14 @@ export function RegisterForm() {
   });
 
   if (state.status === 'loading') {
-    return <p className="text-sm text-muted-foreground">Checking your session...</p>;
+    return <p className="text-sm text-muted-foreground">Đang kiểm tra phiên...</p>;
   }
 
   return (
     <form className="space-y-5" noValidate onSubmit={onSubmit}>
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="display-name">
-          Display name
+          Tên hiển thị
         </label>
         <input
           autoComplete="name"
@@ -94,7 +94,7 @@ export function RegisterForm() {
       </div>
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="password">
-          Password
+          Mật khẩu
         </label>
         <PasswordInput
           autoComplete="new-password"
@@ -113,7 +113,7 @@ export function RegisterForm() {
       </div>
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="confirm-password">
-          Confirm password
+          Xác nhận mật khẩu
         </label>
         <PasswordInput
           autoComplete="new-password"
@@ -134,14 +134,14 @@ export function RegisterForm() {
       </div>
       {submitError === null ? null : <FormErrorAlert>{submitError}</FormErrorAlert>}
       <SubmitButton
-        idleLabel="Create account"
+        idleLabel="Tạo tài khoản"
         isSubmitting={form.formState.isSubmitting}
-        loadingLabel="Creating account..."
+        loadingLabel="Đang tạo tài khoản..."
       />
       <p className="text-center text-sm text-muted-foreground">
-        Already have an account?{' '}
+        Bạn đã có tài khoản?{' '}
         <Link className="font-medium text-primary hover:underline" href="/login">
-          Sign in
+          Đăng nhập
         </Link>
       </p>
     </form>

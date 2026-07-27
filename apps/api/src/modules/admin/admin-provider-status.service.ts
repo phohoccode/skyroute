@@ -77,7 +77,7 @@ export class AdminProviderStatusService {
         label: 'API',
         latencyMs: 0,
         lastSuccessfulCheck: generatedAt,
-        message: 'The API is responding.',
+        message: 'API đang phản hồi.',
         status: 'UP' as const,
       },
       database,
@@ -106,10 +106,10 @@ export class AdminProviderStatusService {
     if (this.malwareScanner === undefined)
       return {
         key: 'MALWARE_SCANNER',
-        label: 'Malware scanner',
+        label: 'Trình quét mã độc',
         latencyMs: null,
         lastSuccessfulCheck: null,
-        message: 'Malware scanner status is unavailable.',
+        message: 'Không thể xác định trạng thái trình quét mã độc.',
         status: 'UNKNOWN',
       };
     const status = this.malwareScanner.status();
@@ -119,16 +119,16 @@ export class AdminProviderStatusService {
       (status.lastSuccessfulScanAt === null || status.lastFailureAt > status.lastSuccessfulScanAt);
     return {
       key: 'MALWARE_SCANNER',
-      label: 'Malware scanner',
+      label: 'Trình quét mã độc',
       latencyMs: null,
       lastSuccessfulCheck: lastSuccess,
       message: !status.configured
-        ? 'Malware scanner is not configured; uploads remain quarantined.'
+        ? 'Trình quét mã độc chưa được cấu hình; tệp tải lên vẫn được cách ly.'
         : failedAfterSuccess
-          ? 'Recent malware scans failed; uploads fail closed in quarantine.'
+          ? 'Các lần quét mã độc gần đây thất bại; tệp tải lên tiếp tục bị cách ly.'
           : lastSuccess === null && status.provider === 'CLAMAV'
-            ? 'Malware scanner is configured but has not completed a scan yet.'
-            : 'Malware scanner is configured and operational.',
+            ? 'Trình quét mã độc đã được cấu hình nhưng chưa hoàn tất lần quét nào.'
+            : 'Trình quét mã độc đã được cấu hình và đang hoạt động.',
       status: !status.configured
         ? 'DOWN'
         : failedAfterSuccess
@@ -152,7 +152,7 @@ export class AdminProviderStatusService {
       label,
       latencyMs: Math.round(performance.now() - started),
       lastSuccessfulCheck: up ? new Date().toISOString() : null,
-      message: up ? `${label} is reachable.` : `${label} is unavailable.`,
+      message: up ? `Có thể kết nối với ${label}.` : `${label} không khả dụng.`,
       status: up ? 'UP' : 'DOWN',
     };
   }
@@ -174,20 +174,22 @@ export class AdminProviderStatusService {
         queueCounts.failed >= ADMIN_QUEUE_DEGRADED_FAILED_COUNT;
       return {
         key: 'ANALYSIS_QUEUE',
-        label: 'Analysis queue',
+        label: 'Hàng đợi phân tích',
         latencyMs: Math.round(performance.now() - started),
         lastSuccessfulCheck: new Date().toISOString(),
-        message: degraded ? 'Queue backlog requires attention.' : 'Queue is responding normally.',
+        message: degraded
+          ? 'Tồn đọng trong hàng đợi cần được xem xét.'
+          : 'Hàng đợi đang phản hồi bình thường.',
         queueCounts,
         status: degraded ? 'DEGRADED' : 'UP',
       };
     } catch {
       return {
         key: 'ANALYSIS_QUEUE',
-        label: 'Analysis queue',
+        label: 'Hàng đợi phân tích',
         latencyMs: Math.round(performance.now() - started),
         lastSuccessfulCheck: null,
-        message: 'Queue status is unavailable.',
+        message: 'Không thể xác định trạng thái hàng đợi.',
         status: 'DOWN',
       };
     }
@@ -210,19 +212,19 @@ export class AdminProviderStatusService {
       }
       return {
         key: 'OBJECT_STORAGE',
-        label: 'Object storage',
+        label: 'Lưu trữ đối tượng',
         latencyMs: Math.round(performance.now() - started),
         lastSuccessfulCheck: new Date().toISOString(),
-        message: 'Object storage bucket is reachable.',
+        message: 'Có thể kết nối với bucket lưu trữ đối tượng.',
         status: 'UP',
       };
     } catch {
       return {
         key: 'OBJECT_STORAGE',
-        label: 'Object storage',
+        label: 'Lưu trữ đối tượng',
         latencyMs: Math.round(performance.now() - started),
         lastSuccessfulCheck: null,
-        message: 'Object storage is unavailable.',
+        message: 'Lưu trữ đối tượng không khả dụng.',
         status: 'DOWN',
       };
     }
@@ -242,10 +244,10 @@ export class AdminProviderStatusService {
         return [
           {
             key: 'ANALYSIS_PROVIDERS',
-            label: 'Analysis providers',
+            label: 'Nhà cung cấp dữ liệu phân tích',
             latencyMs: null,
             lastSuccessfulCheck: null,
-            message: 'No provider snapshot has been recorded yet.',
+            message: 'Chưa ghi nhận snapshot nào của nhà cung cấp.',
             status: 'UNKNOWN',
           },
         ];
@@ -264,8 +266,8 @@ export class AdminProviderStatusService {
           lastSuccessfulCheck: snapshot.fetchedAt?.toISOString() ?? null,
           message:
             status === 'UP'
-              ? 'Latest provider snapshot is fresh.'
-              : 'Latest provider snapshot is stale or unavailable.',
+              ? 'Snapshot mới nhất của nhà cung cấp còn mới.'
+              : 'Snapshot mới nhất của nhà cung cấp đã cũ hoặc không khả dụng.',
           providerFreshness: snapshot.freshnessStatus,
           status,
         };
@@ -274,10 +276,10 @@ export class AdminProviderStatusService {
       return [
         {
           key: 'ANALYSIS_PROVIDERS',
-          label: 'Analysis providers',
+          label: 'Nhà cung cấp dữ liệu phân tích',
           latencyMs: null,
           lastSuccessfulCheck: null,
-          message: 'Provider snapshot status is unavailable.',
+          message: 'Không thể xác định trạng thái snapshot của nhà cung cấp.',
           status: 'UNKNOWN',
         },
       ];

@@ -61,10 +61,10 @@ const dashboard: DashboardResponse = {
       code: 'CREATE_FLIGHT_PLAN',
       enabled: true,
       href: '/flight-plans/new',
-      label: 'Create flight plan',
+      label: 'Tạo kế hoạch bay',
       reason: null,
     },
-    { code: 'ADD_DRONE', enabled: true, href: '/drones', label: 'Add drone', reason: null },
+    { code: 'ADD_DRONE', enabled: true, href: '/drones', label: 'Thêm drone', reason: null },
   ],
   recentPlans: [
     {
@@ -105,19 +105,19 @@ describe('DashboardPage', () => {
     );
     renderDashboard();
 
-    expect(screen.getByRole('status', { name: 'Loading dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Đang tải trang tổng quan' })).toBeInTheDocument();
     resolve?.(dashboard);
 
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('SkyRoute Pilot');
-    expect(screen.getByText('WARNING')).toBeInTheDocument();
-    expect(screen.getByText('BLOCKING')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Create flight plan' })).toHaveAttribute(
+    expect(screen.getByText('Cảnh báo')).toBeInTheDocument();
+    expect(screen.getByText('Chặn')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Tạo kế hoạch bay' })).toHaveAttribute(
       'href',
       '/flight-plans/new',
     );
     const plans = screen.getByRole('table');
     expect(within(plans).getByText('Harbor inspection')).toBeInTheDocument();
-    expect(within(plans).getByText('Stale input')).toBeInTheDocument();
+    expect(within(plans).getByText('Dữ liệu đầu vào đã cũ')).toBeInTheDocument();
     expect(screen.getAllByText('Survey drone')).toHaveLength(2);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
@@ -137,7 +137,7 @@ describe('DashboardPage', () => {
           code: 'CREATE_FLIGHT_PLAN',
           enabled: false,
           href: '/flight-plans/new',
-          label: 'Create flight plan',
+          label: 'Tạo kế hoạch bay',
           reason: 'Add an active drone and battery first.',
         },
       ],
@@ -145,22 +145,22 @@ describe('DashboardPage', () => {
     });
     renderDashboard();
 
-    expect(await screen.findByText('No flight plans yet')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Add your first drone' })).toHaveAttribute(
+    expect(await screen.findByText('Chưa có kế hoạch bay')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Thêm drone đầu tiên' })).toHaveAttribute(
       'href',
       '/drones',
     );
-    expect(screen.queryByRole('link', { name: 'Create flight plan' })).not.toBeInTheDocument();
-    expect(screen.getByText('Add an active drone and battery first.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Tạo kế hoạch bay' })).not.toBeInTheDocument();
+    expect(screen.getByText('Hãy thêm drone và pin đang hoạt động trước.')).toBeInTheDocument();
   });
 
   it('shows an honest error and retries without displaying stale placeholder data', async () => {
     request.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(dashboard);
     renderDashboard();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Dashboard unavailable');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tải tổng quan');
     expect(screen.queryByText('Harbor inspection')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     await waitFor(() => expect(screen.getByText('Harbor inspection')).toBeInTheDocument());
     expect(request).toHaveBeenCalledTimes(2);
   });
@@ -170,7 +170,7 @@ describe('DashboardPage', () => {
     renderDashboard();
     await screen.findByText('Harbor inspection');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }));
     await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
   });
 });

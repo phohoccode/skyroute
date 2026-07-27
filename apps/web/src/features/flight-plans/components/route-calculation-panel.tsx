@@ -1,6 +1,7 @@
 import { AlertTriangle, LoaderCircle, RefreshCw } from 'lucide-react';
 
 import type { RouteCalculation } from '../types';
+import { getRouteDiagnosticMessage } from '@web/content/vi/domain-messages';
 
 type RouteCalculationPanelProps = Readonly<{
   calculation: RouteCalculation | undefined;
@@ -23,21 +24,21 @@ function formatDuration(value: number): string {
   const minutes = Math.floor((rounded % 3_600) / 60);
   const seconds = rounded % 60;
 
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  if (minutes > 0) return `${minutes}m ${seconds}s`;
-  return `${seconds}s`;
+  if (hours > 0) return `${hours} giờ ${minutes} phút`;
+  if (minutes > 0) return `${minutes} phút ${seconds} giây`;
+  return `${seconds} giây`;
 }
 
 function eventLabel(event: RouteCalculation['timeline'][number]): string {
   switch (event.eventType) {
     case 'MISSION_START':
-      return 'Mission start';
+      return 'Bắt đầu nhiệm vụ';
     case 'RETURN_HOME':
-      return 'Return home';
+      return 'Quay về';
     case 'WAYPOINT_ARRIVAL':
-      return `Waypoint ${event.point.order} arrival`;
+      return `Đến điểm hành trình ${event.point.order}`;
     case 'WAYPOINT_DEPARTURE':
-      return `Waypoint ${event.point.order} departure`;
+      return `Rời điểm hành trình ${event.point.order}`;
   }
 }
 
@@ -51,7 +52,7 @@ export function RouteCalculationPanel({
   if (isOutdated) {
     return (
       <p className="border border-warning p-3 text-sm" role="status">
-        Route calculation is outdated until local changes are saved.
+        Kết quả tính lộ trình đã lỗi thời cho đến khi lưu thay đổi cục bộ.
       </p>
     );
   }
@@ -59,7 +60,7 @@ export function RouteCalculationPanel({
     return (
       <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
         <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-        Calculating saved route...
+        Đang tính lộ trình đã lưu...
       </p>
     );
   }
@@ -72,7 +73,7 @@ export function RouteCalculationPanel({
         </p>
         <button className={retryButtonClassName} onClick={onRetry} type="button">
           <RefreshCw aria-hidden="true" className="size-4" />
-          Retry calculation
+          Thử tính lại
         </button>
       </div>
     );
@@ -80,17 +81,20 @@ export function RouteCalculationPanel({
   if (calculation === undefined) {
     return (
       <p className="text-sm text-muted-foreground">
-        Save a complete route to calculate distance, travel time, hover time, and return time.
+        Hãy lưu lộ trình hoàn chỉnh để tính quãng đường, thời gian di chuyển, bay treo và quay về.
       </p>
     );
   }
 
   const metrics: readonly Readonly<{ label: string; value: string }>[] = [
-    { label: 'Total distance', value: formatDistance(calculation.kpis.totalDistanceMeters) },
-    { label: 'Estimated total time', value: formatDuration(calculation.kpis.totalMissionSeconds) },
-    { label: 'Travel time', value: formatDuration(calculation.kpis.totalTravelSeconds) },
-    { label: 'Hover time', value: formatDuration(calculation.kpis.totalHoverSeconds) },
-    { label: 'Return time', value: formatDuration(calculation.kpis.returnTravelSeconds) },
+    { label: 'Tổng quãng đường', value: formatDistance(calculation.kpis.totalDistanceMeters) },
+    {
+      label: 'Tổng thời gian ước tính',
+      value: formatDuration(calculation.kpis.totalMissionSeconds),
+    },
+    { label: 'Thời gian di chuyển', value: formatDuration(calculation.kpis.totalTravelSeconds) },
+    { label: 'Thời gian bay treo', value: formatDuration(calculation.kpis.totalHoverSeconds) },
+    { label: 'Thời gian quay về', value: formatDuration(calculation.kpis.returnTravelSeconds) },
   ];
 
   return (
@@ -104,35 +108,35 @@ export function RouteCalculationPanel({
         ))}
       </dl>
       <p className="text-xs text-muted-foreground">
-        Calculation version {calculation.calculationVersion}. Return speed:{' '}
-        {calculation.kpis.returnSpeedMps} m/s from the final waypoint. Reserve time is not applied
-        in this MVP calculation.
+        Phiên bản tính toán {calculation.calculationVersion}. Tốc độ quay về:{' '}
+        {calculation.kpis.returnSpeedMps} m/s từ điểm hành trình cuối. Thời gian dự phòng chưa được
+        áp dụng trong phép tính MVP này.
       </p>
       {calculation.diagnostics.length === 0 ? null : (
-        <ul className="space-y-2 border border-warning p-3 text-sm" aria-label="Route diagnostics">
+        <ul className="space-y-2 border border-warning p-3 text-sm" aria-label="Chẩn đoán lộ trình">
           {calculation.diagnostics.map((diagnostic) => (
             <li
               className="flex gap-2"
               key={`${diagnostic.code}-${diagnostic.segmentIndices.join('-')}`}
             >
               <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              <span>{diagnostic.message}</span>
+              <span>{getRouteDiagnosticMessage(diagnostic.code)}</span>
             </li>
           ))}
         </ul>
       )}
       <section aria-labelledby="route-timeline-heading">
         <h4 className="text-sm font-semibold" id="route-timeline-heading">
-          Route timeline
+          Dòng thời gian lộ trình
         </h4>
         <ol className="mt-3 space-y-2 border-l pl-4 text-sm">
           {calculation.timeline.map((event, index) => (
             <li key={`${event.eventType}-${event.point.order}-${index}`}>
               <p className="font-medium">{eventLabel(event)}</p>
               <p className="text-muted-foreground">
-                {formatDuration(event.arrivalElapsedSeconds)} elapsed,{' '}
-                {formatDistance(event.cumulativeDistanceMeters)} cumulative
-                {event.hoverSeconds > 0 ? `, ${formatDuration(event.hoverSeconds)} hover` : ''}.
+                {formatDuration(event.arrivalElapsedSeconds)} đã trôi qua, tổng quãng đường{' '}
+                {formatDistance(event.cumulativeDistanceMeters)}
+                {event.hoverSeconds > 0 ? `, bay treo ${formatDuration(event.hoverSeconds)}` : ''}.
               </p>
             </li>
           ))}

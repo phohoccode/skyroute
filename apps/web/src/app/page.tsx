@@ -16,13 +16,13 @@ import { LandingActions } from '@web/features/landing/components/landing-actions
 import { OperationalDisclaimer } from '@web/features/landing/components/operational-disclaimer';
 
 export const metadata: Metadata = {
-  title: 'Drone flight planning and risk assessment',
+  title: 'Lập kế hoạch bay drone và đánh giá rủi ro',
   description:
-    'Build structured drone flight plans and review route, battery, restricted-zone, weather, terrain, and safety-rule context before flight.',
+    'Lập kế hoạch bay drone có cấu trúc và xem xét lộ trình, pin, khu vực hạn chế, thời tiết, địa hình cùng quy tắc an toàn trước chuyến bay.',
   openGraph: {
     description:
-      'A planning and decision-support workspace for structured drone routes, operational findings, and traceable reports.',
-    title: 'SkyRoute | Drone flight planning and risk assessment',
+      'Không gian lập kế hoạch và hỗ trợ quyết định cho lộ trình drone có cấu trúc, các phát hiện vận hành và báo cáo có thể truy vết.',
+    title: 'SkyRoute | Lập kế hoạch bay drone và đánh giá rủi ro',
     type: 'website',
   },
 };
@@ -30,50 +30,47 @@ export const metadata: Metadata = {
 const values = [
   {
     description:
-      'Connect the selected drone and battery to a scheduled route, then calculate distance, duration, hover time, and reserve basis.',
+      'Kết hợp drone và pin đã chọn với lộ trình theo lịch, sau đó tính quãng đường, thời lượng, thời gian bay treo và mức dự phòng.',
     Icon: Route,
-    title: 'Plan with operational context',
+    title: 'Lập kế hoạch theo bối cảnh vận hành',
   },
   {
     description:
-      'Review restricted-zone intersections, weather and terrain inputs, hard blockers, warnings, confidence, and readiness.',
+      'Xem xét giao cắt khu vực hạn chế, dữ liệu thời tiết và địa hình, vấn đề chặn, cảnh báo, mức tin cậy và mức sẵn sàng.',
     Icon: ShieldCheck,
-    title: 'Understand each finding',
+    title: 'Hiểu rõ từng phát hiện',
   },
   {
     description:
-      'Keep route versions, provider snapshots, rule versions, input provenance, and historical reports available for review.',
+      'Lưu phiên bản lộ trình, snapshot nhà cung cấp, phiên bản quy tắc, nguồn gốc đầu vào và báo cáo lịch sử để xem lại.',
     Icon: FileClock,
-    title: 'Preserve decision history',
+    title: 'Lưu lịch sử quyết định',
   },
   {
     description:
-      'Record manual or CSV Flight Logs and compare predicted values with confirmed actual outcomes and quality status.',
+      'Ghi nhật ký chuyến bay thủ công hoặc từ CSV và so sánh giá trị dự đoán với kết quả thực tế đã xác nhận cùng trạng thái chất lượng.',
     Icon: Gauge,
-    title: 'Compare prediction with actuals',
+    title: 'So sánh dự đoán với thực tế',
   },
 ] as const;
 
 const workflow = [
+  ['Thêm thông tin drone', 'Khai báo drone, cấu hình, dung lượng pin, sức khỏe và số chu kỳ.'],
   [
-    'Add aircraft context',
-    'Register the drone, configuration, battery capacity, health, and cycle information.',
+    'Thiết lập lộ trình',
+    'Đặt điểm xuất phát, các điểm hành trình, tốc độ, độ cao, thời gian bay treo và lịch dự kiến.',
   ],
   [
-    'Build the route',
-    'Set Home Point, waypoints, speed, altitude, hover time, and planned schedule.',
+    'Chạy phân tích',
+    'Tạo snapshot có phiên bản và đánh giá dữ liệu lộ trình, nhà cung cấp, pin cùng đầu vào an toàn hiện có.',
   ],
   [
-    'Run analysis',
-    'Create a versioned snapshot and evaluate available route, provider, battery, and safety inputs.',
+    'Xem báo cáo',
+    'Kiểm tra vấn đề chặn, cảnh báo, mức tin cậy, nguồn gốc và mức sẵn sàng có điều kiện trước khi quyết định.',
   ],
   [
-    'Review the report',
-    'Inspect blockers, warnings, confidence, provenance, and conditional readiness before deciding.',
-  ],
-  [
-    'Record the flight',
-    'Capture actual distance, time, and battery use without automatically trusting poor-quality logs.',
+    'Ghi nhận chuyến bay',
+    'Ghi lại quãng đường, thời gian và mức dùng pin thực tế mà không tự động tin cậy nhật ký chất lượng thấp.',
   ],
 ] as const;
 
@@ -84,11 +81,11 @@ export default function HomePage() {
         className="sr-only z-50 bg-background px-4 py-2 focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
         href="#main-content"
       >
-        Skip to main content
+        Chuyển đến nội dung chính
       </a>
       <header className="absolute inset-x-0 top-0 z-20 border-b border-white/25 text-white">
         <nav
-          aria-label="Public navigation"
+          aria-label="Điều hướng công khai"
           className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
         >
           <Link className="flex items-center gap-2 font-semibold" href="/">
@@ -97,13 +94,13 @@ export default function HomePage() {
           </Link>
           <div className="hidden items-center gap-5 text-sm md:flex">
             <a className="hover:underline" href="#capabilities">
-              Capabilities
+              Khả năng
             </a>
             <a className="hover:underline" href="#workflow">
-              Workflow
+              Quy trình
             </a>
             <a className="hover:underline" href="#responsibility">
-              Responsibility
+              Trách nhiệm
             </a>
           </div>
           <LandingActions compact inverse />
@@ -113,7 +110,7 @@ export default function HomePage() {
       <main id="main-content">
         <section className="relative flex h-[calc(100svh-3rem)] min-h-96 max-h-[46rem] items-end overflow-hidden bg-slate-950 text-white">
           <Image
-            alt="Aerial view of a coastal survey area with a drone in flight"
+            alt="Toàn cảnh khu vực khảo sát ven biển với drone đang bay"
             className="object-cover object-center"
             fill
             priority
@@ -123,16 +120,18 @@ export default function HomePage() {
           <div aria-hidden="true" className="absolute inset-0 bg-slate-950/55" />
           <div className="relative mx-auto w-full max-w-7xl px-4 pb-12 pt-28 sm:px-6 sm:pb-16 lg:px-8">
             <div className="max-w-3xl">
-              <p className="text-sm font-semibold uppercase text-blue-200">Drone flight planning</p>
+              <p className="text-sm font-semibold uppercase text-blue-200">
+                Lập kế hoạch bay drone
+              </p>
               <h1 className="mt-3 text-4xl font-semibold sm:text-5xl lg:text-6xl">SkyRoute</h1>
               <p className="mt-5 max-w-2xl text-lg leading-8 text-slate-100 sm:text-xl">
-                Plan drone flights with clearer route, battery, restricted-zone, weather, terrain,
-                and safety-rule context.
+                Lập kế hoạch bay drone với bối cảnh rõ ràng hơn về lộ trình, pin, khu vực hạn chế,
+                thời tiết, địa hình và quy tắc an toàn.
               </p>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-200 sm:text-base">
-                Build a structured route, review explainable findings, and preserve the data behind
-                each pre-flight decision. SkyRoute supports the operator; it does not approve or
-                control a flight.
+                Thiết lập lộ trình có cấu trúc, xem các phát hiện có giải thích và lưu dữ liệu làm
+                cơ sở cho từng quyết định trước chuyến bay. SkyRoute hỗ trợ người vận hành, không
+                phê duyệt hoặc điều khiển chuyến bay.
               </p>
               <div className="mt-7">
                 <LandingActions inverse />
@@ -145,12 +144,12 @@ export default function HomePage() {
           <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
               <p className="text-sm font-semibold text-primary">
-                Operational context in one record
+                Bối cảnh vận hành trong một hồ sơ
               </p>
-              <h2 className="mt-2 text-3xl font-semibold">See what informed the plan</h2>
+              <h2 className="mt-2 text-3xl font-semibold">Xem cơ sở của kế hoạch</h2>
               <p className="mt-3 leading-7 text-muted-foreground">
-                SkyRoute connects route design, aircraft inputs, external provider snapshots, and
-                rule-based findings without presenting estimates as certainty.
+                SkyRoute kết nối thiết kế lộ trình, dữ liệu drone, snapshot nhà cung cấp bên ngoài
+                và các phát hiện dựa trên quy tắc mà không coi ước tính là điều chắc chắn.
               </p>
             </div>
             <div className="mt-10 grid border-y sm:grid-cols-2 lg:grid-cols-4">
@@ -169,14 +168,15 @@ export default function HomePage() {
           <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
             <div className="grid gap-10 lg:grid-cols-[18rem_minmax(0,1fr)]">
               <div>
-                <p className="text-sm font-semibold text-primary">A traceable workflow</p>
+                <p className="text-sm font-semibold text-primary">Quy trình có thể truy vết</p>
                 <h2 className="mt-2 text-3xl font-semibold">
-                  From aircraft setup to actual flight
+                  Từ thiết lập drone đến chuyến bay thực tế
                 </h2>
                 <div className="mt-5 flex gap-3 text-muted-foreground">
                   <MapPinned aria-hidden="true" className="size-5 shrink-0" />
                   <p className="text-sm leading-6">
-                    Analysis can end in a blocker or require another review. READY is never assumed.
+                    Phân tích có thể kết thúc với vấn đề chặn hoặc yêu cầu xem xét lại. Trạng thái
+                    READY không bao giờ được mặc định.
                   </p>
                 </div>
               </div>
@@ -203,16 +203,17 @@ export default function HomePage() {
             <OperationalDisclaimer />
             <div className="border-y py-5">
               <BatteryCharging aria-hidden="true" className="size-5 text-primary" />
-              <h2 className="mt-4 text-xl font-semibold">Estimates remain estimates</h2>
+              <h2 className="mt-4 text-xl font-semibold">Ước tính vẫn chỉ là ước tính</h2>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Battery, time, distance, weather, and terrain results depend on selected inputs and
-                available provider data. Conditions and aircraft performance may differ in flight.
+                Kết quả về pin, thời gian, quãng đường, thời tiết và địa hình phụ thuộc vào dữ liệu
+                đầu vào cùng dữ liệu nhà cung cấp hiện có. Điều kiện và hiệu năng drone trong chuyến
+                bay thực tế có thể khác.
               </p>
               <ClipboardCheck aria-hidden="true" className="mt-6 size-5 text-primary" />
-              <h3 className="mt-3 font-semibold">Operator checks still apply</h3>
+              <h3 className="mt-3 font-semibold">Người vận hành vẫn phải kiểm tra</h3>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Verify current regulations, permissions, airspace notices, local restrictions, site
-                hazards, and manufacturer procedures using appropriate authoritative sources.
+                Kiểm tra quy định, giấy phép, thông báo không phận, hạn chế địa phương, nguy cơ tại
+                địa điểm và quy trình của nhà sản xuất bằng các nguồn có thẩm quyền phù hợp.
               </p>
             </div>
           </div>
@@ -221,10 +222,10 @@ export default function HomePage() {
         <section className="bg-slate-950 text-white">
           <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-14 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
             <div className="max-w-2xl">
-              <h2 className="text-2xl font-semibold">Build the plan. Review the evidence.</h2>
+              <h2 className="text-2xl font-semibold">Lập kế hoạch. Xem xét dữ liệu.</h2>
               <p className="mt-2 text-sm leading-6 text-slate-300">
-                Start with a drone and battery, then keep every route decision and analysis result
-                traceable.
+                Bắt đầu với drone và pin, sau đó lưu mọi quyết định về lộ trình cùng kết quả phân
+                tích để có thể truy vết.
               </p>
             </div>
             <LandingActions inverse />
@@ -234,12 +235,12 @@ export default function HomePage() {
 
       <footer className="border-t bg-background">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 text-sm text-muted-foreground sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
-          <p>SkyRoute | Drone flight planning and risk assessment support.</p>
-          <nav aria-label="Footer navigation" className="flex flex-wrap gap-5">
-            <a href="#capabilities">Capabilities</a>
-            <a href="#workflow">Workflow</a>
-            <a href="#responsibility">Responsibility</a>
-            <Link href="/login">Sign in</Link>
+          <p>SkyRoute | Hỗ trợ lập kế hoạch bay drone và đánh giá rủi ro.</p>
+          <nav aria-label="Điều hướng cuối trang" className="flex flex-wrap gap-5">
+            <a href="#capabilities">Khả năng</a>
+            <a href="#workflow">Quy trình</a>
+            <a href="#responsibility">Trách nhiệm</a>
+            <Link href="/login">Đăng nhập</Link>
           </nav>
         </div>
       </footer>

@@ -29,11 +29,11 @@ function AdminNavigation({ onNavigate }: Readonly<{ onNavigate?: () => void }>) 
         <span className="grid size-8 place-items-center rounded-md bg-primary text-primary-foreground">
           <ShieldCheck aria-hidden="true" className="size-4" />
         </span>
-        <span className="text-sm font-semibold tracking-wide">SkyRoute Admin</span>
+        <span className="text-sm font-semibold tracking-wide">Quản trị SkyRoute</span>
       </Link>
       <Separator />
       <nav
-        aria-label="Administration navigation"
+        aria-label="Điều hướng quản trị"
         className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3"
       >
         {adminNavigation.map((item) => {
@@ -66,12 +66,12 @@ function AdminNavigation({ onNavigate }: Readonly<{ onNavigate?: () => void }>) 
           onClick={onNavigate}
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
-          Back to workspace
+          Quay lại không gian làm việc
         </Link>
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{state.user.displayName}</p>
           <p className="truncate text-xs text-muted-foreground">{state.user.email}</p>
-          <p className="mt-1 text-xs font-medium text-muted-foreground">Administrator</p>
+          <p className="mt-1 text-xs font-medium text-muted-foreground">Quản trị viên</p>
         </div>
         <button
           className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -82,7 +82,7 @@ function AdminNavigation({ onNavigate }: Readonly<{ onNavigate?: () => void }>) 
           type="button"
         >
           <LogOut aria-hidden="true" className="size-4" />
-          Sign out
+          Đăng xuất
         </button>
       </footer>
     </div>
@@ -113,13 +113,13 @@ export function AdminShell({ children }: AdminShellProps) {
 
   const mobileNavigation = mobileNavigationOpen ? (
     <div
-      aria-label="Administration navigation"
+      aria-label="Điều hướng quản trị"
       aria-modal="true"
       className="fixed inset-0 z-40 lg:hidden"
       role="dialog"
     >
       <button
-        aria-label="Close administration navigation"
+        aria-label="Đóng điều hướng quản trị"
         className="absolute inset-0 bg-foreground/30"
         onClick={closeMobileNavigation}
         type="button"
@@ -131,7 +131,7 @@ export function AdminShell({ children }: AdminShellProps) {
         tabIndex={-1}
       >
         <button
-          aria-label="Close administration navigation"
+          aria-label="Đóng điều hướng quản trị"
           className="absolute right-3 top-3 grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={closeMobileNavigation}
           ref={closeButtonRef}
@@ -152,7 +152,7 @@ export function AdminShell({ children }: AdminShellProps) {
           <button
             aria-controls="admin-mobile-navigation"
             aria-expanded={mobileNavigationOpen}
-            aria-label="Open administration navigation"
+            aria-label="Mở điều hướng quản trị"
             className="grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
             onClick={() => setMobileNavigationOpen(true)}
             ref={menuButtonRef}
@@ -160,7 +160,7 @@ export function AdminShell({ children }: AdminShellProps) {
           >
             <Menu aria-hidden="true" className="size-5" />
           </button>
-          <p className="ml-3 text-sm font-medium text-muted-foreground">Administration</p>
+          <p className="ml-3 text-sm font-medium text-muted-foreground">Quản trị</p>
         </>
       }
       mobileNavigation={mobileNavigation}

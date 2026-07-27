@@ -6,6 +6,8 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@web/lib/utils';
 import { useModalFocus } from '@web/components/shared/accessibility';
+import { getStatusLabel } from '@web/content/vi/common';
+import { formatUiDateTime } from '@web/lib/date-time';
 
 export const inputClass =
   'h-11 w-full rounded-md border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
@@ -32,8 +34,8 @@ export function StatusBadge({ status }: Readonly<{ status: string }>) {
         status === 'ARCHIVED' && 'bg-muted text-muted-foreground',
       )}
     >
-      <span className="sr-only">Status: </span>
-      {status}
+      <span className="sr-only">Trạng thái: </span>
+      {getStatusLabel(status)}
     </span>
   );
 }
@@ -47,7 +49,7 @@ export function ErrorState({ message, retry }: Readonly<{ message: string; retry
     <div className="border-y py-8 text-center" role="alert">
       <p className="text-sm">{message}</p>
       <button className={cn(buttonClass, 'mt-4')} onClick={retry} type="button">
-        Retry
+        Thử lại
       </button>
     </div>
   );
@@ -63,14 +65,14 @@ export function Pagination({
   return (
     <div className="mt-4 flex flex-col items-center justify-between gap-3 text-sm sm:flex-row">
       <p className="text-center sm:text-left">
-        Page {page} of {pages} ({total} records)
+        Trang {page} trên {pages} ({total} bản ghi)
       </p>
       <div className="flex w-full gap-2 sm:w-auto">
         <button className={buttonClass} disabled={page <= 1} onClick={() => setPage(page - 1)}>
-          Previous
+          Trước
         </button>
         <button className={buttonClass} disabled={page >= pages} onClick={() => setPage(page + 1)}>
-          Next
+          Tiếp theo
         </button>
       </div>
     </div>
@@ -102,7 +104,7 @@ export function AdminDialog({
       role="dialog"
     >
       <button
-        aria-label="Close dialog"
+        aria-label="Đóng hộp thoại"
         className="absolute inset-0 bg-foreground/35"
         onClick={close}
       />
@@ -116,7 +118,7 @@ export function AdminDialog({
             {title}
           </h2>
           <button
-            aria-label="Close dialog"
+            aria-label="Đóng hộp thoại"
             className={buttonClass}
             onClick={close}
             ref={closeRef}
@@ -132,9 +134,5 @@ export function AdminDialog({
 }
 
 export function formatDate(value: string | null): string {
-  return value
-    ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(
-        new Date(value),
-      )
-    : 'Not set';
+  return formatUiDateTime(value, 'Chưa thiết lập');
 }

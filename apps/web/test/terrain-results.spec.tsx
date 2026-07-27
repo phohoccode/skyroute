@@ -109,15 +109,15 @@ describe('TerrainResults', () => {
       />,
     );
 
-    expect(screen.getByText(/Terrain coverage is partial/)).toBeInTheDocument();
-    expect(screen.getAllByText('Missing elevation data').length).toBeGreaterThan(0);
-    expect(screen.getByText(/does not include every obstacle/)).toBeInTheDocument();
+    expect(screen.getByText(/Dữ liệu địa hình chỉ bao phủ một phần/)).toBeInTheDocument();
+    expect(screen.getAllByText('Thiếu dữ liệu độ cao').length).toBeGreaterThan(0);
+    expect(screen.getByText(/không bao gồm mọi chướng ngại vật/)).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Low resolution terrain data: profile detail is limited to the provider resolution.',
+        'Dữ liệu địa hình có độ phân giải thấp: chi tiết hồ sơ bị giới hạn theo độ phân giải nhà cung cấp.',
       ),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Focus map sample at 0 metres' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tập trung mẫu bản đồ tại 0 mét' }));
     expect(onSelectSample).toHaveBeenCalledWith('home');
   });
 
@@ -139,13 +139,11 @@ describe('TerrainResults', () => {
 
     expect(
       screen.getByText(
-        'Terrain data is unavailable. No flat or estimated terrain profile is shown.',
+        'Dữ liệu địa hình không khả dụng. Hệ thống không hiển thị mặt phẳng hoặc hồ sơ địa hình ước đoán.',
       ),
     ).toBeInTheDocument();
     expect(
-      screen.queryByLabelText(
-        'Terrain elevation and planned altitude by cumulative route distance',
-      ),
+      screen.queryByLabelText('Độ cao địa hình và độ cao dự kiến theo quãng đường tích lũy'),
     ).not.toBeInTheDocument();
   });
 });

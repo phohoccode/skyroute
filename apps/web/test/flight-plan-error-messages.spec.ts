@@ -19,19 +19,19 @@ describe('flight plan error messages', () => {
     const conflict = error('ROUTE_VERSION_CONFLICT', 409);
 
     expect(isRouteVersionConflict(conflict)).toBe(true);
-    expect(getFlightPlanErrorMessage(conflict, 'save')).toContain('Reload the latest version');
+    expect(getFlightPlanErrorMessage(conflict, 'save')).toContain('tải phiên bản mới nhất');
     expect(getFlightPlanErrorMessage(conflict, 'save')).not.toContain('Internal service message');
   });
 
   it('maps session, network, and service failures to safe next actions', () => {
     expect(getFlightPlanErrorMessage(error('INVALID_ACCESS_TOKEN', 401), 'load')).toContain(
-      'Sign in again',
+      'đăng nhập lại',
     );
     expect(getFlightPlanErrorMessage(error('API_REQUEST_FAILED', 0), 'load')).toContain(
-      'Network unavailable',
+      'Mạng không khả dụng',
     );
     expect(getFlightPlanErrorMessage(error('INTERNAL_SERVER_ERROR', 500), 'save')).toContain(
-      'temporarily unavailable',
+      'tạm thời không khả dụng',
     );
   });
 });

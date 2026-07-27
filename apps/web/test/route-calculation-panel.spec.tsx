@@ -61,13 +61,13 @@ describe('RouteCalculationPanel', () => {
       />,
     );
 
-    expect(screen.getByText('Total distance')).toBeInTheDocument();
+    expect(screen.getByText('Tổng quãng đường')).toBeInTheDocument();
     expect(screen.getByText('2.00 km')).toBeInTheDocument();
-    expect(screen.getByText('Route timeline')).toBeInTheDocument();
-    expect(screen.getByText('Mission start')).toBeInTheDocument();
-    expect(screen.getByText('Return home')).toBeInTheDocument();
-    expect(screen.getByLabelText('Route diagnostics')).toHaveTextContent(
-      'This segment has identical start and end coordinates.',
+    expect(screen.getByText('Dòng thời gian lộ trình')).toBeInTheDocument();
+    expect(screen.getByText('Bắt đầu nhiệm vụ')).toBeInTheDocument();
+    expect(screen.getByText('Quay về')).toBeInTheDocument();
+    expect(screen.getByLabelText('Chẩn đoán lộ trình')).toHaveTextContent(
+      'Chặng lộ trình có tọa độ đầu và cuối giống nhau.',
     );
     expect(screen.queryByText(/Safety score/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Weather impact/i)).not.toBeInTheDocument();
@@ -85,9 +85,9 @@ describe('RouteCalculationPanel', () => {
     );
 
     expect(
-      screen.getByText('Route calculation is outdated until local changes are saved.'),
+      screen.getByText('Kết quả tính lộ trình đã lỗi thời cho đến khi lưu thay đổi cục bộ.'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Total distance')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tổng quãng đường')).not.toBeInTheDocument();
   });
 
   it('displays a retry action for calculation failures', () => {
@@ -102,7 +102,7 @@ describe('RouteCalculationPanel', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry calculation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thử tính lại' }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
 });

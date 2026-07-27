@@ -68,8 +68,8 @@ export function AdminDroneModelsPage() {
     <section>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-muted-foreground">Catalog governance</p>
-          <h1 className="text-2xl font-semibold">Drone models</h1>
+          <p className="text-sm font-medium text-muted-foreground">Quản trị danh mục</p>
+          <h1 className="text-2xl font-semibold">Mẫu drone</h1>
         </div>
         <button
           className={primaryButtonClass}
@@ -79,12 +79,12 @@ export function AdminDroneModelsPage() {
           }}
         >
           <Plus aria-hidden="true" className="size-4" />
-          Create draft
+          Tạo bản nháp
         </button>
       </div>
       <div className="mt-5 grid gap-3 md:grid-cols-[minmax(14rem,1fr)_14rem_12rem]">
         <label className="relative">
-          <span className="sr-only">Search drone models</span>
+          <span className="sr-only">Tìm mẫu drone</span>
           <Search
             aria-hidden="true"
             className="absolute left-3 top-3 size-4 text-muted-foreground"
@@ -94,23 +94,23 @@ export function AdminDroneModelsPage() {
             onChange={(event) => {
               setSearchInput(event.target.value);
             }}
-            placeholder="Search model"
+            placeholder="Tìm theo mẫu"
             value={searchInput}
           />
         </label>
         <label>
-          <span className="sr-only">Filter by manufacturer</span>
+          <span className="sr-only">Lọc theo nhà sản xuất</span>
           <input
             className={inputClass}
             onChange={(event) => {
               setManufacturerInput(event.target.value);
             }}
-            placeholder="Manufacturer"
+            placeholder="Nhà sản xuất"
             value={manufacturerInput}
           />
         </label>
         <label>
-          <span className="sr-only">Filter by lifecycle status</span>
+          <span className="sr-only">Lọc theo vòng đời</span>
           <select
             className={inputClass}
             onChange={(event) => {
@@ -119,25 +119,25 @@ export function AdminDroneModelsPage() {
             }}
             value={status}
           >
-            <option value="">All statuses</option>
-            <option value="DRAFT">DRAFT</option>
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="ARCHIVED">ARCHIVED</option>
+            <option value="">Tất cả trạng thái</option>
+            <option value="DRAFT">Bản nháp</option>
+            <option value="ACTIVE">Đang hoạt động</option>
+            <option value="ARCHIVED">Đã lưu trữ</option>
           </select>
         </label>
       </div>
       <div className="mt-5">
         {models.isLoading ? (
-          <CollectionSkeleton label="Loading drone models" />
+          <CollectionSkeleton label="Đang tải mẫu drone" />
         ) : models.isError ? (
           <ErrorState
             message={getAdminErrorMessage(models.error)}
             retry={() => void models.refetch()}
           />
         ) : modelPage === undefined ? (
-          <CollectionSkeleton label="Loading drone models" />
+          <CollectionSkeleton label="Đang tải mẫu drone" />
         ) : modelPage.items.length === 0 ? (
-          <EmptyState>No drone models match these filters.</EmptyState>
+          <EmptyState>Không có mẫu drone phù hợp bộ lọc.</EmptyState>
         ) : (
           <>
             <ul className="divide-y border-y md:hidden" data-testid="admin-models-mobile-list">
@@ -154,17 +154,17 @@ export function AdminDroneModelsPage() {
                   </div>
                   <dl className="grid grid-cols-2 gap-3 text-sm">
                     <div>
-                      <dt className="text-muted-foreground">Effective</dt>
+                      <dt className="text-muted-foreground">Đang có hiệu lực</dt>
                       <dd>{formatDate(model.effectiveAt)}</dd>
                     </div>
                     <div>
-                      <dt className="text-muted-foreground">Archived</dt>
+                      <dt className="text-muted-foreground">Đã lưu trữ</dt>
                       <dd>{formatDate(model.archivedAt)}</dd>
                     </div>
                   </dl>
                   <Link className={buttonClass} href={`/admin/drone-models/${model.id}`}>
                     <Eye aria-hidden="true" className="size-4" />
-                    {model.status === 'DRAFT' ? 'View or edit' : 'View'}
+                    {model.status === 'DRAFT' ? 'Xem hoặc chỉnh sửa' : 'Xem'}
                   </Link>
                 </li>
               ))}
@@ -173,12 +173,12 @@ export function AdminDroneModelsPage() {
               <table className="w-full min-w-[58rem] border-collapse text-left text-sm">
                 <thead className="border-y bg-muted/50">
                   <tr>
-                    <th className="p-3">Model</th>
-                    <th className="p-3">Version</th>
-                    <th className="p-3">Lifecycle</th>
-                    <th className="p-3">Published / effective</th>
-                    <th className="p-3">Archived</th>
-                    <th className="p-3 text-right">Actions</th>
+                    <th className="p-3">Mẫu</th>
+                    <th className="p-3">Phiên bản</th>
+                    <th className="p-3">Vòng đời</th>
+                    <th className="p-3">Đã phát hành / có hiệu lực</th>
+                    <th className="p-3">Đã lưu trữ</th>
+                    <th className="p-3 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -195,14 +195,14 @@ export function AdminDroneModelsPage() {
                       <td className="p-3">
                         <p>{formatDate(model.publishedAt)}</p>
                         <p className="text-xs text-muted-foreground">
-                          Effective: {formatDate(model.effectiveAt)}
+                          Có hiệu lực: {formatDate(model.effectiveAt)}
                         </p>
                       </td>
                       <td className="p-3">{formatDate(model.archivedAt)}</td>
                       <td className="p-3 text-right">
                         <Link className={buttonClass} href={`/admin/drone-models/${model.id}`}>
                           <Eye aria-hidden="true" className="size-4" />
-                          {model.status === 'DRAFT' ? 'View or edit' : 'View'}
+                          {model.status === 'DRAFT' ? 'Xem hoặc chỉnh sửa' : 'Xem'}
                         </Link>
                       </td>
                     </tr>
@@ -226,10 +226,10 @@ export function AdminDroneModelsPage() {
           close={() => {
             if (!create.isPending) setCreating(false);
           }}
-          title="Create drone model draft"
+          title="Tạo bản nháp mẫu drone"
         >
           <p className="mb-4 text-sm text-muted-foreground">
-            Draft versions are private until explicitly published.
+            Phiên bản nháp không được công khai cho đến khi phát hành.
           </p>
           <AdminDroneModelForm
             pending={create.isPending}

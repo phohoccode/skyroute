@@ -16,27 +16,27 @@ describe('LandingActions', () => {
 
   it('reserves space without flashing anonymous actions while auth loads', () => {
     render(<LandingActions />);
-    expect(screen.getByRole('status', { name: 'Checking session' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Đang kiểm tra phiên' })).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('shows login and registration to anonymous visitors', () => {
     auth.state = { status: 'anonymous' };
     render(<LandingActions />);
-    expect(screen.getByRole('link', { name: /create account/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /tạo tài khoản/i })).toHaveAttribute(
       'href',
       '/register',
     );
-    expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: /đăng nhập/i })).toHaveAttribute('href', '/login');
   });
 
   it('shows role-specific destinations to authenticated users', () => {
     auth.state = { status: 'authenticated', user: { role: 'ADMIN' } };
     render(<LandingActions />);
-    expect(screen.getByRole('link', { name: /open dashboard/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /mở trang tổng quan/i })).toHaveAttribute(
       'href',
       '/dashboard',
     );
-    expect(screen.getByRole('link', { name: /administration/i })).toHaveAttribute('href', '/admin');
+    expect(screen.getByRole('link', { name: /quản trị/i })).toHaveAttribute('href', '/admin');
   });
 });

@@ -562,7 +562,8 @@ export function previewAdminRestrictedZone(
   }).then((preview) => {
     const first = preview as unknown as RestrictedZoneImportPreview;
     const result = first.results[0];
-    if (result === undefined) throw new Error('Restricted zone preview returned no result.');
+    if (result === undefined)
+      throw new Error('Bản xem trước khu vực hạn chế không trả về kết quả.');
     return { ...result.validation, overlaps: result.overlaps } as RestrictedZonePreview;
   });
 }
@@ -743,40 +744,43 @@ export function createAdminSafetyRuleVersion(
 }
 
 const adminErrorMessages: Readonly<Record<string, string>> = {
-  AUDIT_LOG_NOT_FOUND: 'That audit event no longer exists.',
-  AUDIT_DATE_RANGE_INVALID: 'Choose a valid audit date range.',
-  AUDIT_FILTER_INVALID: 'One or more audit filters are invalid.',
-  ADMIN_LAST_ACTIVE_ADMIN_REQUIRED: 'At least one active administrator must remain.',
-  ADMIN_USER_SELF_STATUS_CHANGE_FORBIDDEN: 'You cannot lock or archive your own account.',
-  ADMIN_USER_VERSION_CONFLICT: 'This user changed since the page loaded. Refresh and try again.',
-  ADMIN_AUDIT_WRITE_FAILED:
-    'The change was not saved because its audit record could not be written.',
-  DRONE_MODEL_VERSION_ALREADY_EXISTS: 'That model version already exists.',
-  DRONE_MODEL_VERSION_CONFLICT: 'This model changed since the page loaded. Refresh and try again.',
-  DRONE_MODEL_DRAFT_REQUIRED: 'Only draft versions can be edited.',
-  DRONE_MODEL_ALREADY_ARCHIVED: 'This model version is already archived.',
-  RESTRICTED_ZONE_VERSION_ALREADY_EXISTS: 'That restricted zone code and version already exist.',
+  AUDIT_LOG_NOT_FOUND: 'Sự kiện kiểm toán này không còn tồn tại.',
+  AUDIT_DATE_RANGE_INVALID: 'Vui lòng chọn khoảng ngày kiểm toán hợp lệ.',
+  AUDIT_FILTER_INVALID: 'Một hoặc nhiều bộ lọc kiểm toán không hợp lệ.',
+  ADMIN_LAST_ACTIVE_ADMIN_REQUIRED: 'Phải duy trì ít nhất một quản trị viên đang hoạt động.',
+  ADMIN_USER_SELF_STATUS_CHANGE_FORBIDDEN: 'Bạn không thể khóa hoặc lưu trữ tài khoản của mình.',
+  ADMIN_USER_VERSION_CONFLICT:
+    'Người dùng này đã thay đổi kể từ khi tải trang. Hãy làm mới và thử lại.',
+  ADMIN_AUDIT_WRITE_FAILED: 'Thay đổi chưa được lưu vì không thể ghi bản ghi kiểm toán.',
+  DRONE_MODEL_VERSION_ALREADY_EXISTS: 'Phiên bản mẫu drone này đã tồn tại.',
+  DRONE_MODEL_VERSION_CONFLICT:
+    'Mẫu drone này đã thay đổi kể từ khi tải trang. Hãy làm mới và thử lại.',
+  DRONE_MODEL_DRAFT_REQUIRED: 'Chỉ có thể chỉnh sửa phiên bản nháp.',
+  DRONE_MODEL_ALREADY_ARCHIVED: 'Phiên bản mẫu drone này đã được lưu trữ.',
+  RESTRICTED_ZONE_VERSION_ALREADY_EXISTS: 'Mã và phiên bản khu vực hạn chế này đã tồn tại.',
   RESTRICTED_ZONE_VERSION_CONFLICT:
-    'This restricted zone changed since the page loaded. Refresh and try again.',
-  RESTRICTED_ZONE_DRAFT_REQUIRED: 'Only draft restricted zones can be edited or published.',
-  RESTRICTED_ZONE_GEOMETRY_INVALID: 'The geometry is invalid. Review the map validation details.',
-  RESTRICTED_ZONE_GEOMETRY_TOO_COMPLEX: 'The geometry exceeds the supported MVP limits.',
+    'Khu vực hạn chế này đã thay đổi kể từ khi tải trang. Hãy làm mới và thử lại.',
+  RESTRICTED_ZONE_DRAFT_REQUIRED: 'Chỉ có thể chỉnh sửa hoặc xuất bản khu vực hạn chế nháp.',
+  RESTRICTED_ZONE_GEOMETRY_INVALID:
+    'Hình học không hợp lệ. Hãy xem chi tiết validation trên bản đồ.',
+  RESTRICTED_ZONE_GEOMETRY_TOO_COMPLEX: 'Hình học vượt quá giới hạn được MVP hỗ trợ.',
   RESTRICTED_ZONE_IMPORT_CONFLICT:
-    'The file changed after preview. Preview it again before import.',
-  RESTRICTED_ZONE_IMPORT_INVALID: 'The GeoJSON contains blocking validation errors.',
-  SAFETY_RULE_SET_NOT_FOUND: 'That safety rule set no longer exists.',
-  SAFETY_RULE_DRAFT_REQUIRED: 'Only draft safety rule sets can be edited.',
+    'Tệp đã thay đổi sau khi xem trước. Hãy xem trước lại trước khi nhập.',
+  RESTRICTED_ZONE_IMPORT_INVALID: 'GeoJSON chứa lỗi validation chặn thao tác.',
+  SAFETY_RULE_SET_NOT_FOUND: 'Bộ quy tắc an toàn này không còn tồn tại.',
+  SAFETY_RULE_DRAFT_REQUIRED: 'Chỉ có thể chỉnh sửa bộ quy tắc an toàn nháp.',
   SAFETY_RULE_PUBLISHED_IMMUTABLE:
-    'Published safety rules are immutable. Create a new version to make changes.',
-  SAFETY_RULE_STATUS_TRANSITION_INVALID: 'This lifecycle action is no longer available.',
-  SAFETY_RULE_VERSION_ALREADY_EXISTS: 'That safety rule version already exists.',
+    'Quy tắc an toàn đã xuất bản không thể chỉnh sửa. Hãy tạo phiên bản mới để thay đổi.',
+  SAFETY_RULE_STATUS_TRANSITION_INVALID: 'Thao tác vòng đời này không còn khả dụng.',
+  SAFETY_RULE_VERSION_ALREADY_EXISTS: 'Phiên bản quy tắc an toàn này đã tồn tại.',
   SAFETY_RULE_VERSION_CONFLICT:
-    'This safety rule draft changed since the page loaded. Refresh and try again.',
-  SAFETY_RULE_VALIDATION_FAILED: 'Review the safety rule validation errors and try again.',
-  SAFETY_RULE_PREVIEW_STALE: 'The draft changed after preview. Preview it again before publishing.',
-  SAFETY_RULE_EFFECTIVE_WINDOW_INVALID: 'The effective window is invalid.',
+    'Bản nháp quy tắc an toàn đã thay đổi kể từ khi tải trang. Hãy làm mới và thử lại.',
+  SAFETY_RULE_VALIDATION_FAILED: 'Hãy xem lỗi validation của quy tắc an toàn và thử lại.',
+  SAFETY_RULE_PREVIEW_STALE:
+    'Bản nháp đã thay đổi sau khi xem trước. Hãy xem trước lại trước khi xuất bản.',
+  SAFETY_RULE_EFFECTIVE_WINDOW_INVALID: 'Khoảng thời gian hiệu lực không hợp lệ.',
   SAFETY_RULE_EFFECTIVE_WINDOW_CONFLICT:
-    'This effective window conflicts with a published safety rule version.',
+    'Khoảng thời gian hiệu lực này xung đột với phiên bản quy tắc an toàn đã xuất bản.',
 };
 
 export function getAdminErrorMessage(error: unknown): string {
@@ -784,9 +788,9 @@ export function getAdminErrorMessage(error: unknown): string {
     return (
       adminErrorMessages[error.options.code] ??
       (error.options.status >= 500
-        ? 'SkyRoute could not complete this request. Try again.'
-        : 'The requested change could not be completed.')
+        ? 'SkyRoute không thể hoàn tất yêu cầu này. Hãy thử lại.'
+        : 'Không thể hoàn tất thay đổi được yêu cầu.')
     );
   }
-  return 'Unable to reach SkyRoute. Check your connection and try again.';
+  return 'Không thể kết nối với SkyRoute. Hãy kiểm tra kết nối và thử lại.';
 }

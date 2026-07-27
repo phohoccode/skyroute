@@ -107,12 +107,14 @@ export function RestrictedZoneMapCanvas({
         instance.on('style.load', load);
         instance.on('click', click);
         instance.on('error', () =>
-          setMapError('The map tiles could not load. Use the coordinate editor below.'),
+          setMapError('Không thể tải ô bản đồ. Hãy dùng trình chỉnh sửa tọa độ bên dưới.'),
         );
         instance.addControl(new mapLibre.NavigationControl(), 'top-right');
       } catch {
         if (active)
-          setMapError('This browser cannot display the map. Use the coordinate editor below.');
+          setMapError(
+            'Trình duyệt này không thể hiển thị bản đồ. Hãy dùng trình chỉnh sửa tọa độ bên dưới.',
+          );
       }
     };
     void initialize();
@@ -145,7 +147,9 @@ export function RestrictedZoneMapCanvas({
   return (
     <div className="space-y-3">
       <div
-        aria-label={readOnly ? 'Restricted zone map preview' : 'Restricted zone polygon editor'}
+        aria-label={
+          readOnly ? 'Bản xem trước khu vực hạn chế' : 'Trình chỉnh sửa đa giác khu vực hạn chế'
+        }
         className="h-72 overflow-hidden rounded-md border bg-muted"
         ref={containerRef}
         role="application"
@@ -156,7 +160,7 @@ export function RestrictedZoneMapCanvas({
         </p>
       ) : null}
       <button className={buttonClass} disabled={vertices.length === 0} onClick={fit} type="button">
-        <Focus aria-hidden="true" className="size-4" /> Fit geometry
+        <Focus aria-hidden="true" className="size-4" /> Căn vừa hình học
       </button>
     </div>
   );

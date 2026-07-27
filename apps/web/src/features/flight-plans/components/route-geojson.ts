@@ -50,5 +50,5 @@ export function routeSignature(points: readonly EditableRoutePoint[]): string {
 }
 
 export function getPointLabel(point: EditableRoutePoint, index: number): string {
-  return point.type === 'HOME' ? 'Home Point' : `Waypoint ${index}`;
+  return point.type === 'HOME' ? 'Điểm xuất phát' : `Điểm hành trình ${index}`;
 }

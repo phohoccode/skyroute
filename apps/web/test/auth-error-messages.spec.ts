@@ -17,13 +17,13 @@ describe('auth error messages', () => {
     });
 
     expect(getAuthErrorMessage(validationError, 'register')).toBe(
-      'Unable to complete this request. Please try again.',
+      'Không thể hoàn tất yêu cầu. Vui lòng thử lại.',
     );
     expect(getAuthErrorMessage(unavailable, 'login')).toBe(
-      'Unable to reach SkyRoute right now. Please try again.',
+      'Hiện không thể kết nối với SkyRoute. Vui lòng thử lại.',
     );
     expect(getAuthErrorMessage(new Error('network failure'), 'login')).toBe(
-      'Unable to reach SkyRoute right now. Please try again.',
+      'Hiện không thể kết nối với SkyRoute. Vui lòng thử lại.',
     );
   });
 
@@ -36,7 +36,7 @@ describe('auth error messages', () => {
     });
 
     expect(getAuthErrorMessage(rateLimited, 'login')).toBe(
-      'Too many attempts. Try again in 45 seconds.',
+      'Bạn đã thử quá nhiều lần. Hãy thử lại sau 45 giây.',
     );
   });
 });

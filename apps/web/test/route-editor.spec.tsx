@@ -125,62 +125,69 @@ describe('RouteEditor', () => {
   it('adds, moves, removes, and synchronizes route points through the form state', async () => {
     render(<RouteEditorHarness />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add waypoint' }));
-    expect(screen.getByRole('button', { name: 'Move waypoint 2 up' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Move waypoint 2 up' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remove waypoint 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm hành trình' }));
+    expect(
+      screen.getByRole('button', { name: 'Di chuyển điểm hành trình 2 lên' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Di chuyển điểm hành trình 2 lên' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa điểm hành trình 2' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Set Home Point' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đặt điểm xuất phát' }));
     fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
-    expect(screen.getAllByLabelText('Latitude')[0]).toHaveValue(16.1);
-    expect(screen.getAllByLabelText('Longitude')[0]).toHaveValue(108.2);
+    expect(screen.getAllByLabelText('Vĩ độ')[0]).toHaveValue(16.1);
+    expect(screen.getAllByLabelText('Kinh độ')[0]).toHaveValue(108.2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Drag home marker' }));
-    expect(screen.getAllByLabelText('Latitude')[0]).toHaveValue(16.2);
-    expect(screen.getAllByLabelText('Longitude')[0]).toHaveValue(108.3);
+    expect(screen.getAllByLabelText('Vĩ độ')[0]).toHaveValue(16.2);
+    expect(screen.getAllByLabelText('Kinh độ')[0]).toHaveValue(108.3);
 
     fireEvent.click(screen.getByRole('button', { name: 'Select new-2' }));
-    await waitFor(() => expect(screen.getByText('Selected')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Đã chọn')).toBeInTheDocument());
   });
 
   it('shows an inline speed error when the drone limit is exceeded', async () => {
     render(<RouteEditorHarness />);
-    fireEvent.change(screen.getAllByLabelText('Speed (m/s)')[0], { target: { value: '6' } });
-    expect(await screen.findByText('Speed cannot exceed 5 m/s.')).toBeInTheDocument();
+    fireEvent.change(screen.getAllByLabelText('Tốc độ (m/s)')[0], { target: { value: '6' } });
+    expect(await screen.findByText('Tốc độ không được vượt quá 5 m/s.')).toBeInTheDocument();
   });
 
   it('preserves route form data and selection while switching views and toggling analysis', async () => {
     render(<RouteEditorHarness />);
     fireEvent.click(screen.getByRole('button', { name: 'Select waypoint-1' }));
-    expect(await screen.findByText('Selected')).toBeInTheDocument();
-    fireEvent.change(screen.getAllByLabelText('Altitude (m)')[1], { target: { value: '25' } });
+    expect(await screen.findByText('Đã chọn')).toBeInTheDocument();
+    fireEvent.change(screen.getAllByLabelText('Độ cao (m)')[1], { target: { value: '25' } });
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Waypoints' }));
-    expect(screen.getByRole('tab', { name: 'Waypoints' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getAllByLabelText('Altitude (m)')[1]).toHaveValue(25);
-    expect(screen.getByText('Selected')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Điểm hành trình' }));
+    expect(screen.getByRole('tab', { name: 'Điểm hành trình' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getAllByLabelText('Độ cao (m)')[1]).toHaveValue(25);
+    expect(screen.getByText('Đã chọn')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Route calculation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tính toán lộ trình' }));
     expect(
       await screen.findByText(
-        'Save a complete route to calculate distance, travel time, hover time, and return time.',
+        'Hãy lưu lộ trình hoàn chỉnh để tính quãng đường, thời gian di chuyển, bay treo và quay về.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Route calculation' })).toHaveFocus();
-    fireEvent.click(screen.getByRole('button', { name: 'Close analysis drawer' }));
-    expect(screen.getByRole('button', { name: 'Route calculation' })).toHaveFocus();
-    expect(screen.getAllByLabelText('Altitude (m)')[1]).toHaveValue(25);
+    expect(screen.getByRole('heading', { name: 'Tính toán lộ trình' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng phân tích' }));
+    expect(screen.getByRole('button', { name: 'Tính toán lộ trình' })).toHaveFocus();
+    expect(screen.getAllByLabelText('Độ cao (m)')[1]).toHaveValue(25);
   });
 
   it('announces reordering and keeps focus on an available action for the moved waypoint', async () => {
     render(<RouteEditorHarness />);
-    fireEvent.click(screen.getByRole('button', { name: 'Add waypoint' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Move waypoint 2 up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm hành trình' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Di chuyển điểm hành trình 2 lên' }));
 
-    expect(await screen.findByText('Waypoint 2 moved up.')).toBeInTheDocument();
+    expect(await screen.findByText('Đã di chuyển điểm hành trình 2 lên.')).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Move waypoint 1 down' })).toHaveFocus(),
+      expect(
+        screen.getByRole('button', { name: 'Di chuyển điểm hành trình 1 xuống' }),
+      ).toHaveFocus(),
     );
-    expect(screen.getByText('Selected')).toBeInTheDocument();
+    expect(screen.getByText('Đã chọn')).toBeInTheDocument();
   });
 });

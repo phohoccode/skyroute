@@ -77,7 +77,7 @@ describe('RestrictedZoneResults', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /blocked route intersection/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Giao cắt lộ trình bị chặn/i }));
     expect(onSelect).toHaveBeenCalledWith('zone-1', 'finding-1');
   });
 
@@ -95,7 +95,7 @@ describe('RestrictedZoneResults', () => {
         selectedFindingKey={null}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Retry zone details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại chi tiết khu vực' }));
     expect(onRetry).toHaveBeenCalledOnce();
 
     rerender(
@@ -110,6 +110,6 @@ describe('RestrictedZoneResults', () => {
         selectedFindingKey={null}
       />,
     );
-    expect(screen.getByText(/verify current local requirements/i)).toBeInTheDocument();
+    expect(screen.getByText(/kiểm tra yêu cầu địa phương hiện hành/i)).toBeInTheDocument();
   });
 });

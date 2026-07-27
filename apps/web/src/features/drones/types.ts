@@ -25,7 +25,7 @@ export type UserDrone = Readonly<{
   configuration:
     | Readonly<{ droneModel: DroneModel; type: 'STANDARD' }>
     | Readonly<{
-        label: 'User-provided configuration';
+        label: 'Cấu hình do bạn cung cấp';
         specs: CustomDroneSpecs;
         type: 'CUSTOM';
       }>;

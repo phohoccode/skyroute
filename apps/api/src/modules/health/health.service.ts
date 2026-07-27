@@ -74,8 +74,8 @@ export class HealthService {
       scannerUp ? 'UP' : scannerStatus === undefined ? 'UNKNOWN' : 'DOWN',
       null,
       scannerUp
-        ? 'Malware scanner is configured.'
-        : 'Malware scanner is unavailable or not configured.',
+        ? 'Trình quét mã độc đã được cấu hình.'
+        : 'Trình quét mã độc không khả dụng hoặc chưa được cấu hình.',
       scannerUp ? 'SCANNER_READY' : 'SCANNER_UNAVAILABLE',
     );
     const components = [database, redis, migrations, queue, objectStorage, scanner];
@@ -94,7 +94,7 @@ export class HealthService {
                 ? 'failed-jobs'
                 : 'dependency-outage',
           severity: component.status === 'DOWN' ? 'CRITICAL' : 'WARNING',
-          summary: `${component.key} is preventing API readiness.`,
+          summary: `${component.key} đang ngăn API đạt trạng thái sẵn sàng.`,
         });
       } else {
         this.alerts?.resolve(alertCode);
@@ -133,10 +133,10 @@ export class HealthService {
         status,
         Math.round(performance.now() - startedAt),
         migrationPending
-          ? 'Database migrations are pending.'
+          ? 'Đang có migration cơ sở dữ liệu chưa được áp dụng.'
           : status === 'UP'
-            ? `${key} is ready.`
-            : `${key} is unavailable.`,
+            ? `${key} đã sẵn sàng.`
+            : `${key} không khả dụng.`,
         migrationPending ? 'MIGRATIONS_PENDING' : status === 'UP' ? `${key}_READY` : `${key}_DOWN`,
       );
     } catch {
@@ -145,7 +145,7 @@ export class HealthService {
         required,
         'DOWN',
         Math.round(performance.now() - startedAt),
-        `${key} health check failed.`,
+        `Kiểm tra trạng thái ${key} thất bại.`,
         `${key}_CHECK_FAILED`,
       );
     }

@@ -40,6 +40,8 @@ import {
 } from './restricted-zone-map';
 import type { RestrictedZoneAnalysisZone } from '../api/analysis-api';
 import type { WeatherAnalysis } from '../api/analysis-api';
+import { getStatusLabel } from '@web/content/vi/common';
+import { formatUiDateTime } from '@web/lib/date-time';
 
 type MapInteractionMode = 'ADD_WAYPOINT' | 'SET_HOME' | null;
 type WeatherMapSample = Pick<
@@ -147,14 +149,14 @@ function updateWeatherMarkerElement(
 ): void {
   const wind =
     sample.windSpeedMetersPerSecond === null
-      ? 'wind speed unavailable'
-      : `wind ${sample.windSpeedMetersPerSecond.toFixed(1)} metres per second`;
+      ? 'không có tốc độ gió'
+      : `gió ${sample.windSpeedMetersPerSecond.toFixed(1)} mét mỗi giây`;
   const direction =
     sample.windDirectionDegrees === null
-      ? 'wind direction unavailable'
-      : `wind from ${sample.windDirectionDegrees.toFixed(0)} degrees`;
-  element.setAttribute('aria-label', `Weather sample: ${wind}; ${direction}`);
-  element.setAttribute('title', `Weather sample: ${wind}; ${direction}`);
+      ? 'không có hướng gió'
+      : `gió thổi từ hướng ${sample.windDirectionDegrees.toFixed(0)} độ`;
+  element.setAttribute('aria-label', `Mẫu thời tiết: ${wind}; ${direction}`);
+  element.setAttribute('title', `Mẫu thời tiết: ${wind}; ${direction}`);
   element.dataset.selected = String(sample.sampleKey === selectedSampleKey);
   element.textContent = sample.windDirectionDegrees === null ? 'WX' : '\u2191';
   element.style.transform =
@@ -168,8 +170,8 @@ function updateMarkerElement(
   selectedClientId: string | null,
 ): void {
   const label = getPointLabel(point, index);
-  element.setAttribute('aria-label', `Select ${label}`);
-  element.setAttribute('title', `Select ${label}`);
+  element.setAttribute('aria-label', `Chọn ${label}`);
+  element.setAttribute('title', `Chọn ${label}`);
   element.dataset.pointType = point.type;
   element.dataset.selected = String(point.clientId === selectedClientId);
   element.textContent = point.type === 'HOME' ? 'H' : String(index);
@@ -442,7 +444,7 @@ export function RouteMap({
         };
         const onError = (): void => {
           if (!active) return;
-          setMapError('The map could not load. Check the map connection and try again.');
+          setMapError('Không thể tải bản đồ. Hãy kiểm tra kết nối bản đồ và thử lại.');
         };
         const onClick = (event: {
           lngLat: Readonly<{ lat: number; lng: number }>;
@@ -482,7 +484,9 @@ export function RouteMap({
         return;
       } catch {
         if (active)
-          setMapError('This browser cannot display the map. You can still edit the route below.');
+          setMapError(
+            'Trình duyệt này không thể hiển thị bản đồ. Bạn vẫn có thể chỉnh sửa lộ trình bên dưới.',
+          );
       }
     };
 
@@ -665,8 +669,8 @@ export function RouteMap({
 
     const label =
       selectedBatteryLocation.segmentType === 'RETURN_HOME'
-        ? 'Selected Battery Timeline event on Return Home'
-        : 'Selected Battery Timeline event';
+        ? 'Sự kiện dòng thời gian pin đã chọn trên chặng quay về'
+        : 'Sự kiện dòng thời gian pin đã chọn';
     const existing = batteryMarkerRef.current;
     if (existing === null) {
       const element = createBatteryMarkerElement();
@@ -733,13 +737,13 @@ export function RouteMap({
   const cursorClassName = interactionMode === null ? '' : 'cursor-crosshair';
   const modeMessage =
     interactionMode === 'SET_HOME'
-      ? 'Click the map to set Home Point.'
+      ? 'Nhấp bản đồ để đặt điểm xuất phát.'
       : interactionMode === 'ADD_WAYPOINT'
-        ? 'Click the map to add a waypoint.'
-        : 'Select, drag, or use the route point controls.';
+        ? 'Nhấp bản đồ để thêm điểm hành trình.'
+        : 'Chọn, kéo hoặc dùng các nút điều khiển điểm lộ trình.';
 
   return (
-    <section aria-label="Route map" className="space-y-3">
+    <section aria-label="Bản đồ lộ trình" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
         <p className="flex items-center gap-2">
           {interactionMode === null ? (
@@ -751,7 +755,7 @@ export function RouteMap({
         </p>
         <p className="flex items-center gap-2 text-xs">
           <Route aria-hidden="true" className="size-4" />
-          Demo base map. Configure a production map style before deployment.
+          Bản đồ nền demo. Hãy cấu hình kiểu bản đồ cho môi trường chính thức trước khi triển khai.
         </p>
       </div>
       <div
@@ -764,49 +768,49 @@ export function RouteMap({
           className="absolute left-3 top-3 z-10 max-w-64 border bg-background/95 p-2 text-xs"
           open
         >
-          <summary className="cursor-pointer font-medium">Map legend</summary>
-          <ul className="mt-2 space-y-1" aria-label="Restricted-zone map legend">
+          <summary className="cursor-pointer font-medium">Chú giải bản đồ</summary>
+          <ul className="mt-2 space-y-1" aria-label="Chú giải khu vực hạn chế">
             <li className="flex items-center gap-2">
               <span aria-hidden="true" className="border-2 border-dashed border-destructive px-1">
                 |||
               </span>{' '}
-              Prohibited zone
+              Khu vực cấm bay
             </li>
             <li className="flex items-center gap-2">
               <span aria-hidden="true" className="border border-dotted border-warning px-1">
                 |||
               </span>{' '}
-              Warning zone
+              Khu vực cảnh báo
             </li>
             <li className="flex items-center gap-2">
-              <span aria-hidden="true" className="border-b-4 border-primary w-5" /> Route
+              <span aria-hidden="true" className="border-b-4 border-primary w-5" /> Lộ trình
             </li>
             <li className="flex items-center gap-2">
               <span aria-hidden="true" className="route-map-marker scale-75">
                 H
               </span>{' '}
-              Home Point
+              Điểm xuất phát
             </li>
             <li className="flex items-center gap-2">
               <span aria-hidden="true" className="weather-map-marker scale-75">
                 {'\u2191'}
               </span>{' '}
-              Weather sample; text states the reported wind source direction
+              Mẫu thời tiết; nội dung cho biết hướng gió được báo cáo
             </li>
             <li className="flex items-center gap-2">
               <span aria-hidden="true" className="battery-map-marker scale-75">
                 B
               </span>{' '}
-              Selected Battery Timeline event
+              Sự kiện dòng thời gian pin đã chọn
             </li>
           </ul>
           <p className="mt-2 text-muted-foreground">
-            Demo zone data supports planning only; verify current local requirements.
+            Dữ liệu khu vực demo chỉ hỗ trợ lập kế hoạch; hãy kiểm tra yêu cầu địa phương hiện hành.
           </p>
         </details>
         {selectedZone === undefined ? null : (
           <aside
-            aria-label="Restricted-zone detail"
+            aria-label="Chi tiết khu vực hạn chế"
             className="absolute bottom-3 left-3 z-10 max-h-[calc(100%-7rem)] max-w-sm overflow-y-auto border bg-background/95 p-3 text-sm"
           >
             <div className="flex items-start justify-between gap-3">
@@ -819,7 +823,7 @@ export function RouteMap({
                 {selectedZone.name}
               </p>
               <button
-                aria-label="Close restricted-zone detail"
+                aria-label="Đóng chi tiết khu vực hạn chế"
                 className="inline-flex size-11 items-center justify-center border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={onClearRestrictedZoneSelection}
                 type="button"
@@ -828,38 +832,38 @@ export function RouteMap({
               </button>
             </div>
             <p className="mt-2 text-muted-foreground">
-              {selectedZone.type === 'PROHIBITED' ? 'Prohibited zone' : 'Warning zone'} |{' '}
-              {selectedZone.severity}
+              {selectedZone.type === 'PROHIBITED' ? 'Khu vực cấm bay' : 'Khu vực cảnh báo'} |{' '}
+              {getStatusLabel(selectedZone.severity)}
             </p>
             <p className="mt-1 text-muted-foreground">
-              Source: {selectedZone.source.name} v{selectedZone.source.version}; valid from{' '}
-              {new Date(selectedZone.validity.from).toLocaleString()}
+              Nguồn: {selectedZone.source.name} v{selectedZone.source.version}; có hiệu lực từ{' '}
+              {formatUiDateTime(selectedZone.validity.from)}
               {selectedZone.validity.until === null
                 ? '.'
-                : ` until ${new Date(selectedZone.validity.until).toLocaleString()}.`}
+                : ` đến ${formatUiDateTime(selectedZone.validity.until)}.`}
             </p>
             <p className="mt-1 text-muted-foreground">
-              Scheduled for{' '}
+              Dự kiến vào{' '}
               {restrictedZoneScheduledAt === null
-                ? 'the analyzed flight time'
-                : new Date(restrictedZoneScheduledAt).toLocaleString()}
-              . Fetched {new Date(selectedZone.freshness.fetchedAt).toLocaleString()}; data quality:{' '}
+                ? 'thời gian bay đã phân tích'
+                : formatUiDateTime(restrictedZoneScheduledAt)}
+              . Lấy lúc {formatUiDateTime(selectedZone.freshness.fetchedAt)}; chất lượng dữ liệu:{' '}
               {selectedZone.dataQuality.toLowerCase()}.
             </p>
             {selectedZone.source.reference === null ? null : (
               <p className="mt-1 text-muted-foreground">
-                Source reference: {selectedZone.source.reference}
+                Tham chiếu nguồn: {selectedZone.source.reference}
               </p>
             )}
             {selectedFinding === undefined ? null : (
               <div className="mt-3 border-t pt-3">
                 <p>
-                  {selectedFinding.isBlocker ? 'Blocker' : 'Finding'}: {selectedFinding.code}
+                  {selectedFinding.isBlocker ? 'Vấn đề chặn' : 'Phát hiện'}: {selectedFinding.code}
                 </p>
                 <p className="mt-1 text-muted-foreground">
                   {selectedFinding.relationship === 'INTERSECTION'
-                    ? 'Route intersection'
-                    : 'Proximity'}
+                    ? 'Giao cắt lộ trình'
+                    : 'Khoảng cách gần'}
                   {selectedFinding.distanceMeters === null
                     ? ''
                     : `, ${selectedFinding.distanceMeters.toFixed(1)} m`}
@@ -867,10 +871,10 @@ export function RouteMap({
                 </p>
                 <p className="mt-1 text-muted-foreground">
                   {selectedFinding.segment?.isReturnHome
-                    ? 'Return to Home'
+                    ? 'Quay về điểm xuất phát'
                     : selectedFinding.segment === null
-                      ? 'Route context unavailable'
-                      : `Segment ${selectedFinding.segment.index + 1}`}
+                      ? 'Không có bối cảnh lộ trình'
+                      : `Chặng ${selectedFinding.segment.index + 1}`}
                 </p>
                 {selectedFinding.recommendation === null ? null : (
                   <p className="mt-1">{selectedFinding.recommendation}</p>
@@ -895,7 +899,7 @@ export function RouteMap({
                 type="button"
               >
                 <RefreshCw aria-hidden="true" className="size-4" />
-                Retry map
+                Thử tải lại bản đồ
               </button>
             </div>
           </div>
@@ -906,7 +910,7 @@ export function RouteMap({
         id="route-map-keyboard-help"
       >
         <LocateFixed aria-hidden="true" className="size-3" />
-        Map position is only used when you set, add, or drag a route point.
+        Vị trí bản đồ chỉ được dùng khi bạn đặt, thêm hoặc kéo điểm lộ trình.
       </p>
     </section>
   );

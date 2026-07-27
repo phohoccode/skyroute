@@ -85,14 +85,14 @@ describe('LoginForm', () => {
     renderForm();
 
     await screen.findByLabelText('Email');
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
-    expect(await screen.findByText('Enter a valid email address.')).toBeInTheDocument();
-    expect(screen.getByText('Enter your password.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
+    expect(await screen.findByText('Vui lòng nhập địa chỉ email hợp lệ.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng nhập mật khẩu.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Mật khẩu')).toHaveAttribute('type', 'password');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
-    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }));
+    expect(screen.getByLabelText('Mật khẩu')).toHaveAttribute('type', 'text');
   });
 
   it('normalizes the login payload, disables submission while loading, and redirects to a safe return path', async () => {
@@ -113,10 +113,10 @@ describe('LoginForm', () => {
 
     await screen.findByLabelText('Email');
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: ' Pilot@Example.COM ' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'valid-password' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'valid-password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
-    expect(await screen.findByRole('button', { name: 'Signing in...' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Đang đăng nhập...' })).toBeDisabled();
     expect(resolveLogin).toBeDefined();
     resolveLogin?.(
       response({
@@ -137,17 +137,17 @@ describe('LoginForm', () => {
   });
 
   it.each([
-    ['INVALID_CREDENTIALS', 'Email or password is incorrect.'],
-    ['ACCOUNT_LOCKED', 'This account is locked.'],
-    ['ACCOUNT_ARCHIVED', 'This account is archived.'],
+    ['INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.'],
+    ['ACCOUNT_LOCKED', 'Tài khoản này đã bị khóa.'],
+    ['ACCOUNT_ARCHIVED', 'Tài khoản này đã được lưu trữ.'],
   ])('shows a safe message for %s', async (code, message) => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(apiError(code)));
     renderForm();
 
     await screen.findByLabelText('Email');
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'pilot@example.com' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'valid-password' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'valid-password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
   });
@@ -156,8 +156,8 @@ describe('LoginForm', () => {
     searchParams.value = 'registered=1';
     renderForm();
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Your account is ready.');
-    expect(screen.queryByText('Flight workspace')).not.toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent('Tài khoản đã sẵn sàng.');
+    expect(screen.queryByText('Không gian chuyến bay')).not.toBeInTheDocument();
   });
 
   it('redirects an already authenticated user to the safe return path', async () => {

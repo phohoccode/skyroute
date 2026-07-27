@@ -42,6 +42,7 @@ import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { cn } from '@web/lib/utils';
+import { getUiTimeZone } from '@web/lib/date-time';
 import { ValidationSummary } from '@web/components/shared/accessibility';
 
 const inputClassName =
@@ -111,13 +112,13 @@ function getSpeedSpecification(
   if (drone.configuration.type === 'STANDARD') {
     return {
       maximumSpeedMps: Number(drone.configuration.droneModel.maxSpeedMps),
-      source: 'Standard catalog model',
+      source: 'Mẫu tiêu chuẩn trong danh mục',
     };
   }
 
   return {
     maximumSpeedMps: drone.configuration.specs.maxSpeedMps,
-    source: 'User-provided configuration',
+    source: 'Cấu hình do bạn cung cấp',
   };
 }
 
@@ -148,12 +149,12 @@ function collectValidationMessages(value: unknown): string[] {
 function StepIndicator({ step }: Readonly<{ step: WizardStep }>) {
   const steps: readonly Readonly<{ id: WizardStep; label: string }>[] = [
     { id: 1, label: 'Drone' },
-    { id: 2, label: 'Battery and time' },
-    { id: 3, label: 'Route' },
+    { id: 2, label: 'Pin và thời gian' },
+    { id: 3, label: 'Lộ trình' },
   ];
 
   return (
-    <ol aria-label="Flight plan steps" className="grid gap-2 sm:grid-cols-3">
+    <ol aria-label="Các bước lập kế hoạch bay" className="grid gap-2 sm:grid-cols-3">
       {steps.map((item) => (
         <li
           className={cn(
@@ -223,9 +224,9 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
     !batteriesQuery.isSuccess || selectedBatteryId === ''
       ? undefined
       : selectedBattery === undefined
-        ? 'The selected battery is no longer active or is unavailable. Choose another active battery.'
+        ? 'Pin đã chọn không còn hoạt động hoặc không khả dụng. Hãy chọn pin đang hoạt động khác.'
         : selectedBattery.userDroneId !== selectedDroneId
-          ? 'The selected battery does not belong to the selected drone. Choose a battery for this drone.'
+          ? 'Pin đã chọn không thuộc drone này. Hãy chọn pin của drone đã chọn.'
           : undefined;
   const speedSpecification = getSpeedSpecification(selectedDrone);
   const activePlan = persistedPlan ?? detailQuery.data ?? null;
@@ -238,7 +239,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
     ),
     queryFn: () => {
       if (calculationPlan === null) {
-        throw new Error('Route calculation requires a saved route');
+        throw new Error('Cần lưu lộ trình trước khi tính toán');
       }
       return getRouteCalculation(request, calculationPlan.id);
     },
@@ -261,7 +262,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
 
     selectedRouteWaypoints.forEach((waypoint, index) => {
       const path = `waypoints.${index}.speedMps` as FieldPath<FlightPlanFormValues>;
-      const message = `Speed cannot exceed ${maximumSpeedMps} m/s.`;
+      const message = `Tốc độ không được vượt quá ${maximumSpeedMps} m/s.`;
       if (waypoint.speedMps > maximumSpeedMps) {
         form.setError(path, { message });
       } else if (form.getFieldState(path).error?.message === message) {
@@ -327,7 +328,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       let plan: FlightPlan;
       if (activePlan === null) {
         if (!isCreateMode) {
-          throw new Error('Flight plan must be loaded before it can be updated.');
+          throw new Error('Cần tải kế hoạch bay trước khi cập nhật.');
         }
         plan = await createFlightPlan(request, metadata);
       } else {
@@ -447,7 +448,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
         : input.waypoints.findIndex((waypoint) => waypoint.speedMps > maximumSpeedMps);
     if (invalidSpeedIndex >= 0 && maximumSpeedMps !== undefined) {
       form.setError(`waypoints.${invalidSpeedIndex}.speedMps`, {
-        message: `Speed cannot exceed ${maximumSpeedMps} m/s.`,
+        message: `Tốc độ không được vượt quá ${maximumSpeedMps} m/s.`,
       });
       setStep(3);
       return;
@@ -488,7 +489,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
     if (activePlan === null) return;
     if (
       isDirty &&
-      !window.confirm('Reloading the latest version will discard local changes. Continue?')
+      !window.confirm('Tải lại phiên bản mới nhất sẽ bỏ các thay đổi cục bộ. Tiếp tục?')
     ) {
       return;
     }
@@ -534,7 +535,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   };
 
   const exitPlanner = (): void => {
-    if (isDirty && !window.confirm('Discard unsaved flight plan changes and return to plans?'))
+    if (isDirty && !window.confirm('Bỏ các thay đổi chưa lưu và quay lại danh sách kế hoạch?'))
       return;
     router.push('/flight-plans');
   };
@@ -542,7 +543,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   if (detailQuery.isLoading) {
     return (
       <div
-        aria-label="Loading flight plan"
+        aria-label="Đang tải kế hoạch bay"
         className="h-80 animate-pulse border bg-muted"
         role="status"
       />
@@ -553,7 +554,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       <QueryErrorState
         error={detailQuery.error}
         onRetry={() => void detailQuery.refetch()}
-        resourceName="flight plan"
+        resourceName="kế hoạch bay"
       />
     );
   }
@@ -572,11 +573,10 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
         <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
           <div>
             <h1 className="text-2xl font-semibold" id="flight-plan-editor-heading">
-              {activePlan === null ? 'New flight plan' : `Edit ${activePlan.name}`}
+              {activePlan === null ? 'Kế hoạch bay mới' : `Chỉnh sửa ${activePlan.name}`}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Use local time ({Intl.DateTimeFormat().resolvedOptions().timeZone}) and save the
-              complete route together.
+              Dùng giờ địa phương ({getUiTimeZone()}) và lưu cùng lộ trình hoàn chỉnh.
             </p>
             <p className="mt-3 flex items-center gap-2 text-sm" role="status">
               {isSaving ? (
@@ -587,18 +587,18 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 <CheckCircle2 aria-hidden="true" className="size-4" />
               ) : null}
               {isSaving
-                ? 'Saving changes'
+                ? 'Đang lưu thay đổi'
                 : isDirty
-                  ? 'Unsaved changes'
+                  ? 'Có thay đổi chưa lưu'
                   : saveConfirmation
-                    ? 'Changes saved'
-                    : 'All changes saved'}
+                    ? 'Đã lưu thay đổi'
+                    : 'Đã lưu tất cả thay đổi'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {activePlan === null ? null : (
               <p className="border px-3 py-2 text-sm text-muted-foreground">
-                Route version {activePlan.routeVersion}
+                Phiên bản lộ trình {activePlan.routeVersion}
               </p>
             )}
             <button
@@ -608,19 +608,19 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
               type="button"
             >
               <ArrowLeft aria-hidden="true" className="size-4" />
-              Plans
+              Kế hoạch
             </button>
           </div>
         </header>
         <div className="mt-6 space-y-6">
           <StepIndicator step={step} />
           {referenceError ? (
-            <FormError message="Drone or battery data is unavailable. Retry the page before saving." />
+            <FormError message="Dữ liệu drone hoặc pin không khả dụng. Hãy tải lại trang trước khi lưu." />
           ) : null}
           {activePlan !== null && !activePlan.routeComplete ? (
             <p className="border border-warning p-3 text-sm" role="status">
-              This draft has no complete route yet. Add a Home Point and at least one waypoint
-              before saving.
+              Bản nháp chưa có lộ trình hoàn chỉnh. Hãy thêm điểm xuất phát và ít nhất một điểm hành
+              trình trước khi lưu.
             </p>
           ) : null}
           <div ref={rootErrorRef} tabIndex={-1}>
@@ -632,16 +632,16 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 type="button"
               >
                 <RefreshCw aria-hidden="true" className="size-4" />
-                Retry save
+                Thử lưu lại
               </button>
             )}
           </div>
           {routeConflict ? (
             <div className="border border-warning p-4" ref={conflictRef} role="alert" tabIndex={-1}>
-              <p className="font-medium">A newer route version exists.</p>
+              <p className="font-medium">Đã có phiên bản lộ trình mới hơn.</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Your local edits are still shown. Reload only when you are ready to replace them
-                with the latest saved version.
+                Các chỉnh sửa cục bộ vẫn đang hiển thị. Chỉ tải lại khi bạn sẵn sàng thay thế bằng
+                phiên bản đã lưu mới nhất.
               </p>
               <button
                 className={`${secondaryButtonClassName} mt-3`}
@@ -650,7 +650,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 type="button"
               >
                 <RefreshCw aria-hidden="true" className="size-4" />
-                Reload latest version
+                Tải phiên bản mới nhất
               </button>
             </div>
           ) : null}
@@ -659,7 +659,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
             <fieldset className="space-y-5" disabled={isSaving}>
               <div className="space-y-2">
                 <label className="text-sm font-medium" htmlFor="flight-plan-name">
-                  Plan name
+                  Tên kế hoạch
                 </label>
                 <input
                   aria-describedby={
@@ -677,7 +677,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium" htmlFor="flight-plan-drone">
-                  Active drone
+                  Drone đang hoạt động
                 </label>
                 <select
                   aria-describedby={
@@ -693,21 +693,23 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                   onChange={handleDroneChange}
                 >
                   <option value="">
-                    {dronesQuery.isLoading ? 'Loading active drones...' : 'Choose an active drone'}
+                    {dronesQuery.isLoading
+                      ? 'Đang tải drone đang hoạt động...'
+                      : 'Chọn drone đang hoạt động'}
                   </option>
                   {drones.map((drone) => (
                     <option key={drone.id} value={drone.id}>
                       {drone.displayName} (
                       {drone.configuration.type === 'STANDARD'
-                        ? 'Standard model'
-                        : 'Custom configuration'}
+                        ? 'Mẫu tiêu chuẩn'
+                        : 'Cấu hình tùy chỉnh'}
                       )
                     </option>
                   ))}
                 </select>
                 {!dronesQuery.isLoading && drones.length === 0 ? (
                   <p className="text-sm text-muted-foreground" role="status">
-                    No active drones are available. Add one before creating a plan.
+                    Không có drone đang hoạt động. Hãy thêm drone trước khi tạo kế hoạch.
                   </p>
                 ) : null}
                 <FieldError
@@ -721,7 +723,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
             <fieldset className="grid gap-5 md:grid-cols-2" disabled={isSaving}>
               <div className="space-y-2">
                 <label className="text-sm font-medium" htmlFor="flight-plan-battery">
-                  Battery for selected drone
+                  Pin cho drone đã chọn
                 </label>
                 <select
                   aria-describedby={
@@ -741,16 +743,16 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 >
                   <option value="">
                     {selectedDrone === undefined
-                      ? 'Choose a drone first'
+                      ? 'Hãy chọn drone trước'
                       : batteriesQuery.isLoading
-                        ? 'Loading batteries...'
-                        : 'Choose a battery'}
+                        ? 'Đang tải pin...'
+                        : 'Chọn pin'}
                   </option>
                   {batteryReferenceError !== undefined ? (
                     <option disabled value={selectedBatteryId}>
                       {selectedBattery === undefined
-                        ? 'Selected battery is unavailable'
-                        : 'Selected battery belongs to a different drone'}
+                        ? 'Pin đã chọn không khả dụng'
+                        : 'Pin đã chọn thuộc drone khác'}
                     </option>
                   ) : null}
                   {selectedBatteries.map((battery) => (
@@ -763,7 +765,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 !batteriesQuery.isLoading &&
                 selectedBatteries.length === 0 ? (
                   <p className="text-sm text-muted-foreground" role="status">
-                    This drone has no active batteries.
+                    Drone này chưa có pin đang hoạt động.
                   </p>
                 ) : null}
                 <FieldError
@@ -773,7 +775,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium" htmlFor="flight-plan-scheduled-at">
-                  Scheduled local time
+                  Thời gian dự kiến theo giờ địa phương
                 </label>
                 <input
                   aria-describedby={
@@ -788,7 +790,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                   {...form.register('scheduledAt')}
                 />
                 <p className="text-xs text-muted-foreground" id="flight-plan-scheduled-at-help">
-                  Saved as an ISO timestamp from your local timezone.
+                  Được lưu dưới dạng timestamp ISO theo múi giờ địa phương.
                 </p>
                 <FieldError
                   id="flight-plan-scheduled-at-error"
@@ -797,7 +799,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium" htmlFor="flight-plan-reserve">
-                  Reserve percentage
+                  Tỷ lệ dự phòng
                 </label>
                 <input
                   aria-describedby={
@@ -817,7 +819,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                   {...form.register('reservePercent', { valueAsNumber: true })}
                 />
                 <p className="text-xs text-muted-foreground" id="flight-plan-reserve-help">
-                  Percentage kept after the planned return leg.
+                  Tỷ lệ pin giữ lại sau chặng quay về dự kiến.
                 </p>
                 <FieldError
                   id="flight-plan-reserve-error"
@@ -838,7 +840,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 type="button"
               >
                 <ArrowLeft aria-hidden="true" className="size-4" />
-                Back
+                Quay lại
               </button>
               <button
                 className={primaryButtonClassName}
@@ -847,7 +849,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 onClick={() => void continueFromStep()}
                 type="button"
               >
-                Continue
+                Tiếp tục
                 <ArrowRight aria-hidden="true" className="size-4" />
               </button>
             </div>
@@ -900,7 +902,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                   type="button"
                 >
                   <ArrowLeft aria-hidden="true" className="size-4" />
-                  Back
+                  Quay lại
                 </button>
                 <button
                   className={primaryButtonClassName}
@@ -916,16 +918,16 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                     <Save aria-hidden="true" className="size-4" />
                   )}
                   {isSaving
-                    ? 'Saving route...'
+                    ? 'Đang lưu lộ trình...'
                     : activePlan === null
-                      ? 'Create flight plan'
-                      : 'Save flight plan'}
+                      ? 'Tạo kế hoạch bay'
+                      : 'Lưu kế hoạch bay'}
                 </button>
               </div>
               {persistedPlan !== null && !persistedPlan.routeComplete && saveMutation.isError ? (
                 <p className="text-sm text-warning" role="status">
-                  A draft was created, but its route was not saved. Correct the route and retry; a
-                  duplicate plan will not be created.
+                  Đã tạo bản nháp nhưng chưa lưu được lộ trình. Hãy sửa lộ trình và thử lại; hệ
+                  thống sẽ không tạo kế hoạch trùng.
                 </p>
               ) : null}
             </form>

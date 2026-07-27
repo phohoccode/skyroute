@@ -244,10 +244,10 @@ describe('RouteMap', () => {
 
     expect(
       await screen.findByText(
-        'This browser cannot display the map. You can still edit the route below.',
+        'Trình duyệt này không thể hiển thị bản đồ. Bạn vẫn có thể chỉnh sửa lộ trình bên dưới.',
       ),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại bản đồ' }));
     await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
   });
 
@@ -282,12 +282,12 @@ describe('RouteMap', () => {
     mapHarness.maps[0]?.emit('load');
     await waitFor(() => {
       const weatherMarker = mapHarness.markers.find((candidate) =>
-        candidate.element?.getAttribute('aria-label')?.startsWith('Weather sample:'),
+        candidate.element?.getAttribute('aria-label')?.startsWith('Mẫu thời tiết:'),
       );
       expect(weatherMarker).toBeDefined();
     });
     const marker = mapHarness.markers.find((candidate) =>
-      candidate.element?.getAttribute('aria-label')?.startsWith('Weather sample:'),
+      candidate.element?.getAttribute('aria-label')?.startsWith('Mẫu thời tiết:'),
     );
     if (marker === undefined) throw new Error('Expected weather marker');
     fireEvent.click(marker.element as HTMLButtonElement);
@@ -350,7 +350,7 @@ describe('RouteMap', () => {
       const candidate = mapHarness.markers.find(
         (record) =>
           record.element?.getAttribute('aria-label') ===
-          'Selected Battery Timeline event on Return Home',
+          'Sự kiện dòng thời gian pin đã chọn trên chặng quay về',
       );
       expect(candidate).toBeDefined();
       return candidate;

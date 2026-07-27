@@ -129,10 +129,12 @@ describe('Flight Log pages', () => {
     renderPage(<FlightLogListPage />);
 
     expect((await screen.findAllByText('Harbor flight 21 July')).length).toBe(2);
-    expect(screen.getByText('Quality: Incomplete')).toBeInTheDocument();
-    expect(screen.getByText('Processing: Completed')).toBeInTheDocument();
-    expect(screen.getByText('Security: Clean')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Search Flight Logs'), { target: { value: 'harbor' } });
+    expect(screen.getByText('Chất lượng: Chưa hoàn chỉnh')).toBeInTheDocument();
+    expect(screen.getByText('Xử lý: Hoàn thành')).toBeInTheDocument();
+    expect(screen.getByText('Bảo mật: An toàn')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Tìm nhật ký chuyến bay'), {
+      target: { value: 'harbor' },
+    });
 
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith(
@@ -150,13 +152,13 @@ describe('Flight Log pages', () => {
     });
     renderPage(<FlightLogDetailPage id="log-1" />);
 
-    expect(await screen.findByText('Not defined (actual value is zero)')).toBeInTheDocument();
+    expect(await screen.findByText('Không xác định (giá trị thực tế bằng 0)')).toBeInTheDocument();
     expect(screen.queryByText(/Infinity/i)).not.toBeInTheDocument();
     expect(screen.getByText('abcdef123456...')).toBeInTheDocument();
     expect(screen.queryByText(/object key|bucket/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/do not automatically change battery formulas/i)).toBeInTheDocument();
+    expect(screen.getByText(/không tự động thay đổi công thức pin/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/flight-logs/log-1/confirm', { method: 'POST' }),
     );
@@ -172,10 +174,10 @@ describe('Flight Log pages', () => {
     );
     renderPage(<FlightLogDetailPage id="foreign-log" />);
     expect(
-      await screen.findByRole('heading', { name: 'flight log not found' }),
+      await screen.findByRole('heading', { name: 'Không tìm thấy nhật ký chuyến bay' }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/another owner/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /retry|try again/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /thử lại/i })).not.toBeInTheDocument();
   });
 
   it('renders an infected upload as rejected without raw preview or false processing success', async () => {
@@ -194,12 +196,12 @@ describe('Flight Log pages', () => {
     });
     renderPage(<FlightLogDetailPage id="log-1" />);
 
-    expect(await screen.findByText('Security scan: infected')).toBeInTheDocument();
     expect(
-      screen.getByText(/rejected by the security scan and was not processed/i),
+      await screen.findByRole('heading', { name: /Quét bảo mật: đã nhiễm mã độc/i }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /download|preview/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/bị quét bảo mật từ chối và chưa được xử lý/i)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /tải xuống|xem trước/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/raw scanner|object key|bucket/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeDisabled();
   });
 });

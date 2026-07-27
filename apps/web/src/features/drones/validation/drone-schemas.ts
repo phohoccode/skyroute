@@ -2,33 +2,33 @@ import { z } from 'zod';
 
 const decimalNumber = (minimum: number, maximum: number, label: string) =>
   z
-    .number({ error: `${label} is required.` })
-    .finite(`${label} must be a number.`)
-    .min(minimum, `${label} must be at least ${minimum}.`)
-    .max(maximum, `${label} must be at most ${maximum}.`);
+    .number({ error: `Vui lòng nhập ${label.toLocaleLowerCase('vi-VN')}.` })
+    .finite(`${label} phải là một số.`)
+    .min(minimum, `${label} phải ít nhất là ${minimum}.`)
+    .max(maximum, `${label} không được lớn hơn ${maximum}.`);
 
 const requiredName = z
   .string()
   .trim()
-  .min(1, 'Name is required.')
-  .max(120, 'Name must contain at most 120 characters.');
+  .min(1, 'Vui lòng nhập tên.')
+  .max(120, 'Tên không được dài quá 120 ký tự.');
 
 export const droneFormSchema = z
   .object({
     mode: z.enum(['STANDARD', 'CUSTOM']),
     displayName: requiredName,
     droneModelId: z.string(),
-    weightKg: decimalNumber(0.001, 100, 'Weight'),
-    cruiseSpeedMps: decimalNumber(0.001, 100, 'Cruise speed'),
-    maxSpeedMps: decimalNumber(0.001, 200, 'Maximum speed'),
-    maxWindSpeedMps: decimalNumber(0, 100, 'Maximum wind speed'),
-    nominalFlightMinutes: decimalNumber(0.001, 480, 'Nominal flight time'),
+    weightKg: decimalNumber(0.001, 100, 'Khối lượng'),
+    cruiseSpeedMps: decimalNumber(0.001, 100, 'Tốc độ hành trình'),
+    maxSpeedMps: decimalNumber(0.001, 200, 'Tốc độ tối đa'),
+    maxWindSpeedMps: decimalNumber(0, 100, 'Tốc độ gió tối đa'),
+    nominalFlightMinutes: decimalNumber(0.001, 480, 'Thời gian bay danh định'),
   })
   .superRefine((value, context) => {
     if (value.mode === 'STANDARD' && !/^[1-9]\d*$/.test(value.droneModelId)) {
       context.addIssue({
         code: 'custom',
-        message: 'Select an active drone model.',
+        message: 'Vui lòng chọn mẫu drone đang hoạt động.',
         path: ['droneModelId'],
       });
     }
@@ -36,27 +36,27 @@ export const droneFormSchema = z
     if (value.mode === 'CUSTOM' && value.maxSpeedMps < value.cruiseSpeedMps) {
       context.addIssue({
         code: 'custom',
-        message: 'Maximum speed must be greater than or equal to cruise speed.',
+        message: 'Tốc độ tối đa phải lớn hơn hoặc bằng tốc độ hành trình.',
         path: ['maxSpeedMps'],
       });
     }
   });
 
 export const batteryFormSchema = z.object({
-  userDroneId: z.string().regex(/^[1-9]\d*$/, 'Select an active drone.'),
+  userDroneId: z.string().regex(/^[1-9]\d*$/, 'Vui lòng chọn drone đang hoạt động.'),
   name: requiredName,
-  capacityMilliampHours: decimalNumber(0.001, 10_000_000, 'Nominal capacity').refine(
+  capacityMilliampHours: decimalNumber(0.001, 10_000_000, 'Dung lượng danh định').refine(
     (value) => Number.isInteger(value * 1_000),
-    'Nominal capacity can contain at most 3 decimal places.',
+    'Dung lượng danh định chỉ được có tối đa 3 chữ số thập phân.',
   ),
-  healthPercent: decimalNumber(0, 100, 'Battery health').refine(
+  healthPercent: decimalNumber(0, 100, 'Sức khỏe pin').refine(
     (value) => Number.isInteger(value * 100),
-    'Battery health can contain at most 2 decimal places.',
+    'Sức khỏe pin chỉ được có tối đa 2 chữ số thập phân.',
   ),
   cycleCount: z
     .number()
-    .int('Cycle count must be a whole number.')
-    .min(0, 'Cycle count cannot be negative.')
-    .max(1_000_000, 'Cycle count must be at most 1000000.')
+    .int('Số chu kỳ phải là số nguyên.')
+    .min(0, 'Số chu kỳ không được âm.')
+    .max(1_000_000, 'Số chu kỳ không được vượt quá 1.000.000.')
     .optional(),
 });

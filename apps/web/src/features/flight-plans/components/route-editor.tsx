@@ -89,7 +89,7 @@ function FieldError({ message, id }: Readonly<{ id: string; message: string | un
 }
 
 function pointLabel(point: RoutePointValues, index: number): string {
-  return index === 0 ? 'Home Point' : `Waypoint ${index}`;
+  return index === 0 ? 'Điểm xuất phát' : `Điểm hành trình ${index}`;
 }
 
 export function RouteEditor({
@@ -314,7 +314,7 @@ export function RouteEditor({
     onSelectedClientIdChange(point.clientId);
     focusClientIdRef.current = point.clientId;
     setInteractionMode(null);
-    setAnnouncement(`Waypoint ${points.length} added.`);
+    setAnnouncement(`Đã thêm điểm hành trình ${points.length}.`);
   };
 
   const removeWaypoint = (index: number): void => {
@@ -324,7 +324,7 @@ export function RouteEditor({
     remove(index);
     onSelectedClientIdChange(nextPoint?.clientId ?? null);
     focusClientIdRef.current = nextPoint?.clientId ?? null;
-    setAnnouncement(`${pointLabel(removed, index)} removed.`);
+    setAnnouncement(`Đã xóa ${pointLabel(removed, index)}.`);
   };
 
   const reorderWaypoint = (index: number, direction: 'DOWN' | 'UP'): void => {
@@ -334,7 +334,9 @@ export function RouteEditor({
     move(index, nextIndex);
     onSelectedClientIdChange(point.clientId);
     focusActionRef.current = `${point.clientId}:${direction === 'UP' ? 'DOWN' : 'UP'}`;
-    setAnnouncement(`Waypoint ${index} moved ${direction.toLowerCase()}.`);
+    setAnnouncement(
+      `Đã di chuyển điểm hành trình ${index} ${direction === 'UP' ? 'lên' : 'xuống'}.`,
+    );
   };
 
   const handleMapClick = (longitude: number, latitude: number): void => {
@@ -348,29 +350,30 @@ export function RouteEditor({
   };
 
   const tabs: readonly Readonly<{ id: PlannerTab; label: string }>[] = [
-    { id: 'MAP', label: 'Map' },
-    { id: 'WAYPOINTS', label: 'Waypoints' },
-    { id: 'ANALYSIS', label: 'Route calculation' },
+    { id: 'MAP', label: 'Bản đồ' },
+    { id: 'WAYPOINTS', label: 'Điểm hành trình' },
+    { id: 'ANALYSIS', label: 'Tính toán lộ trình' },
   ];
 
   return (
-    <section aria-label="Route planner" className="space-y-4">
+    <section aria-label="Trình lập lộ trình" className="space-y-4">
       <p aria-atomic="true" aria-live="polite" className="sr-only" role="status">
         {announcement}
       </p>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Route points</h2>
+          <h2 className="text-lg font-semibold">Các điểm lộ trình</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Set Home Point, add waypoints, or edit route details from the panel.
+            Đặt điểm xuất phát, thêm điểm hành trình hoặc chỉnh sửa chi tiết lộ trình trong bảng
+            điều khiển.
           </p>
           {maximumSpeedMps === undefined ? (
             <p className="mt-1 text-sm text-warning">
-              Choose an active drone to show its speed limit.
+              Chọn drone đang hoạt động để xem giới hạn tốc độ.
             </p>
           ) : (
             <p className="mt-1 text-sm text-muted-foreground">
-              Maximum speed: {maximumSpeedMps} m/s. Source: {speedSource}.
+              Tốc độ tối đa: {maximumSpeedMps} m/s. Nguồn: {speedSource}.
             </p>
           )}
         </div>
@@ -383,7 +386,7 @@ export function RouteEditor({
             type="button"
           >
             <House aria-hidden="true" className="size-4" />
-            Set Home Point
+            Đặt điểm xuất phát
           </button>
           <button
             aria-pressed={interactionMode === 'ADD_WAYPOINT'}
@@ -395,7 +398,7 @@ export function RouteEditor({
             type="button"
           >
             <MapPin aria-hidden="true" className="size-4" />
-            Add on map
+            Thêm trên bản đồ
           </button>
           <button
             className={secondaryButtonClassName}
@@ -404,7 +407,7 @@ export function RouteEditor({
             type="button"
           >
             <Plus aria-hidden="true" className="size-4" />
-            Add waypoint
+            Thêm điểm hành trình
           </button>
           <button
             aria-expanded={analysisOpen}
@@ -416,11 +419,15 @@ export function RouteEditor({
             ref={analysisButtonRef}
             type="button"
           >
-            Route calculation
+            Tính toán lộ trình
           </button>
         </div>
       </div>
-      <div aria-label="Planner views" className="flex border-b lg:hidden" role="tablist">
+      <div
+        aria-label="Chế độ xem trình lập kế hoạch"
+        className="flex border-b lg:hidden"
+        role="tablist"
+      >
         {tabs.map((tab) => (
           <button
             aria-controls={`planner-${tab.id.toLowerCase()}-panel`}
@@ -537,11 +544,9 @@ export function RouteEditor({
         >
           <div className="sticky top-0 z-10 border-b bg-card p-4">
             <h3 className="font-semibold" id="planner-waypoints-tab">
-              Waypoints
+              Điểm hành trình
             </h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {points.length} route point{points.length === 1 ? '' : 's'}.
-            </p>
+            <p className="mt-1 text-sm text-muted-foreground">{points.length} điểm lộ trình.</p>
             <FieldError id="flight-plan-waypoints-error" message={errors.waypoints?.message} />
           </div>
           <div className="space-y-3 p-4">
@@ -558,17 +563,17 @@ export function RouteEditor({
                 min?: number;
                 step: string;
               }>[] = [
-                { id: 'latitude', label: 'Latitude', max: 90, min: -90, step: 'any' },
-                { id: 'longitude', label: 'Longitude', max: 180, min: -180, step: 'any' },
-                { id: 'altitudeMeters', label: 'Altitude (m)', max: 10_000, min: 0, step: '0.001' },
+                { id: 'latitude', label: 'Vĩ độ', max: 90, min: -90, step: 'any' },
+                { id: 'longitude', label: 'Kinh độ', max: 180, min: -180, step: 'any' },
+                { id: 'altitudeMeters', label: 'Độ cao (m)', max: 10_000, min: 0, step: '0.001' },
                 {
                   id: 'speedMps',
-                  label: 'Speed (m/s)',
+                  label: 'Tốc độ (m/s)',
                   max: maximumSpeedMps,
                   min: 0.001,
                   step: '0.001',
                 },
-                { id: 'hoverSeconds', label: 'Hover (s)', max: 86_400, min: 0, step: '0.01' },
+                { id: 'hoverSeconds', label: 'Bay treo (giây)', max: 86_400, min: 0, step: '0.01' },
               ];
 
               return (
@@ -586,18 +591,18 @@ export function RouteEditor({
                   <legend className="flex items-center gap-2 px-1 text-sm font-semibold">
                     {index === 0 ? <House aria-hidden="true" className="size-4" /> : null}
                     {label}
-                    {selected ? <span className="text-xs font-normal">Selected</span> : null}
+                    {selected ? <span className="text-xs font-normal">Đã chọn</span> : null}
                   </legend>
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                     <span>
                       {index === 0
-                        ? 'The route must begin here.'
-                        : 'Route order is maintained automatically.'}
+                        ? 'Lộ trình phải bắt đầu tại đây.'
+                        : 'Thứ tự lộ trình được duy trì tự động.'}
                     </span>
                     {index > 0 ? (
                       <span className="flex flex-wrap gap-2">
                         <button
-                          aria-label={`Move waypoint ${index} up`}
+                          aria-label={`Di chuyển điểm hành trình ${index} lên`}
                           className={secondaryButtonClassName}
                           data-route-action="move-up"
                           disabled={isSaving || index <= 1}
@@ -610,10 +615,10 @@ export function RouteEditor({
                           type="button"
                         >
                           <MoveUp aria-hidden="true" className="size-4" />
-                          Move up
+                          Di chuyển lên
                         </button>
                         <button
-                          aria-label={`Move waypoint ${index} down`}
+                          aria-label={`Di chuyển điểm hành trình ${index} xuống`}
                           className={secondaryButtonClassName}
                           data-route-action="move-down"
                           disabled={isSaving || index >= fields.length - 1}
@@ -626,17 +631,17 @@ export function RouteEditor({
                           type="button"
                         >
                           <MoveDown aria-hidden="true" className="size-4" />
-                          Move down
+                          Di chuyển xuống
                         </button>
                         <button
-                          aria-label={`Remove waypoint ${index}`}
+                          aria-label={`Xóa điểm hành trình ${index}`}
                           className={secondaryButtonClassName}
                           disabled={isSaving}
                           onClick={() => removeWaypoint(index)}
                           type="button"
                         >
                           <Minus aria-hidden="true" className="size-4" />
-                          Remove
+                          Xóa
                         </button>
                       </span>
                     ) : null}
@@ -649,7 +654,7 @@ export function RouteEditor({
                         definition.id === 'speedMps' &&
                         maximumSpeedMps !== undefined &&
                         point.speedMps > maximumSpeedMps
-                          ? `Speed cannot exceed ${maximumSpeedMps} m/s.`
+                          ? `Tốc độ không được vượt quá ${maximumSpeedMps} m/s.`
                           : undefined;
                       const error = speedLimitError ?? pointErrors?.[definition.id]?.message;
                       const errorId = `${path}-error`;
@@ -699,11 +704,11 @@ export function RouteEditor({
                   ref={analysisHeadingRef}
                   tabIndex={-1}
                 >
-                  Route calculation
+                  Tính toán lộ trình
                 </h3>
               </div>
               <button
-                aria-label="Close analysis drawer"
+                aria-label="Đóng bảng phân tích"
                 className="inline-flex size-11 items-center justify-center rounded-md border bg-background transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => {
                   onAnalysisOpenChange(false);
@@ -802,8 +807,7 @@ export function RouteEditor({
                     />
                     {weatherRefreshMutation.isError ? (
                       <p className="mt-3 text-sm text-destructive" role="alert">
-                        Weather could not be refreshed right now. Keep the current result and try
-                        again.
+                        Hiện không thể làm mới thời tiết. Hãy giữ kết quả hiện tại và thử lại.
                       </p>
                     ) : null}
                   </div>

@@ -8,9 +8,9 @@ import './globals.css';
 
 export const metadata: Metadata = {
   description:
-    'Drone flight planning and risk-assessment support with traceable route, battery, provider, and safety-rule context.',
+    'Hỗ trợ lập kế hoạch bay drone và đánh giá rủi ro với dữ liệu lộ trình, pin, nhà cung cấp và quy tắc an toàn có thể truy vết.',
   title: {
-    default: 'SkyRoute | Drone flight planning',
+    default: 'SkyRoute | Lập kế hoạch bay drone',
     template: '%s | SkyRoute',
   },
 };
@@ -21,7 +21,7 @@ type RootLayoutProps = Readonly<{
 
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html lang="en">
+    <html lang="vi">
       <body>
         <QueryProvider>
           <AuthProvider>{children}</AuthProvider>

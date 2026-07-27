@@ -8,11 +8,11 @@ import type { RouteMapProps } from '@web/features/flight-plans/components/route-
 export function RouteMapLoading() {
   return (
     <div
-      aria-label="Loading route map"
+      aria-label="Đang tải bản đồ lộ trình"
       className="grid h-[clamp(20rem,55vh,36rem)] min-h-80 animate-pulse place-items-center border bg-muted text-sm text-muted-foreground"
       role="status"
     >
-      Loading map...
+      Đang tải bản đồ...
     </div>
   );
 }

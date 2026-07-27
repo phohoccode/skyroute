@@ -9,6 +9,7 @@ import type {
   SafetyRuleDraftInput,
   SafetyRuleInput,
 } from '@web/features/admin/api/admin-api';
+import { getStatusLabel } from '@web/content/vi/common';
 import {
   buttonClass,
   destructiveButtonClass,
@@ -24,6 +25,12 @@ const categories = [
   'DATA_QUALITY',
   'SYSTEM',
 ] as const;
+
+const policyFieldLabels = {
+  baseScore: 'Điểm cơ sở',
+  minimumConfidence: 'Mức tin cậy tối thiểu',
+  minimumScore: 'Điểm tối thiểu',
+} as const;
 
 function localDate(value: string): string {
   const date = new Date(value);
@@ -43,9 +50,9 @@ function defaultRule(order: number): SafetyRuleInput {
     evaluationOrder: order,
     evidenceRequired: ['measuredValue', 'thresholdValue', 'sourceVersion'],
     isBlocker: true,
-    message: 'Safety threshold exceeded.',
+    message: 'Đã vượt ngưỡng an toàn.',
     reasonCode: `NEW_RULE_${order}`,
-    recommendation: 'Review the route and operating conditions.',
+    recommendation: 'Hãy xem lại lộ trình và điều kiện vận hành.',
     severity: 'CRITICAL',
     type: 'HARD_BLOCKER',
   };
@@ -56,8 +63,8 @@ export function emptySafetyRuleDraft(): SafetyRuleDraftInput {
   now.setMilliseconds(0);
   return {
     confidencePolicyVersion: 'safety-confidence-mvp-v1',
-    description: 'Admin-managed safety policy draft.',
-    displayName: 'Safety rules',
+    description: 'Bản nháp chính sách an toàn do quản trị viên quản lý.',
+    displayName: 'Quy tắc an toàn',
     effectiveFrom: now.toISOString(),
     effectiveUntil: null,
     policyConfig: {
@@ -140,7 +147,7 @@ export function AdminSafetyRuleForm({
       }}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Version">
+        <Field label="Phiên bản">
           <input
             className={inputClass}
             disabled={initial !== undefined}
@@ -149,7 +156,7 @@ export function AdminSafetyRuleForm({
             value={value.version}
           />
         </Field>
-        <Field label="Display name">
+        <Field label="Tên hiển thị">
           <input
             className={inputClass}
             onChange={(event) => setValue({ ...value, displayName: event.target.value })}
@@ -157,7 +164,7 @@ export function AdminSafetyRuleForm({
             value={value.displayName}
           />
         </Field>
-        <Field label="Effective from">
+        <Field label="Có hiệu lực từ">
           <input
             className={inputClass}
             onChange={(event) =>
@@ -168,7 +175,7 @@ export function AdminSafetyRuleForm({
             value={localDate(value.effectiveFrom)}
           />
         </Field>
-        <Field label="Effective until">
+        <Field label="Có hiệu lực đến">
           <input
             className={inputClass}
             onChange={(event) =>
@@ -184,7 +191,7 @@ export function AdminSafetyRuleForm({
           />
         </Field>
       </div>
-      <Field label="Description">
+      <Field label="Mô tả">
         <textarea
           className={`${inputClass} mt-4 h-24 py-2`}
           onChange={(event) => setValue({ ...value, description: event.target.value })}
@@ -193,10 +200,10 @@ export function AdminSafetyRuleForm({
         />
       </Field>
       <fieldset className="mt-6 border-y py-5">
-        <legend className="font-semibold">Scoring and status policy</legend>
+        <legend className="font-semibold">Chính sách tính điểm và trạng thái</legend>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {(['baseScore', 'minimumScore', 'minimumConfidence'] as const).map((key) => (
-            <Field key={key} label={key.replace(/([A-Z])/g, ' $1')}>
+            <Field key={key} label={policyFieldLabels[key]}>
               <input
                 className={inputClass}
                 max="100"
@@ -215,7 +222,10 @@ export function AdminSafetyRuleForm({
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {categories.map((category) => (
-            <Field key={category} label={`${category} cap`}>
+            <Field
+              key={category}
+              label={`Giới hạn ${getStatusLabel(category).toLocaleLowerCase('vi-VN')}`}
+            >
               <input
                 className={inputClass}
                 min="0"
@@ -240,8 +250,8 @@ export function AdminSafetyRuleForm({
       </fieldset>
       <div className="mt-6 flex items-center justify-between gap-3">
         <div>
-          <h3 className="font-semibold">Rule definitions</h3>
-          <p className="text-sm text-muted-foreground">Rules run in the displayed order.</p>
+          <h3 className="font-semibold">Định nghĩa quy tắc</h3>
+          <p className="text-sm text-muted-foreground">Quy tắc chạy theo thứ tự hiển thị.</p>
         </div>
         <button
           className={buttonClass}
@@ -250,12 +260,12 @@ export function AdminSafetyRuleForm({
           }
           type="button"
         >
-          <Plus aria-hidden="true" className="size-4" /> Add rule
+          <Plus aria-hidden="true" className="size-4" /> Thêm quy tắc
         </button>
       </div>
       {duplicateCodes.length > 0 ? (
         <p className="mt-3 text-sm text-destructive" role="alert">
-          Rule codes must be unique: {duplicateCodes.join(', ')}.
+          Mã quy tắc phải duy nhất: {duplicateCodes.join(', ')}.
         </p>
       ) : null}
       <div className="mt-4 space-y-4">
@@ -282,7 +292,7 @@ export function AdminSafetyRuleForm({
         disabled={pending || duplicateCodes.length > 0}
         type="submit"
       >
-        {pending ? 'Saving...' : initial ? 'Save draft' : 'Create draft'}
+        {pending ? 'Đang lưu...' : initial ? 'Lưu bản nháp' : 'Tạo bản nháp'}
       </button>
     </form>
   );
@@ -309,10 +319,10 @@ function RuleEditor({
     : null;
   return (
     <fieldset className="rounded-md border p-4">
-      <legend className="px-2 text-sm font-semibold">Rule {index + 1}</legend>
+      <legend className="px-2 text-sm font-semibold">Quy tắc {index + 1}</legend>
       <div className="mb-4 flex justify-end gap-2">
         <button
-          aria-label={`Move ${rule.code} up`}
+          aria-label={`Di chuyển ${rule.code} lên`}
           className={buttonClass}
           onClick={() => move(index, -1)}
           type="button"
@@ -320,7 +330,7 @@ function RuleEditor({
           <ArrowUp aria-hidden="true" className="size-4" />
         </button>
         <button
-          aria-label={`Move ${rule.code} down`}
+          aria-label={`Di chuyển ${rule.code} xuống`}
           className={buttonClass}
           onClick={() => move(index, 1)}
           type="button"
@@ -328,7 +338,7 @@ function RuleEditor({
           <ArrowDown aria-hidden="true" className="size-4" />
         </button>
         <button
-          aria-label={`Remove ${rule.code}`}
+          aria-label={`Xóa ${rule.code}`}
           className={destructiveButtonClass}
           onClick={remove}
           type="button"
@@ -337,7 +347,7 @@ function RuleEditor({
         </button>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
-        <Field label="Rule code">
+        <Field label="Mã quy tắc">
           <input
             className={inputClass}
             onChange={(event) => update({ ...rule, code: event.target.value })}
@@ -345,7 +355,7 @@ function RuleEditor({
             value={rule.code}
           />
         </Field>
-        <Field label="Category">
+        <Field label="Danh mục">
           <select
             className={inputClass}
             onChange={(event) =>
@@ -358,7 +368,7 @@ function RuleEditor({
             ))}
           </select>
         </Field>
-        <Field label="Rule type">
+        <Field label="Loại quy tắc">
           <select
             className={inputClass}
             onChange={(event) => {
@@ -386,11 +396,11 @@ function RuleEditor({
             }}
             value={rule.type}
           >
-            <option value="HARD_BLOCKER">HARD_BLOCKER</option>
-            <option value="SCORE_PENALTY">SCORE_PENALTY</option>
+            <option value="HARD_BLOCKER">Vấn đề chặn bắt buộc</option>
+            <option value="SCORE_PENALTY">Trừ điểm</option>
           </select>
         </Field>
-        <Field label="Evaluator">
+        <Field label="Bộ đánh giá">
           <select
             className={inputClass}
             onChange={(event) =>
@@ -411,21 +421,23 @@ function RuleEditor({
           >
             {penalty ? (
               <>
-                <option>FINDING_CODE</option>
-                <option>BATTERY_CONFIDENCE</option>
+                <option value="FINDING_CODE">Mã phát hiện</option>
+                <option value="BATTERY_CONFIDENCE">Mức tin cậy pin</option>
               </>
             ) : (
               <>
-                <option>RESTRICTED_ZONE_PROHIBITED_INTERSECTION</option>
-                <option>WEATHER_SUSTAINED_WIND_LIMIT</option>
-                <option>WEATHER_GUST_LIMIT</option>
-                <option>BATTERY_CAPACITY</option>
-                <option>BATTERY_RETURN_RESERVE</option>
+                <option value="RESTRICTED_ZONE_PROHIBITED_INTERSECTION">
+                  Giao khu vực cấm bay
+                </option>
+                <option value="WEATHER_SUSTAINED_WIND_LIMIT">Giới hạn gió duy trì</option>
+                <option value="WEATHER_GUST_LIMIT">Giới hạn gió giật</option>
+                <option value="BATTERY_CAPACITY">Dung lượng pin</option>
+                <option value="BATTERY_RETURN_RESERVE">Dự phòng pin khi quay về</option>
               </>
             )}
           </select>
         </Field>
-        <Field label="Severity">
+        <Field label="Mức độ">
           <select
             className={inputClass}
             onChange={(event) =>
@@ -433,9 +445,9 @@ function RuleEditor({
             }
             value={rule.severity}
           >
-            <option>INFO</option>
-            <option>WARNING</option>
-            <option>CRITICAL</option>
+            <option value="INFO">Thông tin</option>
+            <option value="WARNING">Cảnh báo</option>
+            <option value="CRITICAL">Nghiêm trọng</option>
           </select>
         </Field>
         <label className="flex min-h-11 items-center gap-2 self-end text-sm font-medium">
@@ -444,12 +456,12 @@ function RuleEditor({
             onChange={(event) => update({ ...rule, enabled: event.target.checked })}
             type="checkbox"
           />{' '}
-          Enabled
+          Đã bật
         </label>
       </div>
       {penaltyCondition ? (
         <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <Field label="Base penalty">
+          <Field label="Điểm trừ cơ sở">
             <input
               className={inputClass}
               min="0"
@@ -463,7 +475,7 @@ function RuleEditor({
               value={penaltyCondition.basePenalty}
             />
           </Field>
-          <Field label="Maximum penalty">
+          <Field label="Điểm trừ tối đa">
             <input
               className={inputClass}
               min="0"
@@ -477,7 +489,7 @@ function RuleEditor({
               value={penaltyCondition.maximumPenalty}
             />
           </Field>
-          <Field label="Finding codes (comma separated)">
+          <Field label="Mã phát hiện (phân cách bằng dấu phẩy)">
             <input
               className={inputClass}
               onChange={(event) =>
@@ -498,7 +510,7 @@ function RuleEditor({
         </div>
       ) : null}
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <Field label="Reason code">
+        <Field label="Mã lý do">
           <input
             className={inputClass}
             onChange={(event) => update({ ...rule, reasonCode: event.target.value })}
@@ -506,7 +518,7 @@ function RuleEditor({
             value={rule.reasonCode}
           />
         </Field>
-        <Field label="Message">
+        <Field label="Thông báo">
           <input
             className={inputClass}
             onChange={(event) => update({ ...rule, message: event.target.value })}
@@ -515,7 +527,7 @@ function RuleEditor({
           />
         </Field>
       </div>
-      <Field label="Recommendation">
+      <Field label="Khuyến nghị">
         <textarea
           className={`${inputClass} mt-4 h-20 py-2`}
           onChange={(event) => update({ ...rule, recommendation: event.target.value })}

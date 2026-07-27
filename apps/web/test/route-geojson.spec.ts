@@ -41,8 +41,8 @@ describe('route GeoJSON helpers', () => {
       [108.2772, 16.0544],
       [108.2208, 16.0678],
     ]);
-    expect(getPointLabel(points[0], 0)).toBe('Home Point');
-    expect(getPointLabel(points[1], 1)).toBe('Waypoint 1');
+    expect(getPointLabel(points[0], 0)).toBe('Điểm xuất phát');
+    expect(getPointLabel(points[1], 1)).toBe('Điểm hành trình 1');
     expect(routeSignature(points)).toBe('108.2772,16.0544|108.2208,16.0678');
   });
 });

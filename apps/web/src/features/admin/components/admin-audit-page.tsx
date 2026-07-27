@@ -22,6 +22,7 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { getStatusLabel } from '@web/content/vi/common';
 import { useDebouncedSearchValue } from '@web/lib/search';
 
 const pageSize = 25;
@@ -186,12 +187,12 @@ export function AdminAuditPage() {
   return (
     <section>
       <div>
-        <p className="text-sm font-medium text-muted-foreground">Governance and traceability</p>
-        <h1 className="text-2xl font-semibold">Audit log</h1>
+        <p className="text-sm font-medium text-muted-foreground">Quản trị và truy vết</p>
+        <h1 className="text-2xl font-semibold">Nhật ký kiểm toán</h1>
       </div>
       <div className="mt-5 grid gap-3 lg:grid-cols-4">
         <label className="relative lg:col-span-2">
-          <span className="sr-only">Search audit events</span>
+          <span className="sr-only">Tìm sự kiện kiểm toán</span>
           <Search
             aria-hidden="true"
             className="absolute left-3 top-3 size-4 text-muted-foreground"
@@ -199,90 +200,90 @@ export function AdminAuditPage() {
           <input
             className={`${inputClass} pl-9`}
             onChange={(event) => setTextInput('search', event.target.value)}
-            placeholder="Actor, entity ID, or request ID"
+            placeholder="Người thực hiện, ID đối tượng hoặc ID yêu cầu"
             value={textInputs.search}
           />
         </label>
         <label>
-          <span className="sr-only">Filter by action</span>
+          <span className="sr-only">Lọc theo thao tác</span>
           <select
             className={inputClass}
             onChange={(event) => setFilter('action', event.target.value)}
             value={filters.action ?? ''}
           >
-            <option value="">All actions</option>
+            <option value="">Tất cả thao tác</option>
             {options.data?.actions.map((action) => (
               <option key={action} value={action}>
-                {action.replaceAll('_', ' ')}
+                {getStatusLabel(action)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          <span className="sr-only">Filter by result</span>
+          <span className="sr-only">Lọc theo kết quả</span>
           <select
             className={inputClass}
             onChange={(event) => setFilter('result', event.target.value)}
             value={filters.result ?? ''}
           >
-            <option value="">All results</option>
+            <option value="">Tất cả kết quả</option>
             {options.data?.results.map((result) => (
               <option key={result} value={result}>
-                {result}
+                {getStatusLabel(result)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          <span className="sr-only">Filter by entity type</span>
+          <span className="sr-only">Lọc theo loại đối tượng</span>
           <select
             className={inputClass}
             onChange={(event) => setFilter('entityType', event.target.value)}
             value={filters.entityType ?? ''}
           >
-            <option value="">All entity types</option>
+            <option value="">Tất cả loại đối tượng</option>
             {options.data?.entityTypes.map((entity) => (
               <option key={entity} value={entity}>
-                {entity.replaceAll('_', ' ')}
+                {getStatusLabel(entity)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          <span className="sr-only">Filter by module</span>
+          <span className="sr-only">Lọc theo module</span>
           <select
             className={inputClass}
             onChange={(event) => setFilter('module', event.target.value)}
             value={filters.module ?? ''}
           >
-            <option value="">All modules</option>
+            <option value="">Tất cả module</option>
             {options.data?.modules.map((module) => (
               <option key={module} value={module}>
-                {module.replaceAll('_', ' ')}
+                {getStatusLabel(module)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          <span className="sr-only">Entity ID</span>
+          <span className="sr-only">ID đối tượng</span>
           <input
             className={inputClass}
             onChange={(event) => setTextInput('entityId', event.target.value)}
-            placeholder="Entity ID"
+            placeholder="ID đối tượng"
             value={textInputs.entityId}
           />
         </label>
         <label>
-          <span className="sr-only">Request ID</span>
+          <span className="sr-only">ID yêu cầu</span>
           <input
             className={inputClass}
             onChange={(event) => setTextInput('requestId', event.target.value)}
-            placeholder="Request ID"
+            placeholder="ID yêu cầu"
             value={textInputs.requestId}
           />
         </label>
         <label>
-          <span className="text-xs text-muted-foreground">From</span>
+          <span className="text-xs text-muted-foreground">Từ</span>
           <input
             className={inputClass}
             onChange={(event) =>
@@ -295,7 +296,7 @@ export function AdminAuditPage() {
           />
         </label>
         <label>
-          <span className="text-xs text-muted-foreground">To</span>
+          <span className="text-xs text-muted-foreground">Đến</span>
           <input
             className={inputClass}
             onChange={(event) =>
@@ -310,11 +311,11 @@ export function AdminAuditPage() {
           />
         </label>
         <label>
-          <span className="sr-only">Changed field</span>
+          <span className="sr-only">Trường đã thay đổi</span>
           <input
             className={inputClass}
             onChange={(event) => setTextInput('changedField', event.target.value)}
-            placeholder="Changed field"
+            placeholder="Trường đã thay đổi"
             value={textInputs.changedField}
           />
         </label>
@@ -330,12 +331,12 @@ export function AdminAuditPage() {
           }}
           type="button"
         >
-          <RotateCcw aria-hidden="true" className="size-4" /> Reset filters
+          <RotateCcw aria-hidden="true" className="size-4" /> Đặt lại bộ lọc
         </button>
       </div>
 
       <div className="mt-5 min-h-48 border-y">
-        {audit.isPending ? <CollectionSkeleton label="Loading audit events" /> : null}
+        {audit.isPending ? <CollectionSkeleton label="Đang tải sự kiện kiểm toán" /> : null}
         {audit.isError ? (
           <ErrorState
             message={getAdminErrorMessage(audit.error)}
@@ -345,8 +346,8 @@ export function AdminAuditPage() {
         {audit.data?.items.length === 0 ? (
           <EmptyState>
             {hasFilters
-              ? 'No audit events match these filters.'
-              : 'No audit events have been recorded.'}
+              ? 'Không có sự kiện kiểm toán phù hợp bộ lọc.'
+              : 'Chưa ghi nhận sự kiện kiểm toán.'}
           </EmptyState>
         ) : null}
         {audit.data && audit.data.items.length > 0 ? (
@@ -356,25 +357,25 @@ export function AdminAuditPage() {
                 <li className="space-y-4 py-5" key={item.id}>
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="font-medium">{item.action.replaceAll('_', ' ')}</p>
+                      <p className="font-medium">{getStatusLabel(item.action)}</p>
                       <p className="text-sm text-muted-foreground">{formatDate(item.occurredAt)}</p>
                     </div>
-                    <span className="text-sm font-medium">{item.result}</span>
+                    <span className="text-sm font-medium">{getStatusLabel(item.result)}</span>
                   </div>
                   <dl className="grid grid-cols-2 gap-3 text-sm">
                     <div>
-                      <dt className="text-muted-foreground">Actor</dt>
+                      <dt className="text-muted-foreground">Người thực hiện</dt>
                       <dd className="break-all">{item.actor.identifier}</dd>
                     </div>
                     <div>
-                      <dt className="text-muted-foreground">Entity</dt>
+                      <dt className="text-muted-foreground">Đối tượng</dt>
                       <dd>
-                        {item.entityType.replaceAll('_', ' ')} #{item.entityId}
+                        {getStatusLabel(item.entityType)} #{item.entityId}
                       </dd>
                     </div>
                   </dl>
                   <Link className={buttonClass} href={`/admin/audit/${item.id}`}>
-                    <Eye aria-hidden="true" className="size-4" /> View event
+                    <Eye aria-hidden="true" className="size-4" /> Xem sự kiện
                   </Link>
                 </li>
               ))}
@@ -383,14 +384,14 @@ export function AdminAuditPage() {
               <table className="w-full min-w-[70rem] text-left text-sm">
                 <thead>
                   <tr className="border-b bg-muted/50">
-                    <th className="p-3">Timestamp</th>
-                    <th className="p-3">Actor</th>
-                    <th className="p-3">Action</th>
-                    <th className="p-3">Entity</th>
-                    <th className="p-3">Result</th>
-                    <th className="p-3">Changed fields</th>
-                    <th className="p-3">Request ID</th>
-                    <th className="p-3">Action</th>
+                    <th className="p-3">Thời điểm</th>
+                    <th className="p-3">Người thực hiện</th>
+                    <th className="p-3">Thao tác</th>
+                    <th className="p-3">Đối tượng</th>
+                    <th className="p-3">Kết quả</th>
+                    <th className="p-3">Trường đã thay đổi</th>
+                    <th className="p-3">ID yêu cầu</th>
+                    <th className="p-3">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -400,27 +401,29 @@ export function AdminAuditPage() {
                       <td className="p-3">
                         <p className="font-medium">{item.actor.identifier}</p>
                         <p className="text-xs text-muted-foreground">
-                          {item.actor.role} | {item.actor.status}
+                          {getStatusLabel(item.actor.role)} | {getStatusLabel(item.actor.status)}
                         </p>
                       </td>
-                      <td className="p-3">{item.action.replaceAll('_', ' ')}</td>
+                      <td className="p-3">{getStatusLabel(item.action)}</td>
                       <td className="p-3">
-                        {item.entityType.replaceAll('_', ' ')} #{item.entityId}
+                        {getStatusLabel(item.entityType)} #{item.entityId}
                       </td>
                       <td className="p-3">
-                        <span className="font-medium">{item.result}</span>
+                        <span className="font-medium">{getStatusLabel(item.result)}</span>
                       </td>
                       <td className="max-w-64 p-3">
-                        {item.changedFields.length ? item.changedFields.join(', ') : 'None'}
+                        {item.changedFields.length ? item.changedFields.join(', ') : 'Không có'}
                       </td>
-                      <td className="max-w-52 break-all p-3">{item.requestId ?? 'Not recorded'}</td>
+                      <td className="max-w-52 break-all p-3">
+                        {item.requestId ?? 'Không được ghi nhận'}
+                      </td>
                       <td className="p-3">
                         <Link
-                          aria-label={`View audit event ${item.id}`}
+                          aria-label={`Xem sự kiện kiểm toán ${item.id}`}
                           className={buttonClass}
                           href={`/admin/audit/${item.id}`}
                         >
-                          <Eye aria-hidden="true" className="size-4" /> View
+                          <Eye aria-hidden="true" className="size-4" /> Xem
                         </Link>
                       </td>
                     </tr>

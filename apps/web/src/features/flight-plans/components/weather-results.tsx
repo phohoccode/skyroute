@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 
 import type { WeatherAnalysis } from '../api/analysis-api';
+import { getStatusLabel } from '@web/content/vi/common';
+import { getFindingMessage, getFindingRecommendation } from '@web/content/vi/domain-messages';
 import {
   compassDirection,
   confidenceReason,
@@ -37,28 +39,27 @@ type WeatherResultsProps = Readonly<{
 }>;
 
 function providerMessage(analysis: WeatherAnalysis): string {
-  if (analysis.provider.state === 'NOT_RUN')
-    return 'Weather collection has not run for this analysis.';
+  if (analysis.provider.state === 'NOT_RUN') return 'Phân tích này chưa thu thập thời tiết.';
   if (analysis.provider.state === 'UNAVAILABLE' || analysis.provider.status === 'FAILED') {
-    return 'Weather results are unavailable for this analysis. The route and restricted-zone results remain available.';
+    return 'Phân tích này không có kết quả thời tiết. Kết quả lộ trình và khu vực hạn chế vẫn khả dụng.';
   }
   if (analysis.provider.status === 'PARTIAL') {
-    return 'Weather results are partial. Review unavailable and stale route samples before relying on this result.';
+    return 'Kết quả thời tiết chưa đầy đủ. Hãy xem các mẫu lộ trình không khả dụng và đã cũ trước khi dùng kết quả.';
   }
-  return 'Weather forecast data was collected for the saved route.';
+  return 'Dữ liệu dự báo thời tiết đã được thu thập cho lộ trình đã lưu.';
 }
 
 function statusText(sample: WeatherAnalysis['samples'][number]): string {
-  if (sample.status === 'STALE_FALLBACK') return 'Stale cached data';
-  if (sample.status === 'UNSUPPORTED') return 'Forecast time unavailable';
-  if (sample.status === 'FAILED') return 'Weather sample unavailable';
-  if (sample.status === 'MISSING_FIELDS') return 'Some weather fields unavailable';
-  return 'Fresh forecast data';
+  if (sample.status === 'STALE_FALLBACK') return 'Dữ liệu cache đã cũ';
+  if (sample.status === 'UNSUPPORTED') return 'Không có thời điểm dự báo';
+  if (sample.status === 'FAILED') return 'Mẫu thời tiết không khả dụng';
+  if (sample.status === 'MISSING_FIELDS') return 'Một số trường thời tiết không khả dụng';
+  return 'Dữ liệu dự báo mới';
 }
 
 function findingLabel(finding: WeatherAnalysis['findings'][number]): string {
-  if (finding.isBlocker) return 'Blocker';
-  return finding.severity === 'WARNING' ? 'Warning' : 'Information';
+  if (finding.isBlocker) return 'Vấn đề chặn';
+  return finding.severity === 'WARNING' ? 'Cảnh báo' : 'Thông tin';
 }
 
 function SampleCard({
@@ -92,20 +93,20 @@ function SampleCard({
           type="button"
         >
           <Compass aria-hidden="true" className="size-4" />
-          Focus map
+          Tập trung bản đồ
         </button>
       </div>
       <dl className="mt-3 grid gap-x-3 gap-y-2 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-muted-foreground">Sustained wind</dt>
+          <dt className="text-muted-foreground">Gió duy trì</dt>
           <dd>{formatNumber(sample.windSpeedMetersPerSecond, 'm/s')}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Gust</dt>
+          <dt className="text-muted-foreground">Gió giật</dt>
           <dd>{formatNumber(sample.windGustMetersPerSecond, 'm/s')}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Wind direction</dt>
+          <dt className="text-muted-foreground">Hướng gió</dt>
           <dd className="flex items-center gap-2">
             {sample.windDirectionDegrees === null ? null : (
               <span
@@ -118,64 +119,64 @@ function SampleCard({
             )}
             <span aria-label={windDirectionText(sample.windDirectionDegrees)}>
               {sample.windDirectionDegrees === null || compassLabel === null
-                ? 'Direction unavailable'
-                : `${sample.windDirectionDegrees.toFixed(0)} degrees ${compassLabel}`}
+                ? 'Không có hướng'
+                : `${sample.windDirectionDegrees.toFixed(0)} độ ${compassLabel}`}
             </span>
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Temperature</dt>
-          <dd>{formatNumber(sample.temperatureCelsius, 'degrees C')}</dd>
+          <dt className="text-muted-foreground">Nhiệt độ</dt>
+          <dd>{formatNumber(sample.temperatureCelsius, 'độ C')}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Precipitation</dt>
+          <dt className="text-muted-foreground">Lượng mưa</dt>
           <dd>{formatNumber(sample.precipitationAmountMillimeters, 'mm')}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Precipitation probability</dt>
+          <dt className="text-muted-foreground">Xác suất mưa</dt>
           <dd>{formatNumber(sample.precipitationProbabilityPercent, '%', 0)}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Visibility</dt>
+          <dt className="text-muted-foreground">Tầm nhìn</dt>
           <dd>{formatVisibility(sample.visibilityMeters)}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Condition</dt>
-          <dd>{sample.condition ?? 'Not available'}</dd>
+          <dt className="text-muted-foreground">Điều kiện</dt>
+          <dd>{sample.condition ?? 'Không có dữ liệu'}</dd>
         </div>
       </dl>
       <dl className="mt-3 space-y-1 border-t pt-3 text-xs text-muted-foreground">
         <div>
-          <dt className="inline">Mission target: </dt>
+          <dt className="inline">Thời điểm nhiệm vụ: </dt>
           <dd className="inline">{formatTimestamp(sample.targetAt)}</dd>
         </div>
         <div>
-          <dt className="inline">Forecast record: </dt>
+          <dt className="inline">Bản ghi dự báo: </dt>
           <dd className="inline">{formatTimestamp(sample.forecastAt)}</dd>
         </div>
         <div>
-          <dt className="inline">Fetched: </dt>
+          <dt className="inline">Lấy lúc: </dt>
           <dd className="inline">{formatTimestamp(sample.fetchedAt)}</dd>
         </div>
         <div>
-          <dt className="inline">Fresh until: </dt>
+          <dt className="inline">Dữ liệu mới đến: </dt>
           <dd className="inline">{formatTimestamp(sample.expiresAt)}</dd>
         </div>
         {sample.freshness === 'STALE_FALLBACK' ? (
           <div>
-            <dt className="inline">Stale age: </dt>
+            <dt className="inline">Độ cũ: </dt>
             <dd className="inline">
               {sample.staleAgeSeconds === null
-                ? 'Not available'
-                : `${sample.staleAgeSeconds} seconds`}
+                ? 'Không có dữ liệu'
+                : `${sample.staleAgeSeconds} giây`}
             </dd>
           </div>
         ) : null}
       </dl>
       {sample.failureCode === null ? null : (
         <p className="mt-3 text-sm text-warning" role="status">
-          Forecast data could not be collected for this sample. Adjust the scheduled time or refresh
-          closer to departure.
+          Không thể thu thập dự báo cho mẫu này. Hãy điều chỉnh thời gian dự kiến hoặc làm mới gần
+          giờ khởi hành hơn.
         </p>
       )}
       {findings.length === 0 ? null : (
@@ -188,15 +189,17 @@ function SampleCard({
                 ) : (
                   <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 )}
-                {findingLabel(finding)}: {finding.message}
+                {findingLabel(finding)}: {getFindingMessage(finding.code, finding.message)}
               </p>
               {finding.measuredValue === null || finding.threshold === null ? null : (
                 <p className="mt-1 text-muted-foreground">
-                  Measured {String(finding.measuredValue)}; threshold {finding.threshold}.
+                  Đã đo {String(finding.measuredValue)}; ngưỡng {finding.threshold}.
                 </p>
               )}
               {finding.recommendation === null ? null : (
-                <p className="mt-1 text-muted-foreground">{finding.recommendation}</p>
+                <p className="mt-1 text-muted-foreground">
+                  {getFindingRecommendation(finding.code, finding.recommendation)}
+                </p>
               )}
             </div>
           ))}
@@ -221,7 +224,7 @@ export function WeatherResults({
 }: WeatherResultsProps) {
   if (isLoading) {
     return (
-      <div aria-label="Loading weather analysis" className="space-y-3" role="status">
+      <div aria-label="Đang tải phân tích thời tiết" className="space-y-3" role="status">
         <div className="h-20 animate-pulse border bg-muted" />
         <div className="h-40 animate-pulse border bg-muted" />
       </div>
@@ -230,14 +233,14 @@ export function WeatherResults({
   if (error) {
     return (
       <div className="space-y-3 border border-destructive p-3" role="alert">
-        <p>Weather details are unavailable right now. Retry before relying on this result.</p>
+        <p>Chi tiết thời tiết hiện không khả dụng. Hãy thử lại trước khi dùng kết quả này.</p>
         <button
           className="inline-flex h-10 items-center gap-2 border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={onRetry}
           type="button"
         >
           <RefreshCw aria-hidden="true" className="size-4" />
-          Retry weather details
+          Thử tải lại chi tiết thời tiết
         </button>
       </div>
     );
@@ -245,7 +248,7 @@ export function WeatherResults({
   if (analysis === undefined) {
     return previousAnalysis === undefined ? null : (
       <p className="text-sm text-muted-foreground">
-        Previous weather result remains available below.
+        Kết quả thời tiết trước đó vẫn hiển thị bên dưới.
       </p>
     );
   }
@@ -257,25 +260,25 @@ export function WeatherResults({
   const canRefresh = analysis.refresh.eligible && !isPreviousResult;
   const percent =
     analysis.provider.coverage.usableSampleRatio === null
-      ? 'Not available'
+      ? 'Không có dữ liệu'
       : `${Math.round(analysis.provider.coverage.usableSampleRatio * 100)}%`;
 
   return (
-    <section aria-label="Weather analysis" className="space-y-4">
+    <section aria-label="Phân tích thời tiết" className="space-y-4">
       <div aria-live="polite" className="sr-only" role="status">
-        {isRefreshing ? 'Weather refresh started.' : ''}
+        {isRefreshing ? 'Đã bắt đầu làm mới thời tiết.' : ''}
       </div>
       {isPreviousResult && previousAnalysis !== undefined ? (
         <p className="border border-warning p-3 text-sm" role="status">
-          Previous weather result is shown while the new analysis is running. Results from separate
-          analysis attempts are not combined.
+          Kết quả thời tiết trước đó được hiển thị khi phân tích mới chạy. Kết quả từ các lần phân
+          tích riêng biệt không được trộn.
         </p>
       ) : null}
       <section className="space-y-3 border p-3" aria-labelledby="weather-summary-heading">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h4 className="font-semibold" id="weather-summary-heading">
-              Weather summary
+              Tóm tắt thời tiết
             </h4>
             <p className="mt-1 text-sm text-muted-foreground">{providerMessage(analysis)}</p>
           </div>
@@ -290,66 +293,69 @@ export function WeatherResults({
             ) : (
               <RefreshCw aria-hidden="true" className="size-4" />
             )}
-            Fetch updated weather data
+            Lấy dữ liệu thời tiết mới
           </button>
         </div>
         {analysis.outdated || isRouteDirty ? (
           <p className="text-sm text-warning" role="status">
             {isRouteDirty
-              ? 'This weather result reflects the saved route, not unsaved local changes.'
-              : `Outdated: this result uses route version ${analysis.routeVersion}.`}
+              ? 'Kết quả thời tiết phản ánh lộ trình đã lưu, không gồm thay đổi cục bộ chưa lưu.'
+              : `Đã lỗi thời: kết quả này sử dụng phiên bản lộ trình ${analysis.routeVersion}.`}
           </p>
         ) : null}
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-muted-foreground">Provider status</dt>
-            <dd>{analysis.provider.status ?? analysis.provider.state}</dd>
+            <dt className="text-muted-foreground">Trạng thái nhà cung cấp</dt>
+            <dd>{getStatusLabel(analysis.provider.status ?? analysis.provider.state)}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Confidence</dt>
+            <dt className="text-muted-foreground">Mức tin cậy</dt>
             <dd>
               {analysis.provider.confidenceLevel === null
-                ? 'Unavailable'
-                : `${analysis.provider.confidenceLevel} ${analysis.provider.confidence ?? 'Not available'}`}
+                ? 'Không khả dụng'
+                : `${getStatusLabel(analysis.provider.confidenceLevel)} ${analysis.provider.confidence ?? 'Không có dữ liệu'}`}
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Route coverage</dt>
+            <dt className="text-muted-foreground">Mức bao phủ lộ trình</dt>
             <dd>
               {percent} ({analysis.provider.coverage.usableSampleCount}/
-              {analysis.provider.coverage.sampleCount} usable samples)
+              {analysis.provider.coverage.sampleCount} mẫu sử dụng được)
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Data freshness</dt>
-            <dd>{analysis.provider.freshness?.replace('_', ' ') ?? 'Not available'}</dd>
+            <dt className="text-muted-foreground">Độ mới dữ liệu</dt>
+            <dd>
+              {analysis.provider.freshness === null || analysis.provider.freshness === undefined
+                ? 'Không có dữ liệu'
+                : getStatusLabel(analysis.provider.freshness)}
+            </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Wind limit used</dt>
+            <dt className="text-muted-foreground">Giới hạn gió đã dùng</dt>
             <dd>{formatNumber(analysis.provider.effectiveWindLimitMps, 'm/s')}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Findings</dt>
+            <dt className="text-muted-foreground">Phát hiện</dt>
             <dd>
-              {blockers.length} blocker{blockers.length === 1 ? '' : 's'}, {warnings.length} warning
-              {warnings.length === 1 ? '' : 's'}
+              {blockers.length} vấn đề chặn, {warnings.length} cảnh báo
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Source</dt>
-            <dd>{analysis.provider.name ?? 'Not available'}</dd>
+            <dt className="text-muted-foreground">Nguồn</dt>
+            <dd>{analysis.provider.name ?? 'Không có dữ liệu'}</dd>
           </div>
         </dl>
         <details className="text-sm">
-          <summary className="cursor-pointer font-medium">Confidence details</summary>
+          <summary className="cursor-pointer font-medium">Chi tiết mức tin cậy</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
             {analysis.provider.confidenceReasons.map((reason) => (
               <li key={reason}>{confidenceReason(reason)}</li>
             ))}
           </ul>
           <p className="mt-2 text-muted-foreground">
-            Confidence is a data-quality heuristic, not a flight-safety probability or operational
-            approval.
+            Mức tin cậy là chỉ báo chất lượng dữ liệu, không phải xác suất an toàn chuyến bay hoặc
+            phê duyệt vận hành.
           </p>
         </details>
       </section>
@@ -360,11 +366,12 @@ export function WeatherResults({
         >
           <h4 className="flex items-center gap-2 font-semibold" id="weather-blockers-heading">
             <ShieldBan aria-hidden="true" className="size-4" />
-            Weather blockers
+            Vấn đề chặn về thời tiết
           </h4>
           {blockers.map((finding) => (
             <p key={`${finding.code}-${finding.sampleKey ?? 'summary'}`} className="text-sm">
-              {finding.message} {finding.recommendation ?? ''}
+              {getFindingMessage(finding.code, finding.message)}{' '}
+              {getFindingRecommendation(finding.code, finding.recommendation) ?? ''}
             </p>
           ))}
         </section>
@@ -376,13 +383,14 @@ export function WeatherResults({
         >
           <h4 className="flex items-center gap-2 font-semibold" id="weather-warnings-heading">
             <AlertTriangle aria-hidden="true" className="size-4" />
-            Weather warnings
+            Cảnh báo thời tiết
           </h4>
           {warnings
             .filter((finding) => finding.sampleKey === null)
             .map((finding) => (
               <p key={`${finding.code}-summary`} className="text-sm">
-                {finding.message} {finding.recommendation ?? ''}
+                {getFindingMessage(finding.code, finding.message)}{' '}
+                {getFindingRecommendation(finding.code, finding.recommendation) ?? ''}
               </p>
             ))}
         </section>
@@ -390,7 +398,7 @@ export function WeatherResults({
       {home === undefined ? null : (
         <section className="space-y-2" aria-labelledby="weather-home-heading">
           <h4 className="font-semibold" id="weather-home-heading">
-            Home weather
+            Thời tiết tại điểm xuất phát
           </h4>
           <SampleCard
             findings={analysis.findings.filter((finding) => finding.sampleKey === home.sampleKey)}
@@ -402,11 +410,11 @@ export function WeatherResults({
       )}
       <section className="space-y-2" aria-labelledby="weather-route-heading">
         <h4 className="font-semibold" id="weather-route-heading">
-          Route weather samples
+          Mẫu thời tiết trên lộ trình
         </h4>
         {routeSamples.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No representative route samples were generated from the available forecast data.
+            Không tạo được mẫu đại diện trên lộ trình từ dữ liệu dự báo hiện có.
           </p>
         ) : (
           <div className="space-y-3">
@@ -426,15 +434,16 @@ export function WeatherResults({
       </section>
       <section
         className="border p-3 text-xs text-muted-foreground"
-        aria-label="Weather source and limitations"
+        aria-label="Nguồn và giới hạn dữ liệu thời tiết"
       >
         <p className="flex items-center gap-2 font-medium text-foreground">
           <CloudRain aria-hidden="true" className="size-4" />
-          Weather source
+          Nguồn thời tiết
         </p>
         <p className="mt-2">
-          {analysis.provider.name ?? 'Weather provider'} forecast data supports planning and can
-          change. It does not replace official aviation or meteorological sources.
+          {analysis.provider.name ?? 'Nhà cung cấp thời tiết'} cung cấp dữ liệu dự báo hỗ trợ lập kế
+          hoạch và có thể thay đổi. Dữ liệu này không thay thế nguồn hàng không hoặc khí tượng chính
+          thức.
         </p>
         {analysis.provider.attribution.required &&
         analysis.provider.attribution.licenseUrl !== null ? (
@@ -444,17 +453,17 @@ export function WeatherResults({
             rel="noreferrer"
             target="_blank"
           >
-            Provider attribution and license
+            Ghi nhận và giấy phép nhà cung cấp
           </a>
         ) : null}
         <p className="mt-2 flex items-center gap-2">
           <Thermometer aria-hidden="true" className="size-4" />
-          Temperature is displayed as forecast information; no drone temperature operating limit is
-          evaluated in this MVP.
+          Nhiệt độ chỉ được hiển thị dưới dạng dự báo; MVP này không đánh giá giới hạn nhiệt độ vận
+          hành của drone.
         </p>
         <p className="mt-2 flex items-center gap-2">
           <Wind aria-hidden="true" className="size-4" />
-          Wind direction indicates where wind is coming from, as supplied by Open-Meteo.
+          Hướng gió cho biết gió thổi từ đâu theo dữ liệu Open-Meteo.
         </p>
       </section>
     </section>

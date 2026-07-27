@@ -1,0 +1,28 @@
+[
+  { "text": "SkyRoute", "reason": "Tên thương hiệu." },
+  { "text": "Drone", "reason": "Thuật ngữ sản phẩm được giữ theo glossary." },
+  { "text": "Flight Log", "reason": "Tên loại bản ghi kỹ thuật trong dữ liệu và mã nguồn." },
+  { "text": "CSV", "reason": "Tên định dạng tệp." },
+  { "text": "GeoJSON", "reason": "Tên định dạng dữ liệu địa lý." },
+  { "text": "MapLibre", "reason": "Tên thư viện bản đồ." },
+  { "text": "Open-Meteo", "reason": "Tên nhà cung cấp dữ liệu." },
+  { "text": "MySQL", "reason": "Tên công nghệ cơ sở dữ liệu." },
+  { "text": "Redis", "reason": "Tên công nghệ hạ tầng." },
+  { "text": "MinIO", "reason": "Tên công nghệ lưu trữ đối tượng." },
+  { "text": "API", "reason": "Từ viết tắt kỹ thuật phổ biến." },
+  { "text": "READY", "reason": "Giá trị trạng thái domain bất biến." },
+  { "text": "MVP", "reason": "Từ viết tắt phạm vi sản phẩm." },
+  { "text": "UTC", "reason": "Tên chuẩn múi giờ." },
+  {
+    "text": "Analysis progress",
+    "reason": "Khóa tương thích label cũ từ API; dictionary luôn trả nhãn tiếng Việt khi render."
+  },
+  {
+    "text": "Create flight plan",
+    "reason": "Khóa tương thích label cũ từ API; dictionary luôn trả nhãn tiếng Việt khi render."
+  },
+  {
+    "text": "View flight plans",
+    "reason": "Khóa tương thích label cũ từ API; dictionary luôn trả nhãn tiếng Việt khi render."
+  }
+]

@@ -100,9 +100,9 @@ describe('Admin restricted zone management', () => {
     });
     renderPage(<AdminRestrictedZonesPage />);
     expect((await screen.findAllByText('Airport perimeter')).length).toBe(2);
-    expect(screen.getByRole('columnheader', { name: 'Geometry' })).toBeInTheDocument();
-    expect(screen.getAllByText('ACTIVE').length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText('Filter by lifecycle'), { target: { value: 'ACTIVE' } });
+    expect(screen.getByRole('columnheader', { name: 'Hình học' })).toBeInTheDocument();
+    expect(screen.getAllByText('Đang hoạt động').length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText('Lọc theo vòng đời'), { target: { value: 'ACTIVE' } });
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).includes('status=ACTIVE'))).toBe(
         true,
@@ -130,13 +130,13 @@ describe('Admin restricted zone management', () => {
       return Promise.reject(new Error(`Unexpected ${path}`));
     });
     renderPage(<AdminRestrictedZoneDetailPage zoneId="41" />);
-    expect(await screen.findByText(/immutable/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    expect(await screen.findByText(/bất biến/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lưu bản nháp' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ' }));
     expect(request.mock.calls.some(([path]) => String(path).endsWith('/actions/archive'))).toBe(
       false,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm archive' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu trữ' }));
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).endsWith('/actions/archive'))).toBe(
         true,
@@ -181,19 +181,19 @@ describe('Admin restricted zone management', () => {
       return Promise.reject(new Error(`Unexpected ${path}`));
     });
     renderPage(<AdminRestrictedZonesPage />);
-    await screen.findByText('No restricted zones match these filters.');
-    fireEvent.click(screen.getByRole('button', { name: 'Import GeoJSON' }));
+    await screen.findByText('Không có khu vực hạn chế phù hợp bộ lọc.');
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập GeoJSON' }));
     const file = new File(
       [JSON.stringify({ type: 'Feature', geometry, properties: { name: 'Imported' } })],
       'zone.geojson',
       { type: 'application/geo+json' },
     );
-    fireEvent.change(screen.getByLabelText('GeoJSON file'), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText('Tệp GeoJSON'), { target: { files: [file] } });
     expect(request.mock.calls.some(([path]) => path === '/admin/restricted-zones/import')).toBe(
       false,
     );
-    expect(await screen.findByText(/ready to import as drafts/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm import as drafts' }));
+    expect(await screen.findByText(/sẵn sàng nhập dưới dạng bản nháp/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận nhập dưới dạng bản nháp' }));
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => path === '/admin/restricted-zones/import')).toBe(
         true,

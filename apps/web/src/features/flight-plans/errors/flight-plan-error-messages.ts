@@ -11,52 +11,52 @@ export function getFlightPlanErrorMessage(error: unknown, action: FlightPlanActi
     switch (error.options.code) {
       case 'AUTHENTICATION_REQUIRED':
       case 'INVALID_ACCESS_TOKEN':
-        return 'Your session has expired. Sign in again to continue.';
+        return 'Phiên đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.';
       case 'FLIGHT_PLAN_ARCHIVED':
-        return 'This flight plan was archived and can no longer be changed.';
+        return 'Kế hoạch bay đã được lưu trữ và không thể thay đổi.';
       case 'FLIGHT_PLAN_NOT_FOUND':
-        return 'This flight plan is no longer available.';
+        return 'Kế hoạch bay không còn khả dụng.';
       case 'ROUTE_VERSION_CONFLICT':
-        return 'This flight plan was changed elsewhere. Reload the latest version before saving.';
+        return 'Kế hoạch bay đã được thay đổi ở nơi khác. Hãy tải phiên bản mới nhất trước khi lưu.';
       case 'ROUTE_INCOMPLETE':
-        return 'Save a Home Point and at least one waypoint before calculating the route.';
+        return 'Hãy lưu điểm xuất phát và ít nhất một điểm hành trình trước khi tính lộ trình.';
       case 'ROUTE_GEOMETRY_INVALID':
-        return 'The saved route geometry is invalid. Review the route and save it again.';
+        return 'Hình học lộ trình đã lưu không hợp lệ. Hãy kiểm tra và lưu lại lộ trình.';
       case 'INVALID_SEGMENT_SPEED':
-        return 'A waypoint speed is invalid. Review the route speeds and save it again.';
+        return 'Tốc độ tại một điểm hành trình không hợp lệ. Hãy kiểm tra tốc độ và lưu lại lộ trình.';
       case 'USER_DRONE_UNAVAILABLE':
-        return 'The selected drone is no longer available. Choose another active drone.';
+        return 'Drone đã chọn không còn khả dụng. Hãy chọn drone đang hoạt động khác.';
       case 'BATTERY_UNAVAILABLE':
-        return 'The selected battery is no longer available. Choose another active battery.';
+        return 'Pin đã chọn không còn khả dụng. Hãy chọn pin đang hoạt động khác.';
       case 'BATTERY_DRONE_MISMATCH':
-        return 'Choose a battery assigned to the selected drone.';
+        return 'Hãy chọn pin được gán cho drone đã chọn.';
       case 'HOME_POINT_REQUIRED':
       case 'INVALID_HOME_POINT':
-        return 'Set exactly one Home Point at the start of the route.';
+        return 'Hãy đặt đúng một điểm xuất phát ở đầu lộ trình.';
       case 'WAYPOINT_REQUIRED':
-        return 'Add at least one waypoint after the Home Point.';
+        return 'Hãy thêm ít nhất một điểm hành trình sau điểm xuất phát.';
       case 'WAYPOINT_SPEED_EXCEEDS_DRONE_LIMIT':
-        return 'One or more waypoint speeds exceed the selected drone limit.';
+        return 'Tốc độ tại một hoặc nhiều điểm hành trình vượt giới hạn drone đã chọn.';
       case 'DRONE_SPECIFICATION_UNAVAILABLE':
-        return 'The selected drone no longer has an active speed specification.';
+        return 'Drone đã chọn không còn thông số tốc độ đang hoạt động.';
       case 'API_NOT_CONFIGURED':
-        return 'The application API is not configured. Contact the administrator.';
+        return 'API ứng dụng chưa được cấu hình. Vui lòng liên hệ quản trị viên.';
       default:
         if (error.options.status === 0) {
-          return 'Network unavailable. Check your connection and try again.';
+          return 'Mạng không khả dụng. Vui lòng kiểm tra kết nối và thử lại.';
         }
         if (error.options.status >= 500) {
-          return 'The service is temporarily unavailable. Try again shortly.';
+          return 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau ít phút.';
         }
     }
   }
 
   const actionLabel: Record<FlightPlanAction, string> = {
-    archive: 'archive the flight plan',
-    calculate: 'calculate the route',
-    clone: 'clone the flight plan',
-    load: 'load flight plans',
-    save: 'save the flight plan',
+    archive: 'lưu trữ kế hoạch bay',
+    calculate: 'tính lộ trình',
+    clone: 'sao chép kế hoạch bay',
+    load: 'tải kế hoạch bay',
+    save: 'lưu kế hoạch bay',
   };
-  return `We could not ${actionLabel[action]}. Try again.`;
+  return `Không thể ${actionLabel[action]}. Vui lòng thử lại.`;
 }

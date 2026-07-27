@@ -18,6 +18,7 @@ import {
 } from '@web/features/admin/api/admin-api';
 import { buttonClass, ErrorState, formatDate } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { getStatusLabel } from '@web/content/vi/common';
 import { cn } from '@web/lib/utils';
 
 const icons = {
@@ -40,7 +41,7 @@ function Status({ status }: Readonly<{ status: ProviderComponentStatus }>) {
       )}
     >
       <Icon aria-hidden="true" className="size-4" />
-      {status}
+      {getStatusLabel(status)}
     </span>
   );
 }
@@ -63,8 +64,8 @@ export function AdminProviderStatusPage() {
     <section>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-muted-foreground">Operational overview</p>
-          <h1 className="text-2xl font-semibold">Administration</h1>
+          <p className="text-sm font-medium text-muted-foreground">Tổng quan vận hành</p>
+          <h1 className="text-2xl font-semibold">Quản trị</h1>
         </div>
         <button
           className={buttonClass}
@@ -76,13 +77,13 @@ export function AdminProviderStatusPage() {
             aria-hidden="true"
             className={cn('size-4', refresh.isPending && 'animate-spin')}
           />
-          {refresh.isPending ? 'Refreshing...' : 'Refresh status'}
+          {refresh.isPending ? 'Đang làm mới...' : 'Làm mới trạng thái'}
         </button>
       </div>
       {status.isPending ? (
         <div className="grid min-h-48 place-items-center" role="status">
           <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-          <span className="sr-only">Loading provider status</span>
+          <span className="sr-only">Đang tải trạng thái nhà cung cấp</span>
         </div>
       ) : null}
       {status.isError ? (
@@ -94,18 +95,20 @@ export function AdminProviderStatusPage() {
       {status.data ? (
         <>
           <div className="mt-5 flex items-center gap-3 border-y py-4">
-            <span className="text-sm font-medium">Overall status</span>
+            <span className="text-sm font-medium">Trạng thái chung</span>
             <Status status={status.data.readiness.status === 'READY' ? 'UP' : 'DOWN'} />
             <span className="text-xs text-muted-foreground">
-              Checked {formatDate(status.data.generatedAt)}
+              Đã kiểm tra {formatDate(status.data.generatedAt)}
             </span>
           </div>
           <section className="border-b py-5" aria-labelledby="readiness-heading">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-base font-semibold" id="readiness-heading">
-                Readiness
+                Mức sẵn sàng
               </h2>
-              <span className="text-xs text-muted-foreground">{status.data.readiness.status}</span>
+              <span className="text-xs text-muted-foreground">
+                {getStatusLabel(status.data.readiness.status)}
+              </span>
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {status.data.readiness.components.map((component) => (
@@ -130,27 +133,29 @@ export function AdminProviderStatusPage() {
                 <p className="mt-3 text-sm text-muted-foreground">{component.message}</p>
                 <dl className="mt-3 space-y-1 text-xs">
                   <div className="flex justify-between gap-3">
-                    <dt>Latency</dt>
+                    <dt>Độ trễ</dt>
                     <dd>
-                      {component.latencyMs === null ? 'Not available' : `${component.latencyMs} ms`}
+                      {component.latencyMs === null
+                        ? 'Không có dữ liệu'
+                        : `${component.latencyMs} ms`}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt>Last success</dt>
+                    <dt>Lần thành công gần nhất</dt>
                     <dd>{formatDate(component.lastSuccessfulCheck)}</dd>
                   </div>
                   {component.providerFreshness ? (
                     <div className="flex justify-between gap-3">
-                      <dt>Freshness</dt>
-                      <dd>{component.providerFreshness}</dd>
+                      <dt>Độ mới</dt>
+                      <dd>{getStatusLabel(component.providerFreshness)}</dd>
                     </div>
                   ) : null}
                 </dl>
                 {component.queueCounts ? (
                   <p className="mt-3 text-xs">
-                    Waiting {component.queueCounts.waiting} · Active {component.queueCounts.active}{' '}
-                    · Delayed {component.queueCounts.delayed} · Failed{' '}
-                    {component.queueCounts.failed}
+                    Đang chờ {component.queueCounts.waiting} · Đang hoạt động{' '}
+                    {component.queueCounts.active} · Bị trễ {component.queueCounts.delayed} · Thất
+                    bại {component.queueCounts.failed}
                   </p>
                 ) : null}
               </article>
@@ -159,10 +164,10 @@ export function AdminProviderStatusPage() {
           <section className="border-b py-5" aria-labelledby="queue-heading">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-base font-semibold" id="queue-heading">
-                Queue activity
+                Hoạt động hàng đợi
               </h2>
               <span className="text-xs text-muted-foreground">
-                {status.data.deadLetters.count} dead-letter jobs
+                {status.data.deadLetters.count} tác vụ trong hàng đợi lỗi
               </span>
             </div>
             <div className="mt-3 overflow-x-auto">
@@ -170,22 +175,22 @@ export function AdminProviderStatusPage() {
                 <thead className="border-b text-xs text-muted-foreground">
                   <tr>
                     <th className="py-2 pr-3 font-medium" scope="col">
-                      Queue
+                      Hàng đợi
                     </th>
                     <th className="px-3 py-2 font-medium" scope="col">
-                      Waiting
+                      Đang chờ
                     </th>
                     <th className="px-3 py-2 font-medium" scope="col">
-                      Active
+                      Đang hoạt động
                     </th>
                     <th className="px-3 py-2 font-medium" scope="col">
-                      Delayed
+                      Bị trễ
                     </th>
                     <th className="px-3 py-2 font-medium" scope="col">
-                      Failed
+                      Thất bại
                     </th>
                     <th className="py-2 pl-3 font-medium" scope="col">
-                      Status
+                      Trạng thái
                     </th>
                   </tr>
                 </thead>
@@ -195,10 +200,10 @@ export function AdminProviderStatusPage() {
                       <th className="py-2 pr-3 font-medium" scope="row">
                         {queue.name}
                       </th>
-                      <td className="px-3 py-2">{queue.counts?.waiting ?? 'Unavailable'}</td>
-                      <td className="px-3 py-2">{queue.counts?.active ?? 'Unavailable'}</td>
-                      <td className="px-3 py-2">{queue.counts?.delayed ?? 'Unavailable'}</td>
-                      <td className="px-3 py-2">{queue.counts?.failed ?? 'Unavailable'}</td>
+                      <td className="px-3 py-2">{queue.counts?.waiting ?? 'Không khả dụng'}</td>
+                      <td className="px-3 py-2">{queue.counts?.active ?? 'Không khả dụng'}</td>
+                      <td className="px-3 py-2">{queue.counts?.delayed ?? 'Không khả dụng'}</td>
+                      <td className="px-3 py-2">{queue.counts?.failed ?? 'Không khả dụng'}</td>
                       <td className="py-2 pl-3">
                         <Status status={queue.status} />
                       </td>
@@ -211,21 +216,21 @@ export function AdminProviderStatusPage() {
           <div className="grid gap-6 border-b py-5 lg:grid-cols-2">
             <section aria-labelledby="alerts-heading">
               <h2 className="text-base font-semibold" id="alerts-heading">
-                Operational alerts
+                Cảnh báo vận hành
               </h2>
               {status.data.alerts.length === 0 ? (
-                <p className="mt-2 text-sm text-muted-foreground">No alerts have been recorded.</p>
+                <p className="mt-2 text-sm text-muted-foreground">Chưa ghi nhận cảnh báo.</p>
               ) : (
                 <ul className="mt-3 divide-y">
                   {status.data.alerts.slice(0, 8).map((alert) => (
                     <li className="py-2" key={alert.code}>
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-sm font-medium">{alert.code}</span>
-                        <span className="text-xs">{alert.state}</span>
+                        <span className="text-xs">{getStatusLabel(alert.state)}</span>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">{alert.summary}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Runbook: {alert.runbookKey}
+                        Hướng dẫn xử lý: {alert.runbookKey}
                       </p>
                     </li>
                   ))}
@@ -234,17 +239,17 @@ export function AdminProviderStatusPage() {
             </section>
             <section aria-labelledby="errors-heading">
               <h2 className="text-base font-semibold" id="errors-heading">
-                Recent error groups
+                Nhóm lỗi gần đây
               </h2>
               {status.data.errors.length === 0 ? (
-                <p className="mt-2 text-sm text-muted-foreground">No runtime errors recorded.</p>
+                <p className="mt-2 text-sm text-muted-foreground">Chưa ghi nhận lỗi runtime.</p>
               ) : (
                 <ul className="mt-3 divide-y">
                   {status.data.errors.slice(0, 8).map((error) => (
                     <li className="py-2" key={error.fingerprint}>
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-sm font-medium">{error.errorCode}</span>
-                        <span className="text-xs">{error.count} occurrences</span>
+                        <span className="text-xs">{error.count} lần</span>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">{error.component}</p>
                     </li>
@@ -254,8 +259,8 @@ export function AdminProviderStatusPage() {
             </section>
           </div>
           <p className="mt-4 text-xs text-muted-foreground">
-            {status.data.metrics.length} metric series are held in this process. Provider checks use
-            policy {status.data.providers.policyVersion}.
+            {status.data.metrics.length} chuỗi chỉ số được lưu trong tiến trình này. Kiểm tra nhà
+            cung cấp dùng chính sách {status.data.providers.policyVersion}.
           </p>
         </>
       ) : null}

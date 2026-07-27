@@ -4,8 +4,8 @@ import { RegisterForm } from '@web/features/auth/components/register-form';
 export default function RegisterPage() {
   return (
     <AuthPageLayout
-      description="Create an account to begin planning flight routes in SkyRoute."
-      heading="Create your account"
+      description="Tạo tài khoản để bắt đầu lập lộ trình bay trong SkyRoute."
+      heading="Tạo tài khoản"
     >
       <RegisterForm />
     </AuthPageLayout>

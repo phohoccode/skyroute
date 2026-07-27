@@ -3,6 +3,7 @@
 import { AlertTriangle, ChartNoAxesCombined, MapPin, RefreshCw } from 'lucide-react';
 
 import type { TerrainAnalysis } from '../api/analysis-api';
+import { getFindingMessage, getFindingRecommendation } from '@web/content/vi/domain-messages';
 
 type TerrainResultsProps = Readonly<{
   analysis: TerrainAnalysis | undefined;
@@ -18,7 +19,7 @@ const chartHeight = 220;
 const chartPadding = { bottom: 28, left: 44, right: 12, top: 16 } as const;
 
 function meters(value: number | null, fractionDigits = 0): string {
-  return value === null ? 'Not available' : `${value.toFixed(fractionDigits)} m`;
+  return value === null ? 'Không có dữ liệu' : `${value.toFixed(fractionDigits)} m`;
 }
 
 function percent(value: number): string {
@@ -26,15 +27,14 @@ function percent(value: number): string {
 }
 
 function profileMessage(analysis: TerrainAnalysis): string {
-  if (analysis.provider.state === 'NOT_RUN')
-    return 'Terrain collection has not run for this analysis.';
+  if (analysis.provider.state === 'NOT_RUN') return 'Phân tích này chưa thu thập dữ liệu địa hình.';
   if (analysis.provider.state === 'UNAVAILABLE' || analysis.provider.status === 'FAILED') {
-    return 'Terrain data is unavailable. No flat or estimated terrain profile is shown.';
+    return 'Dữ liệu địa hình không khả dụng. Hệ thống không hiển thị mặt phẳng hoặc hồ sơ địa hình ước đoán.';
   }
   if (analysis.provider.status === 'PARTIAL') {
-    return 'Terrain coverage is partial. Dashed regions identify missing elevation data.';
+    return 'Dữ liệu địa hình chỉ bao phủ một phần. Vùng nét đứt thể hiện nơi thiếu dữ liệu độ cao.';
   }
-  return 'Terrain elevation is shown for the saved route, including Return to Home.';
+  return 'Độ cao địa hình được hiển thị cho lộ trình đã lưu, gồm cả chặng quay về.';
 }
 
 function valuesForScale(samples: TerrainAnalysis['samples']): readonly number[] {
@@ -87,12 +87,12 @@ function TerrainProfile({ analysis }: Readonly<{ analysis: TerrainAnalysis }>) {
   return (
     <figure aria-labelledby="terrain-profile-heading" className="space-y-2">
       <h4 className="font-semibold" id="terrain-profile-heading">
-        Terrain profile
+        Hồ sơ địa hình
       </h4>
       <div className="overflow-x-auto border bg-background p-2">
         <svg
           aria-describedby="terrain-profile-description"
-          aria-label="Terrain elevation and planned altitude by cumulative route distance"
+          aria-label="Độ cao địa hình và độ cao dự kiến theo quãng đường tích lũy"
           className="min-w-[34rem]"
           role="img"
           viewBox={`0 0 ${chartWidth} ${chartHeight}`}
@@ -115,7 +115,7 @@ function TerrainProfile({ analysis }: Readonly<{ analysis: TerrainAnalysis }>) {
           />
           {analysis.gaps.map((gap) => (
             <rect
-              aria-label="Missing elevation data"
+              aria-label="Thiếu dữ liệu độ cao"
               fill="none"
               height={innerHeight}
               key={`${gap.startDistanceMeters}-${gap.endDistanceMeters}`}
@@ -156,7 +156,7 @@ function TerrainProfile({ analysis }: Readonly<{ analysis: TerrainAnalysis }>) {
                 x={x(returnHome.cumulativeDistanceMeters) + 4}
                 y={chartPadding.top + 12}
               >
-                Return to Home
+                Quay về điểm xuất phát
               </text>
             </>
           )}
@@ -180,13 +180,13 @@ function TerrainProfile({ analysis }: Readonly<{ analysis: TerrainAnalysis }>) {
         </svg>
       </div>
       <p className="text-xs text-muted-foreground" id="terrain-profile-description">
-        Solid line: terrain elevation. Dashed blue line: planned altitude. Dashed outlined bands:
-        missing elevation data, not an interpolated terrain estimate.
+        Đường liền: độ cao địa hình. Đường xanh nét đứt: độ cao dự kiến. Dải viền nét đứt: thiếu dữ
+        liệu độ cao, không phải địa hình nội suy.
       </p>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-        <span>Terrain elevation</span>
-        <span>Planned altitude</span>
-        <span>Missing elevation data</span>
+        <span>Độ cao địa hình</span>
+        <span>Độ cao dự kiến</span>
+        <span>Thiếu dữ liệu độ cao</span>
       </div>
     </figure>
   );
@@ -202,7 +202,7 @@ export function TerrainResults({
 }: TerrainResultsProps) {
   if (isLoading) {
     return (
-      <div aria-label="Loading terrain analysis" className="space-y-3" role="status">
+      <div aria-label="Đang tải phân tích địa hình" className="space-y-3" role="status">
         <div className="h-28 animate-pulse border bg-muted" />
         <div className="h-20 animate-pulse border bg-muted" />
       </div>
@@ -211,14 +211,14 @@ export function TerrainResults({
   if (error) {
     return (
       <div className="space-y-3 border border-destructive p-3" role="alert">
-        <p>Terrain details are unavailable right now. Retry before relying on this result.</p>
+        <p>Chi tiết địa hình hiện không khả dụng. Hãy thử lại trước khi dùng kết quả này.</p>
         <button
           className="inline-flex h-10 items-center gap-2 border px-3 text-sm font-medium"
           onClick={onRetry}
           type="button"
         >
           <RefreshCw aria-hidden="true" className="size-4" />
-          Retry terrain details
+          Thử tải lại chi tiết địa hình
         </button>
       </div>
     );
@@ -233,51 +233,52 @@ export function TerrainResults({
         <ChartNoAxesCombined aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
         <div>
           <h3 className="font-semibold" id="terrain-heading">
-            Terrain
+            Địa hình
           </h3>
           <p className="text-sm text-muted-foreground">{profileMessage(analysis)}</p>
         </div>
       </div>
       {analysis.outdated ? (
         <p className="text-sm text-warning">
-          Outdated: this terrain result belongs to route version {analysis.routeVersion}.
+          Đã lỗi thời: kết quả địa hình này thuộc phiên bản lộ trình {analysis.routeVersion}.
         </p>
       ) : null}
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-muted-foreground">Coverage</dt>
+          <dt className="text-muted-foreground">Mức bao phủ</dt>
           <dd>{percent(analysis.provider.coverage.ratio)}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Minimum estimated clearance</dt>
+          <dt className="text-muted-foreground">Khoảng hở ước tính tối thiểu</dt>
           <dd>{meters(analysis.summary.minimumClearanceMeters, 1)}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Missing route distance</dt>
+          <dt className="text-muted-foreground">Quãng đường thiếu dữ liệu</dt>
           <dd>{meters(analysis.provider.coverage.missingDistanceMeters)}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Resolution</dt>
+          <dt className="text-muted-foreground">Độ phân giải</dt>
           <dd>{meters(analysis.provider.horizontalResolutionMeters)}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Samples available</dt>
+          <dt className="text-muted-foreground">Số mẫu khả dụng</dt>
           <dd>
-            {analysis.provider.coverage.successfulSampleCount} of{' '}
+            {analysis.provider.coverage.successfulSampleCount} trên{' '}
             {analysis.provider.coverage.requestedSampleCount}
           </dd>
         </div>
       </dl>
       {lowResolution ? (
         <p className="text-sm text-warning" role="status">
-          Low resolution terrain data: profile detail is limited to the provider resolution.
+          Dữ liệu địa hình có độ phân giải thấp: chi tiết hồ sơ bị giới hạn theo độ phân giải nhà
+          cung cấp.
         </p>
       ) : null}
       <TerrainProfile analysis={analysis} />
       {analysis.findings.length === 0 ? null : (
         <section aria-labelledby="terrain-findings-heading" className="space-y-2">
           <h4 className="font-semibold" id="terrain-findings-heading">
-            Terrain warnings
+            Cảnh báo địa hình
           </h4>
           {analysis.findings.map((finding) => (
             <article
@@ -286,16 +287,17 @@ export function TerrainResults({
             >
               <p className="flex items-start gap-2 font-medium">
                 <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                {finding.message}
+                {getFindingMessage(finding.code, finding.message)}
               </p>
               {finding.measuredValue === null || finding.threshold === null ? null : (
                 <p className="mt-1 text-muted-foreground">
-                  Measured {meters(finding.measuredValue, 1)}; threshold{' '}
-                  {meters(finding.threshold, 1)}.
+                  Đã đo {meters(finding.measuredValue, 1)}; ngưỡng {meters(finding.threshold, 1)}.
                 </p>
               )}
               {finding.recommendation === null ? null : (
-                <p className="mt-1 text-muted-foreground">{finding.recommendation}</p>
+                <p className="mt-1 text-muted-foreground">
+                  {getFindingRecommendation(finding.code, finding.recommendation)}
+                </p>
               )}
               {finding.sampleKey === null ? null : (
                 <button
@@ -304,7 +306,7 @@ export function TerrainResults({
                   type="button"
                 >
                   <MapPin aria-hidden="true" className="size-4" />
-                  Focus map sample
+                  Tập trung mẫu trên bản đồ
                 </button>
               )}
             </article>
@@ -313,17 +315,17 @@ export function TerrainResults({
       )}
       <section aria-labelledby="terrain-samples-heading" className="space-y-2">
         <h4 className="font-semibold" id="terrain-samples-heading">
-          Terrain sample details
+          Chi tiết mẫu địa hình
         </h4>
         <div className="max-h-64 overflow-auto border">
           <table className="w-full text-left text-xs">
             <thead className="sticky top-0 bg-background">
               <tr>
-                <th className="p-2">Route</th>
-                <th className="p-2">Terrain</th>
-                <th className="p-2">Clearance</th>
-                <th className="p-2">Status</th>
-                <th className="p-2">Map</th>
+                <th className="p-2">Lộ trình</th>
+                <th className="p-2">Địa hình</th>
+                <th className="p-2">Khoảng hở</th>
+                <th className="p-2">Trạng thái</th>
+                <th className="p-2">Bản đồ</th>
               </tr>
             </thead>
             <tbody>
@@ -334,24 +336,24 @@ export function TerrainResults({
                 >
                   <td className="p-2">
                     {sample.cumulativeDistanceMeters.toFixed(0)} m{' '}
-                    {sample.segmentType === 'RETURN_HOME' ? '(return)' : ''}
+                    {sample.segmentType === 'RETURN_HOME' ? '(quay về)' : ''}
                   </td>
                   <td className="p-2">{meters(sample.terrainElevationMeters, 1)}</td>
                   <td className="p-2">{meters(sample.clearanceMeters, 1)}</td>
                   <td className="p-2">
-                    {sample.status === 'SUCCESS' ? 'Available' : 'Missing elevation data'}
+                    {sample.status === 'SUCCESS' ? 'Khả dụng' : 'Thiếu dữ liệu độ cao'}
                   </td>
                   <td className="p-2">
                     <button
                       aria-pressed={sample.sampleKey === selectedSampleKey}
                       className="inline-flex size-8 items-center justify-center border"
                       onClick={() => onSelectSample(sample.sampleKey)}
-                      title="Focus map sample"
+                      title="Tập trung mẫu trên bản đồ"
                       type="button"
                     >
                       <MapPin aria-hidden="true" className="size-4" />
                       <span className="sr-only">
-                        Focus map sample at {sample.cumulativeDistanceMeters.toFixed(0)} metres
+                        Tập trung mẫu bản đồ tại {sample.cumulativeDistanceMeters.toFixed(0)} mét
                       </span>
                     </button>
                   </td>
@@ -362,23 +364,25 @@ export function TerrainResults({
         </div>
       </section>
       <section
-        aria-label="Terrain source and limitations"
+        aria-label="Nguồn và giới hạn dữ liệu địa hình"
         className="border p-3 text-xs text-muted-foreground"
       >
-        <p className="font-medium text-foreground">Terrain source and limitations</p>
+        <p className="font-medium text-foreground">Nguồn và giới hạn dữ liệu địa hình</p>
         <p className="mt-2">
-          {analysis.provider.name ?? 'Terrain provider'} DEM data does not include every obstacle,
-          building, wire, tree, or moving object. It is not aviation-certified or survey data.
+          {analysis.provider.name ?? 'Nhà cung cấp địa hình'} Dữ liệu DEM không bao gồm mọi chướng
+          ngại vật, công trình, dây điện, cây hoặc vật thể di chuyển. Đây không phải dữ liệu khảo
+          sát hoặc dữ liệu được chứng nhận hàng không.
         </p>
         <p className="mt-2">
-          Estimated clearance uses the current MVP altitude convention relative to Home and a shared
-          provider datum. Verify local terrain and operating conditions before flight.
+          Khoảng hở ước tính dùng quy ước độ cao MVP hiện tại so với điểm xuất phát và mốc dữ liệu
+          chung của nhà cung cấp. Hãy kiểm tra địa hình cùng điều kiện vận hành tại chỗ trước chuyến
+          bay.
         </p>
         <p className="mt-2">
-          Vertical datum: {analysis.provider.verticalDatum ?? 'Not available'}; source resolution:{' '}
+          Mốc độ cao: {analysis.provider.verticalDatum ?? 'Không có dữ liệu'}; độ phân giải nguồn:{' '}
           {meters(analysis.provider.horizontalResolutionMeters)}.
         </p>
-        <p className="mt-2">Dataset: {analysis.provider.sourceDataset ?? 'Not available'}.</p>
+        <p className="mt-2">Bộ dữ liệu: {analysis.provider.sourceDataset ?? 'Không có dữ liệu'}.</p>
         {analysis.provider.attribution.sourceUrl === null ? null : (
           <a
             className="mt-2 inline-block underline underline-offset-2"
@@ -386,7 +390,7 @@ export function TerrainResults({
             rel="noreferrer"
             target="_blank"
           >
-            Provider source and attribution
+            Nguồn và ghi nhận nhà cung cấp
           </a>
         )}
       </section>

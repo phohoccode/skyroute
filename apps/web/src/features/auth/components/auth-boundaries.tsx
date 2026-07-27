@@ -36,14 +36,14 @@ export function ProtectedRoute({ children, returnTo }: ProtectedRouteProps) {
     if (state.status === 'unavailable') {
       const message =
         state.reason === 'API_UNAVAILABLE'
-          ? 'SkyRoute is temporarily unavailable. Your session was not removed.'
-          : 'We could not restore your session. Check your connection and try again.';
+          ? 'SkyRoute tạm thời không khả dụng. Phiên của bạn chưa bị xóa.'
+          : 'Không thể khôi phục phiên. Vui lòng kiểm tra kết nối và thử lại.';
 
       return (
         <main className="grid min-h-screen place-items-center bg-background p-6">
           <section className="max-w-sm text-center" role="alert">
             <AlertCircle aria-hidden="true" className="mx-auto size-5 text-destructive" />
-            <h1 className="mt-3 text-lg font-semibold">Session check unavailable</h1>
+            <h1 className="mt-3 text-lg font-semibold">Không thể kiểm tra phiên</h1>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">{message}</p>
             <button
               className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
@@ -60,7 +60,7 @@ export function ProtectedRoute({ children, returnTo }: ProtectedRouteProps) {
               {retrying ? (
                 <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
               ) : null}
-              {retrying ? 'Retrying...' : 'Try again'}
+              {retrying ? 'Đang thử lại...' : 'Thử lại'}
             </button>
           </section>
         </main>
@@ -69,7 +69,7 @@ export function ProtectedRoute({ children, returnTo }: ProtectedRouteProps) {
 
     return (
       <main className="grid min-h-screen place-items-center bg-background p-6 text-sm text-muted-foreground">
-        Checking your session...
+        Đang kiểm tra phiên...
       </main>
     );
   }

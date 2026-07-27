@@ -1,6 +1,7 @@
 'use client';
 
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { getStatusLabel } from '@web/content/vi/common';
 
 import { normalizeUiError } from '../normalize-ui-error';
 import type { ErrorPageContext } from '../types';
@@ -15,21 +16,23 @@ export function ForbiddenState({ compact = false }: Readonly<{ compact?: boolean
       actions={[
         {
           href: isAdmin ? '/admin' : '/dashboard',
-          label: isAdmin ? 'Go to Admin dashboard' : 'Go to Dashboard',
+          label: isAdmin ? 'Đến trang quản trị' : 'Đến trang tổng quan',
           type: 'link',
         },
         ...(isAdmin
-          ? [{ href: '/dashboard', label: 'Back to workspace', type: 'link' as const }]
-          : [{ href: '/flight-plans', label: 'View Flight Plans', type: 'link' as const }]),
+          ? [{ href: '/dashboard', label: 'Quay lại không gian làm việc', type: 'link' as const }]
+          : [{ href: '/flight-plans', label: 'Xem kế hoạch bay', type: 'link' as const }]),
       ]}
       code="403"
       compact={compact}
-      description="Your account does not have permission to open this area. No protected content has been displayed."
+      description="Tài khoản của bạn không có quyền mở khu vực này. Nội dung được bảo vệ chưa được hiển thị."
       fallbackHref="/dashboard"
-      title="Access forbidden"
+      title="Không có quyền truy cập"
     >
       {state.status === 'authenticated' ? (
-        <p className="mt-3 text-xs text-muted-foreground">Signed in with role {state.user.role}.</p>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Vai trò đang đăng nhập: {getStatusLabel(state.user.role)}.
+        </p>
       ) : null}
     </PageErrorState>
   );
@@ -50,17 +53,17 @@ export function NotFoundState({
   const actions =
     context === 'ADMIN' && admin
       ? [
-          { href: '/admin', label: 'Go to Admin dashboard', type: 'link' as const },
-          { href: '/dashboard', label: 'Back to workspace', type: 'link' as const },
+          { href: '/admin', label: 'Đến trang quản trị', type: 'link' as const },
+          { href: '/dashboard', label: 'Quay lại không gian làm việc', type: 'link' as const },
         ]
       : authenticated
         ? [
-            { href: '/dashboard', label: 'Go to Dashboard', type: 'link' as const },
-            { href: '/flight-plans', label: 'View Flight Plans', type: 'link' as const },
+            { href: '/dashboard', label: 'Đến trang tổng quan', type: 'link' as const },
+            { href: '/flight-plans', label: 'Xem kế hoạch bay', type: 'link' as const },
           ]
         : [
-            { href: '/', label: 'Go home', type: 'link' as const },
-            { href: '/login', label: 'Sign in', type: 'link' as const },
+            { href: '/', label: 'Về trang chủ', type: 'link' as const },
+            { href: '/login', label: 'Đăng nhập', type: 'link' as const },
           ];
 
   return (
@@ -70,11 +73,11 @@ export function NotFoundState({
       compact={compact}
       description={
         resourceName
-          ? `We could not find this ${resourceName}. It may have moved or may not be available to your account.`
-          : 'We could not find the page you requested. It may have moved or may no longer be available.'
+          ? `Không tìm thấy ${resourceName}. Mục này có thể đã được di chuyển hoặc tài khoản của bạn không có quyền truy cập.`
+          : 'Không tìm thấy trang bạn yêu cầu. Trang có thể đã được chuyển hoặc không còn tồn tại.'
       }
       fallbackHref={authenticated ? '/dashboard' : '/'}
-      title={resourceName ? `${resourceName} not found` : 'Page not found'}
+      title={resourceName ? `Không tìm thấy ${resourceName}` : 'Không tìm thấy trang'}
     />
   );
 }
@@ -89,19 +92,19 @@ export function GenericErrorState({
   return (
     <PageErrorState
       actions={[
-        { label: 'Try again', onClick: onRetry, type: 'button' },
+        { label: 'Thử lại', onClick: onRetry, type: 'button' },
         {
           href: authenticated ? '/dashboard' : '/',
-          label: authenticated ? 'Go to Dashboard' : 'Go home',
+          label: authenticated ? 'Đến trang tổng quan' : 'Về trang chủ',
           type: 'link',
         },
       ]}
       code="500"
       compact={compact}
-      description="SkyRoute could not complete this page. Try again, or return to a known page."
+      description="SkyRoute không thể hoàn tất trang này. Vui lòng thử lại hoặc quay về trang quen thuộc."
       fallbackHref={authenticated ? '/dashboard' : '/'}
       referenceId={referenceId}
-      title="Something went wrong"
+      title="Đã xảy ra lỗi"
     />
   );
 }

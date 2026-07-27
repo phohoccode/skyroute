@@ -73,7 +73,7 @@ export function ValidationSummary({
     >
       <p className="flex items-center gap-2 font-semibold">
         <AlertCircle aria-hidden="true" className="size-4" />
-        Check the following before continuing:
+        Vui lòng kiểm tra các mục sau trước khi tiếp tục:
       </p>
       <ul className="mt-2 list-disc space-y-1 pl-5">
         {errors.map((error) => (

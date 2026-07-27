@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 
 import type { RestrictedZoneAnalysis, RestrictedZoneAnalysisZone } from '../api/analysis-api';
+import { getStatusLabel } from '@web/content/vi/common';
 
 type RestrictedZoneResultsProps = Readonly<{
   analysis: RestrictedZoneAnalysis | undefined;
@@ -23,7 +24,9 @@ type RestrictedZoneResultsProps = Readonly<{
 }>;
 
 function formatDistance(distanceMeters: number | null): string {
-  return distanceMeters === null ? 'Distance unavailable' : `${distanceMeters.toFixed(1)} m`;
+  return distanceMeters === null
+    ? 'Không có dữ liệu khoảng cách'
+    : `${distanceMeters.toFixed(1)} m`;
 }
 
 function FindingButton({
@@ -39,10 +42,10 @@ function FindingButton({
 }>) {
   const context =
     finding.segment === null
-      ? 'Route context unavailable'
+      ? 'Không có bối cảnh lộ trình'
       : finding.segment.isReturnHome
-        ? `Return to Home segment ${finding.segment.index + 1}`
-        : `Segment ${finding.segment.index + 1}: waypoint ${finding.segment.fromWaypointOrder} to ${finding.segment.toWaypointOrder}`;
+        ? `Chặng quay về ${finding.segment.index + 1}`
+        : `Chặng ${finding.segment.index + 1}: điểm hành trình ${finding.segment.fromWaypointOrder} đến ${finding.segment.toWaypointOrder}`;
 
   return (
     <button
@@ -61,7 +64,9 @@ function FindingButton({
         ) : (
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         )}
-        {finding.isBlocker ? 'Blocked route intersection' : `${finding.relationship} finding`}
+        {finding.isBlocker
+          ? 'Giao cắt lộ trình bị chặn'
+          : `Phát hiện ${finding.relationship.toLocaleLowerCase('vi-VN')}`}
       </span>
       <span className="mt-1 block text-muted-foreground">{context}</span>
       <span className="mt-1 block text-muted-foreground">
@@ -82,18 +87,22 @@ export function RestrictedZoneResults({
   selectedFindingKey,
 }: RestrictedZoneResultsProps) {
   if (isRouteDirty) {
-    return <p className="text-sm text-warning">Save route changes before viewing this analysis.</p>;
+    return (
+      <p className="text-sm text-warning">Hãy lưu thay đổi lộ trình trước khi xem phân tích này.</p>
+    );
   }
   if (isOutdated) {
     return (
-      <p className="text-sm text-warning">This zone result is outdated for the current route.</p>
+      <p className="text-sm text-warning">
+        Kết quả khu vực này đã lỗi thời so với lộ trình hiện tại.
+      </p>
     );
   }
   if (isLoading) {
     return (
       <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
         <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-        Loading restricted-zone findings.
+        Đang tải phát hiện về khu vực hạn chế.
       </p>
     );
   }
@@ -102,7 +111,7 @@ export function RestrictedZoneResults({
       <div className="space-y-3 border border-destructive p-3" role="alert">
         <p className="flex gap-2 text-sm">
           <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          Restricted-zone details are unavailable. Retry before relying on this result.
+          Chi tiết khu vực hạn chế không khả dụng. Hãy thử lại trước khi dùng kết quả này.
         </p>
         <button
           className="inline-flex h-10 items-center gap-2 rounded-md border bg-background px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -110,7 +119,7 @@ export function RestrictedZoneResults({
           type="button"
         >
           <RefreshCw aria-hidden="true" className="size-4" />
-          Retry zone details
+          Thử tải lại chi tiết khu vực
         </button>
       </div>
     );
@@ -119,39 +128,38 @@ export function RestrictedZoneResults({
   if (analysis.provider.state === 'NOT_RUN') {
     return (
       <p className="text-sm text-muted-foreground">
-        Restricted-zone checks have not run for this analysis.
+        Phân tích này chưa chạy kiểm tra khu vực hạn chế.
       </p>
     );
   }
   if (analysis.provider.state === 'UNAVAILABLE') {
-    return (
-      <p className="text-sm text-warning">
-        Restricted-zone results are unavailable for this analysis.
-      </p>
-    );
+    return <p className="text-sm text-warning">Phân tích này không có kết quả khu vực hạn chế.</p>;
   }
   if (analysis.zones.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        No restricted-zone findings were returned for the analyzed route. Verify current local
-        requirements before flight.
+        Không có phát hiện về khu vực hạn chế trên lộ trình đã phân tích. Hãy kiểm tra yêu cầu địa
+        phương hiện hành trước chuyến bay.
       </p>
     );
   }
 
   return (
-    <section aria-label="Restricted-zone findings" className="space-y-3">
+    <section aria-label="Phát hiện về khu vực hạn chế" className="space-y-3">
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         <MapPinned aria-hidden="true" className="size-4" />
-        Restricted-zone data is {analysis.provider.freshness?.toLowerCase() ?? 'unavailable'} for
-        the scheduled flight time.
+        Dữ liệu khu vực hạn chế{' '}
+        {analysis.provider.freshness === null || analysis.provider.freshness === undefined
+          ? 'không khả dụng'
+          : getStatusLabel(analysis.provider.freshness).toLocaleLowerCase('vi-VN')}{' '}
+        so với thời gian bay dự kiến.
       </p>
       {analysis.zones.map((zone) => (
         <div className="space-y-2 border p-3" key={zone.id}>
           <p className="font-medium">{zone.name}</p>
           <p className="text-sm text-muted-foreground">
-            {zone.type === 'PROHIBITED' ? 'Prohibited zone' : 'Warning zone'} | {zone.source.name} v
-            {zone.source.version}
+            {zone.type === 'PROHIBITED' ? 'Khu vực cấm bay' : 'Khu vực cảnh báo'} |{' '}
+            {zone.source.name} v{zone.source.version}
           </p>
           {zone.findings.map((finding) => (
             <FindingButton

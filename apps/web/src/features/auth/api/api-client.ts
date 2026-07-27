@@ -55,7 +55,7 @@ export function getApiBaseUrl(): string {
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/$/, '');
 
   if (baseUrl === undefined || baseUrl.length === 0) {
-    throw new ApiClientError('The API endpoint is not configured', {
+    throw new ApiClientError('Điểm cuối API chưa được cấu hình', {
       code: 'API_NOT_CONFIGURED',
       correlationId: null,
       status: 0,
@@ -100,7 +100,7 @@ export async function requestJson<T>(
       });
     }
 
-    throw new ApiClientError('The API request could not be completed', {
+    throw new ApiClientError('Không thể hoàn tất yêu cầu API', {
       code: 'API_REQUEST_FAILED',
       correlationId,
       ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
@@ -128,7 +128,7 @@ export async function requestStream(
       status: response.status,
     });
   }
-  throw new ApiClientError('The analysis stream could not be opened', {
+  throw new ApiClientError('Không thể mở luồng tiến trình phân tích', {
     code: 'API_REQUEST_FAILED',
     correlationId: response.headers.get('x-correlation-id'),
     status: response.status,

@@ -3,22 +3,22 @@ import { z } from 'zod';
 export const emailSchema = z
   .string()
   .trim()
-  .email('Enter a valid email address.')
-  .max(320, 'Email must be 320 characters or fewer.')
+  .email('Vui lòng nhập địa chỉ email hợp lệ.')
+  .max(320, 'Email không được dài quá 320 ký tự.')
   .transform((value) => value.toLowerCase());
 
 export const passwordSchema = z
   .string()
-  .min(12, 'Password must be at least 12 characters.')
-  .max(128, 'Password must be 128 characters or fewer.')
-  .refine((value) => value.trim().length > 0, 'Password cannot contain only spaces.');
+  .min(12, 'Mật khẩu phải có ít nhất 12 ký tự.')
+  .max(128, 'Mật khẩu không được dài quá 128 ký tự.')
+  .refine((value) => value.trim().length > 0, 'Mật khẩu không được chỉ gồm khoảng trắng.');
 
 export const loginSchema = z.object({
   email: emailSchema,
   password: z
     .string()
-    .min(1, 'Enter your password.')
-    .max(128, 'Password must be 128 characters or fewer.'),
+    .min(1, 'Vui lòng nhập mật khẩu.')
+    .max(128, 'Mật khẩu không được dài quá 128 ký tự.'),
 });
 
 export const registerSchema = z
@@ -27,13 +27,13 @@ export const registerSchema = z
     displayName: z
       .string()
       .trim()
-      .min(1, 'Enter your display name.')
-      .max(120, 'Display name must be 120 characters or fewer.'),
+      .min(1, 'Vui lòng nhập tên hiển thị.')
+      .max(120, 'Tên hiển thị không được dài quá 120 ký tự.'),
     password: passwordSchema,
-    confirmPassword: z.string().min(1, 'Confirm your password.'),
+    confirmPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu.'),
   })
   .refine((value) => value.password === value.confirmPassword, {
-    message: 'Passwords do not match.',
+    message: 'Mật khẩu xác nhận không khớp.',
     path: ['confirmPassword'],
   });
 
@@ -41,16 +41,16 @@ export const changePasswordSchema = z
   .object({
     currentPassword: z
       .string()
-      .min(1, 'Enter your current password.')
-      .max(128, 'Password must be 128 characters or fewer.'),
+      .min(1, 'Vui lòng nhập mật khẩu hiện tại.')
+      .max(128, 'Mật khẩu không được dài quá 128 ký tự.'),
     newPassword: passwordSchema,
-    confirmPassword: z.string().min(1, 'Confirm your new password.'),
+    confirmPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu mới.'),
   })
   .refine((value) => value.newPassword === value.confirmPassword, {
-    message: 'New passwords do not match.',
+    message: 'Mật khẩu mới xác nhận không khớp.',
     path: ['confirmPassword'],
   })
   .refine((value) => value.currentPassword !== value.newPassword, {
-    message: 'Your new password must be different from your current password.',
+    message: 'Mật khẩu mới phải khác mật khẩu hiện tại.',
     path: ['newPassword'],
   });

@@ -136,11 +136,11 @@ describe('DroneManagementPage', () => {
     });
     renderPage();
 
-    expect(screen.getByRole('status', { name: 'Loading drones' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Đang tải drone' })).toBeInTheDocument();
     resolveDrones?.([]);
 
-    expect(await screen.findByText('No active drones')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Add drone' })).not.toHaveLength(0);
+    expect(await screen.findByText('Chưa có drone đang hoạt động')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Thêm drone' })).not.toHaveLength(0);
   });
 
   it('renders an actionable retry after a safe list error', async () => {
@@ -158,10 +158,8 @@ describe('DroneManagementPage', () => {
     });
     renderPage();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The service is temporarily unavailable.',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dịch vụ tạm thời không khả dụng.');
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     await waitFor(() => expect(request).toHaveBeenCalledWith('/drones'));
     expect(screen.queryByText('raw server message')).not.toBeInTheDocument();
   });
@@ -170,11 +168,13 @@ describe('DroneManagementPage', () => {
     respondWith([], []);
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add drone' }));
-    fireEvent.change(screen.getByLabelText('Drone name'), { target: { value: '  Field unit  ' } });
-    fireEvent.change(screen.getByLabelText('Active catalog model'), { target: { value: '10' } });
-    fireEvent.click(submitButton('Add drone'));
-    fireEvent.click(submitButton('Add drone'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm drone' }));
+    fireEvent.change(screen.getByLabelText('Tên drone'), { target: { value: '  Field unit  ' } });
+    fireEvent.change(screen.getByLabelText('Mẫu đang hoạt động trong danh mục'), {
+      target: { value: '10' },
+    });
+    fireEvent.click(submitButton('Thêm drone'));
+    fireEvent.click(submitButton('Thêm drone'));
 
     await waitFor(() => {
       const calls = request.mock.calls.filter(
@@ -193,19 +193,19 @@ describe('DroneManagementPage', () => {
     respondWith([], []);
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add drone' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Custom configuration' }));
-    fireEvent.change(screen.getByLabelText('Drone name'), { target: { value: 'Custom unit' } });
-    fireEvent.change(screen.getByLabelText('Cruise speed (m/s)'), { target: { value: '15' } });
-    fireEvent.change(screen.getByLabelText('Maximum speed (m/s)'), { target: { value: '10' } });
-    fireEvent.click(submitButton('Add drone'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm drone' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cấu hình tùy chỉnh' }));
+    fireEvent.change(screen.getByLabelText('Tên drone'), { target: { value: 'Custom unit' } });
+    fireEvent.change(screen.getByLabelText('Tốc độ hành trình (m/s)'), { target: { value: '15' } });
+    fireEvent.change(screen.getByLabelText('Tốc độ tối đa (m/s)'), { target: { value: '10' } });
+    fireEvent.click(submitButton('Thêm drone'));
     expect(
-      await screen.findAllByText('Maximum speed must be greater than or equal to cruise speed.'),
+      await screen.findAllByText('Tốc độ tối đa phải lớn hơn hoặc bằng tốc độ hành trình.'),
     ).toHaveLength(2);
-    expect(screen.getByLabelText('Maximum speed (m/s)')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Tốc độ tối đa (m/s)')).toHaveAttribute('aria-invalid', 'true');
 
-    fireEvent.change(screen.getByLabelText('Maximum speed (m/s)'), { target: { value: '20' } });
-    fireEvent.click(submitButton('Add drone'));
+    fireEvent.change(screen.getByLabelText('Tốc độ tối đa (m/s)'), { target: { value: '20' } });
+    fireEvent.click(submitButton('Thêm drone'));
     await waitFor(() => {
       const call = request.mock.calls.find(
         ([path, init]) =>
@@ -225,14 +225,14 @@ describe('DroneManagementPage', () => {
     respondWith([drone], [battery]);
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Batteries' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Pin' }));
     expect(await screen.findByText('STANDARD_MODEL: DJI Mavic 3 v2')).toBeInTheDocument();
-    fireEvent.click(actionButton('Add battery'));
-    fireEvent.change(screen.getByLabelText('Battery name'), { target: { value: 'New battery' } });
-    fireEvent.change(screen.getByLabelText('Nominal capacity (mAh)'), {
+    fireEvent.click(actionButton('Thêm pin'));
+    fireEvent.change(screen.getByLabelText('Tên pin'), { target: { value: 'New battery' } });
+    fireEvent.change(screen.getByLabelText('Dung lượng danh định (mAh)'), {
       target: { value: '5000' },
     });
-    fireEvent.click(submitButton('Add battery'));
+    fireEvent.click(submitButton('Thêm pin'));
     await waitFor(() => {
       const call = request.mock.calls.find(
         ([path, init]) =>
@@ -243,9 +243,9 @@ describe('DroneManagementPage', () => {
       });
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Main battery' }));
-    fireEvent.change(screen.getByLabelText('Battery health (%)'), { target: { value: '0' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save battery' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chỉnh sửa Main battery' }));
+    fireEvent.change(screen.getByLabelText('Sức khỏe pin (%)'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu pin' }));
     await waitFor(() => {
       const call = request.mock.calls.find(
         ([path, init]) =>
@@ -272,16 +272,16 @@ describe('DroneManagementPage', () => {
     });
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Archive Survey drone' }));
-    expect(screen.getByRole('alertdialog')).toHaveTextContent('Archive Survey drone?');
+    fireEvent.click(await screen.findByRole('button', { name: 'Lưu trữ Survey drone' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Lưu trữ Survey drone?');
     expect(
       request.mock.calls.some(
         ([path, init]) =>
           path === '/drones/1' && (init as RequestInit | undefined)?.method === 'DELETE',
       ),
     ).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Archive drone' }));
-    expect(await screen.findByText('No active drones')).toBeInTheDocument();
-    expect(screen.getByText('Select a drone to view its batteries.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ drone' }));
+    expect(await screen.findByText('Chưa có drone đang hoạt động')).toBeInTheDocument();
+    expect(screen.getByText('Chọn drone để xem pin được gán.')).toBeInTheDocument();
   });
 });

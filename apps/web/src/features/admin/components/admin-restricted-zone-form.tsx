@@ -20,18 +20,20 @@ import {
   primaryButtonClass,
 } from '@web/features/admin/components/admin-ui';
 import { RestrictedZoneMapEditor } from '@web/features/admin/components/restricted-zone-map-editor';
+import { getValidationIssueMessage } from '@web/content/vi/domain-messages';
+import { formatUiNumber } from '@web/lib/date-time';
 
 const schema = z
   .object({
-    name: z.string().trim().min(1, 'Name is required.').max(160),
-    code: z.string().trim().min(1, 'Code is required.').max(160),
+    name: z.string().trim().min(1, 'Vui lòng nhập tên.').max(160),
+    code: z.string().trim().min(1, 'Vui lòng nhập mã.').max(160),
     version: z.coerce.number().int().positive(),
     description: z.string().trim().max(10_000),
     restrictionType: z.enum(['PROHIBITED', 'WARNING']),
     severity: z.enum(['INFO', 'WARNING', 'CRITICAL']),
-    source: z.string().trim().min(1, 'Source is required.').max(160),
+    source: z.string().trim().min(1, 'Vui lòng nhập nguồn.').max(160),
     sourceReference: z.union([z.literal(''), z.url()]),
-    effectiveFrom: z.string().min(1, 'Effective start is required.'),
+    effectiveFrom: z.string().min(1, 'Vui lòng nhập thời điểm bắt đầu hiệu lực.'),
     effectiveTo: z.string(),
     altitudeFloorM: z.union([z.literal(''), z.coerce.number().finite().min(-1000).max(100000)]),
     altitudeCeilingM: z.union([z.literal(''), z.coerce.number().finite().min(-1000).max(100000)]),
@@ -39,14 +41,14 @@ const schema = z
   .refine(
     (value) =>
       value.effectiveTo === '' || new Date(value.effectiveTo) > new Date(value.effectiveFrom),
-    { message: 'Effective end must be later than start.', path: ['effectiveTo'] },
+    { message: 'Thời điểm kết thúc phải sau thời điểm bắt đầu.', path: ['effectiveTo'] },
   )
   .refine(
     (value) =>
       value.altitudeFloorM === '' ||
       value.altitudeCeilingM === '' ||
       value.altitudeFloorM <= value.altitudeCeilingM,
-    { message: 'Ceiling must be at or above floor.', path: ['altitudeCeilingM'] },
+    { message: 'Độ cao trần phải lớn hơn hoặc bằng độ cao sàn.', path: ['altitudeCeilingM'] },
   );
 
 type Values = z.input<typeof schema>;
@@ -101,7 +103,7 @@ export function AdminRestrictedZoneForm({
       description: model?.description ?? '',
       restrictionType: model?.restrictionType ?? 'PROHIBITED',
       severity: model?.severity ?? 'CRITICAL',
-      source: model?.source ?? 'SkyRoute administration',
+      source: model?.source ?? 'Quản trị SkyRoute',
       sourceReference: model?.sourceReference ?? '',
       effectiveFrom: localDate(model?.effectiveFrom ?? new Date().toISOString()),
       effectiveTo: localDate(model?.effectiveTo),
@@ -117,18 +119,18 @@ export function AdminRestrictedZoneForm({
   });
   const resolveInput = form.handleSubmit((parsed) => {
     if (geometry === null) {
-      form.setError('root', { message: 'Draw or enter a polygon before preview.' });
+      form.setError('root', { message: 'Hãy vẽ hoặc nhập đa giác trước khi xem trước.' });
       return;
     }
     previewMutation.mutate(toInput(parsed, geometry));
   });
   const save = form.handleSubmit((parsed) => {
     if (geometry === null) {
-      form.setError('root', { message: 'Geometry is required.' });
+      form.setError('root', { message: 'Vui lòng cung cấp hình học.' });
       return;
     }
     if (previewFingerprint !== fingerprint || !previewMutation.data?.valid) {
-      form.setError('root', { message: 'Preview the current form before saving.' });
+      form.setError('root', { message: 'Hãy xem trước biểu mẫu hiện tại trước khi lưu.' });
       return;
     }
     submit(toInput(parsed, geometry));
@@ -139,13 +141,13 @@ export function AdminRestrictedZoneForm({
   return (
     <form className="space-y-6" noValidate onSubmit={save}>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field error={form.formState.errors.name?.message} label="Name">
+        <Field error={form.formState.errors.name?.message} label="Tên">
           <input className={inputClass} {...form.register('name')} />
         </Field>
-        <Field error={form.formState.errors.code?.message} label="Code / identifier">
+        <Field error={form.formState.errors.code?.message} label="Mã / định danh">
           <input className={inputClass} disabled={identityLocked} {...form.register('code')} />
         </Field>
-        <Field error={form.formState.errors.version?.message} label="Version">
+        <Field error={form.formState.errors.version?.message} label="Phiên bản">
           <input
             className={inputClass}
             disabled={identityLocked}
@@ -154,35 +156,35 @@ export function AdminRestrictedZoneForm({
             {...form.register('version')}
           />
         </Field>
-        <Field error={form.formState.errors.source?.message} label="Source">
+        <Field error={form.formState.errors.source?.message} label="Nguồn">
           <input className={inputClass} disabled={identityLocked} {...form.register('source')} />
         </Field>
-        <Field label="Restriction type">
+        <Field label="Loại hạn chế">
           <select className={inputClass} {...form.register('restrictionType')}>
-            <option value="PROHIBITED">Prohibited</option>
-            <option value="WARNING">Warning</option>
+            <option value="PROHIBITED">Cấm bay</option>
+            <option value="WARNING">Cảnh báo</option>
           </select>
         </Field>
-        <Field label="Severity">
+        <Field label="Mức độ">
           <select className={inputClass} {...form.register('severity')}>
-            <option value="CRITICAL">Critical</option>
-            <option value="WARNING">Warning</option>
-            <option value="INFO">Information</option>
+            <option value="CRITICAL">Nghiêm trọng</option>
+            <option value="WARNING">Cảnh báo</option>
+            <option value="INFO">Thông tin</option>
           </select>
         </Field>
         <Field
           error={form.formState.errors.effectiveFrom?.message}
-          label="Effective from (local time)"
+          label="Có hiệu lực từ (giờ địa phương)"
         >
           <input className={inputClass} type="datetime-local" {...form.register('effectiveFrom')} />
         </Field>
         <Field
           error={form.formState.errors.effectiveTo?.message}
-          label="Effective until (local time, optional)"
+          label="Có hiệu lực đến (giờ địa phương, không bắt buộc)"
         >
           <input className={inputClass} type="datetime-local" {...form.register('effectiveTo')} />
         </Field>
-        <Field label="Altitude floor (meters, optional)">
+        <Field label="Độ cao sàn (mét, không bắt buộc)">
           <input
             className={inputClass}
             step="any"
@@ -192,7 +194,7 @@ export function AdminRestrictedZoneForm({
         </Field>
         <Field
           error={form.formState.errors.altitudeCeilingM?.message}
-          label="Altitude ceiling (meters, optional)"
+          label="Độ cao trần (mét, không bắt buộc)"
         >
           <input
             className={inputClass}
@@ -203,11 +205,11 @@ export function AdminRestrictedZoneForm({
         </Field>
         <Field
           error={form.formState.errors.sourceReference?.message}
-          label="Source reference URL (optional)"
+          label="URL tham chiếu nguồn (không bắt buộc)"
         >
           <input className={inputClass} type="url" {...form.register('sourceReference')} />
         </Field>
-        <Field label="Description">
+        <Field label="Mô tả">
           <textarea
             className="min-h-24 w-full rounded-md border bg-background p-3 text-sm"
             {...form.register('description')}
@@ -216,7 +218,7 @@ export function AdminRestrictedZoneForm({
       </div>
 
       <div>
-        <h3 className="text-sm font-semibold">Geometry (SRID 4326)</h3>
+        <h3 className="text-sm font-semibold">Hình học (SRID 4326)</h3>
         <RestrictedZoneMapEditor
           geometry={geometry}
           onChange={(next) => {
@@ -244,14 +246,14 @@ export function AdminRestrictedZoneForm({
           onClick={() => void resolveInput()}
           type="button"
         >
-          {previewMutation.isPending ? 'Validating...' : 'Preview and validate'}
+          {previewMutation.isPending ? 'Đang xác thực...' : 'Xem trước và xác thực'}
         </button>
         <button
           className={primaryButtonClass}
           disabled={pending || previewFingerprint !== fingerprint || !previewResult?.valid}
           type="submit"
         >
-          {pending ? 'Saving...' : model ? 'Save draft' : 'Create draft'}
+          {pending ? 'Đang lưu...' : model ? 'Lưu bản nháp' : 'Tạo bản nháp'}
         </button>
       </div>
     </form>
@@ -300,40 +302,40 @@ export function PreviewPanel({ preview }: Readonly<{ preview: RestrictedZonePrev
         ) : (
           <AlertTriangle aria-hidden="true" className="size-4 text-destructive" />
         )}
-        {preview.valid ? 'Geometry is valid' : 'Geometry has blocking errors'}
+        {preview.valid ? 'Hình học hợp lệ' : 'Hình học có lỗi chặn'}
       </div>
       {summary ? (
         <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-muted-foreground">Polygons / rings / vertices</dt>
+            <dt className="text-muted-foreground">Đa giác / vòng / đỉnh</dt>
             <dd>
               {summary.polygonCount} / {summary.ringCount} / {summary.vertexCount}
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Area estimate</dt>
-            <dd>{summary.areaSquareMeters.toLocaleString()} m²</dd>
+            <dt className="text-muted-foreground">Diện tích ước tính</dt>
+            <dd>{formatUiNumber(summary.areaSquareMeters)} m²</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Bbox</dt>
+            <dt className="text-muted-foreground">Hộp giới hạn</dt>
             <dd>{summary.bbox.join(', ')}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Geometry hash</dt>
+            <dt className="text-muted-foreground">Hash hình học</dt>
             <dd className="font-mono">{summary.geometryHash.slice(0, 16)}...</dd>
           </div>
         </dl>
       ) : null}
       {[...preview.errors, ...preview.warnings].map((entry) => (
         <p className="mt-2 text-sm" key={`${entry.code}-${entry.path}`}>
-          {entry.code}: {entry.message}
+          {entry.code}: {getValidationIssueMessage(entry.code)}
         </p>
       ))}
       {preview.overlaps?.intersections.length ? (
         <p className="mt-2 text-sm">
           <AlertTriangle aria-hidden="true" className="mr-1 inline size-4" />
-          Intersects {preview.overlaps.intersections.length} existing active zone(s). Exact
-          duplicates block import; other overlaps are warnings.
+          Giao cắt {preview.overlaps.intersections.length} khu vực đang hoạt động. Bản trùng khớp
+          hoàn toàn sẽ chặn nhập; các phần chồng lấn khác là cảnh báo.
         </p>
       ) : null}
     </section>

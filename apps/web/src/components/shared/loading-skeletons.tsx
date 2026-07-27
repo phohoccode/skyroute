@@ -27,7 +27,7 @@ export function LoadingRegion({
   );
 }
 
-export function PageHeaderSkeleton({ label = 'Loading page' }: Readonly<{ label?: string }>) {
+export function PageHeaderSkeleton({ label = 'Đang tải trang' }: Readonly<{ label?: string }>) {
   return (
     <LoadingRegion className="space-y-3" label={label}>
       <SkeletonBlock className="h-7 w-48" />
@@ -36,7 +36,7 @@ export function PageHeaderSkeleton({ label = 'Loading page' }: Readonly<{ label?
   );
 }
 
-export function CollectionSkeleton({ label = 'Loading results' }: Readonly<{ label?: string }>) {
+export function CollectionSkeleton({ label = 'Đang tải kết quả' }: Readonly<{ label?: string }>) {
   return (
     <LoadingRegion className="border-y" label={label}>
       <div className="hidden md:block">
@@ -72,7 +72,7 @@ export function CollectionSkeleton({ label = 'Loading results' }: Readonly<{ lab
 
 export function DashboardSkeleton() {
   return (
-    <LoadingRegion className="space-y-6" label="Loading dashboard">
+    <LoadingRegion className="space-y-6" label="Đang tải trang tổng quan">
       <div className="space-y-3">
         <SkeletonBlock className="h-8 w-56" />
         <SkeletonBlock className="h-4 w-full max-w-lg" />
@@ -94,7 +94,7 @@ export function DashboardSkeleton() {
 }
 
 export function DetailSkeleton({
-  label = 'Loading details',
+  label = 'Đang tải chi tiết',
   withMap = false,
 }: Readonly<{ label?: string; withMap?: boolean }>) {
   return (

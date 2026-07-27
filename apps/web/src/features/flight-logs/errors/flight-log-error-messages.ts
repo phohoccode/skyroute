@@ -7,33 +7,33 @@ export function getFlightLogErrorMessage(error: unknown, action: FlightLogAction
     switch (error.options.code) {
       case 'INVALID_ACCESS_TOKEN':
       case 'UNAUTHORIZED':
-        return 'Your session has expired. Sign in again to continue.';
+        return 'Phiên đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.';
       case 'FLIGHT_LOG_NOT_FOUND':
-        return 'This Flight Log is not available.';
+        return 'Nhật ký chuyến bay này không khả dụng.';
       case 'FLIGHT_LOG_CONFIRMATION_INCOMPLETE':
-        return 'This Flight Log still needs processing or required actual-flight data before confirmation.';
+        return 'Nhật ký chuyến bay vẫn cần được xử lý hoặc bổ sung dữ liệu thực tế bắt buộc trước khi xác nhận.';
       case 'FLIGHT_LOG_STATUS_TRANSITION_INVALID':
-        return 'This quality action is not available for the current Flight Log state.';
+        return 'Thao tác chất lượng này không áp dụng cho trạng thái hiện tại của nhật ký chuyến bay.';
       case 'FLIGHT_LOG_CSV_VALIDATION_FAILED':
-        return 'The CSV file could not be validated. Review the listed requirements and try again.';
+        return 'Không thể xác thực tệp CSV. Vui lòng xem các yêu cầu được liệt kê và thử lại.';
       case 'FLIGHT_LOG_PROCESSING_ENQUEUE_FAILED':
-        return 'The CSV was accepted but processing is temporarily unavailable. Try again later.';
+        return 'Tệp CSV đã được nhận nhưng xử lý tạm thời không khả dụng. Vui lòng thử lại sau.';
       case 'FLIGHT_LOG_SOURCE_STORAGE_FAILED':
       case 'FLIGHT_LOG_SOURCE_INTEGRITY_FAILED':
-        return 'The CSV file could not be stored safely. Try the upload again.';
+        return 'Không thể lưu tệp CSV an toàn. Vui lòng tải lên lại.';
       default:
         if (error.options.status === 0)
-          return 'Network unavailable. Check your connection and try again.';
+          return 'Mạng không khả dụng. Vui lòng kiểm tra kết nối và thử lại.';
         if (error.options.status >= 500)
-          return 'SkyRoute is temporarily unavailable. Try again shortly.';
+          return 'SkyRoute tạm thời không khả dụng. Vui lòng thử lại sau ít phút.';
     }
   }
   const labels: Record<FlightLogAction, string> = {
-    confirm: 'confirm this Flight Log',
-    create: 'create the manual Flight Log',
-    load: 'load Flight Logs',
-    'mark-invalid': 'mark this Flight Log invalid',
-    upload: 'upload the CSV file',
+    confirm: 'xác nhận nhật ký chuyến bay này',
+    create: 'tạo nhật ký chuyến bay thủ công',
+    load: 'tải nhật ký chuyến bay',
+    'mark-invalid': 'đánh dấu nhật ký chuyến bay này không hợp lệ',
+    upload: 'tải tệp CSV lên',
   };
-  return `We could not ${labels[action]}. Try again.`;
+  return `Không thể ${labels[action]}. Vui lòng thử lại.`;
 }

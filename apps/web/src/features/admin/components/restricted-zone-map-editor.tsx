@@ -61,16 +61,16 @@ export function RestrictedZoneMapEditor({
             onClick={() => onChange?.(null)}
             type="button"
           >
-            <Trash2 aria-hidden="true" className="size-4" /> Clear polygon
+            <Trash2 aria-hidden="true" className="size-4" /> Xóa đa giác
           </button>
         ) : null}
-        <span className="text-sm text-muted-foreground">{vertices.length} vertices</span>
+        <span className="text-sm text-muted-foreground">{vertices.length} đỉnh</span>
       </div>
       {!readOnly ? (
         <div>
           <p className="text-sm text-muted-foreground">
-            Click the map to add vertices. Coordinates are always longitude, latitude. Edit values
-            below for keyboard access.
+            Nhấp bản đồ để thêm đỉnh. Tọa độ luôn theo thứ tự kinh độ, vĩ độ. Chỉnh giá trị bên dưới
+            để thao tác bằng bàn phím.
           </p>
           {vertices.length === 0 ? (
             <button
@@ -86,7 +86,7 @@ export function RestrictedZoneMapEditor({
               }
               type="button"
             >
-              <RotateCcw aria-hidden="true" className="size-4" /> Add editable sample triangle
+              <RotateCcw aria-hidden="true" className="size-4" /> Thêm tam giác mẫu có thể chỉnh sửa
             </button>
           ) : (
             <div className="mt-3 grid gap-2">
@@ -97,7 +97,7 @@ export function RestrictedZoneMapEditor({
                 >
                   <span className="pb-2 text-xs font-medium">#{index + 1}</span>
                   <label className="text-xs font-medium" htmlFor={`zone-longitude-${index}`}>
-                    Longitude
+                    Kinh độ
                     <input
                       className={`${inputClass} mt-1`}
                       id={`zone-longitude-${index}`}
@@ -110,7 +110,7 @@ export function RestrictedZoneMapEditor({
                     />
                   </label>
                   <label className="text-xs font-medium" htmlFor={`zone-latitude-${index}`}>
-                    Latitude
+                    Vĩ độ
                     <input
                       className={`${inputClass} mt-1`}
                       id={`zone-latitude-${index}`}
@@ -123,7 +123,7 @@ export function RestrictedZoneMapEditor({
                     />
                   </label>
                   <button
-                    aria-label={`Delete vertex ${index + 1}`}
+                    aria-label={`Xóa đỉnh ${index + 1}`}
                     className={buttonClass}
                     onClick={() =>
                       onChange?.(fromRing(vertices.filter((_, current) => current !== index)))

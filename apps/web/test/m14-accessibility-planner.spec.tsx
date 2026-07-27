@@ -17,27 +17,24 @@ describe('M14 accessibility and responsive planner', () => {
   it('renders an announced, focusable validation summary', () => {
     const summaryRef = createRef<HTMLDivElement>();
     render(
-      <ValidationSummary
-        errors={['Choose a drone.', 'Choose a battery.']}
-        summaryRef={summaryRef}
-      />,
+      <ValidationSummary errors={['Hãy chọn drone.', 'Hãy chọn pin.']} summaryRef={summaryRef} />,
     );
 
     expect(screen.getByRole('alert')).toHaveAttribute('tabindex', '-1');
-    expect(screen.getByText('Choose a drone.')).toBeVisible();
-    expect(screen.getByText('Choose a battery.')).toBeVisible();
+    expect(screen.getByText('Hãy chọn drone.')).toBeVisible();
+    expect(screen.getByText('Hãy chọn pin.')).toBeVisible();
   });
 
   it('focuses the admin dialog, closes with Escape, and has a keyboard focus boundary', () => {
     const close = vi.fn();
     render(
       <AdminDialog close={close} title="Accessible editor">
-        <label htmlFor="dialog-field">Name</label>
+        <label htmlFor="dialog-field">Tên</label>
         <input id="dialog-field" />
       </AdminDialog>,
     );
 
-    expect(screen.getAllByRole('button', { name: 'Close dialog' })[1]).toHaveFocus();
+    expect(screen.getAllByRole('button', { name: 'Đóng hộp thoại' })[1]).toHaveFocus();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(close).toHaveBeenCalledOnce();
   });
@@ -47,14 +44,14 @@ describe('M14 accessibility and responsive planner', () => {
     const report = source('src/features/flight-plans/components/flight-plan-report-page.tsx');
     const mapBoundary = source('src/components/shared/map-chunk-boundary.tsx');
 
-    expect(routeEditor).toContain('Move waypoint ${index} up');
-    expect(routeEditor).toContain('Move waypoint ${index} down');
+    expect(routeEditor).toContain('Di chuyển điểm hành trình ${index} lên');
+    expect(routeEditor).toContain('Di chuyển điểm hành trình ${index} xuống');
     expect(routeEditor).toContain('role="tablist"');
     expect(routeEditor).toContain('min-h-11');
     expect(report).toContain('md:hidden');
     expect(report).toContain('hidden md:block');
     expect(report).not.toContain('overflow-x-auto');
-    expect(mapBoundary).toContain('Continue with the coordinate editor');
+    expect(mapBoundary).toContain('Tiếp tục bằng trình chỉnh sửa tọa độ');
     expect(mapBoundary).not.toContain('window.location.reload');
   });
 

@@ -5,6 +5,8 @@ import { useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { getStatusLabel } from '@web/content/vi/common';
+import { getAnalysisFailureMessage } from '@web/content/vi/domain-messages';
 import {
   retryAnalysis,
   submitAnalysis,
@@ -24,8 +26,8 @@ type AnalysisPanelProps = Readonly<{
 
 function messageFor(error: unknown): string {
   return error instanceof Error
-    ? 'Analysis could not be started. Try again shortly.'
-    : 'Analysis is unavailable.';
+    ? 'Không thể bắt đầu phân tích. Vui lòng thử lại sau ít phút.'
+    : 'Phân tích không khả dụng.';
 }
 
 export function AnalysisPanel({
@@ -59,9 +61,9 @@ export function AnalysisPanel({
   const canRetry = state?.status === 'FAILED' && state.retryable === true && !state.outdated;
 
   return (
-    <section aria-label="Analysis progress" className="space-y-4">
+    <section aria-label="Tiến trình phân tích" className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Analysis uses the latest saved route. Save local route changes before starting.
+        Phân tích sử dụng lộ trình đã lưu mới nhất. Hãy lưu thay đổi cục bộ trước khi bắt đầu.
       </p>
       <button
         className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
@@ -72,13 +74,13 @@ export function AnalysisPanel({
         {submission.isPending ? (
           <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
         ) : null}
-        Analyze route
+        Phân tích lộ trình
       </button>
       {!canAnalyze ? (
         <p className="text-sm text-warning" role="status">
           {isRouteDirty
-            ? 'Save route changes before analysis.'
-            : 'Save a complete flight plan before analysis.'}
+            ? 'Hãy lưu thay đổi lộ trình trước khi phân tích.'
+            : 'Hãy lưu kế hoạch bay hoàn chỉnh trước khi phân tích.'}
         </p>
       ) : null}
       {submission.isError || retry.isError ? (
@@ -89,26 +91,30 @@ export function AnalysisPanel({
       {state === null ? null : (
         <div className="space-y-3 border p-3" role="status" aria-live="polite">
           <div className="flex items-center justify-between gap-3">
-            <p className="font-medium">{state.status}</p>
+            <p className="font-medium">{getStatusLabel(state.status)}</p>
             {progress.connection === 'POLLING' ? (
-              <p className="text-xs text-muted-foreground">Updating by polling</p>
+              <p className="text-xs text-muted-foreground">Đang cập nhật bằng polling</p>
             ) : null}
           </div>
-          <p className="text-sm text-muted-foreground">Stage: {state.progressStage}</p>
+          <p className="text-sm text-muted-foreground">
+            Giai đoạn: {getStatusLabel(state.progressStage)}
+          </p>
           <progress
-            aria-label={`Analysis progress ${state.progressPercent}%`}
+            aria-label={`Tiến trình phân tích ${state.progressPercent}%`}
             className="h-2 w-full"
             max="100"
             value={state.progressPercent}
           />
-          <p className="text-sm">{state.progressPercent}% complete</p>
+          <p className="text-sm">{state.progressPercent}% hoàn thành</p>
           {state.outdated ? (
             <p className="text-sm text-warning">
-              Outdated: this result uses route version {state.routeVersion}.
+              Đã lỗi thời: kết quả này dùng phiên bản lộ trình {state.routeVersion}.
             </p>
           ) : null}
           {state.failure !== null ? (
-            <p className="text-sm text-destructive">{state.failure.message}</p>
+            <p className="text-sm text-destructive">
+              {getAnalysisFailureMessage(state.failure.code)}
+            </p>
           ) : null}
           {canRetry ? (
             <button
@@ -122,7 +128,7 @@ export function AnalysisPanel({
               ) : (
                 <RefreshCw aria-hidden="true" className="size-4" />
               )}
-              Retry analysis
+              Thử phân tích lại
             </button>
           ) : null}
         </div>

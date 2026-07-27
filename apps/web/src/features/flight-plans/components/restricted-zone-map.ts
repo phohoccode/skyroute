@@ -55,7 +55,7 @@ export function getRestrictedZoneGeoJson(
     features: zones.map((zone) => ({
       geometry: zone.geometry,
       properties: {
-        label: `${zone.type === 'PROHIBITED' ? 'Prohibited' : 'Warning'}: ${zone.name}`,
+        label: `${zone.type === 'PROHIBITED' ? 'Cấm bay' : 'Cảnh báo'}: ${zone.name}`,
         severity: zone.severity,
         type: zone.type,
         zoneId: zone.id,

@@ -77,18 +77,18 @@ describe('Admin user management', () => {
     });
     renderPage(<AdminUsersPage />);
     expect((await screen.findAllByText('Pilot One')).length).toBeGreaterThan(0);
-    expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Trạng thái' })).toBeInTheDocument();
     expect(screen.getByTestId('admin-users-mobile-list')).toHaveClass('md:hidden');
     expect(screen.getByTestId('admin-users-table')).toHaveClass('md:block');
-    fireEvent.change(screen.getByLabelText('Filter by role'), { target: { value: 'USER' } });
+    fireEvent.change(screen.getByLabelText('Lọc theo vai trò'), { target: { value: 'USER' } });
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).includes('role=USER'))).toBe(true),
     );
     fireEvent.click(
-      within(await screen.findByTestId('admin-users-table')).getByRole('button', { name: 'Lock' }),
+      within(await screen.findByTestId('admin-users-table')).getByRole('button', { name: 'Khóa' }),
     );
     expect(request.mock.calls.some(([path]) => String(path).includes('/actions/lock'))).toBe(false);
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm lock' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận khóa' }));
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).includes('/actions/lock'))).toBe(
         true,
@@ -105,13 +105,13 @@ describe('Admin user management', () => {
     });
     const list = renderPage(<AdminUsersPage />);
     expect(
-      (await screen.findAllByRole('button', { name: 'Lock' })).every((item) =>
+      (await screen.findAllByRole('button', { name: 'Khóa' })).every((item) =>
         item.hasAttribute('disabled'),
       ),
     ).toBe(true);
     expect(
       screen
-        .getAllByRole('button', { name: 'Archive' })
+        .getAllByRole('button', { name: 'Lưu trữ' })
         .every((item) => item.hasAttribute('disabled')),
     ).toBe(true);
     list.unmount();
@@ -129,10 +129,10 @@ describe('Admin user management', () => {
       return Promise.resolve(user);
     });
     renderPage(<AdminUserDetailPage userId="1" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Lock' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm lock' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Khóa' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận khóa' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'At least one active administrator must remain.',
+      'Phải duy trì ít nhất một quản trị viên đang hoạt động.',
     );
     expect(screen.queryByText('raw backend')).not.toBeInTheDocument();
   });
@@ -152,17 +152,17 @@ describe('Admin drone model management', () => {
     });
     renderPage(<AdminDroneModelsPage />);
     expect(await screen.findByText('Mavic 3')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Filter by lifecycle status'), {
+    fireEvent.change(screen.getByLabelText('Lọc theo vòng đời'), {
       target: { value: 'DRAFT' },
     });
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).includes('status=DRAFT'))).toBe(true),
     );
-    fireEvent.click(screen.getAllByRole('button', { name: 'Create draft' }).at(-1)!);
-    fireEvent.change(screen.getByLabelText('Manufacturer'), { target: { value: 'Autel' } });
-    fireEvent.change(screen.getByLabelText('Model name'), { target: { value: 'Evo' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Tạo bản nháp' }).at(-1)!);
+    fireEvent.change(screen.getByLabelText('Nhà sản xuất'), { target: { value: 'Autel' } });
+    fireEvent.change(screen.getByLabelText('Tên mẫu'), { target: { value: 'Evo' } });
     fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Create draft' }),
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Tạo bản nháp' }),
     );
     await waitFor(() =>
       expect(
@@ -191,16 +191,16 @@ describe('Admin drone model management', () => {
     });
     const { client } = renderPage(<AdminDroneModelDetailPage modelId="10" />);
     client.setQueryData(['drone-models'], [model]);
-    expect(await screen.findByRole('button', { name: 'Save draft' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm publish' }));
+    expect(await screen.findByRole('button', { name: 'Lưu bản nháp' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Phát hành' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xuất bản' }));
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).endsWith('/actions/publish'))).toBe(
         true,
       ),
     );
     expect(client.getQueryState(['drone-models'])?.isInvalidated).toBe(true);
-    expect(await screen.findByText(/read-only/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
+    expect(await screen.findByText(/chỉ có thể đọc/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lưu bản nháp' })).not.toBeInTheDocument();
   });
 });

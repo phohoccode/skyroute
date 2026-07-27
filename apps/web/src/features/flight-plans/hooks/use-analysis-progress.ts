@@ -94,7 +94,7 @@ export function useAnalysisProgress(
     const controller = new AbortController();
     void stream(`/analyses/${analysisId}/events`, { signal: controller.signal })
       .then(async (response) => {
-        if (response.body === null) throw new Error('Analysis stream body is unavailable');
+        if (response.body === null) throw new Error('Nội dung luồng phân tích không khả dụng');
         if (!cancelled) {
           connectionRef.current = 'STREAMING';
           setConnection('STREAMING');

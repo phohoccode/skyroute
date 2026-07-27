@@ -4,6 +4,13 @@ import { AlertTriangle, BatteryCharging, MapPin, RefreshCw } from 'lucide-react'
 import type { KeyboardEvent } from 'react';
 
 import type { BatteryAnalysis } from '../api/analysis-api';
+import {
+  getBatteryAssumption,
+  getBatteryFactorLabel,
+  getFindingMessage,
+  getFindingRecommendation,
+} from '@web/content/vi/domain-messages';
+import { getStatusLabel } from '@web/content/vi/common';
 
 type BatteryResultsProps = Readonly<{
   analysis: BatteryAnalysis | undefined;
@@ -21,34 +28,33 @@ type BatteryResultsProps = Readonly<{
 type TimelinePoint = BatteryAnalysis['timeline'][number];
 
 const reasonLabels: Readonly<Record<string, string>> = {
-  BATTERY_BASIS_UNAVAILABLE:
-    'The selected drone does not provide a usable nominal flight-time basis.',
+  BATTERY_BASIS_UNAVAILABLE: 'Drone đã chọn không có thời gian bay danh định phù hợp để tính toán.',
   BATTERY_NOMINAL_FLIGHT_TIME_UNAVAILABLE:
-    'Nominal flight time is unavailable, so an estimate cannot be produced.',
+    'Không có thời gian bay danh định nên không thể tạo ước tính.',
   BATTERY_UPPER_CONSUMPTION_EXCEEDS_CAPACITY:
-    'The upper estimate consumes more than the available battery capacity.',
-  BATTERY_RETURN_RESERVE_NOT_MET: 'The return-home estimate does not meet the configured reserve.',
-  CLIMB_DATA_UNAVAILABLE: 'Route climb data is incomplete.',
-  FACTOR_CAP_APPLIED: 'One or more model factors reached the configured MVP cap.',
-  PAYLOAD_UNKNOWN: 'Payload data is unavailable and was not invented.',
-  TEMPERATURE_DATA_PARTIAL: 'Temperature coverage is partial.',
-  WEATHER_DATA_PARTIAL: 'Weather coverage is partial.',
-  WEATHER_DATA_STALE: 'Weather data is stale.',
+    'Ước tính mức cao tiêu thụ nhiều hơn dung lượng pin khả dụng.',
+  BATTERY_RETURN_RESERVE_NOT_MET: 'Ước tính quay về không đạt mức dự phòng đã cấu hình.',
+  CLIMB_DATA_UNAVAILABLE: 'Dữ liệu leo cao của lộ trình chưa đầy đủ.',
+  FACTOR_CAP_APPLIED: 'Một hoặc nhiều hệ số mô hình đã đạt giới hạn MVP.',
+  PAYLOAD_UNKNOWN: 'Không có dữ liệu tải trọng và hệ thống không tự giả định.',
+  TEMPERATURE_DATA_PARTIAL: 'Dữ liệu nhiệt độ chỉ bao phủ một phần.',
+  WEATHER_DATA_PARTIAL: 'Dữ liệu thời tiết chỉ bao phủ một phần.',
+  WEATHER_DATA_STALE: 'Dữ liệu thời tiết đã cũ.',
 };
 
 function percentage(value: number | null): string {
-  return value === null ? 'Not available' : `${value.toFixed(1)}%`;
+  return value === null ? 'Không có dữ liệu' : `${value.toFixed(1)}%`;
 }
 
 function milliampHours(value: number | null): string {
-  return value === null ? 'Not available' : `${value.toFixed(0)} mAh`;
+  return value === null ? 'Không có dữ liệu' : `${value.toFixed(0)} mAh`;
 }
 
 function duration(seconds: number): string {
   const wholeSeconds = Math.max(0, Math.round(seconds));
   const minutes = Math.floor(wholeSeconds / 60);
   const remainder = wholeSeconds % 60;
-  return minutes === 0 ? `${remainder}s` : `${minutes}m ${remainder}s`;
+  return minutes === 0 ? `${remainder} giây` : `${minutes} phút ${remainder} giây`;
 }
 
 function distance(meters: number): string {
@@ -56,36 +62,36 @@ function distance(meters: number): string {
 }
 
 function eventLabel(point: TimelinePoint): string {
-  if (point.eventType === 'MISSION_START') return 'Mission start';
+  if (point.eventType === 'MISSION_START') return 'Bắt đầu nhiệm vụ';
   if (point.eventType === 'WAYPOINT_ARRIVAL')
-    return `Waypoint ${point.waypointOrder ?? ''} arrival`;
+    return `Đến điểm hành trình ${point.waypointOrder ?? ''}`;
   if (point.eventType === 'WAYPOINT_HOVER_COMPLETE')
-    return `Waypoint ${point.waypointOrder ?? ''} hover complete`;
-  if (point.eventType === 'RETURN_HOME_START') return 'Return Home begins';
-  if (point.eventType === 'RETURN_HOME_COMPLETE') return 'Return Home complete';
-  if (point.eventType === 'MISSION_COMPLETE') return 'Mission complete';
-  return 'Route event';
+    return `Hoàn tất bay treo tại điểm hành trình ${point.waypointOrder ?? ''}`;
+  if (point.eventType === 'RETURN_HOME_START') return 'Bắt đầu quay về';
+  if (point.eventType === 'RETURN_HOME_COMPLETE') return 'Hoàn tất quay về';
+  if (point.eventType === 'MISSION_COMPLETE') return 'Hoàn thành nhiệm vụ';
+  return 'Sự kiện lộ trình';
 }
 
 function routeIdentity(point: TimelinePoint): string {
-  if (point.segmentType === 'RETURN_HOME') return 'Return Home segment';
-  if (point.waypointType === 'HOME') return 'Home Point';
-  if (point.waypointOrder !== null) return `Waypoint ${point.waypointOrder}`;
-  if (point.segmentIndex !== null) return `Segment ${point.segmentIndex + 1}`;
-  return 'Route event';
+  if (point.segmentType === 'RETURN_HOME') return 'Chặng quay về';
+  if (point.waypointType === 'HOME') return 'Điểm xuất phát';
+  if (point.waypointOrder !== null) return `Điểm hành trình ${point.waypointOrder}`;
+  if (point.segmentIndex !== null) return `Chặng ${point.segmentIndex + 1}`;
+  return 'Sự kiện lộ trình';
 }
 
 function findingLabel(code: string): string {
-  return reasonLabels[code] ?? 'A battery model limitation or route condition needs review.';
+  return reasonLabels[code] ?? 'Cần xem xét giới hạn mô hình pin hoặc điều kiện lộ trình.';
 }
 
 function confidenceLabel(
   level: NonNullable<BatteryAnalysis['estimate']>['confidence']['level'],
 ): string {
-  if (level === 'HIGH') return 'High confidence';
-  if (level === 'MEDIUM') return 'Medium confidence';
-  if (level === 'LOW') return 'Low confidence';
-  return 'Confidence unavailable';
+  if (level === 'HIGH') return 'Mức tin cậy cao';
+  if (level === 'MEDIUM') return 'Mức tin cậy trung bình';
+  if (level === 'LOW') return 'Mức tin cậy thấp';
+  return 'Chưa có mức tin cậy';
 }
 
 function svgPoint(
@@ -148,7 +154,7 @@ function TimelineChart({
     <figure aria-describedby="battery-timeline-description" className="space-y-2">
       <div className="overflow-x-auto border bg-background">
         <svg
-          aria-label="Battery remaining percentage by elapsed mission time"
+          aria-label="Phần trăm pin còn lại theo thời gian nhiệm vụ đã trôi qua"
           className="min-w-[44rem]"
           height={height}
           role="img"
@@ -193,7 +199,7 @@ function TimelineChart({
             textAnchor="end"
             y={y(estimate.reserve.thresholdPercent) - 5}
           >
-            Reserve {percentage(estimate.reserve.thresholdPercent)}
+            Dự phòng {percentage(estimate.reserve.thresholdPercent)}
           </text>
           <polyline
             fill="none"
@@ -218,7 +224,7 @@ function TimelineChart({
             const breach = breachKeys.has(point.timelineKey);
             return (
               <circle
-                aria-label={`${eventLabel(point)} at ${duration(point.cumulativeElapsedSeconds)}. Expected remaining ${percentage(point.expectedRemainingPercent)}.`}
+                aria-label={`${eventLabel(point)} tại ${duration(point.cumulativeElapsedSeconds)}. Dự kiến còn ${percentage(point.expectedRemainingPercent)}.`}
                 cx={x(point)}
                 cy={y(point.expectedRemainingPercent)}
                 fill={breach ? '#b91c1c' : selected ? '#0f172a' : '#ffffff'}
@@ -237,7 +243,7 @@ function TimelineChart({
             );
           })}
           <text fill="currentColor" fontSize="11" textAnchor="middle" x={width / 2} y={height - 6}>
-            Elapsed mission time
+            Thời gian nhiệm vụ đã trôi qua
           </text>
           <text
             fill="currentColor"
@@ -245,20 +251,20 @@ function TimelineChart({
             textAnchor="middle"
             transform={`translate(14 ${height / 2}) rotate(-90)`}
           >
-            Remaining battery (%)
+            Pin còn lại (%)
           </text>
         </svg>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-        <span>Lower estimate</span>
-        <span>Expected estimate</span>
-        <span>Upper estimate</span>
-        <span>Dashed line: configured reserve</span>
-        <span>Marked points: route events; red marker: reported breach</span>
+        <span>Ước tính thấp</span>
+        <span>Ước tính kỳ vọng</span>
+        <span>Ước tính cao</span>
+        <span>Đường nét đứt: mức dự phòng đã cấu hình</span>
+        <span>Điểm đánh dấu: sự kiện lộ trình; dấu đỏ: ngưỡng bị vi phạm</span>
       </div>
       <p className="text-xs text-muted-foreground" id="battery-timeline-description">
-        Hover events keep route distance unchanged while elapsed time increases. Values are model
-        estimates, not a guarantee of safe flight.
+        Sự kiện bay treo không làm đổi quãng đường nhưng làm tăng thời gian. Các giá trị là ước tính
+        mô hình, không bảo đảm chuyến bay an toàn.
       </p>
     </figure>
   );
@@ -276,36 +282,36 @@ function TimelineDetail({
       <p className="mt-1 text-muted-foreground">{routeIdentity(point)}</p>
       <dl className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-2">
         <div>
-          <dt className="text-muted-foreground">Elapsed</dt>
+          <dt className="text-muted-foreground">Đã trôi qua</dt>
           <dd>{duration(point.cumulativeElapsedSeconds)}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Route distance</dt>
+          <dt className="text-muted-foreground">Quãng đường lộ trình</dt>
           <dd>{distance(point.cumulativeDistanceMeters)}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Lower / expected / upper remaining</dt>
+          <dt className="text-muted-foreground">Mức còn lại thấp / kỳ vọng / cao</dt>
           <dd>
             {percentage(point.lowerRemainingPercent)} / {percentage(point.expectedRemainingPercent)}{' '}
             / {percentage(point.upperRemainingPercent)}
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Expected / upper consumed</dt>
+          <dt className="text-muted-foreground">Mức tiêu thụ kỳ vọng / cao</dt>
           <dd>
             {percentage(point.expectedCumulativeConsumptionPercent)} /{' '}
             {percentage(point.upperCumulativeConsumptionPercent)}
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Expected / upper reserve margin</dt>
+          <dt className="text-muted-foreground">Biên dự phòng kỳ vọng / cao</dt>
           <dd>
             {percentage(point.expectedReserveMarginPercent)} /{' '}
             {percentage(point.upperReserveMarginPercent)}
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Expected / upper remaining capacity</dt>
+          <dt className="text-muted-foreground">Dung lượng còn lại kỳ vọng / cao</dt>
           <dd>
             {milliampHours(point.expectedRemainingMilliampHours)} /{' '}
             {milliampHours(point.upperRemainingMilliampHours)}
@@ -313,10 +319,10 @@ function TimelineDetail({
         </div>
       </dl>
       <details className="mt-3 border-t pt-3">
-        <summary className="cursor-pointer font-medium">Model assumptions and reasons</summary>
+        <summary className="cursor-pointer font-medium">Giả định và lý do của mô hình</summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
           {estimate.assumptions.map((assumption) => (
-            <li key={assumption}>{assumption}</li>
+            <li key={assumption}>{getBatteryAssumption(assumption)}</li>
           ))}
           {estimate.reasonCodes.map((code) => (
             <li key={code}>{findingLabel(code)}</li>
@@ -333,7 +339,7 @@ function FactorDetails({
   const factors = Object.entries(estimate.factorBreakdown).filter(([, value]) => value !== null);
   return (
     <details className="border p-3">
-      <summary className="cursor-pointer font-medium">Factors and assumptions</summary>
+      <summary className="cursor-pointer font-medium">Hệ số và giả định</summary>
       <ul className="mt-3 space-y-2 text-sm">
         {factors.map(([name, value]) => {
           const record =
@@ -342,25 +348,24 @@ function FactorDetails({
               : null;
           const status =
             typeof record?.status === 'string'
-              ? record.status.replaceAll('_', ' ').toLowerCase()
-              : 'included';
+              ? getStatusLabel(record.status.toUpperCase()).toLocaleLowerCase('vi-VN')
+              : 'đã bao gồm';
           const assumptions = Array.isArray(record?.assumptions)
             ? record.assumptions.filter((item): item is string => typeof item === 'string')
             : [];
           return (
             <li key={name}>
-              <span className="font-medium">
-                {name.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase())}:
-              </span>{' '}
-              {status}
-              {assumptions.length > 0 ? ` - ${assumptions.join(' ')}` : ''}
+              <span className="font-medium">{getBatteryFactorLabel(name)}:</span> {status}
+              {assumptions.length > 0
+                ? ` - ${assumptions.map(getBatteryAssumption).join(' ')}`
+                : ''}
             </li>
           );
         })}
       </ul>
       <p className="mt-3 text-xs text-muted-foreground">
-        Formula {estimate.formulaVersion}; factor configuration {estimate.factorConfigVersion};
-        distribution {estimate.distributionStrategyVersion}.
+        Công thức {estimate.formulaVersion}; cấu hình hệ số {estimate.factorConfigVersion}; phân bố{' '}
+        {estimate.distributionStrategyVersion}.
       </p>
     </details>
   );
@@ -381,7 +386,7 @@ export function BatteryResults({
   const visibleAnalysis = analysis ?? previousAnalysis;
   if (isLoading && visibleAnalysis === undefined) {
     return (
-      <div aria-label="Loading battery estimate" className="space-y-3" role="status">
+      <div aria-label="Đang tải ước tính pin" className="space-y-3" role="status">
         <div className="h-32 animate-pulse border bg-muted" />
         <div className="h-52 animate-pulse border bg-muted" />
       </div>
@@ -390,14 +395,14 @@ export function BatteryResults({
   if (error && visibleAnalysis === undefined) {
     return (
       <div className="space-y-3 border border-destructive p-3" role="alert">
-        <p>Battery details are unavailable right now. Retry before relying on this estimate.</p>
+        <p>Chi tiết pin hiện không khả dụng. Hãy thử lại trước khi dùng ước tính này.</p>
         <button
           className="inline-flex h-10 items-center gap-2 border px-3 text-sm font-medium"
           onClick={onRetry}
           type="button"
         >
           <RefreshCw aria-hidden="true" className="size-4" />
-          Retry battery details
+          Thử tải lại chi tiết pin
         </button>
       </div>
     );
@@ -405,7 +410,7 @@ export function BatteryResults({
   if (visibleAnalysis === undefined) {
     return isRunning ? (
       <p className="text-sm text-muted-foreground">
-        Battery estimates will appear when the analysis reaches the battery stage.
+        Ước tính pin sẽ xuất hiện khi phân tích đến giai đoạn pin.
       </p>
     ) : null;
   }
@@ -417,16 +422,14 @@ export function BatteryResults({
           <BatteryCharging aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <div>
             <h3 className="font-semibold" id="battery-heading">
-              Battery
+              Pin
             </h3>
-            <p className="text-sm text-muted-foreground">
-              Battery estimation is not available for this analysis.
-            </p>
+            <p className="text-sm text-muted-foreground">Phân tích này không có ước tính pin.</p>
           </div>
         </div>
         <ul className="list-disc space-y-1 pl-5 text-sm">
           {visibleAnalysis.findings.map((finding) => (
-            <li key={finding.code}>{finding.message}</li>
+            <li key={finding.code}>{getFindingMessage(finding.code, finding.message)}</li>
           ))}
         </ul>
       </section>
@@ -446,61 +449,61 @@ export function BatteryResults({
         <BatteryCharging aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
         <div>
           <h3 className="font-semibold" id="battery-heading">
-            Battery
+            Pin
           </h3>
           <p className="text-sm text-muted-foreground">
-            Lower, expected, and upper estimates for the saved route.
+            Ước tính thấp, kỳ vọng và cao cho lộ trình đã lưu.
           </p>
         </div>
       </div>
       {isPreviousResult ? (
         <p className="border p-3 text-sm" role="status">
-          Showing the previous battery result while the new analysis is running.
+          Đang hiển thị kết quả pin trước đó trong khi phân tích mới chạy.
         </p>
       ) : null}
       {isRouteDirty || visibleAnalysis.outdated ? (
         <p className="border border-warning p-3 text-sm" role="status">
-          Outdated: this battery estimate belongs to route version {visibleAnalysis.routeVersion}.
-          Save and analyze the updated route before relying on it.
+          Đã lỗi thời: ước tính pin này thuộc phiên bản lộ trình {visibleAnalysis.routeVersion}. Hãy
+          lưu và phân tích lộ trình mới trước khi sử dụng.
         </p>
       ) : null}
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-muted-foreground">Expected / upper consumption</dt>
+          <dt className="text-muted-foreground">Mức tiêu thụ kỳ vọng / cao</dt>
           <dd>
             {percentage(estimate.scenarios.expected.consumptionPercent)} /{' '}
             {percentage(estimate.scenarios.upper.consumptionPercent)}
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Expected / upper Return Home remaining</dt>
+          <dt className="text-muted-foreground">Pin còn lại khi quay về, mức kỳ vọng / cao</dt>
           <dd>
             {percentage(estimate.scenarios.expected.finalRemainingPercent)} /{' '}
             {percentage(estimate.scenarios.upper.finalRemainingPercent)}
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Configured reserve</dt>
+          <dt className="text-muted-foreground">Mức dự phòng đã cấu hình</dt>
           <dd>{percentage(estimate.reserve.thresholdPercent)}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Expected / upper reserve margin</dt>
+          <dt className="text-muted-foreground">Biên dự phòng kỳ vọng / cao</dt>
           <dd>
             {percentage(estimate.reserve.expectedMarginPercent)} /{' '}
             {percentage(estimate.reserve.upperMarginPercent)}
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Usable flight time / capacity</dt>
+          <dt className="text-muted-foreground">Thời gian bay / dung lượng khả dụng</dt>
           <dd>
             {estimate.usableFlightTimeSeconds === null
-              ? 'Not available'
+              ? 'Không có dữ liệu'
               : duration(estimate.usableFlightTimeSeconds)}{' '}
             / {milliampHours(estimate.usableCapacityMilliampHours)}
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Battery blockers</dt>
+          <dt className="text-muted-foreground">Vấn đề chặn về pin</dt>
           <dd>{blockers.length}</dd>
         </div>
       </dl>
@@ -509,14 +512,14 @@ export function BatteryResults({
           {confidenceLabel(estimate.confidence.level)}
         </h4>
         <p className="mt-1 text-sm">
-          Score:{' '}
+          Điểm:{' '}
           {estimate.confidence.score === null
-            ? 'Not available'
+            ? 'Không có dữ liệu'
             : `${estimate.confidence.score}/100`}
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
-          Confidence describes estimate input quality, not the probability of safe flight. A
-          high-confidence estimate can still show insufficient battery.
+          Mức tin cậy mô tả chất lượng đầu vào ước tính, không phải xác suất chuyến bay an toàn. Ước
+          tính có mức tin cậy cao vẫn có thể cho thấy pin không đủ.
         </p>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
           {estimate.confidence.reasons.map((reason) => (
@@ -524,7 +527,7 @@ export function BatteryResults({
           ))}
         </ul>
         <p className="mt-2 text-xs text-muted-foreground">
-          Confidence version: {estimate.confidence.version}.
+          Phiên bản mức tin cậy: {estimate.confidence.version}.
         </p>
       </section>
       <TimelineChart
@@ -534,8 +537,8 @@ export function BatteryResults({
       />
       {returnHomePoint === undefined ? null : (
         <p className="border-l-4 border-primary pl-3 text-sm">
-          <span className="font-medium">Return Home:</span> begins at{' '}
-          {duration(returnHomePoint.cumulativeElapsedSeconds)} with expected remaining{' '}
+          <span className="font-medium">Quay về:</span> bắt đầu tại{' '}
+          {duration(returnHomePoint.cumulativeElapsedSeconds)} với mức pin kỳ vọng còn lại{' '}
           {percentage(returnHomePoint.expectedRemainingPercent)}.
         </p>
       )}
@@ -544,19 +547,19 @@ export function BatteryResults({
       )}
       <section aria-labelledby="battery-timeline-table-heading" className="space-y-2">
         <h4 className="font-semibold" id="battery-timeline-table-heading">
-          Accessible timeline details
+          Chi tiết dòng thời gian hỗ trợ truy cập
         </h4>
         <div className="max-h-72 overflow-auto border">
           <table className="w-full text-left text-xs">
             <thead className="sticky top-0 bg-background">
               <tr>
-                <th className="p-2">Event</th>
-                <th className="p-2">Route</th>
-                <th className="p-2">Elapsed</th>
-                <th className="p-2">Expected / upper remaining</th>
-                <th className="p-2">Expected / upper reserve margin</th>
-                <th className="p-2">State</th>
-                <th className="p-2">Map</th>
+                <th className="p-2">Sự kiện</th>
+                <th className="p-2">Lộ trình</th>
+                <th className="p-2">Đã trôi qua</th>
+                <th className="p-2">Mức còn lại kỳ vọng / cao</th>
+                <th className="p-2">Biên dự phòng kỳ vọng / cao</th>
+                <th className="p-2">Trạng thái</th>
+                <th className="p-2">Bản đồ</th>
               </tr>
             </thead>
             <tbody>
@@ -591,14 +594,14 @@ export function BatteryResults({
                     </td>
                     <td className="p-2">
                       {breach
-                        ? 'Reported breach'
+                        ? 'Vi phạm được ghi nhận'
                         : point.segmentType === 'RETURN_HOME'
-                          ? 'Return Home'
-                          : 'Estimated'}
+                          ? 'Quay về'
+                          : 'Ước tính'}
                     </td>
                     <td className="p-2">
                       <button
-                        aria-label={`Focus ${eventLabel(point)} on map`}
+                        aria-label={`Tập trung ${eventLabel(point)} trên bản đồ`}
                         className="inline-flex size-8 items-center justify-center border"
                         onClick={() => onSelectTimelinePoint(point.timelineKey)}
                         type="button"
@@ -615,10 +618,10 @@ export function BatteryResults({
       </section>
       <section aria-labelledby="battery-findings-heading" className="space-y-2">
         <h4 className="font-semibold" id="battery-findings-heading">
-          Battery findings
+          Phát hiện về pin
         </h4>
         {visibleAnalysis.findings.length === 0 ? (
-          <p className="border p-3 text-sm">No battery blocker was generated by this estimate.</p>
+          <p className="border p-3 text-sm">Ước tính này không tạo vấn đề chặn về pin.</p>
         ) : (
           visibleAnalysis.findings.map((finding) => (
             <article
@@ -627,11 +630,13 @@ export function BatteryResults({
             >
               <p className="flex items-start gap-2 font-medium">
                 <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                {finding.message}
+                {getFindingMessage(finding.code, finding.message)}
               </p>
               <p className="mt-1 text-muted-foreground">{findingLabel(finding.code)}</p>
               {finding.recommendation === null ? null : (
-                <p className="mt-1 text-muted-foreground">{finding.recommendation}</p>
+                <p className="mt-1 text-muted-foreground">
+                  {getFindingRecommendation(finding.code, finding.recommendation)}
+                </p>
               )}
               {finding.timelineKey === null ? null : (
                 <button
@@ -640,7 +645,7 @@ export function BatteryResults({
                   type="button"
                 >
                   <MapPin aria-hidden="true" className="size-4" />
-                  Focus timeline and map
+                  Tập trung dòng thời gian và bản đồ
                 </button>
               )}
             </article>
@@ -649,8 +654,8 @@ export function BatteryResults({
       </section>
       <FactorDetails estimate={estimate} />
       <p className="border p-3 text-xs text-muted-foreground">
-        Battery estimates are planning aids based on the saved route and available inputs. They do
-        not guarantee safe operation, reserve availability, or aircraft performance.
+        Ước tính pin chỉ hỗ trợ lập kế hoạch dựa trên lộ trình đã lưu và đầu vào hiện có. Kết quả
+        không bảo đảm vận hành an toàn, mức dự phòng hoặc hiệu năng drone.
       </p>
     </section>
   );

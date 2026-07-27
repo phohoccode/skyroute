@@ -72,18 +72,18 @@ function NavigationContent({ onNavigate }: NavigationContentProps) {
         <span className="text-sm font-semibold tracking-wide">SkyRoute</span>
       </div>
       <Separator />
-      <nav aria-label="Primary navigation" className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3">
+      <nav aria-label="Điều hướng chính" className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3">
         <div className="space-y-1">
-          <p className="px-3 text-xs font-medium text-muted-foreground">Workspace</p>
+          <p className="px-3 text-xs font-medium text-muted-foreground">Không gian làm việc</p>
           {renderItems(workspaceItems)}
         </div>
         <div className="space-y-1">
-          <p className="px-3 text-xs font-medium text-muted-foreground">Account</p>
+          <p className="px-3 text-xs font-medium text-muted-foreground">Tài khoản</p>
           {renderItems(settingsItems)}
         </div>
         {administrationItems.length === 0 ? null : (
           <div className="space-y-1">
-            <p className="px-3 text-xs font-medium text-muted-foreground">Administration</p>
+            <p className="px-3 text-xs font-medium text-muted-foreground">Quản trị</p>
             {renderItems(administrationItems)}
           </div>
         )}
@@ -104,7 +104,7 @@ function NavigationContent({ onNavigate }: NavigationContentProps) {
           type="button"
         >
           <LogOut aria-hidden="true" className="size-4" />
-          Sign out
+          Đăng xuất
         </button>
       </footer>
     </div>
@@ -135,26 +135,26 @@ export function AppShell({ children }: AppShellProps) {
 
   const mobileNavigation = mobileNavigationOpen ? (
     <div
-      aria-label="Workspace navigation"
+      aria-label="Điều hướng không gian làm việc"
       aria-modal="true"
       className="fixed inset-0 z-50 lg:hidden"
       role="dialog"
     >
       <button
-        aria-label="Close navigation"
+        aria-label="Đóng điều hướng"
         className="absolute inset-0 bg-foreground/20"
         onClick={closeMobileNavigation}
         type="button"
       />
       <aside
-        aria-label="Mobile navigation"
+        aria-label="Điều hướng di động"
         className="relative h-full w-72 max-w-[85vw] border-r bg-card shadow-lg"
         id="mobile-navigation"
         ref={mobileDialogRef}
         tabIndex={-1}
       >
         <button
-          aria-label="Close navigation"
+          aria-label="Đóng điều hướng"
           className="absolute right-3 top-3 grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={closeMobileNavigation}
           ref={closeButtonRef}
@@ -175,7 +175,7 @@ export function AppShell({ children }: AppShellProps) {
           <button
             aria-controls="mobile-navigation"
             aria-expanded={mobileNavigationOpen}
-            aria-label="Open navigation"
+            aria-label="Mở điều hướng"
             className="grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
             onClick={() => setMobileNavigationOpen(true)}
             ref={menuButtonRef}
@@ -184,8 +184,8 @@ export function AppShell({ children }: AppShellProps) {
             <Menu aria-hidden="true" className="size-5" />
           </button>
           <div className="ml-2 lg:ml-0">
-            <p className="text-sm font-semibold">Flight workspace</p>
-            <p className="text-xs text-muted-foreground">Planning foundation</p>
+            <p className="text-sm font-semibold">Không gian chuyến bay</p>
+            <p className="text-xs text-muted-foreground">Nền tảng lập kế hoạch</p>
           </div>
         </>
       }

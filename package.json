@@ -66,6 +66,7 @@
     "verify:m14-performance": "pnpm --filter @skyroute/api verify:m14-performance",
     "verify:m14-operations": "pnpm --filter @skyroute/api verify:m14-operations",
     "verify:m14-accessibility-planner": "pnpm --filter @skyroute/api verify:m14-accessibility-planner",
+    "verify:ui-language-vi": "pnpm --filter @skyroute/web verify:ui-language-vi",
     "infra:up": "docker compose --env-file .env.docker up -d --wait mysql redis object-storage && docker compose --env-file .env.docker run --rm object-storage-init",
     "infra:down": "docker compose --env-file .env.docker down",
     "infra:logs": "docker compose --env-file .env.docker logs --follow",

@@ -45,21 +45,23 @@ describe('shared error pages', () => {
     authState = { status: 'authenticated', user: { ...admin, role: 'USER' } };
     render(<ForbiddenState />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Access forbidden' })).toHaveFocus();
-    expect(screen.getByText('Error 403')).toBeInTheDocument();
-    expect(screen.getByText('Signed in with role USER.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Go to Dashboard/ })).toHaveAttribute(
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Không có quyền truy cập' }),
+    ).toHaveFocus();
+    expect(screen.getByText('Lỗi 403')).toBeInTheDocument();
+    expect(screen.getByText('Vai trò đang đăng nhập: Người dùng.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Đến trang tổng quan/ })).toHaveAttribute(
       'href',
       '/dashboard',
     );
-    expect(screen.queryByRole('link', { name: /Admin dashboard/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Đến trang quản trị/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/expected role|authorization policy/i)).not.toBeInTheDocument();
   });
 
   it('gives Admin a safe Admin action and renders compact layout without horizontal text risk', () => {
     authState = { status: 'authenticated', user: admin };
     const { container } = render(<ForbiddenState compact />);
-    expect(screen.getByRole('link', { name: /Go to Admin dashboard/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Đến trang quản trị/ })).toHaveAttribute(
       'href',
       '/admin',
     );
@@ -68,14 +70,16 @@ describe('shared error pages', () => {
 
   it('renders anonymous and authenticated root 404 actions from the same state component', () => {
     const anonymousView = render(<RootNotFound />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Go home/ })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('link', { name: /Sign in/ })).toHaveAttribute('href', '/login');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Không tìm thấy trang' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Về trang chủ/ })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: /Đăng nhập/ })).toHaveAttribute('href', '/login');
     anonymousView.unmount();
 
     authState = { status: 'authenticated', user: admin };
     render(<RootNotFound />);
-    expect(screen.getByRole('link', { name: /Go to Dashboard/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Đến trang tổng quan/ })).toHaveAttribute(
       'href',
       '/dashboard',
     );
@@ -94,11 +98,13 @@ describe('shared error pages', () => {
           })
         }
         onRetry={retry}
-        resourceName="audit event"
+        resourceName="sự kiện kiểm toán"
       />,
     );
-    expect(screen.getByRole('heading', { name: 'audit event not found' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /try again|retry/i })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Không tìm thấy sự kiện kiểm toán' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /thử lại/i })).not.toBeInTheDocument();
     expect(screen.queryByText('raw resource name')).not.toBeInTheDocument();
     notFound.unmount();
 
@@ -115,7 +121,7 @@ describe('shared error pages', () => {
         resourceName="flight plan"
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Try again/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Thử lại/ }));
     expect(retry).toHaveBeenCalledOnce();
     expect(screen.getByText(/request-500/)).toBeInTheDocument();
     expect(screen.queryByText('database connection detail')).not.toBeInTheDocument();
@@ -129,11 +135,11 @@ describe('shared error pages', () => {
     });
     render(<RouteErrorPage error={error} reset={reset} />);
 
-    expect(screen.getByRole('heading', { name: 'Something went wrong' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Đã xảy ra lỗi' })).toHaveFocus();
     expect(screen.getByText(/safe:digest-12script/)).toBeInTheDocument();
     expect(screen.queryByText(/SQL password|secret stack/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Try again/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: /Thử lại/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
     expect(reset).toHaveBeenCalledOnce();
     expect(replace).toHaveBeenCalledWith('/');
   });
@@ -145,9 +151,9 @@ describe('shared error pages', () => {
         reset={() => undefined}
       />,
     );
-    expect(markup).toContain('<html lang="en">');
+    expect(markup).toContain('<html lang="vi">');
     expect(markup).toContain('<body>');
-    expect(markup).toContain('SkyRoute could not start');
+    expect(markup).toContain('Không thể khởi động SkyRoute');
     expect(markup).toContain('global:digest-1');
     expect(markup).not.toContain('raw startup failure');
   });
@@ -159,7 +165,7 @@ describe('shared error pages', () => {
         description={'Long safe description '.repeat(30)}
         referenceId={'reference-'.repeat(30)}
         showBack={false}
-        title="Something went wrong"
+        title="Đã xảy ra lỗi"
       />,
     );
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);

@@ -61,7 +61,7 @@ describe('restricted-zone map data', () => {
     const source = getRestrictedZoneGeoJson([zone]);
 
     expect(source.features[0]).toMatchObject({
-      properties: { label: 'Prohibited: Demo zone', type: 'PROHIBITED', zoneId: 'demo-zone' },
+      properties: { label: 'Cấm bay: Demo zone', type: 'PROHIBITED', zoneId: 'demo-zone' },
       type: 'Feature',
     });
     expect(source.features[0]?.geometry.coordinates[0]?.[0]).toHaveLength(4);

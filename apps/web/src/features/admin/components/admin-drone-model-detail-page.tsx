@@ -64,28 +64,28 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
     },
   });
   if (state.status !== 'authenticated') return null;
-  if (model.isLoading) return <DetailSkeleton label="Loading drone model" />;
+  if (model.isLoading) return <DetailSkeleton label="Đang tải mẫu drone" />;
   if (model.isError)
     return (
       <QueryErrorState
         context="ADMIN"
         error={model.error}
         onRetry={() => void model.refetch()}
-        resourceName="drone model"
+        resourceName="mẫu drone"
       />
     );
   const value = model.data;
-  if (value === undefined) return <DetailSkeleton label="Loading drone model" />;
+  if (value === undefined) return <DetailSkeleton label="Đang tải mẫu drone" />;
   const draft = value.status === 'DRAFT';
   return (
     <section>
       <Link className={buttonClass} href="/admin/drone-models">
         <ArrowLeft aria-hidden="true" className="size-4" />
-        Drone models
+        Mẫu drone
       </Link>
       <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm text-muted-foreground">Catalog version #{value.id}</p>
+          <p className="text-sm text-muted-foreground">Phiên bản danh mục #{value.id}</p>
           <h1 className="text-2xl font-semibold">
             {value.manufacturer} {value.modelName} v{value.version}
           </h1>
@@ -94,19 +94,19 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
       </div>
       <dl className="mt-6 grid gap-x-8 gap-y-5 border-y py-6 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <dt className="text-xs font-medium uppercase text-muted-foreground">Published</dt>
+          <dt className="text-xs font-medium uppercase text-muted-foreground">Đã phát hành</dt>
           <dd className="mt-1 text-sm">{formatDate(value.publishedAt)}</dd>
         </div>
         <div>
-          <dt className="text-xs font-medium uppercase text-muted-foreground">Effective</dt>
+          <dt className="text-xs font-medium uppercase text-muted-foreground">Đang có hiệu lực</dt>
           <dd className="mt-1 text-sm">{formatDate(value.effectiveAt)}</dd>
         </div>
         <div>
-          <dt className="text-xs font-medium uppercase text-muted-foreground">Archived</dt>
+          <dt className="text-xs font-medium uppercase text-muted-foreground">Đã lưu trữ</dt>
           <dd className="mt-1 text-sm">{formatDate(value.archivedAt)}</dd>
         </div>
         <div>
-          <dt className="text-xs font-medium uppercase text-muted-foreground">Updated</dt>
+          <dt className="text-xs font-medium uppercase text-muted-foreground">Đã cập nhật</dt>
           <dd className="mt-1 text-sm">{formatDate(value.updatedAt)}</dd>
         </div>
       </dl>
@@ -119,7 +119,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
               setAction('publish');
             }}
           >
-            Publish
+            Phát hành
           </button>
         ) : (
           <button
@@ -130,7 +130,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
               setAction('version');
             }}
           >
-            Create new version
+            Tạo phiên bản mới
           </button>
         )}
         {value.status !== 'ARCHIVED' ? (
@@ -141,16 +141,16 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
               setAction('archive');
             }}
           >
-            Archive
+            Lưu trữ
           </button>
         ) : null}
       </div>
       <div className="mt-8">
-        <h2 className="text-lg font-semibold">Specifications</h2>
+        <h2 className="text-lg font-semibold">Thông số</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {draft
-            ? 'Draft specifications can be edited until publication.'
-            : 'Published and archived versions are read-only. Create a new version to change specifications.'}
+            ? 'Có thể chỉnh sửa thông số bản nháp cho đến khi phát hành.'
+            : 'Phiên bản đã phát hành và lưu trữ chỉ có thể đọc. Hãy tạo phiên bản mới để thay đổi thông số.'}
         </p>
         <div className="mt-5 max-w-3xl">
           {draft ? (
@@ -161,11 +161,15 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
             />
           ) : (
             <dl className="grid gap-4 border-y py-5 sm:grid-cols-2">
-              <Spec label="Weight" unit="kg" value={value.weightKg} />
-              <Spec label="Cruise speed" unit="m/s" value={value.cruiseSpeedMps} />
-              <Spec label="Maximum speed" unit="m/s" value={value.maxSpeedMps} />
-              <Spec label="Maximum wind speed" unit="m/s" value={value.maxWindSpeedMps} />
-              <Spec label="Nominal flight time" unit="minutes" value={value.nominalFlightMinutes} />
+              <Spec label="Khối lượng" unit="kg" value={value.weightKg} />
+              <Spec label="Tốc độ hành trình" unit="m/s" value={value.cruiseSpeedMps} />
+              <Spec label="Tốc độ tối đa" unit="m/s" value={value.maxSpeedMps} />
+              <Spec label="Tốc độ gió tối đa" unit="m/s" value={value.maxWindSpeedMps} />
+              <Spec
+                label="Thời gian bay danh định"
+                unit="minutes"
+                value={value.nominalFlightMinutes}
+              />
             </dl>
           )}
           {update.isError ? (
@@ -182,25 +186,24 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
           }}
           title={
             action === 'publish'
-              ? `Publish ${value.manufacturer} ${value.modelName} v${value.version}?`
+              ? `Phát hành ${value.manufacturer} ${value.modelName} v${value.version}?`
               : action === 'archive'
-                ? `Archive ${value.manufacturer} ${value.modelName} v${value.version}?`
-                : 'Create a new version'
+                ? `Lưu trữ ${value.manufacturer} ${value.modelName} v${value.version}?`
+                : 'Tạo phiên bản mới'
           }
         >
           {action === 'publish' ? (
             <p className="text-sm text-muted-foreground">
-              The version becomes available for new drone selections. Historical references remain
-              unchanged.
+              Phiên bản sẽ khả dụng cho lựa chọn drone mới. Tham chiếu lịch sử không thay đổi.
             </p>
           ) : action === 'archive' ? (
             <p className="text-sm text-muted-foreground">
-              The version will no longer be offered for new selections. Existing drones and flight
-              plans retain their reference.
+              Phiên bản sẽ không còn được cung cấp cho lựa chọn mới. Drone và kế hoạch bay hiện có
+              vẫn giữ tham chiếu.
             </p>
           ) : (
             <label className="text-sm font-medium">
-              New version
+              Phiên bản mới
               <input
                 className={`${inputClass} mt-1`}
                 min="1"
@@ -221,7 +224,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
               disabled={lifecycle.isPending}
               onClick={() => setAction(null)}
             >
-              Cancel
+              Hủy
             </button>
             <button
               className={action === 'archive' ? destructiveButtonClass : primaryButtonClass}
@@ -232,10 +235,12 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
               onClick={() => lifecycle.mutate({ selected: action, value })}
             >
               {lifecycle.isPending
-                ? 'Saving...'
+                ? 'Đang lưu...'
                 : action === 'version'
-                  ? 'Create draft version'
-                  : `Confirm ${action}`}
+                  ? 'Tạo phiên bản nháp'
+                  : action === 'publish'
+                    ? 'Xác nhận xuất bản'
+                    : 'Xác nhận lưu trữ'}
             </button>
           </div>
         </AdminDialog>

@@ -24,6 +24,8 @@ import type { FlightLogDetail, FlightLogMetric } from '../types';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
+import { getStatusLabel } from '@web/content/vi/common';
+import { formatUiDateTime, formatUiNumber } from '@web/lib/date-time';
 
 const secondaryButtonClassName =
   'inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
@@ -31,31 +33,27 @@ const primaryButtonClassName =
   'inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 
 const metricLabels: Record<string, string> = {
-  BATTERY_CONSUMPTION: 'Battery consumption',
-  BATTERY_REMAINING: 'Battery remaining',
-  DISTANCE: 'Distance',
-  DURATION: 'Duration',
+  BATTERY_CONSUMPTION: 'Mức tiêu thụ pin',
+  BATTERY_REMAINING: 'Pin còn lại',
+  DISTANCE: 'Quãng đường',
+  DURATION: 'Thời lượng',
 };
 
 function formatDate(value: string | null): string {
-  if (value === null) return 'Unavailable';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? 'Unavailable'
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return formatUiDateTime(value, 'Không khả dụng');
 }
 
 function numberWithUnit(value: string | null, unit: string): string {
-  if (value === null) return 'Unavailable';
-  if (unit === 'percentage_points') return `${value} percentage points`;
-  if (unit === 'seconds') return `${value} seconds`;
+  if (value === null) return 'Không khả dụng';
+  if (unit === 'percentage_points') return `${value} điểm phần trăm`;
+  if (unit === 'seconds') return `${value} giây`;
   if (unit === 'meters') return `${value} m`;
   return `${value} ${unit}`;
 }
 
 function processingText(log: FlightLogDetail): string {
-  if (log.processing === null) return 'Manual entry: no background processing required';
-  return log.processing.status.replaceAll('_', ' ');
+  if (log.processing === null) return 'Nhập thủ công: không cần xử lý nền';
+  return getStatusLabel(log.processing.status);
 }
 
 function QualitySummary({ log }: Readonly<{ log: FlightLogDetail }>) {
@@ -68,33 +66,33 @@ function QualitySummary({ log }: Readonly<{ log: FlightLogDetail }>) {
   return (
     <section aria-labelledby="flight-log-status-heading" className="border-b py-6">
       <h2 className="text-lg font-semibold" id="flight-log-status-heading">
-        Quality and processing
+        Chất lượng và xử lý
       </h2>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div className="flex gap-3">
           <Icon aria-hidden="true" className="mt-0.5 size-5 text-primary" />
           <div>
-            <p className="font-medium">Quality: {log.quality.status}</p>
+            <p className="font-medium">Chất lượng: {getStatusLabel(log.quality.status)}</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Reason: {log.quality.reasonCode.replaceAll('_', ' ')}
+              Lý do: {getStatusLabel(log.quality.reasonCode)}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Updated {formatDate(log.quality.updatedAt)}
+              Đã cập nhật {formatDate(log.quality.updatedAt)}
             </p>
           </div>
         </div>
         <div className="flex gap-3">
           <Clock3 aria-hidden="true" className="mt-0.5 size-5 text-primary" />
           <div>
-            <p className="font-medium">Processing: {processingText(log)}</p>
+            <p className="font-medium">Xử lý: {processingText(log)}</p>
             <p className="mt-1 text-sm text-muted-foreground">
               {log.processing?.failureCode === null || log.processing === null
-                ? 'No processing failure reported.'
-                : `Failure: ${log.processing.failureCode}`}
+                ? 'Không ghi nhận lỗi xử lý.'
+                : `Thất bại: ${log.processing.failureCode}`}
             </p>
             {log.processing?.startedAt === null || log.processing === null ? null : (
               <p className="mt-1 text-sm text-muted-foreground">
-                Started {formatDate(log.processing.startedAt)}
+                Đã bắt đầu {formatDate(log.processing.startedAt)}
               </p>
             )}
           </div>
@@ -108,30 +106,29 @@ function SecurityScanSummary({ log }: Readonly<{ log: FlightLogDetail }>) {
   const scan = log.securityScan;
   if (scan === null) return null;
   const descriptions = {
-    CLEAN: 'Security scan passed. The trusted file can be processed.',
-    INFECTED:
-      'The file was rejected by the security scan and was not processed. Upload a different CSV file.',
+    CLEAN: 'Đã quét bảo mật thành công. Tệp tin cậy có thể được xử lý.',
+    INFECTED: 'Tệp bị quét bảo mật từ chối và chưa được xử lý. Vui lòng tải lên tệp CSV khác.',
     LEGACY_TRUSTED:
-      'This file predates security scanning and retains its explicit legacy-trusted status.',
-    QUARANTINED: 'The file is isolated and waiting to be queued for a security scan.',
-    SCANNING: 'The isolated file is being scanned. It has not been sent to the CSV parser.',
+      'Tệp này có trước cơ chế quét bảo mật và vẫn giữ trạng thái tin cậy cũ đã được xác định.',
+    QUARANTINED: 'Tệp đang được cách ly và chờ đưa vào hàng đợi quét bảo mật.',
+    SCANNING: 'Tệp cách ly đang được quét và chưa được chuyển tới bộ phân tích CSV.',
     SCAN_FAILED:
-      'The security scanner is unavailable. The file remains isolated and was not processed. Try a new upload later.',
-    SCAN_QUEUED: 'The file is isolated and queued for a security scan.',
+      'Trình quét bảo mật không khả dụng. Tệp vẫn được cách ly và chưa xử lý. Vui lòng tải lên lại sau.',
+    SCAN_QUEUED: 'Tệp đang được cách ly và đã vào hàng đợi quét bảo mật.',
   } as const;
-  const label = scan.status.replaceAll('_', ' ').toLowerCase();
+  const label = getStatusLabel(scan.status).toLocaleLowerCase('vi-VN');
   return (
     <section aria-labelledby="security-scan-heading" className="border-b py-6" role="status">
       <div className="flex gap-3">
         <ShieldAlert aria-hidden="true" className="mt-0.5 size-5 text-primary" />
         <div>
           <h2 className="text-lg font-semibold" id="security-scan-heading">
-            Security scan: {label}
+            Quét bảo mật: {label}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">{descriptions[scan.status]}</p>
           {scan.startedAt === null ? null : (
             <p className="mt-1 text-sm text-muted-foreground">
-              Scan started {formatDate(scan.startedAt)}
+              Đã bắt đầu quét {formatDate(scan.startedAt)}
             </p>
           )}
         </div>
@@ -144,7 +141,7 @@ function MetricTable({ metrics }: Readonly<{ metrics: readonly FlightLogMetric[]
   if (metrics.length === 0)
     return (
       <p className="mt-3 text-sm text-muted-foreground">
-        Metrics become available after a CSV-derived log finishes processing.
+        Chỉ số sẽ có sau khi nhật ký từ CSV xử lý xong.
       </p>
     );
   return (
@@ -152,12 +149,12 @@ function MetricTable({ metrics }: Readonly<{ metrics: readonly FlightLogMetric[]
       <table className="min-w-full text-left text-sm">
         <thead className="bg-muted text-xs uppercase text-muted-foreground">
           <tr>
-            <th className="px-4 py-3">Metric</th>
-            <th className="px-4 py-3">Predicted</th>
-            <th className="px-4 py-3">Actual</th>
-            <th className="px-4 py-3">Absolute error</th>
-            <th className="px-4 py-3">Percentage error</th>
-            <th className="px-4 py-3">Status</th>
+            <th className="px-4 py-3">Chỉ số</th>
+            <th className="px-4 py-3">Dự đoán</th>
+            <th className="px-4 py-3">Thực tế</th>
+            <th className="px-4 py-3">Sai số tuyệt đối</th>
+            <th className="px-4 py-3">Sai số phần trăm</th>
+            <th className="px-4 py-3">Trạng thái</th>
           </tr>
         </thead>
         <tbody>
@@ -171,12 +168,12 @@ function MetricTable({ metrics }: Readonly<{ metrics: readonly FlightLogMetric[]
               <td className="px-4 py-3">{numberWithUnit(metric.absoluteError, metric.unit)}</td>
               <td className="px-4 py-3">
                 {metric.status === 'UNDEFINED_PERCENTAGE'
-                  ? 'Not defined (actual value is zero)'
+                  ? 'Không xác định (giá trị thực tế bằng 0)'
                   : metric.percentageError === null
-                    ? 'Unavailable'
+                    ? 'Không khả dụng'
                     : `${metric.percentageError}%`}
               </td>
-              <td className="px-4 py-3">{metric.status.replaceAll('_', ' ')}</td>
+              <td className="px-4 py-3">{getStatusLabel(metric.status)}</td>
             </tr>
           ))}
         </tbody>
@@ -189,27 +186,30 @@ function ActualSummary({ log }: Readonly<{ log: FlightLogDetail }>) {
   return (
     <section aria-labelledby="actual-summary-heading" className="border-b py-6">
       <h2 className="text-lg font-semibold" id="actual-summary-heading">
-        Actual flight summary
+        Tóm tắt chuyến bay thực tế
       </h2>
       <dl className="mt-4 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-        <Definition label="Samples" value={String(log.sampleCount)} />
-        <Definition label="Start" value={formatDate(log.actual.startedAt)} />
-        <Definition label="End" value={formatDate(log.actual.endedAt)} />
+        <Definition label="Mẫu dữ liệu" value={String(log.sampleCount)} />
+        <Definition label="Bắt đầu" value={formatDate(log.actual.startedAt)} />
+        <Definition label="Kết thúc" value={formatDate(log.actual.endedAt)} />
         <Definition
-          label="Duration"
+          label="Thời lượng"
           value={numberWithUnit(log.actual.durationSeconds, 'seconds')}
         />
-        <Definition label="Distance" value={numberWithUnit(log.actual.distanceMeters, 'meters')} />
         <Definition
-          label="Battery start"
+          label="Quãng đường"
+          value={numberWithUnit(log.actual.distanceMeters, 'meters')}
+        />
+        <Definition
+          label="Pin lúc bắt đầu"
           value={numberWithUnit(log.actual.batteryStartPercent, 'percentage_points')}
         />
         <Definition
-          label="Battery end"
+          label="Pin lúc kết thúc"
           value={numberWithUnit(log.actual.batteryEndPercent, 'percentage_points')}
         />
         <Definition
-          label="Battery consumed"
+          label="Pin đã tiêu thụ"
           value={numberWithUnit(log.actual.batteryConsumedPercent, 'percentage_points')}
         />
       </dl>
@@ -222,28 +222,31 @@ function ReferenceSummary({ log }: Readonly<{ log: FlightLogDetail }>) {
   return (
     <section aria-labelledby="prediction-reference-heading" className="border-b py-6">
       <h2 className="text-lg font-semibold" id="prediction-reference-heading">
-        Prediction reference
+        Tham chiếu dự đoán
       </h2>
       {snapshot === null ? (
         <p className="mt-3 text-sm text-muted-foreground">
-          No eligible historical prediction reference was captured for this Flight Log.
+          Nhật ký chuyến bay này không có tham chiếu dự đoán lịch sử phù hợp.
         </p>
       ) : (
         <dl className="mt-4 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          <Definition label="Analysis" value={snapshot.analysisId} />
-          <Definition label="Analysis completed" value={formatDate(snapshot.analysisCompletedAt)} />
-          <Definition label="Historical route version" value={String(snapshot.routeVersion)} />
+          <Definition label="Phân tích" value={snapshot.analysisId} />
           <Definition
-            label="Battery formula"
-            value={snapshot.batteryFormulaVersion ?? 'Unavailable'}
+            label="Hoàn thành phân tích"
+            value={formatDate(snapshot.analysisCompletedAt)}
           />
-          <Definition label="Snapshot version" value={snapshot.version} />
-          <Definition label="Rule version" value={snapshot.ruleVersion} />
+          <Definition label="Phiên bản lộ trình lịch sử" value={String(snapshot.routeVersion)} />
+          <Definition
+            label="Công thức pin"
+            value={snapshot.batteryFormulaVersion ?? 'Không khả dụng'}
+          />
+          <Definition label="Phiên bản snapshot" value={snapshot.version} />
+          <Definition label="Phiên bản quy tắc" value={snapshot.ruleVersion} />
         </dl>
       )}
       <p className="mt-4 text-sm text-muted-foreground">
-        This comparison uses the immutable prediction snapshot captured with the Flight Log, not the
-        current live Flight Plan.
+        So sánh này dùng snapshot dự đoán bất biến được lưu cùng nhật ký chuyến bay, không dùng kế
+        hoạch bay hiện tại.
       </p>
     </section>
   );
@@ -258,50 +261,55 @@ function ProcessingAndSource({ log }: Readonly<{ log: FlightLogDetail }>) {
   return (
     <section aria-labelledby="validation-heading" className="border-b py-6">
       <h2 className="text-lg font-semibold" id="validation-heading">
-        Validation and source
+        Xác thực và nguồn
       </h2>
       <div className="mt-4 grid gap-6 lg:grid-cols-2">
         <div>
-          <h3 className="font-medium">Upload validation</h3>
+          <h3 className="font-medium">Xác thực tệp tải lên</h3>
           <dl className="mt-3 grid gap-2 text-sm">
-            <Definition label="Schema" value={String(validation.schemaVersion ?? 'Unavailable')} />
             <Definition
-              label="Validator"
-              value={String(validation.validatorVersion ?? 'Unavailable')}
+              label="Schema"
+              value={String(validation.schemaVersion ?? 'Không khả dụng')}
             />
-            <Definition label="Rows" value={String(validation.rowCount ?? 'Unavailable')} />
-            <Definition label="Warnings" value={String(validation.warningCount ?? 0)} />
+            <Definition
+              label="Bộ xác thực"
+              value={String(validation.validatorVersion ?? 'Không khả dụng')}
+            />
+            <Definition label="Số dòng" value={String(validation.rowCount ?? 'Không khả dụng')} />
+            <Definition label="Cảnh báo" value={String(validation.warningCount ?? 0)} />
           </dl>
           {issueCounts === null ? null : (
             <p className="mt-3 text-sm text-muted-foreground">
-              Issues:{' '}
-              {Object.keys(issueCounts).length === 0 ? 'None' : Object.keys(issueCounts).join(', ')}
+              Vấn đề:{' '}
+              {Object.keys(issueCounts).length === 0
+                ? 'Không có'
+                : Object.keys(issueCounts).join(', ')}
             </p>
           )}
         </div>
         <div>
-          <h3 className="font-medium">Source file</h3>
+          <h3 className="font-medium">Tệp nguồn</h3>
           {log.sourceFile === null ? (
             <p className="mt-3 text-sm text-muted-foreground">
-              No source file is associated with this manual entry.
+              Không có tệp nguồn liên kết với bản ghi thủ công này.
             </p>
           ) : (
             <dl className="mt-3 grid gap-2 text-sm">
-              <Definition label="Filename" value={log.sourceFile.filename} />
+              <Definition label="Tên tệp" value={log.sourceFile.filename} />
               <Definition
-                label="Size"
-                value={`${log.sourceFile.sizeBytes.toLocaleString()} bytes`}
+                label="Kích thước"
+                value={`${formatUiNumber(log.sourceFile.sizeBytes)} byte`}
               />
               <Definition label="Schema" value={log.sourceFile.schemaVersion} />
-              <Definition label="Checksum" value={`${log.sourceFile.checksumPrefix}...`} />
-              <Definition label="Uploaded" value={formatDate(log.sourceFile.uploadedAt)} />
+              <Definition label="Mã kiểm tra" value={`${log.sourceFile.checksumPrefix}...`} />
+              <Definition label="Đã tải lên" value={formatDate(log.sourceFile.uploadedAt)} />
             </dl>
           )}
           {log.processing === null ? null : (
             <p className="mt-3 text-sm text-muted-foreground">
-              Processing version:{' '}
-              {String(log.processing.summary.processingVersion ?? 'Unavailable')} - Rows normalized:{' '}
-              {String(log.processing.summary.rowsNormalized ?? 'Unavailable')}
+              Phiên bản xử lý:{' '}
+              {String(log.processing.summary.processingVersion ?? 'Không khả dụng')} - Số dòng đã
+              chuẩn hóa: {String(log.processing.summary.rowsNormalized ?? 'Không khả dụng')}
             </p>
           )}
         </div>
@@ -349,24 +357,24 @@ function MarkInvalidDialog({
     >
       <section className="w-full max-w-md rounded-md border bg-card p-5 shadow-lg">
         <h2 className="text-lg font-semibold" id="invalid-log-title">
-          Mark Flight Log invalid
+          Đánh dấu nhật ký chuyến bay không hợp lệ
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          The data remains retained for audit, but it will not be eligible for official evaluation.
+          Dữ liệu vẫn được lưu để kiểm toán nhưng không đủ điều kiện dùng cho đánh giá chính thức.
         </p>
         <label className="mt-4 block text-sm font-medium">
-          Reason
+          Lý do
           <select
             className="mt-1 h-10 w-full rounded-md border bg-background px-3"
             onChange={(event) => setReasonCode(event.target.value as typeof reasonCode)}
             value={reasonCode}
           >
-            <option value="USER_REPORTED_INACCURATE">Reported inaccurate</option>
-            <option value="MANUAL_DATA_DISPUTED">Manual data disputed</option>
+            <option value="USER_REPORTED_INACCURATE">Được báo cáo là không chính xác</option>
+            <option value="MANUAL_DATA_DISPUTED">Dữ liệu thủ công có tranh chấp</option>
           </select>
         </label>
         <label className="mt-4 block text-sm font-medium">
-          Note (optional)
+          Ghi chú (không bắt buộc)
           <textarea
             className="mt-1 min-h-20 w-full rounded-md border bg-background p-3"
             onChange={(event) => setNotes(event.target.value)}
@@ -380,7 +388,7 @@ function MarkInvalidDialog({
             onClick={onCancel}
             type="button"
           >
-            Cancel
+            Hủy
           </button>
           <button
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground disabled:opacity-60"
@@ -399,7 +407,7 @@ function MarkInvalidDialog({
             ) : (
               <FileWarning aria-hidden="true" className="size-4" />
             )}
-            {isPending ? 'Marking...' : 'Mark invalid'}
+            {isPending ? 'Đang đánh dấu...' : 'Đánh dấu không hợp lệ'}
           </button>
         </div>
       </section>
@@ -447,13 +455,13 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
       await invalidate();
     },
   });
-  if (detailQuery.isLoading) return <DetailSkeleton label="Loading Flight Log" />;
+  if (detailQuery.isLoading) return <DetailSkeleton label="Đang tải nhật ký chuyến bay" />;
   if (detailQuery.isError)
     return (
       <QueryErrorState
         error={detailQuery.error}
         onRetry={() => void detailQuery.refetch()}
-        resourceName="flight log"
+        resourceName="nhật ký chuyến bay"
       />
     );
   const log = detailQuery.data;
@@ -468,7 +476,7 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
             href="/flight-logs"
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
-            Flight Logs
+            Nhật ký chuyến bay
           </Link>
           <h1 className="mt-3 text-2xl font-semibold" id="flight-log-title">
             {log.title}
@@ -477,7 +485,7 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
             <Link className="hover:underline" href={`/flight-plans/${log.flightPlan.id}`}>
               {log.flightPlan.name}
             </Link>{' '}
-            - {log.sourceType === 'CSV_UPLOAD' ? 'CSV upload' : 'Manual entry'} - Created{' '}
+            - {log.sourceType === 'CSV_UPLOAD' ? 'Tải lên CSV' : 'Nhập thủ công'} - Đã tạo{' '}
             {formatDate(log.createdAt)}
           </p>
         </div>
@@ -493,7 +501,7 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
             ) : (
               <CheckCircle2 aria-hidden="true" className="size-4" />
             )}
-            {confirmMutation.isPending ? 'Confirming...' : 'Confirm'}
+            {confirmMutation.isPending ? 'Đang xác nhận...' : 'Xác nhận'}
           </button>
           <button
             className={secondaryButtonClassName}
@@ -502,7 +510,7 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
             type="button"
           >
             <ShieldAlert aria-hidden="true" className="size-4" />
-            Mark invalid
+            Đánh dấu không hợp lệ
           </button>
         </div>
       </div>
@@ -516,10 +524,10 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
       <QualitySummary log={log} />
       <section aria-labelledby="metrics-heading" className="border-b py-6">
         <h2 className="text-lg font-semibold" id="metrics-heading">
-          Predicted vs actual
+          Dự đoán và thực tế
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Percentage error is intentionally not defined when an actual value is zero.
+          Sai số phần trăm không được xác định khi giá trị thực tế bằng 0.
         </p>
         <MetricTable metrics={log.metrics} />
       </section>
@@ -528,12 +536,12 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
       <ProcessingAndSource log={log} />
       <section aria-labelledby="governance-heading" className="py-6">
         <h2 className="text-lg font-semibold" id="governance-heading">
-          Governance
+          Quản trị dữ liệu
         </h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Flight Logs support prediction-versus-actual review only. They do not automatically change
-          battery formulas, Safety Rules, or any model. Invalid and incomplete logs are excluded
-          from official evaluation.
+          Nhật ký chuyến bay chỉ hỗ trợ đối chiếu dự đoán với thực tế. Nhật ký không tự động thay
+          đổi công thức pin, quy tắc an toàn hoặc bất kỳ mô hình nào. Nhật ký không hợp lệ và chưa
+          hoàn chỉnh bị loại khỏi đánh giá chính thức.
         </p>
       </section>
       {invalidDialogOpen ? (

@@ -113,8 +113,8 @@ describe('Admin safety rule management', () => {
 
     expect((await screen.findAllByText('SkyRoute safety policy')).length).toBe(2);
     expect(screen.getAllByText('mvp-v2').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('DRAFT').length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText('Filter by lifecycle'), { target: { value: 'DRAFT' } });
+    expect(screen.getAllByText('Bản nháp').length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText('Lọc theo vòng đời'), { target: { value: 'DRAFT' } });
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).includes('status=DRAFT'))).toBe(true),
     );
@@ -165,13 +165,13 @@ describe('Admin safety rule management', () => {
     });
     renderPage(<AdminSafetyRuleDetailPage ruleSetId="41" />);
 
-    const publish = await screen.findByRole('button', { name: 'Publish' });
+    const publish = await screen.findByRole('button', { name: 'Phát hành' });
     expect(publish).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Preview diff' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thay đổi' }));
     expect(await screen.findByText('policyConfig.minimumScore')).toBeInTheDocument();
     expect(publish).toBeEnabled();
     fireEvent.click(publish);
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm publish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xuất bản' }));
 
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith(
@@ -185,7 +185,7 @@ describe('Admin safety rule management', () => {
         }),
       ),
     );
-    expect(await screen.findByText('PUBLISHED')).toBeInTheDocument();
-    expect(screen.getByText(/Published and archived versions are immutable/)).toBeInTheDocument();
+    expect(await screen.findByText('Đã phát hành')).toBeInTheDocument();
+    expect(screen.getByText(/Phiên bản đã phát hành và lưu trữ là bất biến/)).toBeInTheDocument();
   });
 });

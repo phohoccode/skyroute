@@ -17,7 +17,7 @@ export function PasswordInput({ className, ...props }: PasswordInputProps) {
         {...props}
       />
       <button
-        aria-label={visible ? 'Hide password' : 'Show password'}
+        aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
         className="absolute inset-y-0 right-0 grid min-w-11 place-items-center text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => setVisible((current) => !current)}
         onMouseDown={(event) => event.preventDefault()}

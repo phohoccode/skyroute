@@ -8,11 +8,11 @@ import type { RestrictedZoneMapCanvasProps } from '@web/features/admin/component
 export function RestrictedZoneMapLoading() {
   return (
     <div
-      aria-label="Loading restricted zone map"
+      aria-label="Đang tải bản đồ khu vực hạn chế"
       className="grid h-72 animate-pulse place-items-center rounded-md border bg-muted text-sm text-muted-foreground"
       role="status"
     >
-      Loading map...
+      Đang tải bản đồ...
     </div>
   );
 }

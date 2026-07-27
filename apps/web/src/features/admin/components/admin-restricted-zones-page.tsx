@@ -75,13 +75,13 @@ export function AdminRestrictedZonesPage() {
     <section>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-muted-foreground">Airspace governance</p>
-          <h1 className="text-2xl font-semibold">Restricted zones</h1>
+          <p className="text-sm font-medium text-muted-foreground">Quản trị không phận</p>
+          <h1 className="text-2xl font-semibold">Khu vực hạn chế</h1>
         </div>
         <div className="flex gap-2">
           <button className={buttonClass} onClick={() => setImporting(true)} type="button">
             <FileUp aria-hidden="true" className="size-4" />
-            Import GeoJSON
+            Nhập GeoJSON
           </button>
           <button
             className={primaryButtonClass}
@@ -92,13 +92,13 @@ export function AdminRestrictedZonesPage() {
             type="button"
           >
             <Plus aria-hidden="true" className="size-4" />
-            Create zone
+            Tạo khu vực
           </button>
         </div>
       </div>
       <div className="mt-5 grid gap-3 lg:grid-cols-[minmax(14rem,1fr)_12rem_12rem_14rem]">
         <label className="relative">
-          <span className="sr-only">Search restricted zones</span>
+          <span className="sr-only">Tìm khu vực hạn chế</span>
           <Search
             aria-hidden="true"
             className="absolute left-3 top-3 size-4 text-muted-foreground"
@@ -108,12 +108,12 @@ export function AdminRestrictedZonesPage() {
             onChange={(event) => {
               setSearchInput(event.target.value);
             }}
-            placeholder="Search name or code"
+            placeholder="Tìm theo tên hoặc mã"
             value={searchInput}
           />
         </label>
         <label>
-          <span className="sr-only">Filter by lifecycle</span>
+          <span className="sr-only">Lọc theo vòng đời</span>
           <select
             className={inputClass}
             onChange={(event) => {
@@ -122,14 +122,14 @@ export function AdminRestrictedZonesPage() {
             }}
             value={status}
           >
-            <option value="">All lifecycles</option>
-            <option value="DRAFT">DRAFT</option>
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="ARCHIVED">ARCHIVED</option>
+            <option value="">Tất cả vòng đời</option>
+            <option value="DRAFT">Bản nháp</option>
+            <option value="ACTIVE">Đang hoạt động</option>
+            <option value="ARCHIVED">Đã lưu trữ</option>
           </select>
         </label>
         <label>
-          <span className="sr-only">Filter by restriction type</span>
+          <span className="sr-only">Lọc theo loại hạn chế</span>
           <select
             className={inputClass}
             onChange={(event) => {
@@ -138,35 +138,35 @@ export function AdminRestrictedZonesPage() {
             }}
             value={restrictionType}
           >
-            <option value="">All types</option>
-            <option value="PROHIBITED">PROHIBITED</option>
-            <option value="WARNING">WARNING</option>
+            <option value="">Tất cả loại</option>
+            <option value="PROHIBITED">Cấm bay</option>
+            <option value="WARNING">Cảnh báo</option>
           </select>
         </label>
         <label>
-          <span className="sr-only">Filter by source</span>
+          <span className="sr-only">Lọc theo nguồn</span>
           <input
             className={inputClass}
             onChange={(event) => {
               setSourceInput(event.target.value);
             }}
-            placeholder="Source"
+            placeholder="Nguồn"
             value={sourceInput}
           />
         </label>
       </div>
       <div className="mt-5">
         {zones.isLoading ? (
-          <CollectionSkeleton label="Loading restricted zones" />
+          <CollectionSkeleton label="Đang tải khu vực hạn chế" />
         ) : zones.isError ? (
           <ErrorState
             message={getAdminErrorMessage(zones.error)}
             retry={() => void zones.refetch()}
           />
         ) : zonePage === undefined ? (
-          <CollectionSkeleton label="Loading restricted zones" />
+          <CollectionSkeleton label="Đang tải khu vực hạn chế" />
         ) : zonePage.items.length === 0 ? (
-          <EmptyState>No restricted zones match these filters.</EmptyState>
+          <EmptyState>Không có khu vực hạn chế phù hợp bộ lọc.</EmptyState>
         ) : (
           <>
             <ul className="divide-y border-y md:hidden" data-testid="admin-zones-mobile-list">
@@ -183,20 +183,20 @@ export function AdminRestrictedZonesPage() {
                   </div>
                   <dl className="grid grid-cols-2 gap-3 text-sm">
                     <div>
-                      <dt className="text-muted-foreground">Effective</dt>
+                      <dt className="text-muted-foreground">Đang có hiệu lực</dt>
                       <dd>{formatDate(zone.effectiveFrom)}</dd>
                     </div>
                     <div>
-                      <dt className="text-muted-foreground">Geometry</dt>
+                      <dt className="text-muted-foreground">Hình học</dt>
                       <dd>
-                        {zone.geometrySummary.polygonCount} polygon(s),{' '}
-                        {zone.geometrySummary.vertexCount} vertices
+                        {zone.geometrySummary.polygonCount} đa giác,{' '}
+                        {zone.geometrySummary.vertexCount} đỉnh
                       </dd>
                     </div>
                   </dl>
                   <Link className={buttonClass} href={`/admin/restricted-zones/${zone.id}`}>
                     <Eye aria-hidden="true" className="size-4" />
-                    {zone.status === 'DRAFT' ? 'View or edit' : 'View'}
+                    {zone.status === 'DRAFT' ? 'Xem hoặc chỉnh sửa' : 'Xem'}
                   </Link>
                 </li>
               ))}
@@ -205,15 +205,15 @@ export function AdminRestrictedZonesPage() {
               <table className="w-full min-w-[76rem] border-collapse text-left text-sm">
                 <thead className="border-y bg-muted/50">
                   <tr>
-                    <th className="p-3">Zone</th>
-                    <th className="p-3">Version</th>
-                    <th className="p-3">Type</th>
-                    <th className="p-3">Lifecycle</th>
-                    <th className="p-3">Effective window</th>
-                    <th className="p-3">Altitude (m)</th>
-                    <th className="p-3">Geometry</th>
-                    <th className="p-3">Updated</th>
-                    <th className="p-3 text-right">Actions</th>
+                    <th className="p-3">Khu vực</th>
+                    <th className="p-3">Phiên bản</th>
+                    <th className="p-3">Loại</th>
+                    <th className="p-3">Vòng đời</th>
+                    <th className="p-3">Khoảng hiệu lực</th>
+                    <th className="p-3">Độ cao (m)</th>
+                    <th className="p-3">Hình học</th>
+                    <th className="p-3">Đã cập nhật</th>
+                    <th className="p-3 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -231,22 +231,22 @@ export function AdminRestrictedZonesPage() {
                       <td className="p-3">
                         <p>{formatDate(zone.effectiveFrom)}</p>
                         <p className="text-xs text-muted-foreground">
-                          to {formatDate(zone.effectiveTo)}
+                          đến {formatDate(zone.effectiveTo)}
                         </p>
                       </td>
                       <td className="p-3">
-                        {zone.altitudeFloorM ?? 'Unbounded'} -{' '}
-                        {zone.altitudeCeilingM ?? 'Unbounded'}
+                        {zone.altitudeFloorM ?? 'Không giới hạn'} -{' '}
+                        {zone.altitudeCeilingM ?? 'Không giới hạn'}
                       </td>
                       <td className="p-3">
-                        {zone.geometrySummary.polygonCount} polygon(s),{' '}
-                        {zone.geometrySummary.vertexCount} vertices
+                        {zone.geometrySummary.polygonCount} đa giác,{' '}
+                        {zone.geometrySummary.vertexCount} đỉnh
                       </td>
                       <td className="p-3">{formatDate(zone.updatedAt)}</td>
                       <td className="p-3 text-right">
                         <Link className={buttonClass} href={`/admin/restricted-zones/${zone.id}`}>
                           <Eye aria-hidden="true" className="size-4" />
-                          {zone.status === 'DRAFT' ? 'View or edit' : 'View'}
+                          {zone.status === 'DRAFT' ? 'Xem hoặc chỉnh sửa' : 'Xem'}
                         </Link>
                       </td>
                     </tr>
@@ -270,10 +270,10 @@ export function AdminRestrictedZonesPage() {
           close={() => {
             if (!create.isPending) setCreating(false);
           }}
-          title="Create restricted zone draft"
+          title="Tạo bản nháp khu vực hạn chế"
         >
           <p className="mb-4 text-sm text-muted-foreground">
-            Drafts do not affect flight analysis until explicitly published.
+            Bản nháp không ảnh hưởng phân tích chuyến bay cho đến khi được phát hành.
           </p>
           <AdminRestrictedZoneForm
             pending={create.isPending}
@@ -323,7 +323,7 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
       file.size > 2 * 1024 * 1024 ||
       !['application/geo+json', 'application/json', 'text/plain', ''].includes(file.type)
     ) {
-      setClientError('Select a .geojson or .json text file no larger than 2 MiB.');
+      setClientError('Chọn tệp văn bản .geojson hoặc .json không lớn hơn 2 MiB.');
       return;
     }
     try {
@@ -331,7 +331,7 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
       setGeoJson(value);
       preview.mutate(value);
     } catch {
-      setClientError('The selected file is not valid JSON.');
+      setClientError('Tệp đã chọn không phải JSON hợp lệ.');
     }
   };
   return (
@@ -339,14 +339,14 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
       close={() => {
         if (!commit.isPending) close();
       }}
-      title="Import GeoJSON"
+      title="Nhập GeoJSON"
     >
       <p className="text-sm text-muted-foreground">
-        Import creates drafts only. Selecting a file runs preview validation and never commits
-        automatically.
+        Nhập tệp chỉ tạo bản nháp. Việc chọn tệp sẽ chạy xác thực xem trước và không bao giờ tự động
+        ghi dữ liệu.
       </p>
       <label className="mt-4 block text-sm font-medium">
-        GeoJSON file
+        Tệp GeoJSON
         <input
           accept=".geojson,.json,application/geo+json,application/json,text/plain"
           className={`${inputClass} mt-1 pt-2`}
@@ -361,7 +361,7 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
       ) : null}
       {preview.isPending ? (
         <p className="mt-4 text-sm" role="status">
-          Validating import...
+          Đang xác thực dữ liệu nhập...
         </p>
       ) : null}
       {preview.isError ? (
@@ -372,16 +372,18 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
       {preview.data ? (
         <div className="mt-4">
           <p className="font-medium">
-            {preview.data.featureCount} feature(s):{' '}
-            {preview.data.importable ? 'ready to import as drafts' : 'blocking errors found'}
+            {preview.data.featureCount} đối tượng:{' '}
+            {preview.data.importable
+              ? 'sẵn sàng nhập dưới dạng bản nháp'
+              : 'đã phát hiện lỗi chặn thao tác'}
           </p>
           <div className="mt-3 max-h-56 overflow-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr>
-                  <th className="p-2">Feature</th>
-                  <th className="p-2">Name / code</th>
-                  <th className="p-2">Validation</th>
+                  <th className="p-2">Đối tượng</th>
+                  <th className="p-2">Tên / mã</th>
+                  <th className="p-2">Xác thực</th>
                 </tr>
               </thead>
               <tbody>
@@ -393,7 +395,7 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
                       <br />
                       <span className="text-muted-foreground">{result.proposed.code}</span>
                     </td>
-                    <td className="p-2">{result.importable ? 'Valid draft' : 'Blocked'}</td>
+                    <td className="p-2">{result.importable ? 'Bản nháp hợp lệ' : 'Bị chặn'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -407,7 +409,7 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
             }}
             type="button"
           >
-            {commit.isPending ? 'Importing...' : 'Confirm import as drafts'}
+            {commit.isPending ? 'Đang nhập...' : 'Xác nhận nhập dưới dạng bản nháp'}
           </button>
         </div>
       ) : null}

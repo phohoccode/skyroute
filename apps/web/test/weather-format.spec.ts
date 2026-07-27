@@ -14,13 +14,13 @@ describe('weather format helpers', () => {
     expect(compassDirection(22.499)).toBe('N');
     expect(compassDirection(22.5)).toBe('NE');
     expect(compassDirection(337.5)).toBe('N');
-    expect(windDirectionText(360)).toBe('360 degrees N, wind from this direction');
+    expect(windDirectionText(360)).toBe('360 độ N, gió thổi từ hướng này');
   });
 
   it('does not fabricate values for unavailable fields or zero measurements', () => {
-    expect(formatNumber(null, 'm/s')).toBe('Not available');
+    expect(formatNumber(null, 'm/s')).toBe('Không có dữ liệu');
     expect(formatNumber(0, 'm/s')).toBe('0.0 m/s');
-    expect(formatVisibility(null)).toBe('Not available');
+    expect(formatVisibility(null)).toBe('Không có dữ liệu');
     expect(formatVisibility(0)).toBe('0 m');
   });
 });

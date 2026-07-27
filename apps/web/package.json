@@ -14,7 +14,8 @@
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write . --config ../../prettier.config.mjs --ignore-path ../../.prettierignore",
-    "format:check": "prettier --check . --config ../../prettier.config.mjs --ignore-path ../../.prettierignore"
+    "format:check": "prettier --check . --config ../../prettier.config.mjs --ignore-path ../../.prettierignore",
+    "verify:ui-language-vi": "node scripts/verify-ui-language-vi.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.4.0",

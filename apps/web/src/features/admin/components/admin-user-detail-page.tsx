@@ -24,6 +24,7 @@ import {
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
+import { getStatusLabel } from '@web/content/vi/common';
 
 type Action = 'archive' | 'lock' | 'unlock';
 
@@ -50,28 +51,28 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
     },
   });
   if (state.status !== 'authenticated') return null;
-  if (user.isLoading) return <DetailSkeleton label="Loading user" />;
+  if (user.isLoading) return <DetailSkeleton label="Đang tải người dùng" />;
   if (user.isError)
     return (
       <QueryErrorState
         context="ADMIN"
         error={user.error}
         onRetry={() => void user.refetch()}
-        resourceName="user"
+        resourceName="người dùng"
       />
     );
   const value = user.data;
-  if (value === undefined) return <DetailSkeleton label="Loading user" />;
+  if (value === undefined) return <DetailSkeleton label="Đang tải người dùng" />;
   const self = value.id === state.user.id;
   return (
     <section>
       <Link className={buttonClass} href="/admin/users">
         <ArrowLeft aria-hidden="true" className="size-4" />
-        Users
+        Người dùng
       </Link>
       <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm text-muted-foreground">User #{value.id}</p>
+          <p className="text-sm text-muted-foreground">Người dùng #{value.id}</p>
           <h1 className="text-2xl font-semibold">{value.displayName}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{value.email}</p>
         </div>
@@ -79,36 +80,37 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
       </div>
       <dl className="mt-6 grid gap-x-8 gap-y-5 border-y py-6 sm:grid-cols-2 lg:grid-cols-3">
         <div>
-          <dt className="text-xs font-medium uppercase text-muted-foreground">Role</dt>
-          <dd className="mt-1 text-sm">{value.role}</dd>
+          <dt className="text-xs font-medium uppercase text-muted-foreground">Vai trò</dt>
+          <dd className="mt-1 text-sm">{getStatusLabel(value.role)}</dd>
         </div>
         <div>
-          <dt className="text-xs font-medium uppercase text-muted-foreground">Created</dt>
+          <dt className="text-xs font-medium uppercase text-muted-foreground">Đã tạo</dt>
           <dd className="mt-1 text-sm">{formatDate(value.createdAt)}</dd>
         </div>
         <div>
-          <dt className="text-xs font-medium uppercase text-muted-foreground">Updated</dt>
+          <dt className="text-xs font-medium uppercase text-muted-foreground">Đã cập nhật</dt>
           <dd className="mt-1 text-sm">{formatDate(value.updatedAt)}</dd>
         </div>
         <div>
-          <dt className="text-xs font-medium uppercase text-muted-foreground">Archived</dt>
+          <dt className="text-xs font-medium uppercase text-muted-foreground">Đã lưu trữ</dt>
           <dd className="mt-1 text-sm">{formatDate(value.archivedAt)}</dd>
         </div>
         <div>
-          <dt className="text-xs font-medium uppercase text-muted-foreground">Sessions</dt>
+          <dt className="text-xs font-medium uppercase text-muted-foreground">Phiên</dt>
           <dd className="mt-1 text-sm">
-            Session secrets are never displayed. Locking or archiving revokes active sessions.
+            Secret của phiên không bao giờ được hiển thị. Khóa hoặc lưu trữ sẽ thu hồi các phiên
+            đang hoạt động.
           </dd>
         </div>
       </dl>
       <div className="mt-6 flex gap-2">
         {value.status === 'ACTIVE' ? (
           <button className={buttonClass} disabled={self} onClick={() => setPending('lock')}>
-            Lock
+            Khóa
           </button>
         ) : value.status === 'LOCKED' ? (
           <button className={primaryButtonClass} onClick={() => setPending('unlock')}>
-            Unlock
+            Mở khóa
           </button>
         ) : null}
         {value.status !== 'ARCHIVED' ? (
@@ -117,40 +119,40 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
             disabled={self}
             onClick={() => setPending('archive')}
           >
-            Archive
+            Lưu trữ
           </button>
         ) : null}
       </div>
       {self ? (
         <p className="mt-3 text-sm text-muted-foreground">
-          You cannot lock or archive your own account.
+          Bạn không thể khóa hoặc lưu trữ tài khoản của mình.
         </p>
       ) : null}
       {pending ? (
         <AdminDialog
           close={() => setPending(null)}
-          title={`${pending[0].toUpperCase()}${pending.slice(1)} ${value.displayName}?`}
+          title={`${pending === 'lock' ? 'Khóa' : pending === 'unlock' ? 'Mở khóa' : 'Lưu trữ'} ${value.displayName}?`}
         >
           <p className="text-sm text-muted-foreground">
             {pending === 'unlock'
-              ? 'Restores account access without restoring revoked sessions.'
-              : 'Active sessions will be revoked when this change succeeds.'}
+              ? 'Khôi phục quyền truy cập tài khoản nhưng không khôi phục phiên đã thu hồi.'
+              : 'Các phiên đang hoạt động sẽ bị thu hồi khi thay đổi thành công.'}
           </p>
           <label className="mt-4 block text-sm font-medium">
-            Reason
+            Lý do
             <select
               className={`${inputClass} mt-1`}
               onChange={(event) => setReasonCode(event.target.value as typeof reasonCode)}
               value={reasonCode}
             >
-              <option value="POLICY">Policy</option>
-              <option value="SECURITY">Security</option>
-              <option value="REQUESTED">User requested</option>
-              <option value="OTHER">Other</option>
+              <option value="POLICY">Chính sách</option>
+              <option value="SECURITY">Bảo mật</option>
+              <option value="REQUESTED">Theo yêu cầu người dùng</option>
+              <option value="OTHER">Khác</option>
             </select>
           </label>
           <label className="mt-4 block text-sm font-medium">
-            Note (optional)
+            Ghi chú (không bắt buộc)
             <textarea
               className="mt-1 min-h-24 w-full rounded-md border p-3"
               maxLength={500}
@@ -169,14 +171,20 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
               disabled={mutation.isPending}
               onClick={() => setPending(null)}
             >
-              Cancel
+              Hủy
             </button>
             <button
               className={pending === 'archive' ? destructiveButtonClass : primaryButtonClass}
               disabled={mutation.isPending}
               onClick={() => mutation.mutate({ action: pending, value })}
             >
-              {mutation.isPending ? 'Saving...' : `Confirm ${pending}`}
+              {mutation.isPending
+                ? 'Đang lưu...'
+                : pending === 'lock'
+                  ? 'Xác nhận khóa'
+                  : pending === 'unlock'
+                    ? 'Xác nhận mở khóa'
+                    : 'Xác nhận lưu trữ'}
             </button>
           </div>
         </AdminDialog>

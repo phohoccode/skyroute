@@ -9,6 +9,7 @@ import { buttonClass, formatDate } from '@web/features/admin/components/admin-ui
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
+import { getStatusLabel } from '@web/content/vi/common';
 
 const entityRoutes: Readonly<Record<string, string>> = {
   DRONE_MODEL: '/admin/drone-models',
@@ -32,14 +33,14 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
     queryKey: adminKeys.audit(auditId),
   });
   if (state.status !== 'authenticated') return null;
-  if (audit.isPending) return <DetailSkeleton label="Loading audit event" />;
+  if (audit.isPending) return <DetailSkeleton label="Đang tải sự kiện kiểm toán" />;
   if (audit.isError)
     return (
       <QueryErrorState
         context="ADMIN"
         error={audit.error}
         onRetry={() => void audit.refetch()}
-        resourceName="audit event"
+        resourceName="sự kiện kiểm toán"
       />
     );
   const item = audit.data;
@@ -47,46 +48,47 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
   return (
     <article>
       <Link className={buttonClass} href="/admin/audit">
-        <ArrowLeft aria-hidden="true" className="size-4" /> Audit log
+        <ArrowLeft aria-hidden="true" className="size-4" /> Nhật ký kiểm toán
       </Link>
       <div className="mt-5">
-        <p className="text-sm font-medium text-muted-foreground">Audit event #{item.id}</p>
-        <h1 className="text-2xl font-semibold">{item.action.replaceAll('_', ' ')}</h1>
+        <p className="text-sm font-medium text-muted-foreground">Sự kiện kiểm toán #{item.id}</p>
+        <h1 className="text-2xl font-semibold">{getStatusLabel(item.action)}</h1>
       </div>
       {item.redaction.applied ? (
         <p
           className="mt-4 border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-950"
           role="status"
         >
-          Sensitive legacy values were redacted while reading this event.
+          Các giá trị cũ nhạy cảm đã được che khi đọc sự kiện này.
         </p>
       ) : null}
       {item.snapshots.before.isTruncated || item.snapshots.after.isTruncated ? (
         <p className="mt-4 border-l-4 border-amber-500 p-3 text-sm" role="status">
-          One or more snapshots were stored in truncated form.
+          Một hoặc nhiều snapshot được lưu ở dạng rút gọn.
         </p>
       ) : null}
       <section aria-labelledby="event-summary" className="mt-6 border-y py-5">
         <h2 className="font-semibold" id="event-summary">
-          Event summary
+          Tóm tắt sự kiện
         </h2>
         <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <dt className="text-muted-foreground">Occurred</dt>
+            <dt className="text-muted-foreground">Thời điểm</dt>
             <dd title={item.occurredAt}>{formatDate(item.occurredAt)}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Actor</dt>
+            <dt className="text-muted-foreground">Người thực hiện</dt>
             <dd>
-              {item.actor.identifier} ({item.actor.role}, {item.actor.status})
+              {item.actor.identifier} ({getStatusLabel(item.actor.role)},{' '}
+              {getStatusLabel(item.actor.status)})
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Result</dt>
-            <dd>{item.result}</dd>
+            <dt className="text-muted-foreground">Kết quả</dt>
+            <dd>{getStatusLabel(item.result)}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Entity</dt>
+            <dt className="text-muted-foreground">Đối tượng</dt>
             <dd>
               {entityRoute ? (
                 <Link className="underline" href={`${entityRoute}/${item.entityId}`}>
@@ -98,13 +100,13 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Request</dt>
+            <dt className="text-muted-foreground">Yêu cầu</dt>
             <dd>
-              {item.method ?? 'Unknown'} {item.path ?? 'Unknown path'}
+              {item.method ?? 'Chưa xác định'} {item.path ?? 'Đường dẫn chưa xác định'}
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Request ID</dt>
+            <dt className="text-muted-foreground">ID yêu cầu</dt>
             <dd className="break-all">
               {item.requestId ? (
                 <Link
@@ -114,7 +116,7 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
                   {item.requestId}
                 </Link>
               ) : (
-                'Not recorded'
+                'Không được ghi nhận'
               )}
             </dd>
           </div>
@@ -122,24 +124,24 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
       </section>
       <section aria-labelledby="audit-diff" className="mt-7">
         <h2 className="text-lg font-semibold" id="audit-diff">
-          Before and after
+          Trước và sau
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {item.changedFields.length
-            ? `Recorded fields: ${item.changedFields.join(', ')}`
-            : 'No changed fields were recorded.'}
+            ? `Trường đã ghi nhận: ${item.changedFields.join(', ')}`
+            : 'Không ghi nhận trường nào thay đổi.'}
         </p>
         {item.diff.length === 0 ? (
-          <p className="mt-4 text-sm text-muted-foreground">No structural differences.</p>
+          <p className="mt-4 text-sm text-muted-foreground">Không có khác biệt cấu trúc.</p>
         ) : (
           <div className="mt-4 overflow-x-auto border-y">
             <table className="w-full min-w-[48rem] text-left text-sm">
               <thead>
                 <tr className="border-b bg-muted/50">
-                  <th className="p-3">Field</th>
-                  <th className="p-3">Before</th>
-                  <th className="p-3">After</th>
-                  <th className="p-3">Change</th>
+                  <th className="p-3">Trường</th>
+                  <th className="p-3">Trước</th>
+                  <th className="p-3">Sau</th>
+                  <th className="p-3">Thay đổi</th>
                 </tr>
               </thead>
               <tbody>
@@ -158,7 +160,7 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
                       {displayValue(diff.after)}
                     </td>
                     <td className="p-3">
-                      {diff.changeType}
+                      {getStatusLabel(diff.changeType)}
                       {diff.redacted ? ' · REDACTED' : ''}
                     </td>
                   </tr>
@@ -170,19 +172,19 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
       </section>
       <section aria-labelledby="sanitized-snapshots" className="mt-7">
         <h2 className="text-lg font-semibold" id="sanitized-snapshots">
-          Sanitized snapshots
+          Snapshot đã làm sạch
         </h2>
         <details className="mt-3 border-y py-3">
-          <summary className="cursor-pointer text-sm font-medium">View sanitized JSON</summary>
+          <summary className="cursor-pointer text-sm font-medium">Xem JSON đã làm sạch</summary>
           <div className="mt-3 grid gap-4 lg:grid-cols-2">
             <div>
-              <h3 className="text-sm font-medium">Before</h3>
+              <h3 className="text-sm font-medium">Trước</h3>
               <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-all bg-muted p-3 text-xs">
                 {JSON.stringify(item.before, null, 2)}
               </pre>
             </div>
             <div>
-              <h3 className="text-sm font-medium">After</h3>
+              <h3 className="text-sm font-medium">Sau</h3>
               <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-all bg-muted p-3 text-xs">
                 {JSON.stringify(item.after, null, 2)}
               </pre>

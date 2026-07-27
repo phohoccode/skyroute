@@ -12,10 +12,10 @@ describe('HomePage', () => {
     const { container } = render(<HomePage />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'SkyRoute' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'See what informed the plan' })).toBeInTheDocument();
-    expect(screen.getByText('Build the route')).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: /create account/i }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('link', { name: /sign in/i }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { name: 'Xem cơ sở của kế hoạch' })).toBeInTheDocument();
+    expect(screen.getByText('Thiết lập lộ trình')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /tạo tài khoản/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /đăng nhập/i }).length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(
       /guaranteed safe|autopilot|legal approval|real-time/i,
     );
@@ -25,17 +25,17 @@ describe('HomePage', () => {
     render(<HomePage />);
 
     expect(
-      screen.getByRole('heading', { name: 'Planning support, not flight approval' }),
+      screen.getByRole('heading', { name: 'Hỗ trợ lập kế hoạch, không phải phê duyệt chuyến bay' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/does not provide legal advice, aviation authority/i),
+      screen.getByText(/không cung cấp tư vấn pháp lý, phê duyệt của cơ quan hàng không/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/not a guarantee that a flight is safe or legal/i)).toBeInTheDocument();
-    expect(screen.getByText(/data may be incomplete, delayed, or outdated/i)).toBeInTheDocument();
+    expect(screen.getByText(/không bảo đảm chuyến bay an toàn hoặc hợp pháp/i)).toBeInTheDocument();
+    expect(screen.getByText(/có thể thiếu, trễ hoặc lỗi thời/i)).toBeInTheDocument();
   });
 
   it('exports descriptive landing metadata', () => {
-    expect(metadata.title).toBe('Drone flight planning and risk assessment');
-    expect(metadata.description).toMatch(/route, battery, restricted-zone, weather, terrain/i);
+    expect(metadata.title).toBe('Lập kế hoạch bay drone và đánh giá rủi ro');
+    expect(metadata.description).toMatch(/lộ trình, pin, khu vực hạn chế, thời tiết, địa hình/i);
   });
 });

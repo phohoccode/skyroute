@@ -80,7 +80,7 @@ describe('Admin audit and provider status', () => {
     request.mockClear();
     replace.mockClear();
 
-    const searchInput = screen.getByLabelText('Search audit events');
+    const searchInput = screen.getByLabelText('Tìm sự kiện kiểm toán');
     fireEvent.change(searchInput, { target: { value: 'a' } });
     fireEvent.change(searchInput, { target: { value: 'actor' } });
     fireEvent.change(searchInput, { target: { value: 'actor@example.test' } });
@@ -121,7 +121,7 @@ describe('Admin audit and provider status', () => {
         <AdminAuditPage />
       </QueryClientProvider>,
     );
-    expect(screen.getByLabelText('Search audit events')).toHaveValue('initial');
+    expect(screen.getByLabelText('Tìm sự kiện kiểm toán')).toHaveValue('initial');
     await act(async () => Promise.resolve());
     request.mockClear();
     replace.mockClear();
@@ -134,7 +134,7 @@ describe('Admin audit and provider status', () => {
     );
     await act(async () => Promise.resolve());
 
-    expect(screen.getByLabelText('Search audit events')).toHaveValue('restored');
+    expect(screen.getByLabelText('Tìm sự kiện kiểm toán')).toHaveValue('restored');
     expect(
       request.mock.calls.some(([path]) =>
         String(path).includes('page=2&pageSize=25&search=restored'),
@@ -159,8 +159,8 @@ describe('Admin audit and provider status', () => {
     renderPage(<AdminAuditPage />);
 
     expect((await screen.findAllByText('admin@example.test')).length).toBe(2);
-    expect(screen.getByRole('columnheader', { name: 'Changed fields' })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Filter by result'), { target: { value: 'SUCCEEDED' } });
+    expect(screen.getByRole('columnheader', { name: 'Trường đã thay đổi' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Lọc theo kết quả'), { target: { value: 'SUCCEEDED' } });
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).includes('result=SUCCEEDED'))).toBe(
         true,
@@ -169,7 +169,7 @@ describe('Admin audit and provider status', () => {
     expect(replace).toHaveBeenCalledWith(expect.stringContaining('result=SUCCEEDED'), {
       scroll: false,
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tiếp theo' }));
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).includes('page=2'))).toBe(true),
     );
@@ -199,9 +199,9 @@ describe('Admin audit and provider status', () => {
     });
     renderPage(<AdminAuditDetailPage auditId="10" />);
 
-    expect(await screen.findByRole('heading', { name: 'Before and after' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Trước và sau' })).toBeInTheDocument();
     expect(
-      screen.getByText('Sensitive legacy values were redacted while reading this event.'),
+      screen.getByText('Các giá trị cũ nhạy cảm đã được che khi đọc sự kiện này.'),
     ).toBeInTheDocument();
     expect(screen.getByText('ACTIVE')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'USER #2' })).toHaveAttribute('href', '/admin/users/2');
@@ -217,7 +217,7 @@ describe('Admin audit and provider status', () => {
       label: 'MySQL',
       latencyMs: 3,
       lastSuccessfulCheck: item.occurredAt,
-      message: 'MySQL is reachable.',
+      message: 'Có thể kết nối MySQL.',
       status: 'UP',
     };
     const response = {
@@ -248,7 +248,7 @@ describe('Admin audit and provider status', () => {
             lastFailureAt: null,
             lastSuccessAt: item.occurredAt,
             latencyMs: 3,
-            message: 'MYSQL is ready.',
+            message: 'MYSQL đã sẵn sàng.',
             required: true,
             status: 'UP',
           },
@@ -260,12 +260,12 @@ describe('Admin audit and provider status', () => {
     request.mockResolvedValue(response);
     renderPage(<AdminProviderStatusPage />);
 
-    expect(await screen.findByText('MySQL is reachable.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Queue activity' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Waiting' })).toBeInTheDocument();
-    expect(screen.getByText('No alerts have been recorded.')).toBeInTheDocument();
-    expect(screen.getAllByText('UP').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }));
+    expect(await screen.findByText('Có thể kết nối MySQL.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Hoạt động hàng đợi' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Đang chờ' })).toBeInTheDocument();
+    expect(screen.getByText('Chưa ghi nhận cảnh báo.')).toBeInTheDocument();
+    expect(screen.getAllByText('Hoạt động').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Làm mới trạng thái' }));
     await waitFor(() => expect(request).toHaveBeenCalledWith('/admin/operations?refresh=true'));
   });
 });

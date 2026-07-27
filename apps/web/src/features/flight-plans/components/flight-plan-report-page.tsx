@@ -14,9 +14,12 @@ import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
+import { getStatusLabel } from '@web/content/vi/common';
+import { getFindingMessage, getFindingRecommendation } from '@web/content/vi/domain-messages';
+import { formatUiDateTime } from '@web/lib/date-time';
 
 function formatDate(value: string | null): string {
-  return value === null ? 'Not available' : new Date(value).toLocaleString();
+  return formatUiDateTime(value);
 }
 
 export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
@@ -46,13 +49,13 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
     },
   });
 
-  if (reportQuery.isLoading) return <DetailSkeleton label="Loading safety report" withMap />;
+  if (reportQuery.isLoading) return <DetailSkeleton label="Đang tải báo cáo an toàn" withMap />;
   if (reportQuery.isError || reportQuery.data === undefined) {
     return (
       <QueryErrorState
-        error={reportQuery.error ?? new Error('Missing report data')}
+        error={reportQuery.error ?? new Error('Thiếu dữ liệu báo cáo')}
         onRetry={() => void reportQuery.refetch()}
-        resourceName="flight plan report"
+        resourceName="báo cáo kế hoạch bay"
       />
     );
   }
@@ -64,7 +67,7 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
       <header className="border-b pb-5 print:border-black">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-sm text-muted-foreground">Flight plan safety report</p>
+            <p className="text-sm text-muted-foreground">Báo cáo an toàn kế hoạch bay</p>
             <h1 className="text-2xl font-semibold">{report.plan.name}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {report.plan.userDroneName} / {report.plan.batteryName} /{' '}
@@ -76,14 +79,14 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
               className="inline-flex min-h-11 min-w-11 items-center border px-3 text-sm"
               href={`/flight-plans/${planId}`}
             >
-              Edit plan
+              Chỉnh sửa kế hoạch
             </Link>
             <button
               className="inline-flex min-h-11 min-w-11 items-center gap-2 border px-3 text-sm"
               onClick={() => window.print()}
               type="button"
             >
-              <Printer aria-hidden="true" className="size-4" /> Print
+              <Printer aria-hidden="true" className="size-4" /> In
             </button>
             <button
               className="inline-flex min-h-11 min-w-11 items-center gap-2 bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"
@@ -91,71 +94,75 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
               onClick={() => void readyMutation.mutate()}
               type="button"
             >
-              <CheckCircle2 aria-hidden="true" className="size-4" /> Mark ready
+              <CheckCircle2 aria-hidden="true" className="size-4" /> Đánh dấu sẵn sàng
             </button>
           </div>
         </div>
         {readyMutation.isError ? (
           <p className="mt-3 flex gap-2 text-sm text-destructive" role="alert">
             <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
-            This plan could not be marked ready. Refresh the report and resolve the listed
-            conditions.
+            Không thể đánh dấu kế hoạch là sẵn sàng. Hãy làm mới báo cáo và xử lý các điều kiện được
+            liệt kê.
           </p>
         ) : null}
       </header>
       <section aria-labelledby="safety-status" className="border p-5">
         <h2 className="font-semibold" id="safety-status">
-          Safety status
+          Trạng thái an toàn
         </h2>
         {report.analysis === null ? (
-          <p className="mt-2 text-sm">No completed analysis is available.</p>
+          <p className="mt-2 text-sm">Chưa có phân tích hoàn thành.</p>
         ) : (
           <div className="mt-3 grid gap-3 sm:grid-cols-4">
             <p>
-              <span className="block text-sm text-muted-foreground">Status</span>
-              <strong>{report.analysis.safetyStatus ?? 'Unavailable'}</strong>
-            </p>
-            <p>
-              <span className="block text-sm text-muted-foreground">Safety score</span>
-              <strong>{report.analysis.safetyScore ?? 'Unavailable'}</strong>
-            </p>
-            <p>
-              <span className="block text-sm text-muted-foreground">Confidence</span>
+              <span className="block text-sm text-muted-foreground">Trạng thái</span>
               <strong>
-                {report.analysis.confidenceScore ?? 'Unavailable'}{' '}
-                {report.analysis.confidenceLevel === null
-                  ? ''
-                  : `(${report.analysis.confidenceLevel})`}
+                {report.analysis.safetyStatus === null
+                  ? 'Không khả dụng'
+                  : getStatusLabel(report.analysis.safetyStatus)}
               </strong>
             </p>
             <p>
-              <span className="block text-sm text-muted-foreground">Analysis</span>
+              <span className="block text-sm text-muted-foreground">Điểm an toàn</span>
+              <strong>{report.analysis.safetyScore ?? 'Không khả dụng'}</strong>
+            </p>
+            <p>
+              <span className="block text-sm text-muted-foreground">Mức tin cậy</span>
+              <strong>
+                {report.analysis.confidenceScore ?? 'Không khả dụng'}{' '}
+                {report.analysis.confidenceLevel === null
+                  ? ''
+                  : `(${getStatusLabel(report.analysis.confidenceLevel)})`}
+              </strong>
+            </p>
+            <p>
+              <span className="block text-sm text-muted-foreground">Phân tích</span>
               <strong>
                 {report.analysis.isOutdated
-                  ? 'Outdated'
+                  ? 'Đã lỗi thời'
                   : report.analysis.isLatestApplicable
-                    ? 'Current'
-                    : 'Not latest'}
+                    ? 'Hiện hành'
+                    : 'Không phải mới nhất'}
               </strong>
             </p>
           </div>
         )}
         {!canMarkReady ? (
           <p className="mt-4 text-sm" role="status">
-            Cannot mark ready:{' '}
+            Không thể đánh dấu sẵn sàng:{' '}
             {report.readyEligibility.reasons.join(', ') ||
-              'an eligible current analysis is required'}
+              'cần có phân tích hiện hành đủ điều kiện'}
             .
           </p>
         ) : null}
       </section>
       <section aria-labelledby="findings" className="border p-5">
         <h2 className="font-semibold" id="findings">
-          Findings
+          Phát hiện
         </h2>
         {report.findings.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">
-            No findings were recorded for this analysis.
+            Phân tích này không ghi nhận phát hiện nào.
           </p>
         ) : (
           <ul className="mt-4 space-y-3">
@@ -165,22 +172,24 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
                 <li className="border p-4" key={`${finding.code}-${index}`}>
                   <div className="flex flex-wrap justify-between gap-2">
                     <strong>
-                      {finding.isBlocker ? 'Blocker' : finding.severity}: {finding.code}
+                      {finding.isBlocker ? 'Vấn đề chặn' : getStatusLabel(finding.severity)}:{' '}
+                      {finding.code}
                     </strong>
                     {href === null ? null : (
                       <Link className="text-sm underline print:hidden" href={href}>
-                        Review route location
+                        Xem vị trí trên lộ trình
                       </Link>
                     )}
                   </div>
-                  <p className="mt-2 text-sm">{finding.message}</p>
+                  <p className="mt-2 text-sm">{getFindingMessage(finding.code, finding.message)}</p>
                   {finding.recommendation === null ? null : (
                     <p className="mt-2 text-sm text-muted-foreground">
-                      Next step: {finding.recommendation}
+                      Bước tiếp theo:{' '}
+                      {getFindingRecommendation(finding.code, finding.recommendation)}
                     </p>
                   )}
                   {finding.source === null ? null : (
-                    <p className="mt-2 text-xs text-muted-foreground">Source: {finding.source}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">Nguồn: {finding.source}</p>
                   )}
                 </li>
               );
@@ -190,7 +199,7 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
       </section>
       <section aria-labelledby="freshness" className="border p-5">
         <h2 className="font-semibold" id="freshness">
-          Data freshness
+          Độ mới dữ liệu
         </h2>
         <dl className="mt-4 space-y-3 md:hidden">
           {report.providers.map((provider) => (
@@ -198,15 +207,15 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
               <dt className="font-semibold">{provider.name}</dt>
               <dd className="mt-2 grid gap-2 text-sm">
                 <span>
-                  <span className="text-muted-foreground">Freshness: </span>
-                  {provider.freshnessStatus}
+                  <span className="text-muted-foreground">Độ mới: </span>
+                  {getStatusLabel(provider.freshnessStatus)}
                 </span>
                 <span>
-                  <span className="text-muted-foreground">Fetched: </span>
+                  <span className="text-muted-foreground">Lấy lúc: </span>
                   {formatDate(provider.fetchedAt)}
                 </span>
                 <span>
-                  <span className="text-muted-foreground">Expires: </span>
+                  <span className="text-muted-foreground">Hết hạn: </span>
                   {formatDate(provider.expiresAt)}
                 </span>
               </dd>
@@ -217,17 +226,17 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b">
-                <th className="p-2">Source</th>
-                <th className="p-2">Freshness</th>
-                <th className="p-2">Fetched</th>
-                <th className="p-2">Expires</th>
+                <th className="p-2">Nguồn</th>
+                <th className="p-2">Độ mới</th>
+                <th className="p-2">Thời điểm lấy</th>
+                <th className="p-2">Hết hạn</th>
               </tr>
             </thead>
             <tbody>
               {report.providers.map((provider) => (
                 <tr className="border-b" key={`${provider.type}-${provider.name}`}>
                   <td className="p-2">{provider.name}</td>
-                  <td className="p-2">{provider.freshnessStatus}</td>
+                  <td className="p-2">{getStatusLabel(provider.freshnessStatus)}</td>
                   <td className="p-2">{formatDate(provider.fetchedAt)}</td>
                   <td className="p-2">{formatDate(provider.expiresAt)}</td>
                 </tr>

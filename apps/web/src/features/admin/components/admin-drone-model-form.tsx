@@ -11,8 +11,8 @@ import { ValidationSummary } from '@web/components/shared/accessibility';
 
 const positive = z.coerce.number().finite().positive().max(100000);
 const schema = z.object({
-  manufacturer: z.string().trim().min(1, 'Manufacturer is required.').max(120),
-  modelName: z.string().trim().min(1, 'Model name is required.').max(120),
+  manufacturer: z.string().trim().min(1, 'Vui lòng nhập nhà sản xuất.').max(120),
+  modelName: z.string().trim().min(1, 'Vui lòng nhập tên mẫu.').max(120),
   version: z.coerce.number().int().positive(),
   weightKg: positive,
   cruiseSpeedMps: positive,
@@ -23,11 +23,11 @@ const schema = z.object({
 
 type Values = z.input<typeof schema>;
 const fields = [
-  ['weightKg', 'Weight', 'kg'],
-  ['cruiseSpeedMps', 'Cruise speed', 'm/s'],
-  ['maxSpeedMps', 'Maximum speed', 'm/s'],
-  ['maxWindSpeedMps', 'Maximum wind speed', 'm/s'],
-  ['nominalFlightMinutes', 'Nominal flight time', 'minutes'],
+  ['weightKg', 'Khối lượng', 'kg'],
+  ['cruiseSpeedMps', 'Tốc độ hành trình', 'm/s'],
+  ['maxSpeedMps', 'Tốc độ tối đa', 'm/s'],
+  ['maxWindSpeedMps', 'Tốc độ gió tối đa', 'm/s'],
+  ['nominalFlightMinutes', 'Thời gian bay danh định', 'minutes'],
 ] as const;
 
 export function AdminDroneModelForm({
@@ -71,7 +71,7 @@ export function AdminDroneModelForm({
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="text-sm font-medium">
-          <label htmlFor="drone-model-manufacturer">Manufacturer</label>
+          <label htmlFor="drone-model-manufacturer">Nhà sản xuất</label>
           <input
             aria-describedby={
               form.formState.errors.manufacturer ? 'drone-model-manufacturer-error' : undefined
@@ -92,7 +92,7 @@ export function AdminDroneModelForm({
           ) : null}
         </div>
         <div className="text-sm font-medium">
-          <label htmlFor="drone-model-name">Model name</label>
+          <label htmlFor="drone-model-name">Tên mẫu</label>
           <input
             aria-describedby={
               form.formState.errors.modelName ? 'drone-model-name-error' : undefined
@@ -110,7 +110,7 @@ export function AdminDroneModelForm({
           ) : null}
         </div>
         <div className="text-sm font-medium">
-          <label htmlFor="drone-model-version">Version</label>
+          <label htmlFor="drone-model-version">Phiên bản</label>
           <input
             aria-describedby={
               form.formState.errors.version ? 'drone-model-version-error' : undefined
@@ -125,7 +125,7 @@ export function AdminDroneModelForm({
           />
           {form.formState.errors.version ? (
             <span className="mt-1 block text-xs text-destructive" id="drone-model-version-error">
-              Enter a positive whole number.
+              Vui lòng nhập số nguyên dương.
             </span>
           ) : null}
         </div>
@@ -151,7 +151,7 @@ export function AdminDroneModelForm({
               />
               {error ? (
                 <span className="mt-1 block text-xs text-destructive" id={errorId}>
-                  Enter a valid {label.toLowerCase()}.
+                  Vui lòng nhập giá trị hợp lệ cho {label.toLowerCase()}.
                 </span>
               ) : null}
             </div>
@@ -159,7 +159,7 @@ export function AdminDroneModelForm({
         })}
       </div>
       <button className={primaryButtonClass} disabled={pending} type="submit">
-        {pending ? 'Saving...' : model ? 'Save draft' : 'Create draft'}
+        {pending ? 'Đang lưu...' : model ? 'Lưu bản nháp' : 'Tạo bản nháp'}
       </button>
     </form>
   );

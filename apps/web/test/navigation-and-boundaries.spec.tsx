@@ -32,7 +32,7 @@ function authenticatedUser(role: CurrentUser['role']): CurrentUser {
   return {
     id: role === 'ADMIN' ? '2' : '1',
     email: `${role.toLowerCase()}@example.com`,
-    displayName: role === 'ADMIN' ? 'SkyRoute Admin' : 'SkyRoute Pilot',
+    displayName: role === 'ADMIN' ? 'Quản trị SkyRoute' : 'SkyRoute Pilot',
     role,
     status: 'ACTIVE',
     lastLoginAt: null,
@@ -178,7 +178,7 @@ describe('navigation and route boundaries', () => {
 
   it('blocks a User from an Admin-only direct URL without rendering its content', async () => {
     const userView = renderWithAuth(<AdminRouteFixture />, 'USER');
-    await waitFor(() => expect(screen.getByText('Access forbidden')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Không có quyền truy cập')).toBeInTheDocument());
     expect(screen.queryByText('Administrative fixture')).not.toBeInTheDocument();
     expect(replace).toHaveBeenCalledWith('/forbidden');
     userView.unmount();
@@ -196,7 +196,7 @@ describe('navigation and route boundaries', () => {
     );
 
     expect(screen.queryByText('Administrative fixture')).not.toBeInTheDocument();
-    expect(screen.getByText('Checking your session...')).toBeInTheDocument();
+    expect(screen.getByText('Đang kiểm tra phiên...')).toBeInTheDocument();
   });
 
   it('redirects an unauthenticated direct Admin URL with a safe internal return path', async () => {

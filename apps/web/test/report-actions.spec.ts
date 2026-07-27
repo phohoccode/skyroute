@@ -12,7 +12,7 @@ const finding = {
   recommendation: 'Adjust the route.',
   reasonCode: 'WEATHER_WIND_WARNING',
   severity: 'WARNING',
-  source: 'Weather provider',
+  source: 'Nhà cung cấp thời tiết',
 } satisfies FlightPlanReport['findings'][number];
 
 describe('report actions', () => {

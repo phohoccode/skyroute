@@ -31,6 +31,8 @@ import {
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
+import { getValidationIssueMessage } from '@web/content/vi/domain-messages';
+import { getStatusLabel } from '@web/content/vi/common';
 
 type Action = 'archive' | 'publish' | 'version' | null;
 
@@ -86,7 +88,7 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
       if (selected === 'archive') return archiveAdminSafetyRule(request, current);
       if (selected === 'version') return createAdminSafetyRuleVersion(request, current, newVersion);
       if (preview?.previewHash === null || preview?.previewHash === undefined)
-        throw new Error('Preview is required before publishing.');
+        throw new Error('Cần xem trước trước khi phát hành.');
       return publishAdminSafetyRule(request, current, preview.previewHash);
     },
     onSuccess: async (result, variables) => {
@@ -98,14 +100,14 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
     },
   });
   if (state.status !== 'authenticated') return null;
-  if (ruleSet.isLoading) return <DetailSkeleton label="Loading safety rule set" />;
+  if (ruleSet.isLoading) return <DetailSkeleton label="Đang tải bộ quy tắc an toàn" />;
   if (ruleSet.isError)
     return (
       <QueryErrorState
         context="ADMIN"
         error={ruleSet.error}
         onRetry={() => void ruleSet.refetch()}
-        resourceName="safety rule set"
+        resourceName="bộ quy tắc an toàn"
       />
     );
   if (!ruleSet.data) return null;
@@ -116,7 +118,7 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
     <section>
       <Link className={buttonClass} href="/admin/safety-rules">
         <ArrowLeft aria-hidden="true" className="size-4" />
-        Safety rules
+        Quy tắc an toàn
       </Link>
       <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -137,7 +139,7 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
               type="button"
             >
               <Eye aria-hidden="true" className="size-4" />
-              {previewMutation.isPending ? 'Previewing...' : 'Preview diff'}
+              {previewMutation.isPending ? 'Đang xem trước...' : 'Xem thay đổi'}
             </button>
           ) : null}
           {draft ? (
@@ -150,7 +152,7 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
               type="button"
             >
               <Send aria-hidden="true" className="size-4" />
-              Publish
+              Phát hành
             </button>
           ) : null}
           {!draft ? (
@@ -163,7 +165,7 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
               type="button"
             >
               <CopyPlus aria-hidden="true" className="size-4" />
-              Create version
+              Tạo phiên bản
             </button>
           ) : null}
           {value.status !== 'ARCHIVED' ? (
@@ -173,27 +175,27 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
               type="button"
             >
               <Archive aria-hidden="true" className="size-4" />
-              Archive
+              Lưu trữ
             </button>
           ) : null}
         </div>
       </div>
       <dl className="mt-6 grid gap-4 border-y py-4 text-sm md:grid-cols-3">
         <Info
-          label="Effective window"
-          value={`${formatDate(value.effectiveFrom)} to ${formatDate(value.effectiveUntil)}`}
+          label="Khoảng hiệu lực"
+          value={`${formatDate(value.effectiveFrom)} đến ${formatDate(value.effectiveUntil)}`}
         />
         <Info
-          label="Rules"
-          value={`${value.counts.ruleCount} total, ${value.counts.blockerCount} blockers, ${value.counts.penaltyCount} penalties`}
+          label="Quy tắc"
+          value={`${value.counts.ruleCount} tổng cộng, ${value.counts.blockerCount} vấn đề chặn, ${value.counts.penaltyCount} mức phạt`}
         />
-        <Info label="Source version" value={value.sourceVersion ?? 'Blank draft'} />
+        <Info label="Phiên bản nguồn" value={value.sourceVersion ?? 'Bản nháp trống'} />
         <Info
-          label="Formula / confidence"
+          label="Công thức / mức tin cậy"
           value={`${value.scoreFormulaVersion} / ${value.confidencePolicyVersion}`}
         />
-        <Info label="Status policy" value={value.statusPolicyVersion} />
-        <Info label="Canonical hash" value={value.canonicalHash} />
+        <Info label="Chính sách trạng thái" value={value.statusPolicyVersion} />
+        <Info label="Hash chuẩn" value={value.canonicalHash} />
       </dl>
       {previewMutation.isError ? (
         <p className="mt-4 text-sm text-destructive" role="alert">
@@ -203,12 +205,12 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
       {preview ? <PreviewPanel preview={preview} /> : null}
       <div className="mt-8">
         <h2 className="text-lg font-semibold">
-          {draft ? 'Draft editor' : 'Published rule definition'}
+          {draft ? 'Trình chỉnh sửa bản nháp' : 'Định nghĩa quy tắc đã phát hành'}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {draft
-            ? 'Saving changes invalidates the current preview. Preview again before publishing.'
-            : 'Published and archived versions are immutable. Create a new draft version to make changes.'}
+            ? 'Lưu thay đổi sẽ làm bản xem trước hiện tại mất hiệu lực. Hãy xem trước lại trước khi phát hành.'
+            : 'Phiên bản đã phát hành và lưu trữ là bất biến. Hãy tạo bản nháp mới để thay đổi.'}
         </p>
         <div className="mt-5">
           {draft ? (
@@ -234,31 +236,31 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
           }}
           title={
             action === 'publish'
-              ? `Publish ${value.version}?`
+              ? `Xuất bản ${value.version}?`
               : action === 'archive'
-                ? `Archive ${value.version}?`
-                : 'Create safety rule version'
+                ? `Lưu trữ ${value.version}?`
+                : 'Tạo phiên bản quy tắc an toàn'
           }
         >
           {action === 'publish' ? (
             <>
               <p className="text-sm">
-                Canonical hash:{' '}
+                Hash chuẩn:{' '}
                 <span className="break-all font-mono text-xs">{preview?.previewHash}</span>
               </p>
               <p className="mt-3 text-sm text-muted-foreground">
-                This immutable version applies only to new analyses in its effective window.
-                Existing analyses, retries and reports keep their original rule snapshot.
+                Phiên bản bất biến này chỉ áp dụng cho phân tích mới trong khoảng hiệu lực. Phân
+                tích, lần thử lại và báo cáo hiện có giữ snapshot quy tắc gốc.
               </p>
             </>
           ) : action === 'archive' ? (
             <p className="text-sm text-muted-foreground">
-              Archiving is not deletion. New analyses will not select this version, while historical
-              reports and retries retain it.
+              Lưu trữ không phải xóa. Phân tích mới sẽ không chọn phiên bản này, còn báo cáo lịch sử
+              và lần thử lại vẫn giữ phiên bản.
             </p>
           ) : (
             <label className="text-sm font-medium">
-              New version
+              Phiên bản mới
               <input
                 className={`${inputClass} mt-1`}
                 onChange={(event) => setNewVersion(event.target.value)}
@@ -278,7 +280,7 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
               onClick={() => setAction(null)}
               type="button"
             >
-              Cancel
+              Hủy
             </button>
             <button
               className={action === 'archive' ? destructiveButtonClass : primaryButtonClass}
@@ -287,10 +289,12 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
               type="button"
             >
               {lifecycle.isPending
-                ? 'Saving...'
+                ? 'Đang lưu...'
                 : action === 'version'
-                  ? 'Create draft version'
-                  : `Confirm ${action}`}
+                  ? 'Tạo phiên bản nháp'
+                  : action === 'publish'
+                    ? 'Xác nhận xuất bản'
+                    : 'Xác nhận lưu trữ'}
             </button>
           </div>
         </AdminDialog>
@@ -302,16 +306,16 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
 function PreviewPanel({ preview }: Readonly<{ preview: SafetyRulePreview }>) {
   return (
     <section aria-live="polite" className="mt-6 border-y py-5">
-      <h2 className="text-lg font-semibold">Preview diff</h2>
+      <h2 className="text-lg font-semibold">Xem thay đổi</h2>
       <p className="mt-1 text-sm">
-        Base: {preview.baseVersion ?? 'blank'} /{' '}
-        {preview.validation.publishable ? 'Publishable' : 'Blocked by validation'}
+        Cơ sở: {preview.baseVersion ?? 'trống'} /{' '}
+        {preview.validation.publishable ? 'Có thể phát hành' : 'Bị xác thực chặn'}
       </p>
       {preview.validation.errors.length > 0 ? (
         <ul className="mt-3 list-disc pl-5 text-sm text-destructive">
           {preview.validation.errors.map((issue) => (
             <li key={`${issue.path}-${issue.code}`}>
-              {issue.path}: {issue.message}
+              {issue.path}: {getValidationIssueMessage(issue.code)}
             </li>
           ))}
         </ul>
@@ -319,7 +323,9 @@ function PreviewPanel({ preview }: Readonly<{ preview: SafetyRulePreview }>) {
       {preview.validation.warnings.length > 0 ? (
         <ul className="mt-3 list-disc pl-5 text-sm">
           {preview.validation.warnings.map((issue) => (
-            <li key={`${issue.path}-${issue.code}`}>Warning: {issue.message}</li>
+            <li key={`${issue.path}-${issue.code}`}>
+              Cảnh báo: {getValidationIssueMessage(issue.code)}
+            </li>
           ))}
         </ul>
       ) : null}
@@ -327,19 +333,19 @@ function PreviewPanel({ preview }: Readonly<{ preview: SafetyRulePreview }>) {
         <table className="w-full min-w-[42rem] text-left text-sm">
           <thead>
             <tr className="border-y">
-              <th className="p-2">Path</th>
-              <th className="p-2">Change</th>
-              <th className="p-2">Impact</th>
-              <th className="p-2">Notice</th>
+              <th className="p-2">Đường dẫn</th>
+              <th className="p-2">Thay đổi</th>
+              <th className="p-2">Ảnh hưởng</th>
+              <th className="p-2">Lưu ý</th>
             </tr>
           </thead>
           <tbody>
             {preview.diff.items.map((item) => (
               <tr className="border-b" key={`${item.path}-${item.changeType}`}>
                 <td className="p-2 font-mono text-xs">{item.path}</td>
-                <td className="p-2">{item.changeType}</td>
-                <td className="p-2">{item.impact}</td>
-                <td className="p-2">{item.warning ?? 'No compatibility warning.'}</td>
+                <td className="p-2">{getStatusLabel(item.changeType)}</td>
+                <td className="p-2">{getStatusLabel(item.impact)}</td>
+                <td className="p-2">{item.warning ?? 'Không có cảnh báo tương thích.'}</td>
               </tr>
             ))}
           </tbody>
@@ -355,12 +361,12 @@ function ReadOnlyRules({ value }: Readonly<{ value: AdminSafetyRuleSet }>) {
       <table className="w-full min-w-[58rem] text-left text-sm">
         <thead>
           <tr className="border-y">
-            <th className="p-3">Order</th>
-            <th className="p-3">Code</th>
-            <th className="p-3">Category</th>
-            <th className="p-3">Type</th>
-            <th className="p-3">Evaluator</th>
-            <th className="p-3">State</th>
+            <th className="p-3">Thứ tự</th>
+            <th className="p-3">Mã</th>
+            <th className="p-3">Danh mục</th>
+            <th className="p-3">Loại</th>
+            <th className="p-3">Bộ đánh giá</th>
+            <th className="p-3">Trạng thái</th>
           </tr>
         </thead>
         <tbody>
@@ -369,17 +375,17 @@ function ReadOnlyRules({ value }: Readonly<{ value: AdminSafetyRuleSet }>) {
               <td className="p-3">{rule.evaluationOrder}</td>
               <td className="p-3 font-medium">{rule.code}</td>
               <td className="p-3">{rule.category}</td>
-              <td className="p-3">{rule.type}</td>
+              <td className="p-3">{getStatusLabel(rule.type)}</td>
               <td className="p-3">{rule.condition.evaluator}</td>
-              <td className="p-3">{rule.enabled ? 'Enabled' : 'Disabled'}</td>
+              <td className="p-3">{rule.enabled ? 'Đã bật' : 'Đã tắt'}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <dl className="mt-6 grid gap-3 sm:grid-cols-3">
-        <Info label="Base score" value={String(value.policyConfig.baseScore)} />
-        <Info label="Ready score threshold" value={String(value.policyConfig.minimumScore)} />
-        <Info label="Confidence threshold" value={String(value.policyConfig.minimumConfidence)} />
+        <Info label="Điểm cơ sở" value={String(value.policyConfig.baseScore)} />
+        <Info label="Ngưỡng điểm sẵn sàng" value={String(value.policyConfig.minimumScore)} />
+        <Info label="Ngưỡng mức tin cậy" value={String(value.policyConfig.minimumConfidence)} />
       </dl>
     </div>
   );

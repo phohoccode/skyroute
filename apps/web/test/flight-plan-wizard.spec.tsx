@@ -20,7 +20,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@web/features/flight-plans/components/route-map', () => ({
-  RouteMap: () => <div aria-label="Route map" />,
+  RouteMap: () => <div aria-label="Bản đồ lộ trình" />,
 }));
 
 const drones = [
@@ -48,7 +48,7 @@ const drones = [
   {
     archived: false,
     configuration: {
-      label: 'User-provided configuration' as const,
+      label: 'Cấu hình do bạn cung cấp' as const,
       specs: {
         cruiseSpeedMps: 5,
         maxSpeedMps: 7,
@@ -80,7 +80,7 @@ const batteries = [
         effectiveMinutes: '20',
         nominalMinutes: '20',
         source: 'STANDARD_MODEL' as const,
-        sourceLabel: 'Standard model',
+        sourceLabel: 'Mẫu tiêu chuẩn',
         unit: 'minutes' as const,
       },
       formula: 'test',
@@ -105,7 +105,7 @@ const batteries = [
         effectiveMinutes: '15',
         nominalMinutes: '15',
         source: 'USER_PROVIDED_CONFIGURATION' as const,
-        sourceLabel: 'User-provided configuration',
+        sourceLabel: 'Cấu hình do bạn cung cấp',
         unit: 'minutes' as const,
       },
       formula: 'test',
@@ -167,15 +167,17 @@ function flightPlanMutationCalls(): readonly unknown[][] {
 }
 
 async function selectRouteInputs(): Promise<void> {
-  await screen.findByRole('option', { name: 'Standard drone (Standard model)' });
-  fireEvent.change(await screen.findByLabelText('Plan name'), { target: { value: 'New route' } });
-  fireEvent.change(screen.getByLabelText('Active drone'), { target: { value: '10' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  fireEvent.change(await screen.findByLabelText('Battery for selected drone'), {
+  await screen.findByRole('option', { name: 'Standard drone (Mẫu tiêu chuẩn)' });
+  fireEvent.change(await screen.findByLabelText('Tên kế hoạch'), {
+    target: { value: 'New route' },
+  });
+  fireEvent.change(screen.getByLabelText('Drone đang hoạt động'), { target: { value: '10' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+  fireEvent.change(await screen.findByLabelText('Pin cho drone đã chọn'), {
     target: { value: '11' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  await screen.findByText('Route points');
+  fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+  await screen.findByText('Các điểm lộ trình');
 }
 
 describe('FlightPlanWizard', () => {
@@ -196,57 +198,61 @@ describe('FlightPlanWizard', () => {
 
   it('summarizes validation errors and focuses the first invalid field without changing steps', async () => {
     renderWizard();
-    await screen.findByRole('option', { name: 'Standard drone (Standard model)' });
+    await screen.findByRole('option', { name: 'Standard drone (Mẫu tiêu chuẩn)' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
 
-    expect(await screen.findByText('Check the following before continuing:')).toBeInTheDocument();
-    expect(screen.getByLabelText('Plan name')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByLabelText('Plan name')).toHaveFocus();
+    expect(
+      await screen.findByText('Vui lòng kiểm tra các mục sau trước khi tiếp tục:'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Tên kế hoạch')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Tên kế hoạch')).toHaveFocus();
     expect(screen.getByText('1. Drone')).toBeInTheDocument();
     expect(flightPlanMutationCalls()).toHaveLength(0);
   });
 
   it('shows standard and custom labels, resets the battery when the drone changes, and exposes speed source', async () => {
     renderWizard();
-    const droneSelect = await screen.findByLabelText('Active drone');
+    const droneSelect = await screen.findByLabelText('Drone đang hoạt động');
     expect(
-      await screen.findByRole('option', { name: /Standard drone \(Standard model\)/ }),
+      await screen.findByRole('option', { name: /Standard drone \(Mẫu tiêu chuẩn\)/ }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('option', { name: /Custom drone \(Custom configuration\)/ }),
+      screen.getByRole('option', { name: /Custom drone \(Cấu hình tùy chỉnh\)/ }),
     ).toBeInTheDocument();
 
     fireEvent.change(droneSelect, { target: { value: '10' } });
-    fireEvent.change(screen.getByLabelText('Plan name'), { target: { value: 'Draft route' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    const batterySelect = await screen.findByLabelText('Battery for selected drone');
+    fireEvent.change(screen.getByLabelText('Tên kế hoạch'), { target: { value: 'Draft route' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    const batterySelect = await screen.findByLabelText('Pin cho drone đã chọn');
     expect(screen.getByRole('option', { name: 'Standard battery' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Custom battery' })).not.toBeInTheDocument();
     fireEvent.change(batterySelect, { target: { value: '11' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    fireEvent.change(screen.getByLabelText('Active drone'), { target: { value: '20' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
+    fireEvent.change(screen.getByLabelText('Drone đang hoạt động'), { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
     expect(
-      (await screen.findByLabelText('Battery for selected drone')) as HTMLSelectElement,
+      (await screen.findByLabelText('Pin cho drone đã chọn')) as HTMLSelectElement,
     ).toHaveValue('');
-    fireEvent.change(screen.getByLabelText('Battery for selected drone'), {
+    fireEvent.change(screen.getByLabelText('Pin cho drone đã chọn'), {
       target: { value: '21' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByText(/Maximum speed: 7 m\/s/)).toHaveTextContent(
-      'User-provided configuration',
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    expect(await screen.findByText(/Tốc độ tối đa: 7 m\/s/)).toHaveTextContent(
+      'Cấu hình do bạn cung cấp',
     );
   });
 
   it('keeps a new plan local until final route submission', async () => {
     renderWizard();
-    await screen.findByRole('option', { name: 'Standard drone (Standard model)' });
-    fireEvent.change(await screen.findByLabelText('Plan name'), { target: { value: 'New route' } });
-    fireEvent.change(screen.getByLabelText('Active drone'), { target: { value: '10' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    const batterySelect = await screen.findByLabelText('Battery for selected drone');
-    const continueButton = screen.getByRole('button', { name: 'Continue' });
+    await screen.findByRole('option', { name: 'Standard drone (Mẫu tiêu chuẩn)' });
+    fireEvent.change(await screen.findByLabelText('Tên kế hoạch'), {
+      target: { value: 'New route' },
+    });
+    fireEvent.change(screen.getByLabelText('Drone đang hoạt động'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    const batterySelect = await screen.findByLabelText('Pin cho drone đã chọn');
+    const continueButton = screen.getByRole('button', { name: 'Tiếp tục' });
     expect(continueButton).toHaveAttribute('type', 'button');
     expect(continueButton.closest('form')).toBeNull();
     expect(flightPlanMutationCalls()).toHaveLength(0);
@@ -255,26 +261,28 @@ describe('FlightPlanWizard', () => {
     fireEvent.change(batterySelect, {
       target: { value: '11' },
     });
-    fireEvent.change(screen.getByLabelText('Scheduled local time'), {
+    fireEvent.change(screen.getByLabelText('Thời gian dự kiến theo giờ địa phương'), {
       target: { value: '2030-01-01T10:00' },
     });
-    fireEvent.change(screen.getByLabelText('Reserve percentage'), { target: { value: '25' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.change(screen.getByLabelText('Tỷ lệ dự phòng'), { target: { value: '25' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
 
-    await screen.findByText('Route points');
-    fireEvent.change(screen.getAllByLabelText('Latitude')[1], { target: { value: '16.4' } });
+    await screen.findByText('Các điểm lộ trình');
+    fireEvent.change(screen.getAllByLabelText('Vĩ độ')[1], { target: { value: '16.4' } });
     await waitFor(() => {
       expect(flightPlanMutationCalls()).toHaveLength(0);
       expect(replace).not.toHaveBeenCalled();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByLabelText('Battery for selected drone')).toHaveValue('11');
-    expect(screen.getByLabelText('Scheduled local time')).toHaveValue('2030-01-01T10:00');
-    expect(screen.getByLabelText('Reserve percentage')).toHaveValue(25);
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
+    expect(screen.getByLabelText('Pin cho drone đã chọn')).toHaveValue('11');
+    expect(screen.getByLabelText('Thời gian dự kiến theo giờ địa phương')).toHaveValue(
+      '2030-01-01T10:00',
+    );
+    expect(screen.getByLabelText('Tỷ lệ dự phòng')).toHaveValue(25);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect((await screen.findAllByLabelText('Latitude'))[1]).toHaveValue(16.4);
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    expect((await screen.findAllByLabelText('Vĩ độ'))[1]).toHaveValue(16.4);
     await waitFor(() => {
       expect(flightPlanMutationCalls()).toHaveLength(0);
       expect(replace).not.toHaveBeenCalled();
@@ -285,7 +293,7 @@ describe('FlightPlanWizard', () => {
     renderWizard();
     await selectRouteInputs();
 
-    expect(await screen.findByText('Route points')).toBeInTheDocument();
+    expect(await screen.findByText('Các điểm lộ trình')).toBeInTheDocument();
     await waitFor(() => {
       expect(flightPlanMutationCalls()).toHaveLength(0);
       expect(replace).not.toHaveBeenCalled();
@@ -297,7 +305,7 @@ describe('FlightPlanWizard', () => {
     await selectRouteInputs();
 
     const finalForm = screen.getByTestId('flight-plan-final-form');
-    const createButton = screen.getByRole('button', { name: 'Create flight plan' });
+    const createButton = screen.getByRole('button', { name: 'Tạo kế hoạch bay' });
     expect(createButton.closest('form')).toBe(finalForm);
     expect(createButton).toHaveAttribute('type', 'submit');
     expect(createButton).toHaveAttribute('name', 'intent');
@@ -314,7 +322,7 @@ describe('FlightPlanWizard', () => {
 
     expect(flightPlanMutationCalls()).toHaveLength(0);
     expect(replace).not.toHaveBeenCalled();
-    expect(screen.getByText('3. Route')).toBeInTheDocument();
+    expect(screen.getByText('3. Lộ trình')).toBeInTheDocument();
   });
 
   it('keeps a hydrated battery selection when moving between the route and battery steps', async () => {
@@ -326,15 +334,15 @@ describe('FlightPlanWizard', () => {
     });
     renderWizard('1');
 
-    await screen.findByRole('heading', { name: 'Edit New route' });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    const batterySelect = await screen.findByLabelText('Battery for selected drone');
+    await screen.findByRole('heading', { name: 'Chỉnh sửa New route' });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    const batterySelect = await screen.findByLabelText('Pin cho drone đã chọn');
     expect(batterySelect).toHaveValue('11');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    await screen.findByText('Route points');
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(await screen.findByLabelText('Battery for selected drone')).toHaveValue('11');
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await screen.findByText('Các điểm lộ trình');
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
+    expect(await screen.findByLabelText('Pin cho drone đã chọn')).toHaveValue('11');
   });
 
   it('keeps a valid battery selection when the battery query refetches', async () => {
@@ -350,14 +358,14 @@ describe('FlightPlanWizard', () => {
     });
     const { client } = renderWizard('1');
 
-    await screen.findByRole('heading', { name: 'Edit New route' });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    const batterySelect = await screen.findByLabelText('Battery for selected drone');
+    await screen.findByRole('heading', { name: 'Chỉnh sửa New route' });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    const batterySelect = await screen.findByLabelText('Pin cho drone đã chọn');
     expect(batterySelect).toHaveValue('11');
 
     await client.invalidateQueries({ queryKey: droneQueryKeys.batteries });
     await waitFor(() => expect(batteryRequestCount).toBe(2));
-    expect(screen.getByLabelText('Battery for selected drone')).toHaveValue('11');
+    expect(screen.getByLabelText('Pin cho drone đã chọn')).toHaveValue('11');
   });
 
   it('keeps an unavailable hydrated battery selected and explains why it cannot be used', async () => {
@@ -369,16 +377,16 @@ describe('FlightPlanWizard', () => {
     });
     renderWizard('1');
 
-    await screen.findByRole('heading', { name: 'Edit New route' });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByLabelText('Battery for selected drone')).toHaveValue('11');
+    await screen.findByRole('heading', { name: 'Chỉnh sửa New route' });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    expect(await screen.findByLabelText('Pin cho drone đã chọn')).toHaveValue('11');
     expect(
       screen.getByText(
-        'The selected battery is no longer active or is unavailable. Choose another active battery.',
+        'Pin đã chọn không còn hoạt động hoặc không khả dụng. Hãy chọn pin đang hoạt động khác.',
       ),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.queryByText('Route points')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    expect(screen.queryByText('Các điểm lộ trình')).not.toBeInTheDocument();
   });
 
   it('keeps a battery that belongs to another drone selected and explains the mismatch', async () => {
@@ -392,13 +400,11 @@ describe('FlightPlanWizard', () => {
     });
     renderWizard('1');
 
-    await screen.findByRole('heading', { name: 'Edit New route' });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByLabelText('Battery for selected drone')).toHaveValue('11');
+    await screen.findByRole('heading', { name: 'Chỉnh sửa New route' });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    expect(await screen.findByLabelText('Pin cho drone đã chọn')).toHaveValue('11');
     expect(
-      screen.getByText(
-        'The selected battery does not belong to the selected drone. Choose a battery for this drone.',
-      ),
+      screen.getByText('Pin đã chọn không thuộc drone này. Hãy chọn pin của drone đã chọn.'),
     ).toBeInTheDocument();
   });
 
@@ -417,10 +423,12 @@ describe('FlightPlanWizard', () => {
     await selectRouteInputs();
     expect(flightPlanMutationCalls()).toHaveLength(0);
     expect(replace).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Add waypoint' }));
-    expect(screen.getByRole('button', { name: 'Move waypoint 2 up' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Move waypoint 2 up' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Create flight plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm hành trình' }));
+    expect(
+      screen.getByRole('button', { name: 'Di chuyển điểm hành trình 2 lên' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Di chuyển điểm hành trình 2 lên' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo kế hoạch bay' }));
 
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith(
@@ -448,9 +456,9 @@ describe('FlightPlanWizard', () => {
   it('blocks a route speed above the selected drone limit before saving', async () => {
     renderWizard();
     await selectRouteInputs();
-    fireEvent.change(screen.getAllByLabelText('Speed (m/s)')[0], { target: { value: '13' } });
-    expect(await screen.findByText('Speed cannot exceed 12 m/s.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Create flight plan' }));
+    fireEvent.change(screen.getAllByLabelText('Tốc độ (m/s)')[0], { target: { value: '13' } });
+    expect(await screen.findByText('Tốc độ không được vượt quá 12 m/s.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo kế hoạch bay' }));
     await waitFor(() =>
       expect(request).not.toHaveBeenCalledWith('/flight-plans', expect.anything()),
     );
@@ -472,21 +480,21 @@ describe('FlightPlanWizard', () => {
     });
     renderWizard();
     await selectRouteInputs();
-    fireEvent.click(screen.getByRole('button', { name: 'Create flight plan' }));
-    expect(await screen.findByText('A newer route version exists.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Edit New route' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reload latest version' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo kế hoạch bay' }));
+    expect(await screen.findByText('Đã có phiên bản lộ trình mới hơn.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Chỉnh sửa New route' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tải phiên bản mới nhất' })).toBeInTheDocument();
     expect(request.mock.calls.filter(([path]) => path === '/flight-plans')).toHaveLength(1);
 
     const confirm = vi.fn(() => false);
     vi.stubGlobal('confirm', confirm);
-    fireEvent.click(screen.getByRole('button', { name: 'Reload latest version' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tải phiên bản mới nhất' }));
     expect(request).not.toHaveBeenCalledWith('/flight-plans/1');
 
     confirm.mockReturnValue(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Reload latest version' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tải phiên bản mới nhất' }));
     await waitFor(() => expect(request).toHaveBeenCalledWith('/flight-plans/1'));
-    expect(await screen.findByText('Route version 2')).toBeInTheDocument();
+    expect(await screen.findByText('Phiên bản lộ trình 2')).toBeInTheDocument();
   });
 
   it('preserves local values after a route failure and retries the existing draft without a duplicate create', async () => {
@@ -513,18 +521,18 @@ describe('FlightPlanWizard', () => {
     });
     renderWizard();
     await selectRouteInputs();
-    fireEvent.change(screen.getAllByLabelText('Latitude')[1], { target: { value: '16.4' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create flight plan' }));
+    fireEvent.change(screen.getAllByLabelText('Vĩ độ')[1], { target: { value: '16.4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo kế hoạch bay' }));
 
     expect(
-      await screen.findByText('The service is temporarily unavailable. Try again shortly.'),
+      await screen.findByText('Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau ít phút.'),
     ).toBeInTheDocument();
-    expect(screen.getAllByLabelText('Latitude')[1]).toHaveValue(16.4);
-    fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+    expect(screen.getAllByLabelText('Vĩ độ')[1]).toHaveValue(16.4);
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lưu lại' }));
 
     await waitFor(() => expect(routeAttempts).toBe(2));
     expect(request.mock.calls.filter(([path]) => path === '/flight-plans')).toHaveLength(1);
-    expect(await screen.findByText('Changes saved')).toBeInTheDocument();
+    expect(await screen.findByText('Đã lưu thay đổi')).toBeInTheDocument();
   });
 
   it('shows a saving state and disables route mutations until the save completes', async () => {
@@ -542,14 +550,14 @@ describe('FlightPlanWizard', () => {
     });
     renderWizard();
     await selectRouteInputs();
-    fireEvent.click(screen.getByRole('button', { name: 'Create flight plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo kế hoạch bay' }));
 
-    expect(await screen.findByText('Saving changes')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Saving route...' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Add waypoint' })).toBeDisabled();
+    expect(await screen.findByText('Đang lưu thay đổi')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đang lưu lộ trình...' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Thêm điểm hành trình' })).toBeDisabled();
     expect(completeRoute).toBeDefined();
     completeRoute?.({ ...plan(1), routeComplete: true });
-    expect(await screen.findByText('Changes saved')).toBeInTheDocument();
+    expect(await screen.findByText('Đã lưu thay đổi')).toBeInTheDocument();
   });
 
   it('warns before leaving unsaved work and only navigates after confirmation', async () => {
@@ -557,17 +565,17 @@ describe('FlightPlanWizard', () => {
     vi.stubGlobal('confirm', confirm);
     renderWizard();
     await selectRouteInputs();
-    fireEvent.change(screen.getAllByLabelText('Latitude')[1], { target: { value: '16.4' } });
-    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+    fireEvent.change(screen.getAllByLabelText('Vĩ độ')[1], { target: { value: '16.4' } });
+    expect(await screen.findByText('Có thay đổi chưa lưu')).toBeInTheDocument();
 
     const unload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Plans' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kế hoạch' }));
     expect(push).not.toHaveBeenCalled();
 
     confirm.mockReturnValue(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Plans' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kế hoạch' }));
     expect(push).toHaveBeenCalledWith('/flight-plans');
   });
 });

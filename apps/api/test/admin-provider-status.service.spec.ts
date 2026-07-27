@@ -77,7 +77,7 @@ describe('AdminProviderStatusService', () => {
 
     expect(result.overallStatus).toBe('DOWN');
     expect(result.components.find((item) => item.key === 'MYSQL')).toMatchObject({
-      message: 'MySQL is unavailable.',
+      message: 'MySQL không khả dụng.',
       status: 'DOWN',
     });
   });

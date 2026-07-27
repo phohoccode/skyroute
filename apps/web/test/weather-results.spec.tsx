@@ -127,24 +127,26 @@ describe('WeatherResults', () => {
 
     expect(
       screen.getByText(
-        'Weather results are partial. Review unavailable and stale route samples before relying on this result.',
+        'Kết quả thời tiết chưa đầy đủ. Hãy xem các mẫu lộ trình không khả dụng và đã cũ trước khi dùng kết quả.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/Wind exceeds the configured drone limit/)).toHaveLength(2);
-    expect(screen.getByText('Stale cached data')).toBeInTheDocument();
-    expect(screen.getByLabelText('360 degrees N, wind from this direction')).toBeInTheDocument();
-    expect(screen.getAllByText('Fresh until:')).toHaveLength(2);
+    expect(screen.getAllByText(/Gió vượt giới hạn gió hiệu dụng của drone/)).toHaveLength(2);
+    expect(screen.getByText('Dữ liệu cache đã cũ')).toBeInTheDocument();
+    expect(screen.getByLabelText('360 độ N, gió thổi từ hướng này')).toBeInTheDocument();
+    expect(screen.getAllByText('Dữ liệu mới đến:')).toHaveLength(2);
     expect(
-      screen.getByText(/Open-Meteo forecast data supports planning and can change/),
+      screen.getByText(/Hướng gió cho biết gió thổi từ đâu theo dữ liệu Open-Meteo/),
     ).toBeInTheDocument();
     expect(screen.queryByText('WEATHER_PROVIDER_TIMEOUT')).not.toBeInTheDocument();
   });
 
   it('focuses map samples and prevents refresh for a previous or dirty route result', () => {
     const { onRefresh, onSelectSample } = renderWeather();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Focus map' })[0] as HTMLButtonElement);
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Tập trung bản đồ' })[0] as HTMLButtonElement,
+    );
     expect(onSelectSample).toHaveBeenCalledWith('home');
-    fireEvent.click(screen.getByRole('button', { name: 'Fetch updated weather data' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lấy dữ liệu thời tiết mới' }));
     expect(onRefresh).toHaveBeenCalledOnce();
 
     render(
@@ -162,7 +164,7 @@ describe('WeatherResults', () => {
         selectedSampleKey={null}
       />,
     );
-    expect(screen.getAllByRole('button', { name: 'Fetch updated weather data' })[1]).toBeDisabled();
-    expect(screen.getByText(/Previous weather result is shown/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Lấy dữ liệu thời tiết mới' })[1]).toBeDisabled();
+    expect(screen.getByText(/Kết quả thời tiết trước đó được hiển thị/)).toBeInTheDocument();
   });
 });

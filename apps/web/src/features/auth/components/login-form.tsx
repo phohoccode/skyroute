@@ -47,16 +47,16 @@ export function LoginForm() {
   });
 
   if (state.status === 'loading') {
-    return <p className="text-sm text-muted-foreground">Checking your session...</p>;
+    return <p className="text-sm text-muted-foreground">Đang kiểm tra phiên...</p>;
   }
 
   const statusMessage =
     searchParams.get('passwordChanged') === '1'
-      ? 'Your password was changed. Sign in with your new password.'
+      ? 'Mật khẩu đã được thay đổi. Hãy đăng nhập bằng mật khẩu mới.'
       : searchParams.get('registered') === '1'
-        ? 'Your account is ready. Sign in to continue.'
+        ? 'Tài khoản đã sẵn sàng. Hãy đăng nhập để tiếp tục.'
         : searchParams.get('sessionExpired') === '1'
-          ? 'Your session ended. Sign in again to continue.'
+          ? 'Phiên đã kết thúc. Hãy đăng nhập lại để tiếp tục.'
           : null;
 
   return (
@@ -89,7 +89,7 @@ export function LoginForm() {
       </div>
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="password">
-          Password
+          Mật khẩu
         </label>
         <PasswordInput
           autoComplete="current-password"
@@ -108,14 +108,14 @@ export function LoginForm() {
       </div>
       {submitError === null ? null : <FormErrorAlert>{submitError}</FormErrorAlert>}
       <SubmitButton
-        idleLabel="Sign in"
+        idleLabel="Đăng nhập"
         isSubmitting={form.formState.isSubmitting}
-        loadingLabel="Signing in..."
+        loadingLabel="Đang đăng nhập..."
       />
       <p className="text-center text-sm text-muted-foreground">
-        New to SkyRoute?{' '}
+        Bạn chưa có tài khoản SkyRoute?{' '}
         <Link className="font-medium text-primary hover:underline" href="/register">
-          Create an account
+          Tạo tài khoản
         </Link>
       </p>
     </form>

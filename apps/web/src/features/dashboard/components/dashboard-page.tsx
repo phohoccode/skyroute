@@ -19,21 +19,15 @@ import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
 
 import { DashboardSkeleton } from '@web/components/shared/loading-skeletons';
+import { getStatusLabel } from '@web/content/vi/common';
+import { getDashboardActionLabel, getDashboardAlertCopy } from '@web/content/vi/domain-messages';
 
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { formatUiDateTime } from '@web/lib/date-time';
 import { cn } from '@web/lib/utils';
 
 import { dashboardQueryKeys, getDashboard } from '../api/dashboard-api';
 import type { DashboardAlertSeverity } from '../types';
-
-const dateTimeFormatter = new Intl.DateTimeFormat('en', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
-
-function formatDateTime(value: string): string {
-  return dateTimeFormatter.format(new Date(value));
-}
 
 function severityPresentation(severity: DashboardAlertSeverity) {
   if (severity === 'BLOCKING') {
@@ -43,13 +37,6 @@ function severityPresentation(severity: DashboardAlertSeverity) {
     return { Icon: CircleAlert, className: 'border-warning/50 bg-warning/5' };
   }
   return { Icon: AlertCircle, className: 'border-border bg-muted/30' };
-}
-
-function statusLabel(value: string): string {
-  return value
-    .replaceAll('_', ' ')
-    .toLowerCase()
-    .replace(/^./, (letter) => letter.toUpperCase());
 }
 
 export function DashboardPage() {
@@ -66,9 +53,10 @@ export function DashboardPage() {
     return (
       <section className="mx-auto max-w-xl py-16 text-center" role="alert">
         <AlertCircle aria-hidden="true" className="mx-auto size-6 text-destructive" />
-        <h1 className="mt-4 text-xl font-semibold">Dashboard unavailable</h1>
+        <h1 className="mt-4 text-xl font-semibold">Không thể tải tổng quan</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          SkyRoute could not load your workspace summary. No placeholder data is being shown.
+          SkyRoute không thể tải thông tin tổng hợp của bạn. Hệ thống không hiển thị dữ liệu thay
+          thế.
         </p>
         <button
           className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -76,7 +64,7 @@ export function DashboardPage() {
           type="button"
         >
           <RefreshCw aria-hidden="true" className="size-4" />
-          Try again
+          Thử lại
         </button>
       </section>
     );
@@ -89,20 +77,20 @@ export function DashboardPage() {
     label: string;
     value: number;
   }>[] = [
-    { Icon: Plane, label: 'Active drones', value: data.droneSummary.activeDroneCount },
+    { Icon: Plane, label: 'Drone đang hoạt động', value: data.droneSummary.activeDroneCount },
     {
       Icon: BatteryMedium,
-      label: 'Active batteries',
+      label: 'Pin đang hoạt động',
       value: data.droneSummary.activeBatteryCount,
     },
     {
       Icon: CircleAlert,
-      label: 'Missing battery',
+      label: 'Thiếu pin',
       value: data.droneSummary.dronesMissingBatteryCount,
     },
     {
       Icon: ShieldAlert,
-      label: 'Low-health battery',
+      label: 'Pin có sức khỏe thấp',
       value: data.droneSummary.lowHealthBatteryCount,
     },
   ];
@@ -111,10 +99,10 @@ export function DashboardPage() {
     <div className="mx-auto max-w-7xl space-y-8">
       <header className="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-medium text-primary">Flight workspace</p>
-          <h1 className="mt-1 text-2xl font-semibold">Welcome, {data.currentUser.displayName}</h1>
+          <p className="text-sm font-medium text-primary">Không gian chuyến bay</p>
+          <h1 className="mt-1 text-2xl font-semibold">Chào mừng, {data.currentUser.displayName}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Updated {formatDateTime(data.generatedAt)}
+            Đã cập nhật {formatUiDateTime(data.generatedAt)}
           </p>
         </div>
         <button
@@ -128,7 +116,7 @@ export function DashboardPage() {
           ) : (
             <RefreshCw aria-hidden="true" className="size-4" />
           )}
-          {dashboard.isFetching ? 'Refreshing...' : 'Refresh'}
+          {dashboard.isFetching ? 'Đang làm mới...' : 'Làm mới'}
         </button>
       </header>
 
@@ -136,13 +124,14 @@ export function DashboardPage() {
         <section aria-labelledby="attention-heading" className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold" id="attention-heading">
-              Needs attention
+              Cần chú ý
             </h2>
-            <span className="text-xs text-muted-foreground">{data.alerts.length} alerts</span>
+            <span className="text-xs text-muted-foreground">{data.alerts.length} cảnh báo</span>
           </div>
           <div className="space-y-2">
             {data.alerts.map((alert, index) => {
               const presentation = severityPresentation(alert.severity);
+              const copy = getDashboardAlertCopy(alert.code);
               return (
                 <article
                   className={cn(
@@ -154,18 +143,20 @@ export function DashboardPage() {
                   <presentation.Icon aria-hidden="true" className="size-5 shrink-0" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-semibold">{alert.title}</h3>
-                      <span className="text-xs font-medium">{alert.severity}</span>
+                      <h3 className="text-sm font-semibold">
+                        {copy?.title ?? 'Cảnh báo vận hành'}
+                      </h3>
+                      <span className="text-xs font-medium">{getStatusLabel(alert.severity)}</span>
                     </div>
                     <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                      {alert.description}
+                      {copy?.description ?? 'Có dữ liệu vận hành cần được xem xét.'}
                     </p>
                   </div>
                   <Link
                     className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     href={alert.cta.href}
                   >
-                    {alert.cta.label}
+                    {copy?.cta ?? getDashboardActionLabel('', alert.cta.label)}
                     <ArrowRight aria-hidden="true" className="size-4" />
                   </Link>
                 </article>
@@ -180,9 +171,9 @@ export function DashboardPage() {
         >
           <CircleCheck aria-hidden="true" className="size-5 text-success" />
           <div>
-            <h2 className="text-sm font-semibold">No dashboard alerts</h2>
+            <h2 className="text-sm font-semibold">Không có cảnh báo tổng quan</h2>
             <p className="text-sm text-muted-foreground">
-              Your current workspace data does not require attention.
+              Dữ liệu hiện tại trong không gian làm việc không cần xử lý.
             </p>
           </div>
         </section>
@@ -190,7 +181,7 @@ export function DashboardPage() {
 
       <section aria-labelledby="quick-actions-heading">
         <h2 className="text-lg font-semibold" id="quick-actions-heading">
-          Quick actions
+          Thao tác nhanh
         </h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {data.quickActions.map((action) => {
@@ -203,7 +194,7 @@ export function DashboardPage() {
                 key={action.code}
               >
                 <Icon aria-hidden="true" className="size-5 text-primary" />
-                <span className="flex-1">{action.label}</span>
+                <span className="flex-1">{getDashboardActionLabel(action.code, action.label)}</span>
                 <ArrowRight aria-hidden="true" className="size-4 text-muted-foreground" />
               </Link>
             ) : (
@@ -214,9 +205,13 @@ export function DashboardPage() {
               >
                 <div className="flex items-center gap-3 font-medium text-muted-foreground">
                   <Icon aria-hidden="true" className="size-5" />
-                  {action.label}
+                  {getDashboardActionLabel(action.code, action.label)}
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">{action.reason}</p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {action.code === 'CREATE_FLIGHT_PLAN'
+                    ? 'Hãy thêm drone và pin đang hoạt động trước.'
+                    : action.reason}
+                </p>
               </div>
             );
           })}
@@ -226,26 +221,26 @@ export function DashboardPage() {
       <section aria-labelledby="recent-plans-heading">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold" id="recent-plans-heading">
-            Recent flight plans
+            Kế hoạch bay gần đây
           </h2>
           <Link className="text-sm font-medium text-primary hover:underline" href="/flight-plans">
-            View all
+            Xem tất cả
           </Link>
         </div>
         {data.recentPlans.length === 0 ? (
           <div className="mt-3 rounded-md border border-dashed p-8 text-center">
             <Route aria-hidden="true" className="mx-auto size-6 text-muted-foreground" />
-            <h3 className="mt-3 text-sm font-semibold">No flight plans yet</h3>
+            <h3 className="mt-3 text-sm font-semibold">Chưa có kế hoạch bay</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               {isNewWorkspace
-                ? 'Add your first drone and battery to begin planning.'
-                : 'Create your first flight plan when you are ready.'}
+                ? 'Thêm drone và pin đầu tiên để bắt đầu lập kế hoạch.'
+                : 'Tạo kế hoạch bay đầu tiên khi bạn đã sẵn sàng.'}
             </p>
             <Link
               className="mt-4 inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"
               href={isNewWorkspace ? '/drones' : '/flight-plans/new'}
             >
-              {isNewWorkspace ? 'Add your first drone' : 'Create first flight plan'}
+              {isNewWorkspace ? 'Thêm drone đầu tiên' : 'Tạo kế hoạch bay đầu tiên'}
             </Link>
           </div>
         ) : (
@@ -254,22 +249,22 @@ export function DashboardPage() {
               <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 font-medium" scope="col">
-                    Plan
+                    Kế hoạch
                   </th>
                   <th className="px-4 py-3 font-medium" scope="col">
                     Drone
                   </th>
                   <th className="px-4 py-3 font-medium" scope="col">
-                    Scheduled
+                    Lịch bay
                   </th>
                   <th className="px-4 py-3 font-medium" scope="col">
-                    Status
+                    Trạng thái
                   </th>
                   <th className="px-4 py-3 font-medium" scope="col">
-                    Data
+                    Dữ liệu
                   </th>
                   <th className="px-4 py-3 text-right font-medium" scope="col">
-                    Action
+                    Thao tác
                   </th>
                 </tr>
               </thead>
@@ -279,16 +274,16 @@ export function DashboardPage() {
                     <td className="px-4 py-3">
                       <p className="font-medium">{plan.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        Updated {formatDateTime(plan.updatedAt)}
+                        Đã cập nhật {formatUiDateTime(plan.updatedAt)}
                       </p>
                     </td>
                     <td className="px-4 py-3">{plan.selectedDrone.displayName}</td>
-                    <td className="px-4 py-3">{formatDateTime(plan.scheduledAt)}</td>
-                    <td className="px-4 py-3">{statusLabel(plan.status)}</td>
+                    <td className="px-4 py-3">{formatUiDateTime(plan.scheduledAt)}</td>
+                    <td className="px-4 py-3">{getStatusLabel(plan.status)}</td>
                     <td className="px-4 py-3">
                       <span className="inline-flex items-center gap-1.5">
                         <Clock3 aria-hidden="true" className="size-4" />
-                        {statusLabel(plan.dataState)}
+                        {getStatusLabel(plan.dataState)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -296,7 +291,7 @@ export function DashboardPage() {
                         className="font-medium text-primary hover:underline"
                         href={plan.action.href}
                       >
-                        {plan.action.label}
+                        {getDashboardActionLabel('', plan.action.label)}
                       </Link>
                     </td>
                   </tr>
@@ -310,10 +305,10 @@ export function DashboardPage() {
       <section aria-labelledby="aircraft-heading">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold" id="aircraft-heading">
-            Aircraft overview
+            Tổng quan drone
           </h2>
           <Link className="text-sm font-medium text-primary hover:underline" href="/drones">
-            Manage drones
+            Quản lý drone
           </Link>
         </div>
         <dl className="mt-3 grid gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-2 lg:grid-cols-4">

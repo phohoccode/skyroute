@@ -6,10 +6,12 @@ import { LoginForm } from '@web/features/auth/components/login-form';
 export default function LoginPage() {
   return (
     <AuthPageLayout
-      description="Continue planning with your SkyRoute account."
-      heading="Sign in to your workspace"
+      description="Tiếp tục lập kế hoạch bằng tài khoản SkyRoute."
+      heading="Đăng nhập vào không gian làm việc"
     >
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Preparing sign in...</p>}>
+      <Suspense
+        fallback={<p className="text-sm text-muted-foreground">Đang chuẩn bị đăng nhập...</p>}
+      >
         <LoginForm />
       </Suspense>
     </AuthPageLayout>
