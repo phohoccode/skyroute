@@ -7,6 +7,9 @@ describe('shared loading skeletons', () => {
   it('announces collection loading once and exposes no focusable controls', () => {
     const { container } = render(<CollectionSkeleton label="Loading records" />);
     expect(screen.getByRole('status', { name: 'Loading records' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading records' })).toHaveClass(
+      'motion-state-enter',
+    );
     expect(container.querySelector('button, a, input, select, textarea')).toBeNull();
     expect(container.querySelector('.motion-reduce\\:animate-none')).not.toBeNull();
   });

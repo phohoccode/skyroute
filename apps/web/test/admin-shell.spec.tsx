@@ -68,6 +68,8 @@ describe('AdminShell', () => {
       .at(-1);
 
     expect(drawer).toHaveClass('h-full');
+    expect(drawer).toHaveClass('motion-sheet-enter');
+    expect(dialog.querySelector('button.absolute.inset-0')).toHaveClass('motion-backdrop-enter');
     expect(drawerNavigation).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto');
     expect(screen.getAllByText('Quay lại không gian làm việc')).toHaveLength(2);
   });

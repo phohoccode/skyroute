@@ -306,6 +306,7 @@ describe('FlightPlanWizard', () => {
 
     const finalForm = screen.getByTestId('flight-plan-final-form');
     const createButton = screen.getByRole('button', { name: 'Tạo kế hoạch bay' });
+    expect(finalForm).toHaveClass('motion-step-enter');
     expect(createButton.closest('form')).toBe(finalForm);
     expect(createButton).toHaveAttribute('type', 'submit');
     expect(createButton).toHaveAttribute('name', 'intent');

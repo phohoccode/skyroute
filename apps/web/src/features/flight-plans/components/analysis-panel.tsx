@@ -66,7 +66,7 @@ export function AnalysisPanel({
         Phân tích sử dụng lộ trình đã lưu mới nhất. Hãy lưu thay đổi cục bộ trước khi bắt đầu.
       </p>
       <button
-        className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
+        className="motion-action inline-flex h-10 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
         disabled={!canAnalyze || submission.isPending || retry.isPending}
         onClick={() => void submission.mutateAsync().catch(() => undefined)}
         type="button"
@@ -118,7 +118,7 @@ export function AnalysisPanel({
           ) : null}
           {canRetry ? (
             <button
-              className="inline-flex h-10 items-center gap-2 rounded-md border px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60"
+              className="motion-action inline-flex h-10 items-center gap-2 rounded-md border px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60"
               disabled={retry.isPending}
               onClick={() => void retry.mutateAsync().catch(() => undefined)}
               type="button"

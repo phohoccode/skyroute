@@ -66,7 +66,7 @@ export function ValidationSummary({
   if (errors.length === 0) return null;
   return (
     <div
-      className="border border-destructive p-4 text-sm"
+      className="motion-feedback-enter border border-destructive p-4 text-sm"
       ref={summaryRef}
       role="alert"
       tabIndex={-1}

@@ -9,7 +9,7 @@ export function RestrictedZoneMapLoading() {
   return (
     <div
       aria-label="Đang tải bản đồ khu vực hạn chế"
-      className="grid h-72 animate-pulse place-items-center rounded-md border bg-muted text-sm text-muted-foreground"
+      className="motion-state-enter grid h-72 animate-pulse place-items-center rounded-md border bg-muted text-sm text-muted-foreground motion-reduce:animate-none"
       role="status"
     >
       Đang tải bản đồ...

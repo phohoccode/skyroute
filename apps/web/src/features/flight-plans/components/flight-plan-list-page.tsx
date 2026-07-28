@@ -29,11 +29,11 @@ import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib
 import { cn } from '@web/lib/utils';
 
 const inputClassName =
-  'h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-control h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const secondaryButtonClassName =
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const primaryButtonClassName =
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const pageSize = 20;
 
 const statusLabels: Record<(typeof flightPlanStatuses)[number], string> = {
@@ -60,7 +60,7 @@ function RouteState({ complete }: Readonly<{ complete: boolean }>) {
 
 function StatusBadge({ status }: Readonly<{ status: FlightPlanListItem['status'] }>) {
   return (
-    <span className="inline-flex items-center rounded-md border bg-muted px-2 py-1 text-xs font-medium">
+    <span className="motion-status inline-flex items-center rounded-md border bg-muted px-2 py-1 text-xs font-medium">
       Trạng thái: {statusLabels[status]}
     </span>
   );
@@ -84,10 +84,10 @@ function ArchiveDialog({ isArchiving, plan, onCancel, onConfirm }: ArchiveDialog
     <div
       aria-describedby="archive-flight-plan-description"
       aria-labelledby="archive-flight-plan-title"
-      className="fixed inset-0 z-50 grid place-items-center bg-foreground/20 p-4"
+      className="motion-backdrop-enter fixed inset-0 z-50 grid place-items-center bg-foreground/20 p-4"
       role="alertdialog"
     >
-      <section className="w-full max-w-md rounded-md border bg-card p-5 shadow-lg">
+      <section className="motion-state-enter w-full max-w-md rounded-md border bg-card p-5 shadow-lg">
         <h2 className="text-lg font-semibold" id="archive-flight-plan-title">
           Lưu trữ {plan.name}?
         </h2>
@@ -105,7 +105,7 @@ function ArchiveDialog({ isArchiving, plan, onCancel, onConfirm }: ArchiveDialog
             Hủy
           </button>
           <button
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground transition hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+            className="motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
             disabled={isArchiving}
             onClick={onConfirm}
             ref={confirmButtonRef}
@@ -353,7 +353,12 @@ export function FlightPlanListPage() {
           {mutationError}
         </p>
       )}
-      <div className="mt-4" aria-live="polite">
+      <div
+        aria-busy={plansQuery.isFetching}
+        aria-live="polite"
+        className="motion-data-region mt-4"
+        data-fetching={plansQuery.isFetching && !plansQuery.isLoading}
+      >
         {plansQuery.isLoading ? <CollectionSkeleton label="Đang tải kế hoạch bay" /> : null}
         {plansQuery.isError ? (
           <div className="border p-5" role="alert">

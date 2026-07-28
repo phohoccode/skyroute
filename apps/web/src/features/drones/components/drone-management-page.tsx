@@ -55,11 +55,11 @@ type ArchiveTarget =
   | Readonly<{ id: string; kind: 'battery'; name: string }>;
 
 const inputClassName =
-  'h-11 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const secondaryButtonClassName =
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const primaryButtonClassName =
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const emptyDrones: readonly UserDrone[] = [];
 const emptyBatteries: readonly Battery[] = [];
 const submittingForms = new WeakSet<HTMLFormElement>();
@@ -148,7 +148,7 @@ function toBatteryPayload(input: BatteryFormValues): BatteryPayload {
 
 function FieldError({ message, id }: Readonly<{ id: string; message: string | undefined }>) {
   return message === undefined ? null : (
-    <p className="text-sm text-destructive" id={id}>
+    <p className="motion-feedback-enter text-sm text-destructive" id={id}>
       {message}
     </p>
   );
@@ -156,7 +156,7 @@ function FieldError({ message, id }: Readonly<{ id: string; message: string | un
 
 function FormError({ message }: Readonly<{ message: string | null }>) {
   return message === null ? null : (
-    <p className="flex gap-2 text-sm text-destructive" role="alert">
+    <p className="motion-feedback-enter flex gap-2 text-sm text-destructive" role="alert">
       <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       {message}
     </p>
@@ -990,7 +990,7 @@ export function DroneManagementPage() {
       {archiveTarget === null ? null : (
         <section
           aria-labelledby="archive-confirmation-heading"
-          className="rounded-md border border-warning/50 bg-card p-4"
+          className="motion-state-enter rounded-md border border-warning/50 bg-card p-4"
           role="alertdialog"
         >
           <h2 className="font-semibold" id="archive-confirmation-heading">

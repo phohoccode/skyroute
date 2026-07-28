@@ -88,18 +88,18 @@ export default function HomePage() {
           aria-label="Điều hướng công khai"
           className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
         >
-          <Link className="flex items-center gap-2 font-semibold" href="/">
+          <Link className="motion-control flex items-center gap-2 font-semibold" href="/">
             <Plane aria-hidden="true" className="size-5" />
             SkyRoute
           </Link>
           <div className="hidden items-center gap-5 text-sm md:flex">
-            <a className="hover:underline" href="#capabilities">
+            <a className="motion-control hover:underline" href="#capabilities">
               Khả năng
             </a>
-            <a className="hover:underline" href="#workflow">
+            <a className="motion-control hover:underline" href="#workflow">
               Quy trình
             </a>
-            <a className="hover:underline" href="#responsibility">
+            <a className="motion-control hover:underline" href="#responsibility">
               Trách nhiệm
             </a>
           </div>
@@ -119,7 +119,7 @@ export default function HomePage() {
           />
           <div aria-hidden="true" className="absolute inset-0 bg-slate-950/55" />
           <div className="relative mx-auto w-full max-w-7xl px-4 pb-12 pt-28 sm:px-6 sm:pb-16 lg:px-8">
-            <div className="max-w-3xl">
+            <div className="motion-page-enter max-w-3xl">
               <p className="text-sm font-semibold uppercase text-blue-200">
                 Lập kế hoạch bay drone
               </p>
@@ -237,10 +237,18 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 text-sm text-muted-foreground sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
           <p>SkyRoute | Hỗ trợ lập kế hoạch bay drone và đánh giá rủi ro.</p>
           <nav aria-label="Điều hướng cuối trang" className="flex flex-wrap gap-5">
-            <a href="#capabilities">Khả năng</a>
-            <a href="#workflow">Quy trình</a>
-            <a href="#responsibility">Trách nhiệm</a>
-            <Link href="/login">Đăng nhập</Link>
+            <a className="motion-control hover:text-foreground" href="#capabilities">
+              Khả năng
+            </a>
+            <a className="motion-control hover:text-foreground" href="#workflow">
+              Quy trình
+            </a>
+            <a className="motion-control hover:text-foreground" href="#responsibility">
+              Trách nhiệm
+            </a>
+            <Link className="motion-control hover:text-foreground" href="/login">
+              Đăng nhập
+            </Link>
           </nav>
         </div>
       </footer>

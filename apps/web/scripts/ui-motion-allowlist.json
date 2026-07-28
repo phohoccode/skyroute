@@ -1,0 +1,32 @@
+[
+  {
+    "pattern": "animate-pulse",
+    "scope": "src/",
+    "reason": "Skeleton loading only; the global reduced-motion rule renders it as a static placeholder."
+  },
+  {
+    "pattern": "animate-spin",
+    "scope": "src/",
+    "reason": "Pending-state icons only; visible status text remains and reduced motion disables rotation globally."
+  },
+  {
+    "pattern": "requestAnimationFrame",
+    "scope": "src/components/shared/app-shell.tsx",
+    "reason": "Restores focus after the mobile drawer unmounts; it is not an animation loop."
+  },
+  {
+    "pattern": "requestAnimationFrame",
+    "scope": "src/features/admin/components/admin-shell.tsx",
+    "reason": "Restores focus after the mobile drawer unmounts; it is not an animation loop."
+  },
+  {
+    "pattern": "requestAnimationFrame",
+    "scope": "src/features/flight-plans/components/flight-plan-wizard.tsx",
+    "reason": "Moves focus to synchronous validation feedback after React renders it; it does not animate UI."
+  },
+  {
+    "pattern": "requestAnimationFrame",
+    "scope": "src/features/flight-plans/components/route-map.tsx",
+    "reason": "Schedules one MapLibre resize after layout changes; it is cancelled on cleanup and is not a frame loop."
+  }
+]

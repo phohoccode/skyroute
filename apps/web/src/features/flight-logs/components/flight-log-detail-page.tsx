@@ -28,9 +28,9 @@ import { getStatusLabel } from '@web/content/vi/common';
 import { formatUiDateTime, formatUiNumber } from '@web/lib/date-time';
 
 const secondaryButtonClassName =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-action inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const primaryButtonClassName =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-action inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 
 const metricLabels: Record<string, string> = {
   BATTERY_CONSUMPTION: 'Mức tiêu thụ pin',
@@ -351,11 +351,11 @@ function MarkInvalidDialog({
   }, []);
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-foreground/20 p-4"
+      className="motion-backdrop-enter fixed inset-0 z-50 grid place-items-center bg-foreground/20 p-4"
       role="alertdialog"
       aria-labelledby="invalid-log-title"
     >
-      <section className="w-full max-w-md rounded-md border bg-card p-5 shadow-lg">
+      <section className="motion-state-enter w-full max-w-md rounded-md border bg-card p-5 shadow-lg">
         <h2 className="text-lg font-semibold" id="invalid-log-title">
           Đánh dấu nhật ký chuyến bay không hợp lệ
         </h2>
@@ -557,7 +557,7 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
 
 function FormError({ message }: Readonly<{ message: string }>) {
   return (
-    <p className="mt-4 flex gap-2 text-sm text-destructive" role="alert">
+    <p className="motion-feedback-enter mt-4 flex gap-2 text-sm text-destructive" role="alert">
       <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       {message}
     </p>

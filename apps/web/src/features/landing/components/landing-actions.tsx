@@ -12,7 +12,7 @@ type LandingActionsProps = Readonly<{
 }>;
 
 const buttonClass =
-  'inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto';
+  'motion-action inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto';
 
 export function LandingActions({ compact = false, inverse = false }: LandingActionsProps) {
   const { state } = useAuth();

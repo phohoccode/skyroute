@@ -25,7 +25,7 @@ type PageErrorStateProps = Readonly<{
 }>;
 
 const actionClass =
-  'inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto';
+  'motion-action inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto';
 
 function actionIcon(label: string) {
   if (label.toLowerCase().includes('retry') || label.toLowerCase().includes('again')) {
@@ -64,7 +64,7 @@ export function PageErrorState({
     >
       <section
         aria-labelledby="page-error-title"
-        className="w-full max-w-xl border-y py-8 text-center sm:py-10"
+        className="motion-state-enter w-full max-w-xl border-y py-8 text-center sm:py-10"
         role="alert"
       >
         <CircleAlert aria-hidden="true" className="mx-auto size-7 text-destructive" />

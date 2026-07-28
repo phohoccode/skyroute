@@ -76,13 +76,13 @@ type RouteEditorProps = Readonly<{
 }>;
 
 const inputClassName =
-  'h-11 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const secondaryButtonClassName =
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 
 function FieldError({ message, id }: Readonly<{ id: string; message: string | undefined }>) {
   return message === undefined ? null : (
-    <p className="text-sm text-destructive" id={id}>
+    <p className="motion-feedback-enter text-sm text-destructive" id={id}>
       {message}
     </p>
   );
@@ -434,8 +434,8 @@ export function RouteEditor({
             aria-selected={activeTab === tab.id}
             className={
               activeTab === tab.id
-                ? 'min-h-11 min-w-24 border-b-2 border-primary px-3 py-2 text-sm font-medium'
-                : 'min-h-11 min-w-24 px-3 py-2 text-sm text-muted-foreground'
+                ? 'motion-control min-h-11 min-w-24 border-b-2 border-primary px-3 py-2 text-sm font-medium'
+                : 'motion-control min-h-11 min-w-24 px-3 py-2 text-sm text-muted-foreground'
             }
             id={`planner-${tab.id.toLowerCase()}-tab`}
             key={tab.id}
@@ -459,7 +459,7 @@ export function RouteEditor({
       >
         <section
           aria-labelledby="planner-map-tab"
-          className={activeTab === 'MAP' ? 'min-w-0' : 'min-w-0 max-lg:hidden'}
+          className={activeTab === 'MAP' ? 'motion-state-enter min-w-0' : 'min-w-0 max-lg:hidden'}
           id="planner-map-panel"
           role="tabpanel"
         >
@@ -536,7 +536,7 @@ export function RouteEditor({
           aria-labelledby="planner-waypoints-tab"
           className={
             activeTab === 'WAYPOINTS'
-              ? 'min-w-0 border bg-card lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto'
+              ? 'motion-state-enter min-w-0 border bg-card lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto'
               : 'min-w-0 border bg-card max-lg:hidden lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto'
           }
           id="planner-waypoints-panel"
@@ -579,7 +579,11 @@ export function RouteEditor({
               return (
                 <fieldset
                   aria-label={label}
-                  className={selected ? 'border-2 border-primary p-4' : 'border p-4'}
+                  className={
+                    selected
+                      ? 'motion-status border-2 border-primary bg-primary/5 p-4 shadow-sm'
+                      : 'motion-status border p-4'
+                  }
                   key={field.id}
                   onFocus={() => onSelectedClientIdChange(point.clientId)}
                   ref={(element) => {
@@ -690,7 +694,7 @@ export function RouteEditor({
             aria-labelledby="planner-analysis-tab"
             className={
               activeTab === 'ANALYSIS'
-                ? 'min-w-0 border bg-card p-4'
+                ? 'motion-state-enter min-w-0 border bg-card p-4'
                 : 'min-w-0 border bg-card p-4 max-lg:hidden'
             }
             id="planner-analysis-panel"
@@ -709,7 +713,7 @@ export function RouteEditor({
               </div>
               <button
                 aria-label="Đóng bảng phân tích"
-                className="inline-flex size-11 items-center justify-center rounded-md border bg-background transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="motion-action inline-flex size-11 items-center justify-center rounded-md border bg-background hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => {
                   onAnalysisOpenChange(false);
                   onActiveTabChange('MAP');

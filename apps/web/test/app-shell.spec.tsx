@@ -79,9 +79,14 @@ describe('AppShell', () => {
     expect(rightColumn).not.toContainElement(sidebar);
 
     fireEvent.click(screen.getByLabelText('Mở điều hướng'));
-    expect(
-      screen.getByRole('dialog', { name: 'Điều hướng không gian làm việc' }),
-    ).toBeInTheDocument();
+    const mobileDialog = screen.getByRole('dialog', {
+      name: 'Điều hướng không gian làm việc',
+    });
+    expect(mobileDialog).toBeInTheDocument();
+    expect(mobileDialog.querySelector('aside')).toHaveClass('motion-sheet-enter');
+    expect(mobileDialog.querySelector('button.absolute.inset-0')).toHaveClass(
+      'motion-backdrop-enter',
+    );
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(

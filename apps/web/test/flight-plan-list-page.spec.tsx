@@ -185,4 +185,24 @@ describe('FlightPlanListPage', () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
+
+  it('retains the current list while a filtered page is fetching in the background', async () => {
+    let resolveFiltered: ((value: typeof pageResponse) => void) | undefined;
+    request.mockResolvedValueOnce(pageResponse).mockImplementationOnce(
+      () =>
+        new Promise<typeof pageResponse>((resolve) => {
+          resolveFiltered = resolve;
+        }),
+    );
+    renderPage();
+    await screen.findAllByText('Survey route');
+
+    fireEvent.change(screen.getByLabelText('Lọc theo trạng thái'), { target: { value: 'DRAFT' } });
+    await waitFor(() => expect(document.querySelector('[data-fetching="true"]')).not.toBeNull());
+    expect(screen.getAllByText('Survey route')).toHaveLength(2);
+    expect(screen.queryByRole('status', { name: 'Đang tải kế hoạch bay' })).not.toBeInTheDocument();
+
+    resolveFiltered?.(pageResponse);
+    await waitFor(() => expect(document.querySelector('[data-fetching="true"]')).toBeNull());
+  });
 });

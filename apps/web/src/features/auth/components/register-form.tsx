@@ -58,7 +58,7 @@ export function RegisterForm() {
         </label>
         <input
           autoComplete="name"
-          className="h-11 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
+          className="motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           id="display-name"
           aria-describedby={
             form.formState.errors.displayName === undefined ? undefined : 'display-name-error'
@@ -78,7 +78,7 @@ export function RegisterForm() {
         </label>
         <input
           autoComplete="email"
-          className="h-11 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
+          className="motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           id="email"
           inputMode="email"
           type="email"

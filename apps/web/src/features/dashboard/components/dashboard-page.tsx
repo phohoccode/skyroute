@@ -96,7 +96,11 @@ export function DashboardPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8">
+    <div
+      aria-busy={dashboard.isFetching}
+      className="motion-data-region mx-auto max-w-7xl space-y-8"
+      data-fetching={dashboard.isFetching}
+    >
       <header className="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">Không gian chuyến bay</p>
@@ -106,7 +110,7 @@ export function DashboardPage() {
           </p>
         </div>
         <button
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          className="motion-action inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           disabled={dashboard.isFetching}
           onClick={() => void dashboard.refetch()}
           type="button"
@@ -153,7 +157,7 @@ export function DashboardPage() {
                     </p>
                   </div>
                   <Link
-                    className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="motion-action inline-flex h-9 shrink-0 items-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     href={alert.cta.href}
                   >
                     {copy?.cta ?? getDashboardActionLabel('', alert.cta.label)}
@@ -189,7 +193,7 @@ export function DashboardPage() {
               action.code === 'ADD_DRONE' ? Plus : action.code.includes('DRONE') ? Plane : Route;
             return action.enabled ? (
               <Link
-                className="flex min-h-20 items-center gap-3 rounded-md border bg-card p-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="motion-action flex min-h-20 items-center gap-3 rounded-md border bg-card p-4 text-sm font-medium hover:bg-muted hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 href={action.href}
                 key={action.code}
               >

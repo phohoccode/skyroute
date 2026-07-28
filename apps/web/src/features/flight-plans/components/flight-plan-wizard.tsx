@@ -46,11 +46,11 @@ import { getUiTimeZone } from '@web/lib/date-time';
 import { ValidationSummary } from '@web/components/shared/accessibility';
 
 const inputClassName =
-  'h-11 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const secondaryButtonClassName =
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const primaryButtonClassName =
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 
 type WizardStep = 1 | 2 | 3;
 type RoutePointValues = FlightPlanFormValues['waypoints'][number];
@@ -124,7 +124,7 @@ function getSpeedSpecification(
 
 function FieldError({ message, id }: Readonly<{ id: string; message: string | undefined }>) {
   return message === undefined ? null : (
-    <p className="text-sm text-destructive" id={id}>
+    <p className="motion-feedback-enter text-sm text-destructive" id={id}>
       {message}
     </p>
   );
@@ -132,7 +132,7 @@ function FieldError({ message, id }: Readonly<{ id: string; message: string | un
 
 function FormError({ message }: Readonly<{ message: string | undefined }>) {
   return message === undefined ? null : (
-    <p className="flex gap-2 text-sm text-destructive" role="alert">
+    <p className="motion-feedback-enter flex gap-2 text-sm text-destructive" role="alert">
       <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       {message}
     </p>
@@ -656,7 +656,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
           ) : null}
           <ValidationSummary errors={validationErrors} summaryRef={validationSummaryRef} />
           {step === 1 ? (
-            <fieldset className="space-y-5" disabled={isSaving}>
+            <fieldset className="motion-step-enter space-y-5" disabled={isSaving}>
               <div className="space-y-2">
                 <label className="text-sm font-medium" htmlFor="flight-plan-name">
                   Tên kế hoạch
@@ -720,7 +720,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
             </fieldset>
           ) : null}
           {step === 2 ? (
-            <fieldset className="grid gap-5 md:grid-cols-2" disabled={isSaving}>
+            <fieldset className="motion-step-enter grid gap-5 md:grid-cols-2" disabled={isSaving}>
               <div className="space-y-2">
                 <label className="text-sm font-medium" htmlFor="flight-plan-battery">
                   Pin cho drone đã chọn
@@ -855,7 +855,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
             </div>
           ) : (
             <form
-              className="space-y-6"
+              className="motion-step-enter space-y-6"
               data-testid="flight-plan-final-form"
               noValidate
               onSubmit={handleFinalSaveSubmit}

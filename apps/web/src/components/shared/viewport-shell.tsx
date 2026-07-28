@@ -38,7 +38,7 @@ export function ViewportShell({
           {header}
         </header>
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:p-6" id={contentId}>
-          {children}
+          <div className="motion-page-enter min-h-full">{children}</div>
         </main>
       </div>
       {mobileNavigation}

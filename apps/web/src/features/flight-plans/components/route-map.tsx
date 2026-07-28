@@ -42,6 +42,7 @@ import type { RestrictedZoneAnalysisZone } from '../api/analysis-api';
 import type { WeatherAnalysis } from '../api/analysis-api';
 import { getStatusLabel } from '@web/content/vi/common';
 import { formatUiDateTime } from '@web/lib/date-time';
+import { mapMotionDuration } from '@web/lib/motion';
 
 type MapInteractionMode = 'ADD_WAYPOINT' | 'SET_HOME' | null;
 type WeatherMapSample = Pick<
@@ -589,7 +590,7 @@ export function RouteMap({
     if (point === undefined) return;
     map.easeTo({
       center: [point.longitude, point.latitude],
-      duration: 250,
+      duration: mapMotionDuration(),
       zoom: Math.max(map.getZoom(), 12),
     });
   }, [points, selectedClientId]);
@@ -640,7 +641,7 @@ export function RouteMap({
     }
     map.easeTo({
       center: [selectedSample.longitude, selectedSample.latitude],
-      duration: 250,
+      duration: mapMotionDuration(),
       zoom: Math.max(map.getZoom(), 12),
     });
     lastSelectedWeatherSampleKeyRef.current = selectedSample.sampleKey;
@@ -651,7 +652,7 @@ export function RouteMap({
     if (map === null || !loadedRef.current || selectedTerrainLocation === null) return;
     map.easeTo({
       center: [selectedTerrainLocation.longitude, selectedTerrainLocation.latitude],
-      duration: 250,
+      duration: mapMotionDuration(),
       zoom: Math.max(map.getZoom(), 12),
     });
   }, [selectedTerrainLocation]);
@@ -699,7 +700,7 @@ export function RouteMap({
     record.element.textContent = selectedBatteryLocation.segmentType === 'RETURN_HOME' ? 'R' : 'B';
     map.easeTo({
       center: [selectedBatteryLocation.longitude, selectedBatteryLocation.latitude],
-      duration: 250,
+      duration: mapMotionDuration(),
       zoom: Math.max(map.getZoom(), 12),
     });
   }, [renderVersion, selectedBatteryLocation]);
@@ -890,7 +891,7 @@ export function RouteMap({
                 {mapError}
               </p>
               <button
-                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => {
                   routeWasFittedRef.current = false;
                   setMapError(null);

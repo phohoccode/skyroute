@@ -89,7 +89,7 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
               <Printer aria-hidden="true" className="size-4" /> In
             </button>
             <button
-              className="inline-flex min-h-11 min-w-11 items-center gap-2 bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"
+              className="motion-action inline-flex min-h-11 min-w-11 items-center gap-2 bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"
               disabled={!canMarkReady || readyMutation.isPending}
               onClick={() => void readyMutation.mutate()}
               type="button"

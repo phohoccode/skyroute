@@ -47,11 +47,11 @@ import { ValidationSummary } from '@web/components/shared/accessibility';
 import { getStatusLabel } from '@web/content/vi/common';
 
 const inputClassName =
-  'h-11 w-full rounded-md border bg-background px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const secondaryButtonClassName =
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const primaryButtonClassName =
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 
 const manualSchema = z.object({
   actualBatteryEndPercent: z.string(),
@@ -191,7 +191,7 @@ function FlightLogTableRow({ log }: Readonly<{ log: FlightLog }>) {
 
 function FormError({ message }: Readonly<{ message: string }>) {
   return (
-    <p className="mt-3 flex gap-2 text-sm text-destructive" role="alert">
+    <p className="motion-feedback-enter mt-3 flex gap-2 text-sm text-destructive" role="alert">
       <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       {message}
     </p>
@@ -677,7 +677,12 @@ export function FlightLogListPage() {
           }}
         />
       </div>
-      <div aria-live="polite" className="mt-4">
+      <div
+        aria-busy={logsQuery.isFetching}
+        aria-live="polite"
+        className="motion-data-region mt-4"
+        data-fetching={logsQuery.isFetching && !logsQuery.isLoading}
+      >
         {logsQuery.isLoading ? <CollectionSkeleton label="Đang tải nhật ký chuyến bay" /> : null}
         {logsQuery.isError ? (
           <div className="border p-5" role="alert">

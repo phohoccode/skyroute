@@ -9,7 +9,7 @@ export function RouteMapLoading() {
   return (
     <div
       aria-label="Đang tải bản đồ lộ trình"
-      className="grid h-[clamp(20rem,55vh,36rem)] min-h-80 animate-pulse place-items-center border bg-muted text-sm text-muted-foreground"
+      className="motion-state-enter grid h-[clamp(20rem,55vh,36rem)] min-h-80 animate-pulse place-items-center border bg-muted text-sm text-muted-foreground motion-reduce:animate-none"
       role="status"
     >
       Đang tải bản đồ...

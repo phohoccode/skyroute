@@ -10,9 +10,9 @@ import { getStatusLabel } from '@web/content/vi/common';
 import { formatUiDateTime } from '@web/lib/date-time';
 
 export const inputClass =
-  'h-11 w-full rounded-md border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
+  'motion-control h-11 w-full rounded-md border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
 export const buttonClass =
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
 export const primaryButtonClass = cn(
   buttonClass,
   'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
@@ -26,7 +26,7 @@ export function StatusBadge({ status }: Readonly<{ status: string }>) {
   return (
     <span
       className={cn(
-        'inline-flex rounded px-2 py-1 text-xs font-semibold',
+        'motion-status inline-flex rounded px-2 py-1 text-xs font-semibold',
         status === 'ACTIVE' && 'bg-emerald-100 text-emerald-900',
         status === 'DRAFT' && 'bg-amber-100 text-amber-900',
         status === 'PUBLISHED' && 'bg-emerald-100 text-emerald-900',
@@ -41,12 +41,16 @@ export function StatusBadge({ status }: Readonly<{ status: string }>) {
 }
 
 export function EmptyState({ children }: Readonly<{ children: ReactNode }>) {
-  return <p className="border-y py-10 text-center text-sm text-muted-foreground">{children}</p>;
+  return (
+    <p className="motion-state-enter border-y py-10 text-center text-sm text-muted-foreground">
+      {children}
+    </p>
+  );
 }
 
 export function ErrorState({ message, retry }: Readonly<{ message: string; retry(): void }>) {
   return (
-    <div className="border-y py-8 text-center" role="alert">
+    <div className="motion-state-enter border-y py-8 text-center" role="alert">
       <p className="text-sm">{message}</p>
       <button className={cn(buttonClass, 'mt-4')} onClick={retry} type="button">
         Thử lại
@@ -105,11 +109,11 @@ export function AdminDialog({
     >
       <button
         aria-label="Đóng hộp thoại"
-        className="absolute inset-0 bg-foreground/35"
+        className="motion-backdrop-enter absolute inset-0 bg-foreground/35"
         onClick={close}
       />
       <section
-        className="absolute left-1/2 top-1/2 max-h-[90vh] w-[min(36rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md border bg-background p-5 shadow-xl"
+        className="motion-dialog-enter absolute left-1/2 top-1/2 max-h-[90vh] w-[min(36rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md border bg-background p-5 shadow-xl"
         ref={dialogRef}
         tabIndex={-1}
       >

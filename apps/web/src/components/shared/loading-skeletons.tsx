@@ -20,7 +20,7 @@ export function LoadingRegion({
   label,
 }: Readonly<{ children: ReactNode; className?: string; label: string }>) {
   return (
-    <div aria-label={label} className={className} role="status">
+    <div aria-label={label} className={cn('motion-state-enter', className)} role="status">
       <div aria-hidden="true">{children}</div>
       <span className="sr-only">{label}</span>
     </div>
