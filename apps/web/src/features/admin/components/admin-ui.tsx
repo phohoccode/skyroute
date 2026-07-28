@@ -1,11 +1,16 @@
 'use client';
 
-import { X } from 'lucide-react';
-import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 
 import { cn } from '@web/lib/utils';
-import { useModalFocus } from '@web/components/shared/accessibility';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@web/components/ui/dialog';
 import { getStatusLabel } from '@web/content/vi/common';
 import { formatUiDateTime } from '@web/lib/date-time';
 
@@ -86,54 +91,30 @@ export function Pagination({
 export function AdminDialog({
   children,
   close,
+  description,
+  intent = 'default',
+  pending = false,
+  size = 'md',
   title,
-}: Readonly<{ children: ReactNode; close(): void; title: string }>) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLElement>(null);
-  useModalFocus(true, dialogRef, closeRef);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [close]);
+}: Readonly<{
+  children: ReactNode;
+  close(): void;
+  description: string;
+  intent?: 'default' | 'destructive';
+  pending?: boolean;
+  size?: 'sm' | 'md' | 'lg' | 'xl' | 'fullscreen-mobile';
+  title: string;
+}>) {
   return (
-    <div
-      aria-labelledby="admin-dialog-title"
-      aria-modal="true"
-      className="fixed inset-0 z-50"
-      role="dialog"
-    >
-      <button
-        aria-label="Đóng hộp thoại"
-        className="motion-backdrop-enter absolute inset-0 bg-foreground/35"
-        onClick={close}
-      />
-      <section
-        className="motion-dialog-enter absolute left-1/2 top-1/2 max-h-[90vh] w-[min(36rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md border bg-background p-5 shadow-xl"
-        ref={dialogRef}
-        tabIndex={-1}
-      >
-        <div className="flex items-start justify-between gap-4">
-          <h2 className="text-lg font-semibold" id="admin-dialog-title">
-            {title}
-          </h2>
-          <button
-            aria-label="Đóng hộp thoại"
-            className={buttonClass}
-            onClick={close}
-            ref={closeRef}
-            type="button"
-          >
-            <X aria-hidden="true" className="size-4" />
-          </button>
-        </div>
-        <div className="mt-4">{children}</div>
-      </section>
-    </div>
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent closeDisabled={pending} intent={intent} size={size}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="pb-5">{children}</DialogBody>
+      </DialogContent>
+    </Dialog>
   );
 }
 

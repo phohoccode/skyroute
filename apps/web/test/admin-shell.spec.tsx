@@ -62,14 +62,12 @@ describe('AdminShell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mở điều hướng quản trị' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Điều hướng quản trị' });
-    const drawer = dialog.querySelector('aside');
     const drawerNavigation = screen
       .getAllByRole('navigation', { name: 'Điều hướng quản trị' })
       .at(-1);
 
-    expect(drawer).toHaveClass('h-full');
-    expect(drawer).toHaveClass('motion-sheet-enter');
-    expect(dialog.querySelector('button.absolute.inset-0')).toHaveClass('motion-backdrop-enter');
+    expect(dialog).toHaveClass('h-[100dvh]', 'ui-sheet-content');
+    expect(document.querySelector('.ui-dialog-overlay')).toHaveAttribute('data-state', 'open');
     expect(drawerNavigation).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto');
     expect(screen.getAllByText('Quay lại không gian làm việc')).toHaveLength(2);
   });

@@ -88,7 +88,7 @@ describe('Admin user management', () => {
       within(await screen.findByTestId('admin-users-table')).getByRole('button', { name: 'Khóa' }),
     );
     expect(request.mock.calls.some(([path]) => String(path).includes('/actions/lock'))).toBe(false);
-    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận khóa' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Khóa người dùng' }));
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).includes('/actions/lock'))).toBe(
         true,
@@ -130,7 +130,7 @@ describe('Admin user management', () => {
     });
     renderPage(<AdminUserDetailPage userId="1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Khóa' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận khóa' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Khóa người dùng' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Phải duy trì ít nhất một quản trị viên đang hoạt động.',
     );
@@ -193,7 +193,7 @@ describe('Admin drone model management', () => {
     client.setQueryData(['drone-models'], [model]);
     expect(await screen.findByRole('button', { name: 'Lưu bản nháp' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Phát hành' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xuất bản' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Phát hành mẫu drone' }));
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).endsWith('/actions/publish'))).toBe(
         true,

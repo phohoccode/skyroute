@@ -1,15 +1,21 @@
 'use client';
 
-import { ArrowLeft, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, LogOut, Menu, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRouter } from 'nextjs-toploader/app';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { Separator } from '@web/components/ui/separator';
 import { ViewportShell } from '@web/components/shared/viewport-shell';
-import { useModalFocus } from '@web/components/shared/accessibility';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from '@web/components/ui/sheet';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { getNavigationForRole, isNavigationItemActive } from '@web/features/navigation/navigation';
 import { cn } from '@web/lib/utils';
@@ -92,83 +98,47 @@ function AdminNavigation({ onNavigate }: Readonly<{ onNavigate?: () => void }>) 
 
 export function AdminShell({ children }: AdminShellProps) {
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const mobileDialogRef = useRef<HTMLElement>(null);
-  useModalFocus(mobileNavigationOpen, mobileDialogRef, closeButtonRef);
 
   const closeMobileNavigation = () => {
     setMobileNavigationOpen(false);
-    requestAnimationFrame(() => menuButtonRef.current?.focus());
   };
 
-  useEffect(() => {
-    if (!mobileNavigationOpen) return;
-    closeButtonRef.current?.focus();
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeMobileNavigation();
-    };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [mobileNavigationOpen]);
-
-  const mobileNavigation = mobileNavigationOpen ? (
-    <div
-      aria-label="Điều hướng quản trị"
-      aria-modal="true"
-      className="fixed inset-0 z-40 lg:hidden"
-      role="dialog"
-    >
-      <button
-        aria-label="Đóng điều hướng quản trị"
-        className="motion-backdrop-enter absolute inset-0 bg-foreground/30"
-        onClick={closeMobileNavigation}
-        type="button"
-      />
-      <aside
-        className="motion-sheet-enter relative h-full w-72 max-w-[calc(100%-3rem)] border-r bg-card shadow-xl"
-        id="admin-mobile-navigation"
-        ref={mobileDialogRef}
-        tabIndex={-1}
-      >
-        <button
-          aria-label="Đóng điều hướng quản trị"
-          className="motion-action absolute right-3 top-3 grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={closeMobileNavigation}
-          ref={closeButtonRef}
-          type="button"
-        >
-          <X aria-hidden="true" className="size-5" />
-        </button>
-        <AdminNavigation onNavigate={closeMobileNavigation} />
-      </aside>
-    </div>
-  ) : null;
+  const mobileNavigation = (
+    <SheetContent className="lg:hidden" id="admin-mobile-navigation">
+      <SheetTitle className="sr-only">Điều hướng quản trị</SheetTitle>
+      <SheetDescription className="sr-only">
+        Chọn một mục để chuyển trang trong khu vực quản trị.
+      </SheetDescription>
+      <AdminNavigation onNavigate={closeMobileNavigation} />
+    </SheetContent>
+  );
 
   return (
-    <ViewportShell
-      contentId="admin-content"
-      header={
-        <>
-          <button
-            aria-controls="admin-mobile-navigation"
-            aria-expanded={mobileNavigationOpen}
-            aria-label="Mở điều hướng quản trị"
-            className="motion-action grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-            onClick={() => setMobileNavigationOpen(true)}
-            ref={menuButtonRef}
-            type="button"
-          >
-            <Menu aria-hidden="true" className="size-5" />
-          </button>
-          <p className="ml-3 text-sm font-medium text-muted-foreground">Quản trị</p>
-        </>
-      }
-      mobileNavigation={mobileNavigation}
-      navigation={<AdminNavigation />}
-      shellTestId="admin-shell"
-    >
-      {children}
-    </ViewportShell>
+    <Sheet open={mobileNavigationOpen} onOpenChange={setMobileNavigationOpen}>
+      <ViewportShell
+        contentId="admin-content"
+        header={
+          <>
+            <SheetTrigger asChild>
+              <button
+                aria-controls="admin-mobile-navigation"
+                aria-expanded={mobileNavigationOpen}
+                aria-label="Mở điều hướng quản trị"
+                className="motion-action grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+                type="button"
+              >
+                <Menu aria-hidden="true" className="size-5" />
+              </button>
+            </SheetTrigger>
+            <p className="ml-3 text-sm font-medium text-muted-foreground">Quản trị</p>
+          </>
+        }
+        mobileNavigation={mobileNavigation}
+        navigation={<AdminNavigation />}
+        shellTestId="admin-shell"
+      >
+        {children}
+      </ViewportShell>
+    </Sheet>
   );
 }

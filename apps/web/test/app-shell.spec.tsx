@@ -83,10 +83,8 @@ describe('AppShell', () => {
       name: 'Điều hướng không gian làm việc',
     });
     expect(mobileDialog).toBeInTheDocument();
-    expect(mobileDialog.querySelector('aside')).toHaveClass('motion-sheet-enter');
-    expect(mobileDialog.querySelector('button.absolute.inset-0')).toHaveClass(
-      'motion-backdrop-enter',
-    );
+    expect(mobileDialog).toHaveClass('ui-sheet-content');
+    expect(document.querySelector('.ui-dialog-overlay')).toHaveAttribute('data-state', 'open');
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(

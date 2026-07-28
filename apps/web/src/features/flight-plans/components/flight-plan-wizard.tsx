@@ -44,6 +44,7 @@ import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { cn } from '@web/lib/utils';
 import { getUiTimeZone } from '@web/lib/date-time';
 import { ValidationSummary } from '@web/components/shared/accessibility';
+import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 
 const inputClassName =
   'motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
@@ -187,6 +188,9 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [saveConfirmation, setSaveConfirmation] = useState(false);
   const [validationErrors, setValidationErrors] = useState<readonly string[]>([]);
+  const [confirmation, setConfirmation] = useState<'exit' | 'reload' | null>(null);
+  const [confirmationError, setConfirmationError] = useState<string | null>(null);
+  const [reloadingLatest, setReloadingLatest] = useState(false);
   const initializedPlan = useRef(false);
   const appliedFocus = useRef(false);
   const rootErrorRef = useRef<HTMLDivElement | null>(null);
@@ -485,14 +489,10 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       .finally(() => submittingForms.delete(currentForm));
   };
 
-  const reloadLatest = async (): Promise<void> => {
+  const performReloadLatest = async (fromConfirmation: boolean): Promise<void> => {
     if (activePlan === null) return;
-    if (
-      isDirty &&
-      !window.confirm('Tải lại phiên bản mới nhất sẽ bỏ các thay đổi cục bộ. Tiếp tục?')
-    ) {
-      return;
-    }
+    setReloadingLatest(true);
+    setConfirmationError(null);
     try {
       const latestPlan = await getFlightPlan(request, activePlan.id);
       const selectedPoint = form
@@ -512,9 +512,23 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       setSaveConfirmation(false);
       form.clearErrors('root');
       queryClient.setQueryData(flightPlanQueryKeys.detail(latestPlan.id), latestPlan);
+      setConfirmation(null);
     } catch (error: unknown) {
-      form.setError('root', { message: getFlightPlanErrorMessage(error, 'load') });
+      const message = getFlightPlanErrorMessage(error, 'load');
+      if (fromConfirmation) setConfirmationError(message);
+      else form.setError('root', { message });
+    } finally {
+      setReloadingLatest(false);
     }
+  };
+
+  const reloadLatest = (): void => {
+    if (isDirty) {
+      setConfirmationError(null);
+      setConfirmation('reload');
+      return;
+    }
+    void performReloadLatest(false);
   };
 
   const setActivePlannerTab = (tab: PlannerTab): void => {
@@ -535,8 +549,11 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   };
 
   const exitPlanner = (): void => {
-    if (isDirty && !window.confirm('Bỏ các thay đổi chưa lưu và quay lại danh sách kế hoạch?'))
+    if (isDirty) {
+      setConfirmationError(null);
+      setConfirmation('exit');
       return;
+    }
     router.push('/flight-plans');
   };
 
@@ -646,7 +663,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
               <button
                 className={`${secondaryButtonClassName} mt-3`}
                 disabled={isSaving}
-                onClick={() => void reloadLatest()}
+                onClick={reloadLatest}
                 type="button"
               >
                 <RefreshCw aria-hidden="true" className="size-4" />
@@ -934,6 +951,34 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
           )}
         </div>
       </section>
+      <ConfirmationDialog
+        actionLabel={confirmation === 'reload' ? 'Bỏ thay đổi và tải lại' : 'Bỏ thay đổi và rời đi'}
+        description={
+          confirmation === 'reload'
+            ? 'Các thay đổi cục bộ chưa lưu sẽ bị thay thế bằng phiên bản mới nhất trên máy chủ. Thao tác này không thể hoàn tác.'
+            : 'Các thay đổi chưa lưu trong kế hoạch bay sẽ bị mất. Kế hoạch đã lưu trước đó không bị ảnh hưởng.'
+        }
+        intent="destructive"
+        onConfirm={() => {
+          if (confirmation === 'reload') {
+            void performReloadLatest(true);
+            return;
+          }
+          setConfirmation(null);
+          router.push('/flight-plans');
+        }}
+        onOpenChange={(open) => !open && setConfirmation(null)}
+        open={confirmation !== null}
+        pending={reloadingLatest}
+        pendingLabel="Đang tải phiên bản mới nhất..."
+        title={
+          confirmation === 'reload'
+            ? 'Bỏ thay đổi và tải phiên bản mới nhất?'
+            : 'Bỏ thay đổi chưa lưu?'
+        }
+      >
+        {confirmationError === null ? null : <FormError message={confirmationError} />}
+      </ConfirmationDialog>
     </FormProvider>
   );
 }

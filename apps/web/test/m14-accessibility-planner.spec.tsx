@@ -28,13 +28,13 @@ describe('M14 accessibility and responsive planner', () => {
   it('focuses the admin dialog, closes with Escape, and has a keyboard focus boundary', () => {
     const close = vi.fn();
     render(
-      <AdminDialog close={close} title="Accessible editor">
+      <AdminDialog close={close} description="Chỉnh sửa trường kiểm thử." title="Accessible editor">
         <label htmlFor="dialog-field">Tên</label>
         <input id="dialog-field" />
       </AdminDialog>,
     );
 
-    expect(screen.getAllByRole('button', { name: 'Đóng hộp thoại' })[1]).toHaveFocus();
+    expect(screen.getByLabelText('Tên')).toHaveFocus();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(close).toHaveBeenCalledOnce();
   });

@@ -32,7 +32,11 @@ const pageResponse = { items: [plan], page: 1, pageSize: 20, total: 1, totalPage
 
 function renderPage(children: ReactNode = <FlightPlanListPage />) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>
+      <main>{children}</main>
+    </QueryClientProvider>,
+  );
 }
 
 describe('FlightPlanListPage', () => {
@@ -135,14 +139,24 @@ describe('FlightPlanListPage', () => {
     await screen.findAllByText('Survey route');
 
     const table = screen.getByRole('table');
-    fireEvent.click(within(table).getByRole('button', { name: 'Lưu trữ' }));
+    const archiveButton = within(table).getByRole('button', { name: 'Lưu trữ' });
+    archiveButton.focus();
+    expect(archiveButton).toHaveFocus();
+    fireEvent.click(archiveButton);
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Lưu trữ Survey route?');
     expect(request).not.toHaveBeenCalledWith('/flight-plans/1', { method: 'DELETE' });
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    await waitFor(() => expect(archiveButton).toHaveFocus());
+
+    fireEvent.click(archiveButton);
     fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ kế hoạch bay' }));
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/flight-plans/1', { method: 'DELETE' }),
     );
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Kế hoạch bay' })).toHaveFocus(),
+    );
 
     fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'Sao chép' }));
     const cloningButtons = await screen.findAllByRole('button', { name: 'Đang sao chép...' });

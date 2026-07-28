@@ -65,14 +65,14 @@ describe('UI motion system', () => {
   it('opens dialogs with shared motion while Escape remains immediate', () => {
     const close = vi.fn();
     render(
-      <AdminDialog close={close} title="Xác nhận">
+      <AdminDialog close={close} description="Mô tả hộp thoại." title="Xác nhận">
         <button type="button">Thao tác</button>
       </AdminDialog>,
     );
 
     const dialog = screen.getByRole('dialog', { name: 'Xác nhận' });
-    expect(dialog.querySelector('section')).toHaveClass('motion-dialog-enter');
-    expect(dialog.querySelector('button.absolute.inset-0')).toHaveClass('motion-backdrop-enter');
+    expect(dialog).toHaveClass('ui-dialog-content');
+    expect(document.querySelector('.ui-dialog-overlay')).toHaveAttribute('data-state', 'open');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(close).toHaveBeenCalledTimes(1);
   });

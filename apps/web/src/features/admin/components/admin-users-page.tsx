@@ -13,7 +13,6 @@ import {
   type AdminUser,
 } from '@web/features/admin/api/admin-api';
 import {
-  AdminDialog,
   buttonClass,
   destructiveButtonClass,
   EmptyState,
@@ -21,13 +20,14 @@ import {
   formatDate,
   inputClass,
   Pagination,
-  primaryButtonClass,
   StatusBadge,
 } from '@web/features/admin/components/admin-ui';
+import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { getStatusLabel } from '@web/content/vi/common';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
+import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
 
 type UserAction = 'archive' | 'lock' | 'unlock';
 
@@ -65,6 +65,7 @@ export function AdminUsersPage() {
       setNote('');
       queryClient.setQueryData(adminKeys.user(user.id), user);
       await queryClient.invalidateQueries({ queryKey: adminKeys.users() });
+      focusMainHeadingAfterDialogClose();
     },
   });
 
@@ -290,18 +291,34 @@ export function AdminUsersPage() {
         />
       ) : null}
       {pending ? (
-        <AdminDialog
-          close={() => {
-            if (!mutation.isPending) setPending(null);
-          }}
+        <ConfirmationDialog
+          actionLabel={
+            pending.action === 'lock'
+              ? 'Khóa người dùng'
+              : pending.action === 'unlock'
+                ? 'Mở khóa người dùng'
+                : 'Lưu trữ người dùng'
+          }
+          description={
+            pending.action === 'unlock'
+              ? 'Người dùng có thể đăng nhập lại, nhưng các phiên đã thu hồi vẫn không được khôi phục.'
+              : 'Thao tác này thu hồi ngay các phiên đang hoạt động. Người dùng phải đăng nhập lại sau khi quản trị viên khôi phục quyền truy cập.'
+          }
+          intent={pending.action === 'unlock' ? 'default' : 'destructive'}
+          onConfirm={() => mutation.mutate(pending)}
+          onOpenChange={(open) => !open && setPending(null)}
+          open
+          pending={mutation.isPending}
+          pendingLabel={
+            pending.action === 'lock'
+              ? 'Đang khóa...'
+              : pending.action === 'unlock'
+                ? 'Đang mở khóa...'
+                : 'Đang lưu trữ...'
+          }
           title={`${pending.action === 'lock' ? 'Khóa' : pending.action === 'unlock' ? 'Mở khóa' : 'Lưu trữ'} ${pending.user.displayName}?`}
         >
-          <p className="text-sm text-muted-foreground">
-            {pending.action === 'unlock'
-              ? 'Người dùng có thể đăng nhập lại, nhưng các phiên đã thu hồi vẫn không được khôi phục.'
-              : 'Thao tác này thu hồi ngay các phiên đang hoạt động. Người dùng phải đăng nhập lại sau khi quản trị viên khôi phục quyền truy cập.'}
-          </p>
-          <div className="mt-4 grid gap-4">
+          <div className="grid gap-4">
             <label className="text-sm font-medium">
               Lý do
               <select
@@ -329,32 +346,8 @@ export function AdminUsersPage() {
                 {getAdminErrorMessage(mutation.error)}
               </p>
             ) : null}
-            <div className="flex justify-end gap-2">
-              <button
-                className={buttonClass}
-                disabled={mutation.isPending}
-                onClick={() => setPending(null)}
-              >
-                Hủy
-              </button>
-              <button
-                className={
-                  pending.action === 'archive' ? destructiveButtonClass : primaryButtonClass
-                }
-                disabled={mutation.isPending}
-                onClick={() => mutation.mutate(pending)}
-              >
-                {mutation.isPending
-                  ? 'Đang lưu...'
-                  : pending.action === 'lock'
-                    ? 'Xác nhận khóa'
-                    : pending.action === 'unlock'
-                      ? 'Xác nhận mở khóa'
-                      : 'Xác nhận lưu trữ'}
-              </button>
-            </div>
           </div>
-        </AdminDialog>
+        </ConfirmationDialog>
       ) : null}
     </section>
   );

@@ -47,6 +47,8 @@ import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { cn } from '@web/lib/utils';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 import { ValidationSummary } from '@web/components/shared/accessibility';
+import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
+import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
 
 type DroneEditor = Readonly<{ drone: UserDrone | null; open: boolean }>;
 type BatteryEditor = Readonly<{ battery: Battery | null; open: boolean }>;
@@ -931,6 +933,7 @@ export function DroneManagementPage() {
       }
       await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
       setArchiveTarget(null);
+      focusMainHeadingAfterDialogClose();
     },
   });
 
@@ -988,47 +991,21 @@ export function DroneManagementPage() {
       ) : null}
 
       {archiveTarget === null ? null : (
-        <section
-          aria-labelledby="archive-confirmation-heading"
-          className="motion-state-enter rounded-md border border-warning/50 bg-card p-4"
-          role="alertdialog"
+        <ConfirmationDialog
+          actionLabel={`Lưu trữ ${archiveTarget.kind === 'drone' ? 'drone' : 'pin'}`}
+          description={`Mục “${archiveTarget.name}” sẽ bị loại khỏi danh sách đang hoạt động nhưng không bị xóa vĩnh viễn.`}
+          intent="destructive"
+          onConfirm={() => archiveMutation.mutate(archiveTarget)}
+          onOpenChange={(open) => !open && setArchiveTarget(null)}
+          open
+          pending={archiveMutation.isPending}
+          pendingLabel="Đang lưu trữ..."
+          title={`Lưu trữ ${archiveTarget.name}?`}
         >
-          <h2 className="font-semibold" id="archive-confirmation-heading">
-            Lưu trữ {archiveTarget.kind}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Lưu trữ {archiveTarget.name}? Mục này sẽ bị loại khỏi danh sách đang hoạt động nhưng
-            không bị xóa vĩnh viễn.
-          </p>
           {archiveMutation.isError ? (
             <FormError message={getDroneErrorMessage(archiveMutation.error, 'archive')} />
           ) : null}
-          <div className="mt-4 flex flex-wrap gap-3">
-            <button
-              className={primaryButtonClassName}
-              disabled={archiveMutation.isPending}
-              onClick={() => archiveMutation.mutate(archiveTarget)}
-              type="button"
-            >
-              {archiveMutation.isPending ? (
-                <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-              ) : (
-                <Archive aria-hidden="true" className="size-4" />
-              )}
-              {archiveMutation.isPending
-                ? 'Đang lưu trữ...'
-                : `Lưu trữ ${archiveTarget.kind === 'drone' ? 'drone' : 'pin'}`}
-            </button>
-            <button
-              className={secondaryButtonClassName}
-              disabled={archiveMutation.isPending}
-              onClick={() => setArchiveTarget(null)}
-              type="button"
-            >
-              Hủy
-            </button>
-          </div>
-        </section>
+        </ConfirmationDialog>
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]">

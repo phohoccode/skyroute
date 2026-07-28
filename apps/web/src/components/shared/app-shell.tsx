@@ -1,15 +1,21 @@
 'use client';
 
-import { LogOut, Menu, Navigation, X } from 'lucide-react';
+import { LogOut, Menu, Navigation } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRouter } from 'nextjs-toploader/app';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { Separator } from '@web/components/ui/separator';
 import { ViewportShell } from '@web/components/shared/viewport-shell';
-import { useModalFocus } from '@web/components/shared/accessibility';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from '@web/components/ui/sheet';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import {
   getNavigationForRole,
@@ -114,88 +120,50 @@ function NavigationContent({ onNavigate }: NavigationContentProps) {
 
 export function AppShell({ children }: AppShellProps) {
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const mobileDialogRef = useRef<HTMLElement>(null);
-  useModalFocus(mobileNavigationOpen, mobileDialogRef, closeButtonRef);
 
   const closeMobileNavigation = () => {
     setMobileNavigationOpen(false);
-    requestAnimationFrame(() => menuButtonRef.current?.focus());
   };
 
-  useEffect(() => {
-    if (!mobileNavigationOpen) return;
-    closeButtonRef.current?.focus();
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeMobileNavigation();
-    };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [mobileNavigationOpen]);
-
-  const mobileNavigation = mobileNavigationOpen ? (
-    <div
-      aria-label="Điều hướng không gian làm việc"
-      aria-modal="true"
-      className="fixed inset-0 z-50 lg:hidden"
-      role="dialog"
-    >
-      <button
-        aria-label="Đóng điều hướng"
-        className="motion-backdrop-enter absolute inset-0 bg-foreground/20"
-        onClick={closeMobileNavigation}
-        type="button"
-      />
-      <aside
-        aria-label="Điều hướng di động"
-        className="motion-sheet-enter relative h-full w-72 max-w-[85vw] border-r bg-card shadow-lg"
-        id="mobile-navigation"
-        ref={mobileDialogRef}
-        tabIndex={-1}
-      >
-        <button
-          aria-label="Đóng điều hướng"
-          className="motion-action absolute right-3 top-3 grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={closeMobileNavigation}
-          ref={closeButtonRef}
-          type="button"
-        >
-          <X aria-hidden="true" className="size-5" />
-        </button>
-        <NavigationContent onNavigate={closeMobileNavigation} />
-      </aside>
-    </div>
-  ) : null;
+  const mobileNavigation = (
+    <SheetContent className="lg:hidden" id="mobile-navigation">
+      <SheetTitle className="sr-only">Điều hướng không gian làm việc</SheetTitle>
+      <SheetDescription className="sr-only">
+        Chọn một mục để chuyển trang trong không gian làm việc.
+      </SheetDescription>
+      <NavigationContent onNavigate={closeMobileNavigation} />
+    </SheetContent>
+  );
 
   return (
-    <ViewportShell
-      contentId="workspace-content"
-      header={
-        <>
-          <button
-            aria-controls="mobile-navigation"
-            aria-expanded={mobileNavigationOpen}
-            aria-label="Mở điều hướng"
-            className="motion-action grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-            onClick={() => setMobileNavigationOpen(true)}
-            ref={menuButtonRef}
-            type="button"
-          >
-            <Menu aria-hidden="true" className="size-5" />
-          </button>
-          <div className="ml-2 lg:ml-0">
-            <p className="text-sm font-semibold">Không gian chuyến bay</p>
-            <p className="text-xs text-muted-foreground">Nền tảng lập kế hoạch</p>
-          </div>
-        </>
-      }
-      mobileNavigation={mobileNavigation}
-      navigation={<NavigationContent />}
-      shellTestId="workspace-shell"
-      skipLinkClassName="z-[60]"
-    >
-      {children}
-    </ViewportShell>
+    <Sheet open={mobileNavigationOpen} onOpenChange={setMobileNavigationOpen}>
+      <ViewportShell
+        contentId="workspace-content"
+        header={
+          <>
+            <SheetTrigger asChild>
+              <button
+                aria-controls="mobile-navigation"
+                aria-expanded={mobileNavigationOpen}
+                aria-label="Mở điều hướng"
+                className="motion-action grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+                type="button"
+              >
+                <Menu aria-hidden="true" className="size-5" />
+              </button>
+            </SheetTrigger>
+            <div className="ml-2 lg:ml-0">
+              <p className="text-sm font-semibold">Không gian chuyến bay</p>
+              <p className="text-xs text-muted-foreground">Nền tảng lập kế hoạch</p>
+            </div>
+          </>
+        }
+        mobileNavigation={mobileNavigation}
+        navigation={<NavigationContent />}
+        shellTestId="workspace-shell"
+      >
+        {children}
+      </ViewportShell>
+    </Sheet>
   );
 }

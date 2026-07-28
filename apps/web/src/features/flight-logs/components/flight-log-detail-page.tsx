@@ -6,12 +6,11 @@ import {
   CheckCircle2,
   CircleAlert,
   Clock3,
-  FileWarning,
   LoaderCircle,
   ShieldAlert,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import {
   confirmFlightLog,
@@ -26,6 +25,8 @@ import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 import { getStatusLabel } from '@web/content/vi/common';
 import { formatUiDateTime, formatUiNumber } from '@web/lib/date-time';
+import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
+import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
 
 const secondaryButtonClassName =
   'motion-action inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
@@ -328,6 +329,7 @@ function Definition({ label, value }: Readonly<{ label: string; value: string }>
 }
 
 function MarkInvalidDialog({
+  error,
   isPending,
   onCancel,
   onConfirm,
@@ -340,29 +342,31 @@ function MarkInvalidDialog({
       reasonCode: 'MANUAL_DATA_DISPUTED' | 'USER_REPORTED_INACCURATE';
     }>,
   ): void;
+  error: string | null;
 }>) {
   const [reasonCode, setReasonCode] = useState<'MANUAL_DATA_DISPUTED' | 'USER_REPORTED_INACCURATE'>(
     'USER_REPORTED_INACCURATE',
   );
   const [notes, setNotes] = useState('');
-  const confirmRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    confirmRef.current?.focus();
-  }, []);
   return (
-    <div
-      className="motion-backdrop-enter fixed inset-0 z-50 grid place-items-center bg-foreground/20 p-4"
-      role="alertdialog"
-      aria-labelledby="invalid-log-title"
+    <ConfirmationDialog
+      actionLabel="Đánh dấu không hợp lệ"
+      description="Dữ liệu vẫn được lưu để kiểm toán nhưng không đủ điều kiện dùng cho đánh giá chính thức."
+      intent="destructive"
+      onConfirm={() =>
+        onConfirm({
+          ...(notes.trim().length === 0 ? {} : { notes: notes.trim() }),
+          reasonCode,
+        })
+      }
+      onOpenChange={(open) => !open && onCancel()}
+      open
+      pending={isPending}
+      pendingLabel="Đang đánh dấu..."
+      title="Đánh dấu nhật ký chuyến bay không hợp lệ?"
     >
-      <section className="motion-state-enter w-full max-w-md rounded-md border bg-card p-5 shadow-lg">
-        <h2 className="text-lg font-semibold" id="invalid-log-title">
-          Đánh dấu nhật ký chuyến bay không hợp lệ
-        </h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Dữ liệu vẫn được lưu để kiểm toán nhưng không đủ điều kiện dùng cho đánh giá chính thức.
-        </p>
-        <label className="mt-4 block text-sm font-medium">
+      <div className="space-y-4">
+        <label className="block text-sm font-medium">
           Lý do
           <select
             className="mt-1 h-10 w-full rounded-md border bg-background px-3"
@@ -373,7 +377,7 @@ function MarkInvalidDialog({
             <option value="MANUAL_DATA_DISPUTED">Dữ liệu thủ công có tranh chấp</option>
           </select>
         </label>
-        <label className="mt-4 block text-sm font-medium">
+        <label className="block text-sm font-medium">
           Ghi chú (không bắt buộc)
           <textarea
             className="mt-1 min-h-20 w-full rounded-md border bg-background p-3"
@@ -381,37 +385,9 @@ function MarkInvalidDialog({
             value={notes}
           />
         </label>
-        <div className="mt-5 flex flex-wrap justify-end gap-3">
-          <button
-            className={secondaryButtonClassName}
-            disabled={isPending}
-            onClick={onCancel}
-            type="button"
-          >
-            Hủy
-          </button>
-          <button
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground disabled:opacity-60"
-            disabled={isPending}
-            onClick={() =>
-              onConfirm({
-                ...(notes.trim().length === 0 ? {} : { notes: notes.trim() }),
-                reasonCode,
-              })
-            }
-            ref={confirmRef}
-            type="button"
-          >
-            {isPending ? (
-              <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-            ) : (
-              <FileWarning aria-hidden="true" className="size-4" />
-            )}
-            {isPending ? 'Đang đánh dấu...' : 'Đánh dấu không hợp lệ'}
-          </button>
-        </div>
-      </section>
-    </div>
+        {error === null ? null : <FormError message={error} />}
+      </div>
+    </ConfirmationDialog>
   );
 }
 
@@ -453,6 +429,7 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
     onSuccess: async () => {
       setInvalidDialogOpen(false);
       await invalidate();
+      focusMainHeadingAfterDialogClose();
     },
   });
   if (detailQuery.isLoading) return <DetailSkeleton label="Đang tải nhật ký chuyến bay" />;
@@ -517,7 +494,7 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
       {confirmMutation.isError ? (
         <FormError message={getFlightLogErrorMessage(confirmMutation.error, 'confirm')} />
       ) : null}
-      {invalidMutation.isError ? (
+      {invalidMutation.isError && !invalidDialogOpen ? (
         <FormError message={getFlightLogErrorMessage(invalidMutation.error, 'mark-invalid')} />
       ) : null}
       <SecurityScanSummary log={log} />
@@ -546,6 +523,11 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
       </section>
       {invalidDialogOpen ? (
         <MarkInvalidDialog
+          error={
+            invalidMutation.isError
+              ? getFlightLogErrorMessage(invalidMutation.error, 'mark-invalid')
+              : null
+          }
           isPending={invalidMutation.isPending}
           onCancel={() => setInvalidDialogOpen(false)}
           onConfirm={(input) => invalidMutation.mutate(input)}

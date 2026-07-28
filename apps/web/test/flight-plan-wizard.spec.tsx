@@ -487,13 +487,15 @@ describe('FlightPlanWizard', () => {
     expect(screen.getByRole('button', { name: 'Tải phiên bản mới nhất' })).toBeInTheDocument();
     expect(request.mock.calls.filter(([path]) => path === '/flight-plans')).toHaveLength(1);
 
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal('confirm', confirm);
     fireEvent.click(screen.getByRole('button', { name: 'Tải phiên bản mới nhất' }));
+    expect(
+      screen.getByRole('alertdialog', { name: 'Bỏ thay đổi và tải phiên bản mới nhất?' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
     expect(request).not.toHaveBeenCalledWith('/flight-plans/1');
 
-    confirm.mockReturnValue(true);
     fireEvent.click(screen.getByRole('button', { name: 'Tải phiên bản mới nhất' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ thay đổi và tải lại' }));
     await waitFor(() => expect(request).toHaveBeenCalledWith('/flight-plans/1'));
     expect(await screen.findByText('Phiên bản lộ trình 2')).toBeInTheDocument();
   });
@@ -562,8 +564,6 @@ describe('FlightPlanWizard', () => {
   });
 
   it('warns before leaving unsaved work and only navigates after confirmation', async () => {
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal('confirm', confirm);
     renderWizard();
     await selectRouteInputs();
     fireEvent.change(screen.getAllByLabelText('Vĩ độ')[1], { target: { value: '16.4' } });
@@ -573,10 +573,12 @@ describe('FlightPlanWizard', () => {
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Kế hoạch' }));
+    expect(screen.getByRole('alertdialog', { name: 'Bỏ thay đổi chưa lưu?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
     expect(push).not.toHaveBeenCalled();
 
-    confirm.mockReturnValue(true);
     fireEvent.click(screen.getByRole('button', { name: 'Kế hoạch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ thay đổi và rời đi' }));
     expect(push).toHaveBeenCalledWith('/flight-plans');
   });
 });

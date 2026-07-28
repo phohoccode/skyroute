@@ -11,7 +11,7 @@ import {
   Search,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import {
   archiveFlightPlan,
@@ -27,6 +27,8 @@ import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 import { formatUiDateTime } from '@web/lib/date-time';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 import { cn } from '@web/lib/utils';
+import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
+import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
 
 const inputClassName =
   'motion-control h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
@@ -67,58 +69,33 @@ function StatusBadge({ status }: Readonly<{ status: FlightPlanListItem['status']
 }
 
 type ArchiveDialogProps = Readonly<{
+  error: string | null;
   isArchiving: boolean;
   plan: FlightPlanListItem;
   onCancel(): void;
   onConfirm(): void;
 }>;
 
-function ArchiveDialog({ isArchiving, plan, onCancel, onConfirm }: ArchiveDialogProps) {
-  const confirmButtonRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    confirmButtonRef.current?.focus();
-  }, []);
-
+function ArchiveDialog({ error, isArchiving, plan, onCancel, onConfirm }: ArchiveDialogProps) {
   return (
-    <div
-      aria-describedby="archive-flight-plan-description"
-      aria-labelledby="archive-flight-plan-title"
-      className="motion-backdrop-enter fixed inset-0 z-50 grid place-items-center bg-foreground/20 p-4"
-      role="alertdialog"
+    <ConfirmationDialog
+      actionLabel="Lưu trữ kế hoạch bay"
+      description="Thao tác này loại kế hoạch bay khỏi danh sách đang hoạt động. Lịch sử vẫn được giữ và kế hoạch không thể chỉnh sửa sau đó."
+      intent="destructive"
+      onConfirm={onConfirm}
+      onOpenChange={(open) => !open && onCancel()}
+      open
+      pending={isArchiving}
+      pendingLabel="Đang lưu trữ..."
+      title={`Lưu trữ ${plan.name}?`}
     >
-      <section className="motion-state-enter w-full max-w-md rounded-md border bg-card p-5 shadow-lg">
-        <h2 className="text-lg font-semibold" id="archive-flight-plan-title">
-          Lưu trữ {plan.name}?
-        </h2>
-        <p className="mt-2 text-sm text-muted-foreground" id="archive-flight-plan-description">
-          Thao tác này loại kế hoạch bay khỏi danh sách đang hoạt động. Lịch sử vẫn được giữ và kế
-          hoạch không thể chỉnh sửa sau đó.
+      {error === null ? null : (
+        <p className="flex gap-2 text-sm text-destructive" role="alert">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {error}
         </p>
-        <div className="mt-5 flex flex-wrap justify-end gap-3">
-          <button
-            className={secondaryButtonClassName}
-            disabled={isArchiving}
-            onClick={onCancel}
-            type="button"
-          >
-            Hủy
-          </button>
-          <button
-            className="motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={isArchiving}
-            onClick={onConfirm}
-            ref={confirmButtonRef}
-            type="button"
-          >
-            {isArchiving ? (
-              <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-            ) : null}
-            {isArchiving ? 'Đang lưu trữ...' : 'Lưu trữ kế hoạch bay'}
-          </button>
-        </div>
-      </section>
-    </div>
+      )}
+    </ConfirmationDialog>
   );
 }
 
@@ -290,6 +267,7 @@ export function FlightPlanListPage() {
       setMutationError(null);
       await queryClient.invalidateQueries({ queryKey: flightPlanQueryKeys.all });
       await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
+      focusMainHeadingAfterDialogClose();
     },
     onError: (error: unknown) => setMutationError(getFlightPlanErrorMessage(error, 'archive')),
   });
@@ -347,7 +325,7 @@ export function FlightPlanListPage() {
           </select>
         </label>
       </div>
-      {mutationError === null ? null : (
+      {mutationError === null || archiveTarget !== null ? null : (
         <p className="mt-4 flex gap-2 text-sm text-destructive" role="alert">
           <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {mutationError}
@@ -403,7 +381,10 @@ export function FlightPlanListPage() {
                   <FlightPlanRow
                     isArchiving={archiveMutation.isPending && archiveTarget?.id === plan.id}
                     isCloning={cloneMutation.isPending && cloneMutation.variables === plan.id}
-                    onArchive={setArchiveTarget}
+                    onArchive={(plan) => {
+                      setMutationError(null);
+                      setArchiveTarget(plan);
+                    }}
                     onClone={(id) => {
                       setMutationError(null);
                       cloneMutation.mutate(id);
@@ -430,7 +411,10 @@ export function FlightPlanListPage() {
                       isArchiving={archiveMutation.isPending && archiveTarget?.id === plan.id}
                       isCloning={cloneMutation.isPending && cloneMutation.variables === plan.id}
                       key={plan.id}
-                      onArchive={setArchiveTarget}
+                      onArchive={(plan) => {
+                        setMutationError(null);
+                        setArchiveTarget(plan);
+                      }}
                       onClone={(id) => {
                         setMutationError(null);
                         cloneMutation.mutate(id);
@@ -474,6 +458,7 @@ export function FlightPlanListPage() {
       )}
       {archiveTarget === null ? null : (
         <ArchiveDialog
+          error={mutationError}
           isArchiving={archiveMutation.isPending}
           onCancel={() => setArchiveTarget(null)}
           onConfirm={() => archiveMutation.mutate(archiveTarget.id)}

@@ -18,7 +18,6 @@ import {
 } from '@web/features/admin/api/admin-api';
 import { AdminRestrictedZoneForm } from '@web/features/admin/components/admin-restricted-zone-form';
 import {
-  AdminDialog,
   buttonClass,
   destructiveButtonClass,
   formatDate,
@@ -26,9 +25,11 @@ import {
   primaryButtonClass,
   StatusBadge,
 } from '@web/features/admin/components/admin-ui';
+import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { RestrictedZoneMapEditor } from '@web/features/admin/components/restricted-zone-map-editor';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { formatUiNumber } from '@web/lib/date-time';
+import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
 import { getStatusLabel } from '@web/content/vi/common';
 import { NotFoundState, QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
@@ -71,7 +72,10 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
       if (variables.selected === 'version') {
         await queryClient.invalidateQueries({ queryKey: adminKeys.zones() });
         window.location.assign(`/admin/restricted-zones/${result.id}`);
-      } else await refresh(result);
+      } else {
+        await refresh(result);
+        focusMainHeadingAfterDialogClose();
+      }
     },
   });
   if (state.status !== 'authenticated') return null;
@@ -206,10 +210,34 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
         ) : null}
       </div>
       {action ? (
-        <AdminDialog
-          close={() => {
-            if (!lifecycle.isPending) setAction(null);
-          }}
+        <ConfirmationDialog
+          actionDisabled={action === 'version' && (!Number.isInteger(version) || version < 1)}
+          actionLabel={
+            action === 'version'
+              ? 'Tạo phiên bản nháp'
+              : action === 'publish'
+                ? 'Xuất bản khu vực'
+                : 'Lưu trữ khu vực'
+          }
+          description={
+            action === 'publish'
+              ? 'Phiên bản này chỉ dùng cho phân tích mới trong khoảng hiệu lực. Báo cáo lịch sử không thay đổi.'
+              : action === 'archive'
+                ? 'Lưu trữ không phải xóa. Phân tích mới sẽ không chọn phiên bản này; báo cáo lịch sử vẫn giữ bằng chứng gốc.'
+                : 'Tạo một bản nháp mới từ khu vực hiện tại mà không thay đổi báo cáo lịch sử.'
+          }
+          intent={action === 'archive' ? 'destructive' : 'default'}
+          onConfirm={() => lifecycle.mutate({ selected: action, value })}
+          onOpenChange={(open) => !open && setAction(null)}
+          open
+          pending={lifecycle.isPending}
+          pendingLabel={
+            action === 'version'
+              ? 'Đang tạo phiên bản...'
+              : action === 'publish'
+                ? 'Đang xuất bản...'
+                : 'Đang lưu trữ...'
+          }
           title={
             action === 'publish'
               ? `Xuất bản ${value.name} v${value.version}?`
@@ -218,17 +246,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
                 : 'Tạo phiên bản khu vực hạn chế'
           }
         >
-          {action === 'publish' ? (
-            <p className="text-sm text-muted-foreground">
-              Phiên bản này chỉ dùng cho phân tích mới trong khoảng hiệu lực. Báo cáo lịch sử không
-              thay đổi.
-            </p>
-          ) : action === 'archive' ? (
-            <p className="text-sm text-muted-foreground">
-              Lưu trữ không phải xóa. Phân tích mới sẽ không chọn phiên bản này; báo cáo lịch sử vẫn
-              giữ bằng chứng gốc.
-            </p>
-          ) : (
+          {action === 'version' ? (
             <label className="text-sm font-medium">
               Phiên bản mới
               <input
@@ -239,40 +257,13 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
                 value={version}
               />
             </label>
-          )}
+          ) : null}
           {lifecycle.isError ? (
             <p className="mt-3 text-sm text-destructive" role="alert">
               {getAdminErrorMessage(lifecycle.error)}
             </p>
           ) : null}
-          <div className="mt-5 flex justify-end gap-2">
-            <button
-              className={buttonClass}
-              disabled={lifecycle.isPending}
-              onClick={() => setAction(null)}
-              type="button"
-            >
-              Hủy
-            </button>
-            <button
-              className={action === 'archive' ? destructiveButtonClass : primaryButtonClass}
-              disabled={
-                lifecycle.isPending ||
-                (action === 'version' && (!Number.isInteger(version) || version < 1))
-              }
-              onClick={() => lifecycle.mutate({ selected: action, value })}
-              type="button"
-            >
-              {lifecycle.isPending
-                ? 'Đang lưu...'
-                : action === 'version'
-                  ? 'Tạo phiên bản nháp'
-                  : action === 'publish'
-                    ? 'Xác nhận xuất bản'
-                    : 'Xác nhận lưu trữ'}
-            </button>
-          </div>
-        </AdminDialog>
+        </ConfirmationDialog>
       ) : null}
     </section>
   );

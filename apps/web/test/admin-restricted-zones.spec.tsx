@@ -140,7 +140,7 @@ describe('Admin restricted zone management', () => {
     expect(request.mock.calls.some(([path]) => String(path).endsWith('/actions/archive'))).toBe(
       false,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu trữ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ khu vực' }));
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).endsWith('/actions/archive'))).toBe(
         true,

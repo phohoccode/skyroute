@@ -226,11 +226,10 @@ export function AdminDroneModelsPage() {
           close={() => {
             if (!create.isPending) setCreating(false);
           }}
+          description="Phiên bản nháp không được công khai cho đến khi phát hành."
+          pending={create.isPending}
           title="Tạo bản nháp mẫu drone"
         >
-          <p className="mb-4 text-sm text-muted-foreground">
-            Phiên bản nháp không được công khai cho đến khi phát hành.
-          </p>
           <AdminDroneModelForm
             pending={create.isPending}
             submit={(input) => create.mutate(input)}

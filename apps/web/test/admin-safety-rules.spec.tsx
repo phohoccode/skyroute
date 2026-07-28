@@ -171,7 +171,7 @@ describe('Admin safety rule management', () => {
     expect(await screen.findByText('policyConfig.minimumScore')).toBeInTheDocument();
     expect(publish).toBeEnabled();
     fireEvent.click(publish);
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xuất bản' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xuất bản quy tắc' }));
 
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith(

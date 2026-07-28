@@ -13,7 +13,6 @@ import {
   type AdminUser,
 } from '@web/features/admin/api/admin-api';
 import {
-  AdminDialog,
   buttonClass,
   destructiveButtonClass,
   formatDate,
@@ -21,10 +20,12 @@ import {
   primaryButtonClass,
   StatusBadge,
 } from '@web/features/admin/components/admin-ui';
+import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 import { getStatusLabel } from '@web/content/vi/common';
+import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
 
 type Action = 'archive' | 'lock' | 'unlock';
 
@@ -47,6 +48,7 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
       queryClient.setQueryData(adminKeys.user(userId), updated);
       await queryClient.invalidateQueries({ queryKey: adminKeys.users() });
       setPending(null);
+      focusMainHeadingAfterDialogClose();
       setNote('');
     },
   });
@@ -129,16 +131,34 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
         </p>
       ) : null}
       {pending ? (
-        <AdminDialog
-          close={() => setPending(null)}
+        <ConfirmationDialog
+          actionLabel={
+            pending === 'lock'
+              ? 'Khóa người dùng'
+              : pending === 'unlock'
+                ? 'Mở khóa người dùng'
+                : 'Lưu trữ người dùng'
+          }
+          description={
+            pending === 'unlock'
+              ? 'Khôi phục quyền truy cập tài khoản nhưng không khôi phục phiên đã thu hồi.'
+              : 'Các phiên đang hoạt động sẽ bị thu hồi khi thay đổi thành công.'
+          }
+          intent={pending === 'unlock' ? 'default' : 'destructive'}
+          onConfirm={() => mutation.mutate({ action: pending, value })}
+          onOpenChange={(open) => !open && setPending(null)}
+          open
+          pending={mutation.isPending}
+          pendingLabel={
+            pending === 'lock'
+              ? 'Đang khóa...'
+              : pending === 'unlock'
+                ? 'Đang mở khóa...'
+                : 'Đang lưu trữ...'
+          }
           title={`${pending === 'lock' ? 'Khóa' : pending === 'unlock' ? 'Mở khóa' : 'Lưu trữ'} ${value.displayName}?`}
         >
-          <p className="text-sm text-muted-foreground">
-            {pending === 'unlock'
-              ? 'Khôi phục quyền truy cập tài khoản nhưng không khôi phục phiên đã thu hồi.'
-              : 'Các phiên đang hoạt động sẽ bị thu hồi khi thay đổi thành công.'}
-          </p>
-          <label className="mt-4 block text-sm font-medium">
+          <label className="block text-sm font-medium">
             Lý do
             <select
               className={`${inputClass} mt-1`}
@@ -165,29 +185,7 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
               {getAdminErrorMessage(mutation.error)}
             </p>
           ) : null}
-          <div className="mt-5 flex justify-end gap-2">
-            <button
-              className={buttonClass}
-              disabled={mutation.isPending}
-              onClick={() => setPending(null)}
-            >
-              Hủy
-            </button>
-            <button
-              className={pending === 'archive' ? destructiveButtonClass : primaryButtonClass}
-              disabled={mutation.isPending}
-              onClick={() => mutation.mutate({ action: pending, value })}
-            >
-              {mutation.isPending
-                ? 'Đang lưu...'
-                : pending === 'lock'
-                  ? 'Xác nhận khóa'
-                  : pending === 'unlock'
-                    ? 'Xác nhận mở khóa'
-                    : 'Xác nhận lưu trữ'}
-            </button>
-          </div>
-        </AdminDialog>
+        </ConfirmationDialog>
       ) : null}
     </section>
   );

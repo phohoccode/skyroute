@@ -26,6 +26,11 @@
   },
   {
     "pattern": "requestAnimationFrame",
+    "scope": "src/lib/focus.ts",
+    "reason": "Moves focus after the dialog close lifecycle finishes; it schedules one callback and does not animate UI."
+  },
+  {
+    "pattern": "requestAnimationFrame",
     "scope": "src/features/flight-plans/components/route-map.tsx",
     "reason": "Schedules one MapLibre resize after layout changes; it is cancelled on cleanup and is not a frame loop."
   }

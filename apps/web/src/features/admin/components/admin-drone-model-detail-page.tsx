@@ -17,7 +17,6 @@ import {
 } from '@web/features/admin/api/admin-api';
 import { AdminDroneModelForm } from '@web/features/admin/components/admin-drone-model-form';
 import {
-  AdminDialog,
   buttonClass,
   destructiveButtonClass,
   formatDate,
@@ -25,9 +24,11 @@ import {
   primaryButtonClass,
   StatusBadge,
 } from '@web/features/admin/components/admin-ui';
+import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
+import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
 
 type LifecycleAction = 'archive' | 'publish' | 'version';
 
@@ -61,6 +62,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
       else queryClient.setQueryData(adminKeys.model(modelId), updated);
       if (variables.selected === 'publish' || variables.selected === 'archive')
         await queryClient.invalidateQueries({ queryKey: ['drone-models'] });
+      focusMainHeadingAfterDialogClose();
     },
   });
   if (state.status !== 'authenticated') return null;
@@ -180,10 +182,34 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
         </div>
       </div>
       {action ? (
-        <AdminDialog
-          close={() => {
-            if (!lifecycle.isPending) setAction(null);
-          }}
+        <ConfirmationDialog
+          actionDisabled={action === 'version' && (!Number.isInteger(version) || version < 1)}
+          actionLabel={
+            action === 'version'
+              ? 'Tạo phiên bản nháp'
+              : action === 'publish'
+                ? 'Phát hành mẫu drone'
+                : 'Lưu trữ mẫu drone'
+          }
+          description={
+            action === 'publish'
+              ? 'Phiên bản sẽ khả dụng cho lựa chọn drone mới. Tham chiếu lịch sử không thay đổi.'
+              : action === 'archive'
+                ? 'Phiên bản sẽ không còn được cung cấp cho lựa chọn mới. Drone và kế hoạch bay hiện có vẫn giữ tham chiếu.'
+                : 'Tạo một bản nháp mới từ phiên bản hiện tại mà không thay đổi tham chiếu lịch sử.'
+          }
+          intent={action === 'archive' ? 'destructive' : 'default'}
+          onConfirm={() => lifecycle.mutate({ selected: action, value })}
+          onOpenChange={(open) => !open && setAction(null)}
+          open
+          pending={lifecycle.isPending}
+          pendingLabel={
+            action === 'version'
+              ? 'Đang tạo phiên bản...'
+              : action === 'publish'
+                ? 'Đang phát hành...'
+                : 'Đang lưu trữ...'
+          }
           title={
             action === 'publish'
               ? `Phát hành ${value.manufacturer} ${value.modelName} v${value.version}?`
@@ -192,16 +218,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
                 : 'Tạo phiên bản mới'
           }
         >
-          {action === 'publish' ? (
-            <p className="text-sm text-muted-foreground">
-              Phiên bản sẽ khả dụng cho lựa chọn drone mới. Tham chiếu lịch sử không thay đổi.
-            </p>
-          ) : action === 'archive' ? (
-            <p className="text-sm text-muted-foreground">
-              Phiên bản sẽ không còn được cung cấp cho lựa chọn mới. Drone và kế hoạch bay hiện có
-              vẫn giữ tham chiếu.
-            </p>
-          ) : (
+          {action === 'version' ? (
             <label className="text-sm font-medium">
               Phiên bản mới
               <input
@@ -212,38 +229,13 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
                 value={version}
               />
             </label>
-          )}
+          ) : null}
           {lifecycle.isError ? (
             <p className="mt-3 text-sm text-destructive" role="alert">
               {getAdminErrorMessage(lifecycle.error)}
             </p>
           ) : null}
-          <div className="mt-5 flex justify-end gap-2">
-            <button
-              className={buttonClass}
-              disabled={lifecycle.isPending}
-              onClick={() => setAction(null)}
-            >
-              Hủy
-            </button>
-            <button
-              className={action === 'archive' ? destructiveButtonClass : primaryButtonClass}
-              disabled={
-                lifecycle.isPending ||
-                (action === 'version' && (!Number.isInteger(version) || version < 1))
-              }
-              onClick={() => lifecycle.mutate({ selected: action, value })}
-            >
-              {lifecycle.isPending
-                ? 'Đang lưu...'
-                : action === 'version'
-                  ? 'Tạo phiên bản nháp'
-                  : action === 'publish'
-                    ? 'Xác nhận xuất bản'
-                    : 'Xác nhận lưu trữ'}
-            </button>
-          </div>
-        </AdminDialog>
+        </ConfirmationDialog>
       ) : null}
     </section>
   );

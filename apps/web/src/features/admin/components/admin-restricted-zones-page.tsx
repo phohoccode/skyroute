@@ -270,11 +270,11 @@ export function AdminRestrictedZonesPage() {
           close={() => {
             if (!create.isPending) setCreating(false);
           }}
+          description="Bản nháp không ảnh hưởng phân tích chuyến bay cho đến khi được phát hành."
+          pending={create.isPending}
+          size="lg"
           title="Tạo bản nháp khu vực hạn chế"
         >
-          <p className="mb-4 text-sm text-muted-foreground">
-            Bản nháp không ảnh hưởng phân tích chuyến bay cho đến khi được phát hành.
-          </p>
           <AdminRestrictedZoneForm
             pending={create.isPending}
             preview={(input) => previewAdminRestrictedZone(request, input)}
@@ -339,12 +339,11 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
       close={() => {
         if (!commit.isPending) close();
       }}
+      description="Nhập tệp chỉ tạo bản nháp. Việc chọn tệp chạy xác thực xem trước và không tự động ghi dữ liệu."
+      pending={commit.isPending}
+      size="lg"
       title="Nhập GeoJSON"
     >
-      <p className="text-sm text-muted-foreground">
-        Nhập tệp chỉ tạo bản nháp. Việc chọn tệp sẽ chạy xác thực xem trước và không bao giờ tự động
-        ghi dữ liệu.
-      </p>
       <label className="mt-4 block text-sm font-medium">
         Tệp GeoJSON
         <input

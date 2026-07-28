@@ -16,10 +16,14 @@
     "format": "prettier --write . --config ../../prettier.config.mjs --ignore-path ../../.prettierignore",
     "format:check": "prettier --check . --config ../../prettier.config.mjs --ignore-path ../../.prettierignore",
     "verify:ui-language-vi": "node scripts/verify-ui-language-vi.mjs",
-    "verify:ui-motion": "node scripts/verify-ui-motion.mjs"
+    "verify:ui-motion": "node scripts/verify-ui-motion.mjs",
+    "verify:ui-dialogs:static": "node scripts/audit-ui-dialogs.mjs",
+    "verify:ui-dialogs": "node scripts/verify-ui-dialogs.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.4.0",
+    "@radix-ui/react-alert-dialog": "^1.1.23",
+    "@radix-ui/react-dialog": "^1.1.23",
     "@radix-ui/react-separator": "1.1.11",
     "@tanstack/react-query": "5.101.2",
     "clsx": "2.1.1",

@@ -20,7 +20,6 @@ import {
 } from '@web/features/admin/api/admin-api';
 import { AdminSafetyRuleForm } from '@web/features/admin/components/admin-safety-rule-form';
 import {
-  AdminDialog,
   buttonClass,
   destructiveButtonClass,
   formatDate,
@@ -28,9 +27,11 @@ import {
   primaryButtonClass,
   StatusBadge,
 } from '@web/features/admin/components/admin-ui';
+import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
+import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
 import { getValidationIssueMessage } from '@web/content/vi/domain-messages';
 import { getStatusLabel } from '@web/content/vi/common';
 
@@ -96,7 +97,10 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
       if (variables.selected === 'version') {
         await queryClient.invalidateQueries({ queryKey: adminKeys.safetyRules() });
         window.location.assign(`/admin/safety-rules/${result.id}`);
-      } else await refresh(result);
+      } else {
+        await refresh(result);
+        focusMainHeadingAfterDialogClose();
+      }
     },
   });
   if (state.status !== 'authenticated') return null;
@@ -230,10 +234,34 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
         ) : null}
       </div>
       {action ? (
-        <AdminDialog
-          close={() => {
-            if (!lifecycle.isPending) setAction(null);
-          }}
+        <ConfirmationDialog
+          actionDisabled={action === 'version' && !newVersion.trim()}
+          actionLabel={
+            action === 'version'
+              ? 'Tạo phiên bản nháp'
+              : action === 'publish'
+                ? 'Xuất bản quy tắc'
+                : 'Lưu trữ quy tắc'
+          }
+          description={
+            action === 'publish'
+              ? 'Phiên bản bất biến này chỉ áp dụng cho phân tích mới. Phân tích, lần thử lại và báo cáo hiện có giữ snapshot quy tắc gốc.'
+              : action === 'archive'
+                ? 'Lưu trữ không phải xóa. Phân tích mới sẽ không chọn phiên bản này, còn báo cáo lịch sử và lần thử lại vẫn giữ phiên bản.'
+                : 'Tạo một bản nháp mới mà không thay đổi các phân tích và báo cáo hiện có.'
+          }
+          intent={action === 'archive' ? 'destructive' : 'default'}
+          onConfirm={() => lifecycle.mutate({ current: value, selected: action })}
+          onOpenChange={(open) => !open && setAction(null)}
+          open
+          pending={lifecycle.isPending}
+          pendingLabel={
+            action === 'version'
+              ? 'Đang tạo phiên bản...'
+              : action === 'publish'
+                ? 'Đang xuất bản...'
+                : 'Đang lưu trữ...'
+          }
           title={
             action === 'publish'
               ? `Xuất bản ${value.version}?`
@@ -243,22 +271,11 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
           }
         >
           {action === 'publish' ? (
-            <>
-              <p className="text-sm">
-                Hash chuẩn:{' '}
-                <span className="break-all font-mono text-xs">{preview?.previewHash}</span>
-              </p>
-              <p className="mt-3 text-sm text-muted-foreground">
-                Phiên bản bất biến này chỉ áp dụng cho phân tích mới trong khoảng hiệu lực. Phân
-                tích, lần thử lại và báo cáo hiện có giữ snapshot quy tắc gốc.
-              </p>
-            </>
-          ) : action === 'archive' ? (
-            <p className="text-sm text-muted-foreground">
-              Lưu trữ không phải xóa. Phân tích mới sẽ không chọn phiên bản này, còn báo cáo lịch sử
-              và lần thử lại vẫn giữ phiên bản.
+            <p className="text-sm">
+              Hash chuẩn:{' '}
+              <span className="break-all font-mono text-xs">{preview?.previewHash}</span>
             </p>
-          ) : (
+          ) : action === 'version' ? (
             <label className="text-sm font-medium">
               Phiên bản mới
               <input
@@ -267,37 +284,13 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
                 value={newVersion}
               />
             </label>
-          )}
+          ) : null}
           {lifecycle.isError ? (
             <p className="mt-3 text-sm text-destructive" role="alert">
               {getAdminErrorMessage(lifecycle.error)}
             </p>
           ) : null}
-          <div className="mt-5 flex justify-end gap-2">
-            <button
-              className={buttonClass}
-              disabled={lifecycle.isPending}
-              onClick={() => setAction(null)}
-              type="button"
-            >
-              Hủy
-            </button>
-            <button
-              className={action === 'archive' ? destructiveButtonClass : primaryButtonClass}
-              disabled={lifecycle.isPending || (action === 'version' && !newVersion.trim())}
-              onClick={() => lifecycle.mutate({ current: value, selected: action })}
-              type="button"
-            >
-              {lifecycle.isPending
-                ? 'Đang lưu...'
-                : action === 'version'
-                  ? 'Tạo phiên bản nháp'
-                  : action === 'publish'
-                    ? 'Xác nhận xuất bản'
-                    : 'Xác nhận lưu trữ'}
-            </button>
-          </div>
-        </AdminDialog>
+        </ConfirmationDialog>
       ) : null}
     </section>
   );

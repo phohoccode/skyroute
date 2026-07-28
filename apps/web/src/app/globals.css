@@ -60,6 +60,26 @@
   }
 }
 
+@keyframes motion-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-scale-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.98);
+  }
+}
+
+@keyframes motion-sheet-out {
+  to {
+    opacity: 0;
+    transform: translateX(-0.75rem);
+  }
+}
+
 @keyframes motion-sheet-in {
   from {
     opacity: 0;
@@ -103,6 +123,30 @@
 
 .motion-sheet-enter {
   animation: motion-sheet-in var(--motion-duration-normal) var(--motion-ease-enter) both;
+}
+
+.ui-dialog-overlay[data-state='open'] {
+  animation: motion-fade-in var(--motion-duration-normal) var(--motion-ease-enter) both;
+}
+
+.ui-dialog-overlay[data-state='closed'] {
+  animation: motion-fade-out var(--motion-duration-fast) var(--motion-ease-exit) both;
+}
+
+.ui-dialog-content[data-state='open'] {
+  animation: motion-scale-in var(--motion-duration-normal) var(--motion-ease-enter) both;
+}
+
+.ui-dialog-content[data-state='closed'] {
+  animation: motion-scale-out var(--motion-duration-fast) var(--motion-ease-exit) both;
+}
+
+.ui-sheet-content[data-state='open'] {
+  animation: motion-sheet-in var(--motion-duration-normal) var(--motion-ease-enter) both;
+}
+
+.ui-sheet-content[data-state='closed'] {
+  animation: motion-sheet-out var(--motion-duration-fast) var(--motion-ease-exit) both;
 }
 
 .motion-status {
@@ -290,7 +334,10 @@
   .motion-feedback-enter,
   .motion-backdrop-enter,
   .motion-dialog-enter,
-  .motion-sheet-enter {
+  .motion-sheet-enter,
+  .ui-dialog-overlay,
+  .ui-dialog-content,
+  .ui-sheet-content {
     animation: none !important;
   }
 

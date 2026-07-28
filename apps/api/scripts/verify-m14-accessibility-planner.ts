@@ -91,6 +91,9 @@ async function staticAudit(webRoot: string): Promise<void> {
     'src/components/shared/app-shell.tsx',
     'src/components/shared/map-chunk-boundary.tsx',
     'src/components/shared/viewport-shell.tsx',
+    'src/components/ui/dialog.tsx',
+    'src/components/ui/alert-dialog.tsx',
+    'src/components/ui/sheet.tsx',
     'src/features/admin/components/admin-ui.tsx',
     'src/features/admin/components/admin-drone-model-form.tsx',
     'src/features/admin/components/admin-restricted-zone-form.tsx',
@@ -118,10 +121,15 @@ async function staticAudit(webRoot: string): Promise<void> {
     assert.match(form, /aria-invalid/, 'Key form is missing invalid-state semantics');
     assert.match(form, /aria-describedby/, 'Key form is missing error/help association');
   }
-  assert.match(keyFiles['src/features/admin/components/admin-ui.tsx'], /Status: /);
-  assert.match(keyFiles['src/features/admin/components/admin-ui.tsx'], /useModalFocus/);
-  assert.match(keyFiles['src/components/shared/app-shell.tsx'], /useModalFocus/);
-  assert.match(keyFiles['src/features/flight-plans/components/route-editor.tsx'], /Move waypoint/);
+  assert.match(keyFiles['src/features/admin/components/admin-ui.tsx'], /Trạng thái: /);
+  assert.match(keyFiles['src/components/ui/dialog.tsx'], /DialogPrimitive\.Portal/);
+  assert.match(keyFiles['src/components/ui/alert-dialog.tsx'], /AlertDialogPrimitive\.Portal/);
+  assert.match(keyFiles['src/components/ui/sheet.tsx'], /DialogPrimitive\.Portal/);
+  assert.match(keyFiles['src/components/shared/app-shell.tsx'], /SheetContent/);
+  assert.match(
+    keyFiles['src/features/flight-plans/components/route-editor.tsx'],
+    /Di chuyển điểm hành trình/,
+  );
   assert.match(keyFiles['src/features/flight-plans/components/route-editor.tsx'], /min-h-11/);
   assert.match(
     keyFiles['src/features/flight-plans/components/flight-plan-wizard.tsx'],
@@ -141,7 +149,7 @@ async function staticAudit(webRoot: string): Promise<void> {
   );
   assert.match(
     keyFiles['src/components/shared/map-chunk-boundary.tsx'],
-    /Continue with the coordinate editor/,
+    /Tiếp tục bằng trình chỉnh sửa tọa độ/,
   );
   assert.doesNotMatch(
     keyFiles['src/components/shared/map-chunk-boundary.tsx'],
