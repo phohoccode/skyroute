@@ -17,11 +17,13 @@ type Position = readonly [number, number];
 
 function outerRing(geometry: RestrictedZoneGeometry | null): readonly Position[] {
   if (geometry === null) return [];
-  if (geometry.type === 'Polygon') return (geometry.coordinates[0] ?? []) as readonly Position[];
-  return (
-    ((geometry.coordinates[0] as readonly unknown[] | undefined)?.[0] as
-      readonly Position[] | undefined) ?? []
-  );
+  if (geometry.type === 'Polygon') return geometry.coordinates[0] ?? [];
+  return geometry.coordinates[0]?.[0] ?? [];
+}
+
+function allPositions(geometry: RestrictedZoneGeometry | null): readonly Position[] {
+  if (geometry === null) return [];
+  return geometry.type === 'Polygon' ? geometry.coordinates.flat() : geometry.coordinates.flat(2);
 }
 
 function fromRing(ring: readonly Position[]): RestrictedZoneGeometry | null {
@@ -130,7 +132,7 @@ export function RestrictedZoneMapCanvas({
     source?.setData((geometry ?? { type: 'FeatureCollection', features: [] }) as never);
   }, [geometry]);
 
-  const vertices = outerRing(geometry);
+  const vertices = allPositions(geometry);
   const fit = () => {
     if (vertices.length === 0) return;
     const longitudes = vertices.map((point) => point[0]);

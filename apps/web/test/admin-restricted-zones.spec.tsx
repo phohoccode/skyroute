@@ -21,6 +21,10 @@ vi.mock('@web/features/flight-plans/components/maplibre-loader', () => ({
   loadMapLibre: () => Promise.reject(new Error('Map unavailable in jsdom')),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ back: vi.fn(), replace: vi.fn() }),
+}));
+
 const geometry = {
   type: 'MultiPolygon' as const,
   coordinates: [
@@ -142,6 +146,52 @@ describe('Admin restricted zone management', () => {
         true,
       ),
     );
+  });
+
+  it('renders the normalized two-part MultiPolygon response for the legacy ID 5 record', async () => {
+    request.mockResolvedValue({
+      ...zone,
+      altitudeCeilingM: null,
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [
+          geometry.coordinates[0],
+          [
+            [
+              [106.683, 10.768],
+              [106.684, 10.768],
+              [106.684, 10.769],
+              [106.683, 10.768],
+            ],
+          ],
+        ],
+      },
+      geometrySummary: {
+        ...summary,
+        bbox: [106.6, 10.7, 106.684, 10.8],
+        polygonCount: 2,
+        ringCount: 2,
+        vertexCount: 8,
+      },
+      id: '5',
+      name: 'SkyRoute Demo MultiPolygon Zone E',
+    });
+
+    renderPage(<AdminRestrictedZoneDetailPage zoneId="5" />);
+
+    expect(await screen.findByText('SkyRoute Demo MultiPolygon Zone E')).toBeInTheDocument();
+    expect(screen.getByText('2 / 2 / 8')).toBeInTheDocument();
+    expect(screen.getByText('106.6, 10.7, 106.684, 10.8')).toBeInTheDocument();
+    expect(screen.getByText('Không giới hạn đến Không giới hạn')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/không thể hiển thị bản đồ/i);
+    expect(screen.queryByRole('heading', { name: 'Đã xảy ra lỗi' })).not.toBeInTheDocument();
+  });
+
+  it('handles an invalid detail route locally without making an API request', () => {
+    renderPage(<AdminRestrictedZoneDetailPage zoneId="abc" />);
+
+    expect(screen.getByRole('heading', { name: /không tìm thấy khu vực hạn chế/i })).toBeVisible();
+    expect(request).not.toHaveBeenCalled();
   });
 
   it('previews GeoJSON and does not import before explicit confirmation', async () => {

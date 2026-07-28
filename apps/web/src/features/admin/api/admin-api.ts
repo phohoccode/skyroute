@@ -197,10 +197,16 @@ export type DroneModelInput = Readonly<{
   weightKg: number;
 }>;
 
-export type RestrictedZoneGeometry = Readonly<{
-  type: 'MultiPolygon' | 'Polygon';
-  coordinates: readonly unknown[];
-}>;
+export type RestrictedZonePosition = readonly [number, number];
+export type RestrictedZoneGeometry =
+  | Readonly<{
+      type: 'Polygon';
+      coordinates: readonly (readonly RestrictedZonePosition[])[];
+    }>
+  | Readonly<{
+      type: 'MultiPolygon';
+      coordinates: readonly (readonly (readonly RestrictedZonePosition[])[])[];
+    }>;
 export type RestrictedZoneSummary = Readonly<{
   areaSquareMeters: number;
   bbox: readonly [number, number, number, number];

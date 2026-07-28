@@ -30,7 +30,7 @@ import { RestrictedZoneMapEditor } from '@web/features/admin/components/restrict
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { formatUiNumber } from '@web/lib/date-time';
 import { getStatusLabel } from '@web/content/vi/common';
-import { QueryErrorState } from '@web/features/errors/components/error-states';
+import { NotFoundState, QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 
 type Action = 'archive' | 'publish' | 'version' | null;
@@ -40,7 +40,9 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
   const queryClient = useQueryClient();
   const [action, setAction] = useState<Action>(null);
   const [version, setVersion] = useState(1);
+  const validZoneId = /^[1-9]\d*$/.test(zoneId);
   const zone = useQuery({
+    enabled: validZoneId,
     queryKey: adminKeys.zone(zoneId),
     queryFn: () => getAdminRestrictedZone(request, zoneId),
   });
@@ -73,6 +75,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
     },
   });
   if (state.status !== 'authenticated') return null;
+  if (!validZoneId) return <NotFoundState compact context="ADMIN" resourceName="khu vực hạn chế" />;
   if (zone.isLoading) return <DetailSkeleton label="Đang tải khu vực hạn chế" withMap />;
   if (zone.isError)
     return (
@@ -143,6 +146,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
         </div>
       </div>
       <div className="mt-6 grid gap-3 border-y py-4 text-sm md:grid-cols-3">
+        <Info label="Mô tả" value={value.description ?? 'Không có mô tả'} />
         <Info
           label="Loại / mức độ"
           value={`${getStatusLabel(value.restrictionType)} / ${getStatusLabel(value.severity)}`}
@@ -156,6 +160,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
           value={`${value.altitudeFloorM ?? 'Không giới hạn'} đến ${value.altitudeCeilingM ?? 'Không giới hạn'}`}
         />
         <Info label="Nguồn" value={value.source} />
+        <Info label="Tham chiếu nguồn" value={value.sourceReference ?? 'Chưa thiết lập'} />
         <Info label="Đã phát hành" value={formatDate(value.publishedAt)} />
         <Info label="Đã lưu trữ" value={formatDate(value.archivedAt)} />
       </div>

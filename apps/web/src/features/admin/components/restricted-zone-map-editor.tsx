@@ -10,11 +10,8 @@ type Position = readonly [number, number];
 
 function outerRing(geometry: RestrictedZoneGeometry | null): readonly Position[] {
   if (geometry === null) return [];
-  if (geometry.type === 'Polygon') return (geometry.coordinates[0] ?? []) as readonly Position[];
-  return (
-    ((geometry.coordinates[0] as readonly unknown[] | undefined)?.[0] as
-      readonly Position[] | undefined) ?? []
-  );
+  if (geometry.type === 'Polygon') return geometry.coordinates[0] ?? [];
+  return geometry.coordinates[0]?.[0] ?? [];
 }
 
 function fromRing(ring: readonly Position[]): RestrictedZoneGeometry | null {

@@ -54,6 +54,7 @@
     "verify:m12-admin-audit-foundation": "pnpm --filter @skyroute/api verify:m12-admin-audit-foundation",
     "verify:m12-admin-users-drone-models": "pnpm --filter @skyroute/api verify:m12-admin-users-drone-models",
     "verify:m12-restricted-zones": "pnpm --filter @skyroute/api verify:m12-restricted-zones",
+    "verify:admin-restricted-zone-detail": "pnpm --filter @skyroute/api verify:admin-restricted-zone-detail",
     "verify:m12-safety-rules": "pnpm --filter @skyroute/api verify:m12-safety-rules",
     "verify:m12-admin-complete": "pnpm --filter @skyroute/api verify:m12-admin-complete",
     "verify:m13-dashboard-navigation": "pnpm --filter @skyroute/api verify:m13-dashboard-navigation",

@@ -1,4 +1,7 @@
+import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
+
+import { API_ERROR_CODES } from '@api/common/http/api-error-response';
 
 const id = z.string().regex(/^[1-9]\d*$/);
 const optionalNote = z.string().trim().max(500).optional();
@@ -66,5 +69,11 @@ export const adminListDroneModelsQuerySchema = z
 export type AdminListDroneModelsQuery = z.output<typeof adminListDroneModelsQuerySchema>;
 
 export function assertAdminId(value: string): string {
-  return id.parse(value);
+  const result = id.safeParse(value);
+  if (!result.success)
+    throw new BadRequestException({
+      code: API_ERROR_CODES.BAD_REQUEST,
+      message: 'Resource id must be a positive integer.',
+    });
+  return result.data;
 }

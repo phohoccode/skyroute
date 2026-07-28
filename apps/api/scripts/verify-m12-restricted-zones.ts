@@ -44,6 +44,7 @@ loadEnvironmentFile({
 type Address = Readonly<{ port: number }>;
 type JsonResponse = Readonly<{ body: Record<string, unknown>; status: number }>;
 type CountRow = Readonly<{ count: string | number }>;
+type IdRow = Readonly<{ id: string | number }>;
 
 function count(value: unknown): number {
   assert.ok(Array.isArray(value) && value.length === 1);
@@ -99,8 +100,32 @@ async function run(): Promise<void> {
     );
     assert.ok(columns.some((column) => column.Field === 'published_at'));
     await dataSource.undoLastMigration();
+    await dataSource.query(
+      [
+        'INSERT INTO `restricted_zones`',
+        '(`source_name`,`source_zone_id`,`source_version`,`name`,`description`,`geometry`,`geometry_hash`,`geometry_summary`,`metadata_version`,`zone_type`,`severity`,`status`,`valid_from`,`valid_until`,`altitude_floor_m`,`altitude_ceiling_m`,`source_reference`,`source_license`,`source_issued_at`,`fetched_at`,`imported_at`,`archived_at`,`published_at`,`row_version`)',
+        "VALUES ('M12 legacy verifier','legacy-multipolygon',1,'Legacy MultiPolygon detail',NULL,ST_GeomFromText(?,4326,'axis-order=long-lat'),?,?,'v1','WARNING','WARNING','ARCHIVED',CURRENT_TIMESTAMP(3),NULL,NULL,NULL,NULL,NULL,NULL,CURRENT_TIMESTAMP(3),CURRENT_TIMESTAMP(3),CURRENT_TIMESTAMP(3),NULL,1)",
+      ].join(' '),
+      [
+        'MULTIPOLYGON(((0 0,0.01 0,0.01 0.01,0 0.01,0 0)),((0.02 0.02,0.03 0.02,0.03 0.03,0.02 0.03,0.02 0.02)))',
+        'f'.repeat(64),
+        JSON.stringify({ srid: 4326, type: 'MultiPolygon', validatorVersion: 'legacy-v1' }),
+      ],
+    );
+    const legacyRows = await dataSource.query<readonly IdRow[]>('SELECT LAST_INSERT_ID() AS id');
+    const legacyZoneId = String(legacyRows[0]?.id);
     await dataSource.runMigrations();
     assert.equal(await dataSource.showMigrations(), false);
+    const summaries = await dataSource.query<
+      readonly Readonly<{ geometry_summary: Record<string, unknown> | string }>[]
+    >('SELECT `geometry_summary` FROM `restricted_zones` WHERE `id` = ?', [legacyZoneId]);
+    const storedSummary =
+      typeof summaries[0]?.geometry_summary === 'string'
+        ? (JSON.parse(summaries[0].geometry_summary) as Record<string, unknown>)
+        : summaries[0]?.geometry_summary;
+    assert.deepEqual(storedSummary?.bbox, [0, 0, 0.03, 0.03]);
+    assert.equal(storedSummary?.polygonCount, 2);
+    assert.equal(storedSummary?.vertexCount, 10);
 
     const repository = dataSource.getRepository(User);
     const [administrator, pilot] = await repository.save([
@@ -192,6 +217,27 @@ async function run(): Promise<void> {
     const userToken = tokenService.issueAccessToken(pilot, 'user-session').accessToken;
     assert.equal((await jsonRequest(baseUrl, null, '/admin/restricted-zones')).status, 401);
     assert.equal((await jsonRequest(baseUrl, userToken, '/admin/restricted-zones')).status, 403);
+    assert.equal(
+      (await jsonRequest(baseUrl, userToken, `/admin/restricted-zones/${legacyZoneId}`)).status,
+      403,
+    );
+    const legacyDetail = await jsonRequest(
+      baseUrl,
+      adminToken,
+      `/admin/restricted-zones/${legacyZoneId}`,
+    );
+    assert.equal(legacyDetail.status, 200, JSON.stringify(legacyDetail.body));
+    assert.equal((legacyDetail.body.geometry as Record<string, unknown>).type, 'MultiPolygon');
+    assert.equal((legacyDetail.body.geometrySummary as Record<string, unknown>).polygonCount, 2);
+    assert.equal(
+      (await jsonRequest(baseUrl, adminToken, '/admin/restricted-zones/999999999999')).status,
+      404,
+    );
+    for (const invalidId of ['abc', '0', '-1'])
+      assert.equal(
+        (await jsonRequest(baseUrl, adminToken, `/admin/restricted-zones/${invalidId}`)).status,
+        400,
+      );
 
     const geometryA = {
       type: 'Polygon',

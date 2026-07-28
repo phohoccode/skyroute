@@ -62,6 +62,7 @@
     "verify:m12-admin-audit-foundation": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m12-admin-audit-foundation.ts",
     "verify:m12-admin-users-drone-models": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m12-admin-users-drone-models.ts",
     "verify:m12-restricted-zones": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m12-restricted-zones.ts",
+    "verify:admin-restricted-zone-detail": "pnpm run verify:m12-restricted-zones",
     "verify:m12-safety-rules": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m12-safety-rules.ts",
     "verify:m12-admin-complete": "pnpm run verify:m12-admin-audit-foundation && pnpm run verify:m12-admin-users-drone-models && pnpm run verify:m12-restricted-zones && pnpm run verify:m12-safety-rules && ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m12-admin-complete.ts",
     "verify:m13-dashboard-navigation": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m13-dashboard-navigation.ts",

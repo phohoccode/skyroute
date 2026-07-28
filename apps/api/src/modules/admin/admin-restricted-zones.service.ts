@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
@@ -42,12 +43,13 @@ const importFeatureLimit = 100;
 const importByteLimit = 2 * 1024 * 1024;
 
 function apiError(
-  status: 'badRequest' | 'conflict' | 'notFound',
+  status: 'badRequest' | 'conflict' | 'internalServerError' | 'notFound',
   code: keyof typeof API_ERROR_CODES,
   message: string,
 ) {
   const body = { code: API_ERROR_CODES[code], message };
   if (status === 'conflict') return new ConflictException(body);
+  if (status === 'internalServerError') return new InternalServerErrorException(body);
   if (status === 'notFound') return new NotFoundException(body);
   return new BadRequestException(body);
 }
@@ -657,7 +659,25 @@ export class AdminRestrictedZonesService {
     );
     if (!rows[0])
       throw apiError('notFound', 'RESTRICTED_ZONE_NOT_FOUND', 'Restricted zone was not found.');
-    return rowToZone(rows[0], true);
+    const row = rows[0];
+    const validation = this.geometryValidator.validate(jsonValue(row.geometry_geojson));
+    if (!validation.valid || validation.normalizedGeometry === null || validation.summary === null)
+      throw apiError(
+        'internalServerError',
+        'RESTRICTED_ZONE_GEOMETRY_INVALID',
+        'Stored restricted zone geometry is invalid.',
+      );
+    return rowToZone(
+      {
+        ...row,
+        geometry_geojson: validation.normalizedGeometry,
+        geometry_summary: {
+          ...validation.summary,
+          geometryHash: String(row.geometry_hash),
+        },
+      },
+      true,
+    );
   }
 
   private async lock(manager: EntityManager, id: string): Promise<DatabaseRow> {
