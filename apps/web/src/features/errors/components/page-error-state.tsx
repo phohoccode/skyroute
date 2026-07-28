@@ -2,7 +2,7 @@
 
 import { ArrowLeft, CircleAlert, House, LayoutDashboard, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter } from 'nextjs-toploader/app';
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 

@@ -12,7 +12,7 @@ import {
   RefreshCw,
   Save,
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from 'nextjs-toploader/app';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { FieldPath } from 'react-hook-form';
 

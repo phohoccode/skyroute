@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
+import { AppTopLoader } from '@web/components/navigation/app-top-loader';
 import { QueryProvider } from '@web/components/providers/query-provider';
 import { AuthProvider } from '@web/features/auth/providers/auth-provider';
 
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="vi">
       <body>
+        <AppTopLoader />
         <QueryProvider>
           <AuthProvider>{children}</AuthProvider>
         </QueryProvider>

@@ -2,7 +2,8 @@
 
 import { ArrowLeft, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
+import { useRouter } from 'nextjs-toploader/app';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 

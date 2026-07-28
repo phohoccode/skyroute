@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertCircle, LoaderCircle } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from 'nextjs-toploader/app';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 

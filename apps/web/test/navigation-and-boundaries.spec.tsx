@@ -180,7 +180,7 @@ describe('navigation and route boundaries', () => {
     const userView = renderWithAuth(<AdminRouteFixture />, 'USER');
     await waitFor(() => expect(screen.getByText('Không có quyền truy cập')).toBeInTheDocument());
     expect(screen.queryByText('Administrative fixture')).not.toBeInTheDocument();
-    expect(replace).toHaveBeenCalledWith('/forbidden');
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/forbidden'));
     userView.unmount();
 
     window.sessionStorage.clear();

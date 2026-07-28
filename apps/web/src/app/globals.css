@@ -298,4 +298,12 @@
   .motion-action:active {
     transform: none !important;
   }
+
+  #nprogress .bar {
+    transition-duration: 1ms !important;
+  }
+
+  #nprogress .peg {
+    display: none;
+  }
 }

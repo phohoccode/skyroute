@@ -26,6 +26,7 @@
     "lucide-react": "^1.25.0",
     "maplibre-gl": "^5.24.0",
     "next": "^16.2.10",
+    "nextjs-toploader": "^3.9.17",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-hook-form": "7.82.0",
