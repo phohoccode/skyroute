@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 
+import { StatusBadge as SemanticStatusBadge } from '@web/components/status/status-badge';
 import { cn } from '@web/lib/utils';
 import {
   Dialog,
@@ -11,7 +12,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@web/components/ui/dialog';
-import { getStatusLabel } from '@web/content/vi/common';
+import {
+  getAdminLifecyclePresentation,
+  getEffectiveWindowPresentation,
+  getUserStatusPresentation,
+} from '@web/features/admin/status/admin-status-presentations';
 import { formatUiDateTime } from '@web/lib/date-time';
 
 export const inputClass =
@@ -28,21 +33,17 @@ export const destructiveButtonClass = cn(
 );
 
 export function StatusBadge({ status }: Readonly<{ status: string }>) {
-  return (
-    <span
-      className={cn(
-        'motion-status inline-flex rounded px-2 py-1 text-xs font-semibold',
-        status === 'ACTIVE' && 'bg-emerald-100 text-emerald-900',
-        status === 'DRAFT' && 'bg-amber-100 text-amber-900',
-        status === 'PUBLISHED' && 'bg-emerald-100 text-emerald-900',
-        status === 'LOCKED' && 'bg-orange-100 text-orange-900',
-        status === 'ARCHIVED' && 'bg-muted text-muted-foreground',
-      )}
-    >
-      <span className="sr-only">Trạng thái: </span>
-      {getStatusLabel(status)}
-    </span>
-  );
+  const presentation =
+    status === 'LOCKED' ? getUserStatusPresentation(status) : getAdminLifecyclePresentation(status);
+  return <SemanticStatusBadge presentation={presentation} />;
+}
+
+export function EffectiveWindowBadge({
+  effectiveFrom,
+  effectiveUntil,
+}: Readonly<{ effectiveFrom: string | null; effectiveUntil: string | null }>) {
+  const presentation = getEffectiveWindowPresentation(effectiveFrom, effectiveUntil);
+  return presentation === null ? null : <SemanticStatusBadge presentation={presentation} />;
 }
 
 export function EmptyState({ children }: Readonly<{ children: ReactNode }>) {
@@ -89,6 +90,7 @@ export function Pagination({
 }
 
 export function AdminDialog({
+  bodyClassName,
   children,
   close,
   description,
@@ -98,11 +100,12 @@ export function AdminDialog({
   title,
 }: Readonly<{
   children: ReactNode;
+  bodyClassName?: string;
   close(): void;
   description: string;
   intent?: 'default' | 'destructive';
   pending?: boolean;
-  size?: 'sm' | 'md' | 'lg' | 'xl' | 'fullscreen-mobile';
+  size?: 'sm' | 'md' | 'lg' | 'xl' | 'fullscreen-mobile' | 'geometry-editor';
   title: string;
 }>) {
   return (
@@ -112,7 +115,7 @@ export function AdminDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <DialogBody className="pb-5">{children}</DialogBody>
+        <DialogBody className={cn('pb-5', bodyClassName)}>{children}</DialogBody>
       </DialogContent>
     </Dialog>
   );

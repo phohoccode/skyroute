@@ -24,10 +24,11 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
-import { getStatusLabel } from '@web/content/vi/common';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
+import { StatusBadge as SemanticStatusBadge } from '@web/components/status/status-badge';
+import { getRolePresentation } from '@web/components/status/access-status-presentations';
 
 type UserAction = 'archive' | 'lock' | 'unlock';
 
@@ -159,7 +160,9 @@ export function AdminUsersPage() {
                     <dl className="grid grid-cols-2 gap-3 text-sm">
                       <div>
                         <dt className="text-muted-foreground">Vai trò</dt>
-                        <dd>{getStatusLabel(user.role)}</dd>
+                        <dd className="mt-1">
+                          <SemanticStatusBadge presentation={getRolePresentation(user.role)} />
+                        </dd>
                       </div>
                       <div>
                         <dt className="text-muted-foreground">Đã cập nhật</dt>
@@ -226,7 +229,9 @@ export function AdminUsersPage() {
                           <p className="font-medium">{user.displayName}</p>
                           <p className="text-muted-foreground">{user.email}</p>
                         </td>
-                        <td className="p-3">{getStatusLabel(user.role)}</td>
+                        <td className="p-3">
+                          <SemanticStatusBadge presentation={getRolePresentation(user.role)} />
+                        </td>
                         <td className="p-3">
                           <StatusBadge status={user.status} />
                         </td>

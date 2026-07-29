@@ -14,6 +14,13 @@ import {
 import type { WeatherAnalysis } from '../api/analysis-api';
 import { getStatusLabel } from '@web/content/vi/common';
 import { getFindingMessage, getFindingRecommendation } from '@web/content/vi/domain-messages';
+import { StatusBadge } from '@web/components/status/status-badge';
+import { getFreshnessStatusPresentation } from '@web/components/status/data-status-presentations';
+import { getSeverityPresentation } from '@web/components/status/severity-presentations';
+import {
+  getAnalysisProviderPresentation,
+  getWeatherSamplePresentation,
+} from '../status-presentations';
 import {
   compassDirection,
   confidenceReason,
@@ -49,19 +56,6 @@ function providerMessage(analysis: WeatherAnalysis): string {
   return 'Dữ liệu dự báo thời tiết đã được thu thập cho lộ trình đã lưu.';
 }
 
-function statusText(sample: WeatherAnalysis['samples'][number]): string {
-  if (sample.status === 'STALE_FALLBACK') return 'Dữ liệu cache đã cũ';
-  if (sample.status === 'UNSUPPORTED') return 'Không có thời điểm dự báo';
-  if (sample.status === 'FAILED') return 'Mẫu thời tiết không khả dụng';
-  if (sample.status === 'MISSING_FIELDS') return 'Một số trường thời tiết không khả dụng';
-  return 'Dữ liệu dự báo mới';
-}
-
-function findingLabel(finding: WeatherAnalysis['findings'][number]): string {
-  if (finding.isBlocker) return 'Vấn đề chặn';
-  return finding.severity === 'WARNING' ? 'Cảnh báo' : 'Thông tin';
-}
-
 function SampleCard({
   findings,
   onSelect,
@@ -84,7 +78,9 @@ function SampleCard({
           <h5 className="font-medium" id={`weather-sample-${sample.sampleKey}`}>
             {sampleLabel(sample)}
           </h5>
-          <p className="mt-1 text-xs text-muted-foreground">{statusText(sample)}</p>
+          <div className="mt-1">
+            <StatusBadge presentation={getWeatherSamplePresentation(sample.status)} />
+          </div>
         </div>
         <button
           aria-pressed={selected}
@@ -183,14 +179,12 @@ function SampleCard({
         <div className="mt-3 space-y-2 border-t pt-3">
           {findings.map((finding) => (
             <div className="text-sm" key={`${finding.code}-${finding.sampleKey ?? 'summary'}`}>
-              <p className="flex items-start gap-2 font-medium">
-                {finding.isBlocker ? (
-                  <ShieldBan aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                ) : (
-                  <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              <StatusBadge
+                presentation={getSeverityPresentation(
+                  finding.isBlocker ? 'BLOCKING' : finding.severity,
                 )}
-                {findingLabel(finding)}: {getFindingMessage(finding.code, finding.message)}
-              </p>
+              />
+              <p className="mt-1 font-medium">{getFindingMessage(finding.code, finding.message)}</p>
               {finding.measuredValue === null || finding.threshold === null ? null : (
                 <p className="mt-1 text-muted-foreground">
                   Đã đo {String(finding.measuredValue)}; ngưỡng {finding.threshold}.
@@ -306,7 +300,13 @@ export function WeatherResults({
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-muted-foreground">Trạng thái nhà cung cấp</dt>
-            <dd>{getStatusLabel(analysis.provider.status ?? analysis.provider.state)}</dd>
+            <dd className="mt-1">
+              <StatusBadge
+                presentation={getAnalysisProviderPresentation(
+                  analysis.provider.status ?? analysis.provider.state,
+                )}
+              />
+            </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Mức tin cậy</dt>
@@ -325,10 +325,10 @@ export function WeatherResults({
           </div>
           <div>
             <dt className="text-muted-foreground">Độ mới dữ liệu</dt>
-            <dd>
-              {analysis.provider.freshness === null || analysis.provider.freshness === undefined
-                ? 'Không có dữ liệu'
-                : getStatusLabel(analysis.provider.freshness)}
+            <dd className="mt-1">
+              <StatusBadge
+                presentation={getFreshnessStatusPresentation(analysis.provider.freshness)}
+              />
             </dd>
           </div>
           <div>

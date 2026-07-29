@@ -49,7 +49,11 @@ describe('shared error pages', () => {
       screen.getByRole('heading', { level: 1, name: 'Không có quyền truy cập' }),
     ).toHaveFocus();
     expect(screen.getByText('Lỗi 403')).toBeInTheDocument();
-    expect(screen.getByText('Vai trò đang đăng nhập: Người dùng.')).toBeInTheDocument();
+    expect(screen.getByText('Vai trò đang đăng nhập:')).toBeInTheDocument();
+    expect(screen.getByText('Người dùng').closest('[data-variant]')).toHaveAttribute(
+      'data-variant',
+      'neutral',
+    );
     expect(screen.getByRole('link', { name: /Đến trang tổng quan/ })).toHaveAttribute(
       'href',
       '/dashboard',

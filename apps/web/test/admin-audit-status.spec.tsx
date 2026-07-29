@@ -265,6 +265,10 @@ describe('Admin audit and provider status', () => {
     expect(screen.getByRole('columnheader', { name: 'Đang chờ' })).toBeInTheDocument();
     expect(screen.getByText('Chưa ghi nhận cảnh báo.')).toBeInTheDocument();
     expect(screen.getAllByText('Hoạt động').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Hoạt động')[0]?.closest('[data-variant]')).toHaveAttribute(
+      'data-variant',
+      'success',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Làm mới trạng thái' }));
     await waitFor(() => expect(request).toHaveBeenCalledWith('/admin/operations?refresh=true'));
   });

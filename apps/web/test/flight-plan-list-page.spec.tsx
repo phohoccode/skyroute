@@ -92,8 +92,16 @@ describe('FlightPlanListPage', () => {
 
     expect(screen.getByRole('status', { name: 'Đang tải kế hoạch bay' })).toBeInTheDocument();
     expect((await screen.findAllByText('Survey route')).length).toBe(2);
-    expect(screen.getAllByText('Trạng thái: Bản nháp').length).toBe(2);
+    expect(screen.getByText('Trạng thái: Bản nháp')).toBeInTheDocument();
+    expect(screen.getByText('Bản nháp', { selector: '[data-variant] span' })).toBeInTheDocument();
     expect(screen.getAllByText('Lộ trình hoàn chỉnh').length).toBe(2);
+    expect(screen.getByText('Trạng thái: Bản nháp').closest('[data-variant]')).toHaveAttribute(
+      'data-variant',
+      'neutral',
+    );
+    expect(
+      screen.getAllByText('Lộ trình hoàn chỉnh')[0]?.closest('[data-variant]'),
+    ).toHaveAttribute('data-variant', 'success');
     expect(screen.getByText('Drone: Drone A')).toBeInTheDocument();
     expect(screen.getByText('Pin: Battery A')).toBeInTheDocument();
 

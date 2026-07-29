@@ -40,9 +40,11 @@ import {
 } from './restricted-zone-map';
 import type { RestrictedZoneAnalysisZone } from '../api/analysis-api';
 import type { WeatherAnalysis } from '../api/analysis-api';
-import { getStatusLabel } from '@web/content/vi/common';
 import { formatUiDateTime } from '@web/lib/date-time';
 import { mapMotionDuration } from '@web/lib/motion';
+import { StatusBadge } from '@web/components/status/status-badge';
+import { getRestrictedZoneTypePresentation } from '@web/components/status/airspace-status-presentations';
+import { getSeverityPresentation } from '@web/components/status/severity-presentations';
 
 type MapInteractionMode = 'ADD_WAYPOINT' | 'SET_HOME' | null;
 type WeatherMapSample = Pick<
@@ -185,6 +187,10 @@ function setGeoJsonSourceData(map: MapLibreMap, sourceId: string, data: unknown)
   }
 }
 
+function asGeoJsonData(data: unknown): Parameters<GeoJSONSource['setData']>[0] {
+  return data as Parameters<GeoJSONSource['setData']>[0];
+}
+
 function createPatternImage(kind: 'PROHIBITED' | 'WARNING'): ImageData | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -228,19 +234,19 @@ function registerPattern(
 function ensureRestrictedZoneLayers(map: MapLibreMap): void {
   if (map.getSource(restrictedZoneSourceId) === undefined) {
     map.addSource(restrictedZoneSourceId, {
-      data: getEmptyRestrictedZoneGeoJson(),
+      data: asGeoJsonData(getEmptyRestrictedZoneGeoJson()),
       type: 'geojson',
     });
   }
   if (map.getSource(restrictedZoneSelectedSegmentSourceId) === undefined) {
     map.addSource(restrictedZoneSelectedSegmentSourceId, {
-      data: getSelectedSegmentGeoJson([], undefined),
+      data: asGeoJsonData(getSelectedSegmentGeoJson([], undefined)),
       type: 'geojson',
     });
   }
   if (map.getSource('restricted-zone-selected') === undefined) {
     map.addSource('restricted-zone-selected', {
-      data: getEmptyRestrictedZoneGeoJson(),
+      data: asGeoJsonData(getEmptyRestrictedZoneGeoJson()),
       type: 'geojson',
     });
   }
@@ -775,13 +781,13 @@ export function RouteMap({
               <span aria-hidden="true" className="border-2 border-dashed border-destructive px-1">
                 |||
               </span>{' '}
-              Khu vực cấm bay
+              <StatusBadge presentation={getRestrictedZoneTypePresentation('PROHIBITED')} />
             </li>
             <li className="flex items-center gap-2">
               <span aria-hidden="true" className="border border-dotted border-warning px-1">
                 |||
               </span>{' '}
-              Khu vực cảnh báo
+              <StatusBadge presentation={getRestrictedZoneTypePresentation('WARNING')} />
             </li>
             <li className="flex items-center gap-2">
               <span aria-hidden="true" className="border-b-4 border-primary w-5" /> Lộ trình
@@ -832,10 +838,10 @@ export function RouteMap({
                 <X aria-hidden="true" className="size-4" />
               </button>
             </div>
-            <p className="mt-2 text-muted-foreground">
-              {selectedZone.type === 'PROHIBITED' ? 'Khu vực cấm bay' : 'Khu vực cảnh báo'} |{' '}
-              {getStatusLabel(selectedZone.severity)}
-            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <StatusBadge presentation={getRestrictedZoneTypePresentation(selectedZone.type)} />
+              <StatusBadge presentation={getSeverityPresentation(selectedZone.severity)} />
+            </div>
             <p className="mt-1 text-muted-foreground">
               Nguồn: {selectedZone.source.name} v{selectedZone.source.version}; có hiệu lực từ{' '}
               {formatUiDateTime(selectedZone.validity.from)}
@@ -858,9 +864,14 @@ export function RouteMap({
             )}
             {selectedFinding === undefined ? null : (
               <div className="mt-3 border-t pt-3">
-                <p>
-                  {selectedFinding.isBlocker ? 'Vấn đề chặn' : 'Phát hiện'}: {selectedFinding.code}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge
+                    presentation={getSeverityPresentation(
+                      selectedFinding.isBlocker ? 'BLOCKING' : selectedFinding.severity,
+                    )}
+                  />
+                  <p>{selectedFinding.code}</p>
+                </div>
                 <p className="mt-1 text-muted-foreground">
                   {selectedFinding.relationship === 'INTERSECTION'
                     ? 'Giao cắt lộ trình'

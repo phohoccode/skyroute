@@ -111,6 +111,10 @@ describe('DashboardPage', () => {
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('SkyRoute Pilot');
     expect(screen.getByText('Cảnh báo')).toBeInTheDocument();
     expect(screen.getByText('Chặn')).toBeInTheDocument();
+    expect(screen.getByText('Chặn').closest('[data-variant]')).toHaveAttribute(
+      'data-variant',
+      'critical',
+    );
     expect(screen.getByRole('link', { name: 'Tạo kế hoạch bay' })).toHaveAttribute(
       'href',
       '/flight-plans/new',

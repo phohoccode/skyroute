@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  AlertTriangle,
-  CheckCircle2,
-  CircleHelp,
-  LoaderCircle,
-  RefreshCw,
-  XCircle,
-} from 'lucide-react';
+import { LoaderCircle, RefreshCw } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
@@ -18,32 +11,18 @@ import {
 } from '@web/features/admin/api/admin-api';
 import { buttonClass, ErrorState, formatDate } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
-import { getStatusLabel } from '@web/content/vi/common';
 import { cn } from '@web/lib/utils';
-
-const icons = {
-  UP: CheckCircle2,
-  DEGRADED: AlertTriangle,
-  DOWN: XCircle,
-  UNKNOWN: CircleHelp,
-} as const;
+import { getFreshnessStatusPresentation } from '@web/components/status/data-status-presentations';
+import { StatusBadge } from '@web/components/status/status-badge';
+import { getSeverityPresentation } from '@web/components/status/severity-presentations';
+import {
+  getOperationalAlertStatePresentation,
+  getProviderHealthPresentation,
+  getReadinessHealthPresentation,
+} from '@web/features/admin/status/admin-status-presentations';
 
 function Status({ status }: Readonly<{ status: ProviderComponentStatus }>) {
-  const Icon = icons[status];
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 text-xs font-semibold',
-        status === 'UP' && 'text-emerald-700',
-        status === 'DEGRADED' && 'text-amber-700',
-        status === 'DOWN' && 'text-destructive',
-        status === 'UNKNOWN' && 'text-muted-foreground',
-      )}
-    >
-      <Icon aria-hidden="true" className="size-4" />
-      {getStatusLabel(status)}
-    </span>
-  );
+  return <StatusBadge presentation={getProviderHealthPresentation(status)} />;
 }
 
 export function AdminProviderStatusPage() {
@@ -96,7 +75,9 @@ export function AdminProviderStatusPage() {
         <>
           <div className="mt-5 flex items-center gap-3 border-y py-4">
             <span className="text-sm font-medium">Trạng thái chung</span>
-            <Status status={status.data.readiness.status === 'READY' ? 'UP' : 'DOWN'} />
+            <StatusBadge
+              presentation={getReadinessHealthPresentation(status.data.readiness.status)}
+            />
             <span className="text-xs text-muted-foreground">
               Đã kiểm tra {formatDate(status.data.generatedAt)}
             </span>
@@ -106,9 +87,9 @@ export function AdminProviderStatusPage() {
               <h2 className="text-base font-semibold" id="readiness-heading">
                 Mức sẵn sàng
               </h2>
-              <span className="text-xs text-muted-foreground">
-                {getStatusLabel(status.data.readiness.status)}
-              </span>
+              <StatusBadge
+                presentation={getReadinessHealthPresentation(status.data.readiness.status)}
+              />
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {status.data.readiness.components.map((component) => (
@@ -147,7 +128,11 @@ export function AdminProviderStatusPage() {
                   {component.providerFreshness ? (
                     <div className="flex justify-between gap-3">
                       <dt>Độ mới</dt>
-                      <dd>{getStatusLabel(component.providerFreshness)}</dd>
+                      <dd className="mt-1">
+                        <StatusBadge
+                          presentation={getFreshnessStatusPresentation(component.providerFreshness)}
+                        />
+                      </dd>
                     </div>
                   ) : null}
                 </dl>
@@ -226,7 +211,12 @@ export function AdminProviderStatusPage() {
                     <li className="py-2" key={alert.code}>
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-sm font-medium">{alert.code}</span>
-                        <span className="text-xs">{getStatusLabel(alert.state)}</span>
+                        <span className="flex flex-wrap justify-end gap-2">
+                          <StatusBadge presentation={getSeverityPresentation(alert.severity)} />
+                          <StatusBadge
+                            presentation={getOperationalAlertStatePresentation(alert.state)}
+                          />
+                        </span>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">{alert.summary}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
@@ -249,7 +239,10 @@ export function AdminProviderStatusPage() {
                     <li className="py-2" key={error.fingerprint}>
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-sm font-medium">{error.errorCode}</span>
-                        <span className="text-xs">{error.count} lần</span>
+                        <span className="flex items-center gap-2">
+                          <StatusBadge presentation={getSeverityPresentation(error.severity)} />
+                          <span className="text-xs">{error.count} lần</span>
+                        </span>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">{error.component}</p>
                     </li>

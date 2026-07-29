@@ -1,9 +1,12 @@
 'use client';
 
-import { AlertTriangle, ChartNoAxesCombined, MapPin, RefreshCw } from 'lucide-react';
+import { ChartNoAxesCombined, MapPin, RefreshCw } from 'lucide-react';
 
 import type { TerrainAnalysis } from '../api/analysis-api';
 import { getFindingMessage, getFindingRecommendation } from '@web/content/vi/domain-messages';
+import { StatusBadge } from '@web/components/status/status-badge';
+import { getSeverityPresentation } from '@web/components/status/severity-presentations';
+import { getTerrainSamplePresentation } from '../status-presentations';
 
 type TerrainResultsProps = Readonly<{
   analysis: TerrainAnalysis | undefined;
@@ -285,10 +288,8 @@ export function TerrainResults({
               className="border p-3 text-sm"
               key={`${finding.code}-${finding.sampleKey ?? 'summary'}`}
             >
-              <p className="flex items-start gap-2 font-medium">
-                <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                {getFindingMessage(finding.code, finding.message)}
-              </p>
+              <StatusBadge presentation={getSeverityPresentation(finding.severity)} />
+              <p className="mt-1 font-medium">{getFindingMessage(finding.code, finding.message)}</p>
               {finding.measuredValue === null || finding.threshold === null ? null : (
                 <p className="mt-1 text-muted-foreground">
                   Đã đo {meters(finding.measuredValue, 1)}; ngưỡng {meters(finding.threshold, 1)}.
@@ -341,7 +342,7 @@ export function TerrainResults({
                   <td className="p-2">{meters(sample.terrainElevationMeters, 1)}</td>
                   <td className="p-2">{meters(sample.clearanceMeters, 1)}</td>
                   <td className="p-2">
-                    {sample.status === 'SUCCESS' ? 'Khả dụng' : 'Thiếu dữ liệu độ cao'}
+                    <StatusBadge presentation={getTerrainSamplePresentation(sample.status)} />
                   </td>
                   <td className="p-2">
                     <button

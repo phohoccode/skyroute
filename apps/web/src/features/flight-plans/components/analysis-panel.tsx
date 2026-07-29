@@ -14,6 +14,8 @@ import {
   type AnalysisSubmission,
 } from '../api/analysis-api';
 import { useAnalysisProgress } from '../hooks/use-analysis-progress';
+import { StatusBadge } from '@web/components/status/status-badge';
+import { getAnalysisStatusPresentation } from '@web/features/flight-plans/status-presentations';
 
 type AnalysisPanelProps = Readonly<{
   analysisId: string | null;
@@ -91,7 +93,7 @@ export function AnalysisPanel({
       {state === null ? null : (
         <div className="space-y-3 border p-3" role="status" aria-live="polite">
           <div className="flex items-center justify-between gap-3">
-            <p className="font-medium">{getStatusLabel(state.status)}</p>
+            <StatusBadge presentation={getAnalysisStatusPresentation(state.status)} size="md" />
             {progress.connection === 'POLLING' ? (
               <p className="text-xs text-muted-foreground">Đang cập nhật bằng polling</p>
             ) : null}

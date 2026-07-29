@@ -7,7 +7,7 @@ import type { ComponentPropsWithoutRef, ElementRef, ReactNode } from 'react';
 
 import { cn } from '@web/lib/utils';
 
-type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'fullscreen-mobile';
+type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'fullscreen-mobile' | 'geometry-editor';
 type DialogScroll = 'content' | 'page';
 type DialogIntent = 'default' | 'destructive';
 
@@ -18,6 +18,8 @@ const sizeClasses: Record<DialogSize, string> = {
   xl: 'sm:max-w-4xl',
   'fullscreen-mobile':
     'max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-full max-sm:rounded-none sm:max-w-2xl',
+  'geometry-editor':
+    'h-[92dvh] max-h-[92dvh] w-[96vw] max-w-none max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-full max-sm:rounded-none sm:max-w-[96vw]',
 };
 
 export const Dialog = DialogPrimitive.Root;

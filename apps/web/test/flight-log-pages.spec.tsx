@@ -129,9 +129,17 @@ describe('Flight Log pages', () => {
     renderPage(<FlightLogListPage />);
 
     expect((await screen.findAllByText('Harbor flight 21 July')).length).toBe(2);
-    expect(screen.getByText('Chất lượng: Chưa hoàn chỉnh')).toBeInTheDocument();
-    expect(screen.getByText('Xử lý: Hoàn thành')).toBeInTheDocument();
-    expect(screen.getByText('Bảo mật: An toàn')).toBeInTheDocument();
+    expect(
+      screen.getByText('Chất lượng: Chưa hoàn chỉnh').closest('[data-variant]'),
+    ).toHaveAttribute('data-variant', 'warning');
+    expect(screen.getByText('Xử lý: Hoàn thành').closest('[data-variant]')).toHaveAttribute(
+      'data-variant',
+      'success',
+    );
+    expect(screen.getByText('Bảo mật: Tệp an toàn').closest('[data-variant]')).toHaveAttribute(
+      'data-variant',
+      'success',
+    );
     fireEvent.change(screen.getByLabelText('Tìm nhật ký chuyến bay'), {
       target: { value: 'harbor' },
     });
@@ -304,9 +312,10 @@ describe('Flight Log pages', () => {
     });
     renderPage(<FlightLogDetailPage id="log-1" />);
 
+    expect(await screen.findByRole('heading', { name: 'Quét bảo mật' })).toBeInTheDocument();
     expect(
-      await screen.findByRole('heading', { name: /Quét bảo mật: đã nhiễm mã độc/i }),
-    ).toBeInTheDocument();
+      screen.getByText('Phát hiện tệp không an toàn').closest('[data-variant]'),
+    ).toHaveAttribute('data-variant', 'critical');
     expect(screen.getByText(/bị quét bảo mật từ chối và chưa được xử lý/i)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /tải xuống|xem trước/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/raw scanner|object key|bucket/i)).not.toBeInTheDocument();
@@ -333,9 +342,11 @@ describe('Flight Log pages', () => {
     });
     renderPage(<FlightLogDetailPage id="log-1" />);
 
-    expect(
-      await screen.findByRole('heading', { name: /Quét bảo mật: đang cách ly/i }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Quét bảo mật' })).toBeInTheDocument();
+    expect(screen.getByText('Đang cách ly').closest('[data-variant]')).toHaveAttribute(
+      'data-variant',
+      'warning',
+    );
     expect(screen.getByText(/đang được cách ly và chờ đưa vào hàng đợi/i)).toBeInTheDocument();
     expect(screen.queryByText(/hoàn thành xử lý/i)).not.toBeInTheDocument();
   });

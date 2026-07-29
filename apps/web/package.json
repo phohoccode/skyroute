@@ -20,7 +20,10 @@
     "verify:ui-dialogs:static": "node scripts/audit-ui-dialogs.mjs",
     "verify:ui-dialogs": "node scripts/verify-ui-dialogs.mjs",
     "verify:ui-upload-controls:static": "node scripts/audit-ui-upload-controls.mjs",
-    "verify:ui-upload-controls": "node scripts/verify-ui-upload-controls.mjs"
+    "verify:ui-upload-controls": "node scripts/verify-ui-upload-controls.mjs",
+    "verify:ui-status-badges:static": "node scripts/audit-ui-status-badges.mjs",
+    "verify:ui-status-badges": "node scripts/verify-ui-status-badges.mjs",
+    "verify:restricted-zone-geometry-editor": "node scripts/verify-restricted-zone-geometry-editor.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.4.0",
@@ -37,6 +40,8 @@
     "react-dom": "^19.2.7",
     "react-hook-form": "7.82.0",
     "tailwind-merge": "3.6.0",
+    "terra-draw": "1.32.2",
+    "terra-draw-maplibre-gl-adapter": "1.4.1",
     "zod": "4.4.3"
   },
   "devDependencies": {

@@ -22,6 +22,7 @@ import { AdminSafetyRuleForm } from '@web/features/admin/components/admin-safety
 import {
   buttonClass,
   destructiveButtonClass,
+  EffectiveWindowBadge,
   formatDate,
   inputClass,
   primaryButtonClass,
@@ -34,6 +35,8 @@ import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
 import { getValidationIssueMessage } from '@web/content/vi/domain-messages';
 import { getStatusLabel } from '@web/content/vi/common';
+import { StatusBadge as SemanticStatusBadge } from '@web/components/status/status-badge';
+import { getSeverityPresentation } from '@web/components/status/severity-presentations';
 
 type Action = 'archive' | 'publish' | 'version' | null;
 
@@ -130,8 +133,12 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
             {value.key} / {value.version}
           </p>
           <h1 className="text-2xl font-semibold">{value.displayName}</h1>
-          <div className="mt-2">
+          <div className="mt-2 flex flex-wrap gap-2">
             <StatusBadge status={value.status} />
+            <EffectiveWindowBadge
+              effectiveFrom={value.effectiveFrom}
+              effectiveUntil={value.effectiveUntil}
+            />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -358,6 +365,7 @@ function ReadOnlyRules({ value }: Readonly<{ value: AdminSafetyRuleSet }>) {
             <th className="p-3">Mã</th>
             <th className="p-3">Danh mục</th>
             <th className="p-3">Loại</th>
+            <th className="p-3">Mức độ</th>
             <th className="p-3">Bộ đánh giá</th>
             <th className="p-3">Trạng thái</th>
           </tr>
@@ -369,6 +377,9 @@ function ReadOnlyRules({ value }: Readonly<{ value: AdminSafetyRuleSet }>) {
               <td className="p-3 font-medium">{rule.code}</td>
               <td className="p-3">{rule.category}</td>
               <td className="p-3">{getStatusLabel(rule.type)}</td>
+              <td className="p-3">
+                <SemanticStatusBadge presentation={getSeverityPresentation(rule.severity)} />
+              </td>
               <td className="p-3">{rule.condition.evaluator}</td>
               <td className="p-3">{rule.enabled ? 'Đã bật' : 'Đã tắt'}</td>
             </tr>

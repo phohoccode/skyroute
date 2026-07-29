@@ -10,7 +10,10 @@ import {
 } from 'lucide-react';
 
 import type { RestrictedZoneAnalysis, RestrictedZoneAnalysisZone } from '../api/analysis-api';
-import { getStatusLabel } from '@web/content/vi/common';
+import { StatusBadge } from '@web/components/status/status-badge';
+import { getRestrictedZoneTypePresentation } from '@web/components/status/airspace-status-presentations';
+import { getSeverityPresentation } from '@web/components/status/severity-presentations';
+import { getFreshnessStatusPresentation } from '@web/components/status/data-status-presentations';
 
 type RestrictedZoneResultsProps = Readonly<{
   analysis: RestrictedZoneAnalysis | undefined;
@@ -58,15 +61,16 @@ function FindingButton({
       onClick={() => onSelect(zone.id, finding.key)}
       type="button"
     >
-      <span className="flex items-start gap-2 font-medium">
+      <span className="flex flex-wrap items-center gap-2 font-medium">
         {finding.isBlocker ? (
           <ShieldBan aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         ) : (
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         )}
-        {finding.isBlocker
-          ? 'Giao cắt lộ trình bị chặn'
-          : `Phát hiện ${finding.relationship.toLocaleLowerCase('vi-VN')}`}
+        <StatusBadge
+          presentation={getSeverityPresentation(finding.isBlocker ? 'BLOCKING' : finding.severity)}
+        />
+        {finding.isBlocker ? 'Giao cắt lộ trình bị chặn' : 'Phát hiện cần xem xét'}
       </span>
       <span className="mt-1 block text-muted-foreground">{context}</span>
       <span className="mt-1 block text-muted-foreground">
@@ -146,21 +150,20 @@ export function RestrictedZoneResults({
 
   return (
     <section aria-label="Phát hiện về khu vực hạn chế" className="space-y-3">
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <MapPinned aria-hidden="true" className="size-4" />
-        Dữ liệu khu vực hạn chế{' '}
-        {analysis.provider.freshness === null || analysis.provider.freshness === undefined
-          ? 'không khả dụng'
-          : getStatusLabel(analysis.provider.freshness).toLocaleLowerCase('vi-VN')}{' '}
-        so với thời gian bay dự kiến.
-      </p>
+        <span>Dữ liệu khu vực hạn chế so với thời gian bay dự kiến:</span>
+        <StatusBadge presentation={getFreshnessStatusPresentation(analysis.provider.freshness)} />
+      </div>
       {analysis.zones.map((zone) => (
         <div className="space-y-2 border p-3" key={zone.id}>
           <p className="font-medium">{zone.name}</p>
-          <p className="text-sm text-muted-foreground">
-            {zone.type === 'PROHIBITED' ? 'Khu vực cấm bay' : 'Khu vực cảnh báo'} |{' '}
-            {zone.source.name} v{zone.source.version}
-          </p>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <StatusBadge presentation={getRestrictedZoneTypePresentation(zone.type)} />
+            <span>
+              {zone.source.name} v{zone.source.version}
+            </span>
+          </div>
           {zone.findings.map((finding) => (
             <FindingButton
               finding={finding}

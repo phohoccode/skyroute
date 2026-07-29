@@ -17,6 +17,7 @@ import {
   AdminDialog,
   buttonClass,
   EmptyState,
+  EffectiveWindowBadge,
   ErrorState,
   formatDate,
   inputClass,
@@ -150,7 +151,13 @@ export function AdminDroneModelsPage() {
                         {model.modelName} · v{model.version}
                       </p>
                     </div>
-                    <StatusBadge status={model.status} />
+                    <span className="flex flex-wrap justify-end gap-2">
+                      <StatusBadge status={model.status} />
+                      <EffectiveWindowBadge
+                        effectiveFrom={model.effectiveAt}
+                        effectiveUntil={null}
+                      />
+                    </span>
                   </div>
                   <dl className="grid grid-cols-2 gap-3 text-sm">
                     <div>
@@ -190,7 +197,13 @@ export function AdminDroneModelsPage() {
                       </td>
                       <td className="p-3">v{model.version}</td>
                       <td className="p-3">
-                        <StatusBadge status={model.status} />
+                        <div className="flex flex-wrap gap-2">
+                          <StatusBadge status={model.status} />
+                          <EffectiveWindowBadge
+                            effectiveFrom={model.effectiveAt}
+                            effectiveUntil={null}
+                          />
+                        </div>
                       </td>
                       <td className="p-3">
                         <p>{formatDate(model.publishedAt)}</p>

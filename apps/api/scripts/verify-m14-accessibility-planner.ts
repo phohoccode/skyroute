@@ -91,6 +91,7 @@ async function staticAudit(webRoot: string): Promise<void> {
     'src/components/shared/app-shell.tsx',
     'src/components/shared/map-chunk-boundary.tsx',
     'src/components/shared/viewport-shell.tsx',
+    'src/components/status/status-badge.tsx',
     'src/components/ui/dialog.tsx',
     'src/components/ui/alert-dialog.tsx',
     'src/components/ui/sheet.tsx',
@@ -121,7 +122,10 @@ async function staticAudit(webRoot: string): Promise<void> {
     assert.match(form, /aria-invalid/, 'Key form is missing invalid-state semantics');
     assert.match(form, /aria-describedby/, 'Key form is missing error/help association');
   }
-  assert.match(keyFiles['src/features/admin/components/admin-ui.tsx'], /Trạng thái: /);
+  assert.match(keyFiles['src/features/admin/components/admin-ui.tsx'], /SemanticStatusBadge/);
+  assert.match(keyFiles['src/components/status/status-badge.tsx'], /presentation\.label/);
+  assert.match(keyFiles['src/components/status/status-badge.tsx'], /aria-hidden="true"/);
+  assert.doesNotMatch(keyFiles['src/components/status/status-badge.tsx'], /role="status"/);
   assert.match(keyFiles['src/components/ui/dialog.tsx'], /DialogPrimitive\.Portal/);
   assert.match(keyFiles['src/components/ui/alert-dialog.tsx'], /AlertDialogPrimitive\.Portal/);
   assert.match(keyFiles['src/components/ui/sheet.tsx'], /DialogPrimitive\.Portal/);

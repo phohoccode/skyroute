@@ -21,6 +21,7 @@ import {
   AdminDialog,
   buttonClass,
   EmptyState,
+  EffectiveWindowBadge,
   ErrorState,
   formatDate,
   inputClass,
@@ -33,6 +34,10 @@ import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 import { FileUploadButton } from '@web/components/shared/file-upload-button';
 import { formatFileSize, SelectedFileSummary } from '@web/components/shared/selected-file-summary';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
+import { StatusBadge as SemanticStatusBadge } from '@web/components/status/status-badge';
+import { getSeverityPresentation } from '@web/components/status/severity-presentations';
+import { getRestrictedZoneTypePresentation } from '@web/components/status/airspace-status-presentations';
+import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 
 const restrictedZoneImportMaxBytes = 2 * 1_024 * 1_024;
 
@@ -52,6 +57,8 @@ export function AdminRestrictedZonesPage() {
     setPage,
   );
   const [creating, setCreating] = useState(false);
+  const [createDirty, setCreateDirty] = useState(false);
+  const [confirmCreateClose, setConfirmCreateClose] = useState(false);
   const [importing, setImporting] = useState(false);
   const query = new URLSearchParams({
     page: String(queryPage),
@@ -69,11 +76,20 @@ export function AdminRestrictedZonesPage() {
   const create = useMutation({
     mutationFn: (input: RestrictedZoneInput) => createAdminRestrictedZone(request, input),
     onSuccess: async () => {
+      setCreateDirty(false);
       setCreating(false);
       await queryClient.invalidateQueries({ queryKey: adminKeys.zones() });
     },
   });
   if (state.status !== 'authenticated') return null;
+  const requestCreateClose = () => {
+    if (create.isPending) return;
+    if (createDirty) {
+      setConfirmCreateClose(true);
+      return;
+    }
+    setCreating(false);
+  };
   const zonePage = zones.data;
   return (
     <section>
@@ -95,6 +111,7 @@ export function AdminRestrictedZonesPage() {
             className={`${primaryButtonClass} w-full sm:w-auto`}
             onClick={() => {
               create.reset();
+              setCreateDirty(false);
               setCreating(true);
             }}
             type="button"
@@ -184,10 +201,24 @@ export function AdminRestrictedZonesPage() {
                     <div>
                       <p className="font-medium">{zone.name}</p>
                       <p className="text-sm text-muted-foreground">
-                        {zone.code} · v{zone.version} · {zone.restrictionType}
+                        {zone.code} · v{zone.version}
                       </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <SemanticStatusBadge
+                          presentation={getRestrictedZoneTypePresentation(zone.restrictionType)}
+                        />
+                        <SemanticStatusBadge
+                          presentation={getSeverityPresentation(zone.severity)}
+                        />
+                      </div>
                     </div>
-                    <StatusBadge status={zone.status} />
+                    <span className="flex flex-wrap justify-end gap-2">
+                      <StatusBadge status={zone.status} />
+                      <EffectiveWindowBadge
+                        effectiveFrom={zone.effectiveFrom}
+                        effectiveUntil={zone.effectiveTo}
+                      />
+                    </span>
                   </div>
                   <dl className="grid grid-cols-2 gap-3 text-sm">
                     <div>
@@ -215,7 +246,7 @@ export function AdminRestrictedZonesPage() {
                   <tr>
                     <th className="p-3">Khu vực</th>
                     <th className="p-3">Phiên bản</th>
-                    <th className="p-3">Loại</th>
+                    <th className="p-3">Loại / mức độ</th>
                     <th className="p-3">Vòng đời</th>
                     <th className="p-3">Khoảng hiệu lực</th>
                     <th className="p-3">Độ cao (m)</th>
@@ -232,9 +263,24 @@ export function AdminRestrictedZonesPage() {
                         <p className="text-muted-foreground">{zone.code}</p>
                       </td>
                       <td className="p-3">v{zone.version}</td>
-                      <td className="p-3">{zone.restrictionType}</td>
                       <td className="p-3">
-                        <StatusBadge status={zone.status} />
+                        <div className="flex flex-wrap gap-2">
+                          <SemanticStatusBadge
+                            presentation={getRestrictedZoneTypePresentation(zone.restrictionType)}
+                          />
+                          <SemanticStatusBadge
+                            presentation={getSeverityPresentation(zone.severity)}
+                          />
+                        </div>
+                      </td>
+                      <td className="p-3">
+                        <div className="flex flex-wrap gap-2">
+                          <StatusBadge status={zone.status} />
+                          <EffectiveWindowBadge
+                            effectiveFrom={zone.effectiveFrom}
+                            effectiveUntil={zone.effectiveTo}
+                          />
+                        </div>
                       </td>
                       <td className="p-3">
                         <p>{formatDate(zone.effectiveFrom)}</p>
@@ -275,18 +321,20 @@ export function AdminRestrictedZonesPage() {
       ) : null}
       {creating ? (
         <AdminDialog
-          close={() => {
-            if (!create.isPending) setCreating(false);
-          }}
+          bodyClassName="overflow-hidden p-0"
+          close={requestCreateClose}
           description="Bản nháp không ảnh hưởng phân tích chuyến bay cho đến khi được phát hành."
           pending={create.isPending}
-          size="lg"
+          size="geometry-editor"
           title="Tạo bản nháp khu vực hạn chế"
         >
           <AdminRestrictedZoneForm
+            cancel={requestCreateClose}
+            onDirtyChange={setCreateDirty}
             pending={create.isPending}
             preview={(input) => previewAdminRestrictedZone(request, input)}
             submit={(input) => create.mutate(input)}
+            workspace
           />
           {create.isError ? (
             <p className="mt-3 text-sm text-destructive" role="alert">
@@ -295,6 +343,19 @@ export function AdminRestrictedZonesPage() {
           ) : null}
         </AdminDialog>
       ) : null}
+      <ConfirmationDialog
+        actionLabel="Bỏ thay đổi"
+        description="Hình học hoặc thông tin khu vực chưa được lưu sẽ bị mất."
+        intent="destructive"
+        onConfirm={() => {
+          setConfirmCreateClose(false);
+          setCreateDirty(false);
+          setCreating(false);
+        }}
+        onOpenChange={setConfirmCreateClose}
+        open={confirmCreateClose}
+        title="Bỏ thay đổi chưa lưu?"
+      />
       {importing ? <RestrictedZoneImportDialog close={() => setImporting(false)} /> : null}
     </section>
   );

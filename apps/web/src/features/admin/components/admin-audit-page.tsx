@@ -25,6 +25,12 @@ import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 import { getStatusLabel } from '@web/content/vi/common';
 import { useDebouncedSearchValue } from '@web/lib/search';
+import { StatusBadge } from '@web/components/status/status-badge';
+import { getRolePresentation } from '@web/components/status/access-status-presentations';
+import {
+  getAuditResultPresentation,
+  getUserStatusPresentation,
+} from '@web/features/admin/status/admin-status-presentations';
 
 const pageSize = 25;
 const textFilterKeys = ['search', 'entityId', 'requestId', 'changedField'] as const;
@@ -361,12 +367,16 @@ export function AdminAuditPage() {
                       <p className="font-medium">{getStatusLabel(item.action)}</p>
                       <p className="text-sm text-muted-foreground">{formatDate(item.occurredAt)}</p>
                     </div>
-                    <span className="text-sm font-medium">{getStatusLabel(item.result)}</span>
+                    <StatusBadge presentation={getAuditResultPresentation(item.result)} />
                   </div>
                   <dl className="grid grid-cols-2 gap-3 text-sm">
                     <div>
                       <dt className="text-muted-foreground">Người thực hiện</dt>
                       <dd className="break-all">{item.actor.identifier}</dd>
+                      <dd className="mt-1 flex flex-wrap gap-1">
+                        <StatusBadge presentation={getRolePresentation(item.actor.role)} />
+                        <StatusBadge presentation={getUserStatusPresentation(item.actor.status)} />
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Đối tượng</dt>
@@ -401,16 +411,19 @@ export function AdminAuditPage() {
                       <td className="whitespace-nowrap p-3">{formatDate(item.occurredAt)}</td>
                       <td className="p-3">
                         <p className="font-medium">{item.actor.identifier}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {getStatusLabel(item.actor.role)} | {getStatusLabel(item.actor.status)}
-                        </p>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          <StatusBadge presentation={getRolePresentation(item.actor.role)} />
+                          <StatusBadge
+                            presentation={getUserStatusPresentation(item.actor.status)}
+                          />
+                        </div>
                       </td>
                       <td className="p-3">{getStatusLabel(item.action)}</td>
                       <td className="p-3">
                         {getStatusLabel(item.entityType)} #{item.entityId}
                       </td>
                       <td className="p-3">
-                        <span className="font-medium">{getStatusLabel(item.result)}</span>
+                        <StatusBadge presentation={getAuditResultPresentation(item.result)} />
                       </td>
                       <td className="max-w-64 p-3">
                         {item.changedFields.length ? item.changedFields.join(', ') : 'Không có'}

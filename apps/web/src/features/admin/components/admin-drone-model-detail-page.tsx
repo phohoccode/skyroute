@@ -19,6 +19,7 @@ import { AdminDroneModelForm } from '@web/features/admin/components/admin-drone-
 import {
   buttonClass,
   destructiveButtonClass,
+  EffectiveWindowBadge,
   formatDate,
   inputClass,
   primaryButtonClass,
@@ -92,7 +93,10 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
             {value.manufacturer} {value.modelName} v{value.version}
           </h1>
         </div>
-        <StatusBadge status={value.status} />
+        <div className="flex flex-wrap gap-2">
+          <StatusBadge status={value.status} />
+          <EffectiveWindowBadge effectiveFrom={value.effectiveAt} effectiveUntil={null} />
+        </div>
       </div>
       <dl className="mt-6 grid gap-x-8 gap-y-5 border-y py-6 sm:grid-cols-2 lg:grid-cols-4">
         <div>

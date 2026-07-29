@@ -36,8 +36,13 @@ import {
   type FlightLogProcessingStatus,
   type FlightLogQualityStatus,
   type FlightLogSourceType,
-  type FlightLogScanStatus,
 } from '../types';
+import {
+  getFlightLogProcessingPresentation,
+  getFlightLogQualityPresentation,
+  getFlightLogScanPresentation,
+  getFlightLogSourcePresentation,
+} from '../status-presentations';
 import { getFlightPlans } from '@web/features/flight-plans/api/flight-plan-api';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
@@ -48,6 +53,8 @@ import { ValidationSummary } from '@web/components/shared/accessibility';
 import { FileUploadButton } from '@web/components/shared/file-upload-button';
 import { getStatusLabel } from '@web/content/vi/common';
 import { formatFileSize, SelectedFileSummary } from '@web/components/shared/selected-file-summary';
+import { StatusBadge } from '@web/components/status/status-badge';
+import { notApplicableStatusPresentation } from '@web/components/status/status-presentation';
 
 const inputClassName =
   'motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
@@ -73,47 +80,12 @@ const manualSchema = z.object({
 });
 type ManualFormValues = z.infer<typeof manualSchema>;
 
-const qualityLabels: Record<FlightLogQualityStatus, string> = {
-  CONFIRMED: 'Đã xác nhận',
-  INCOMPLETE: 'Chưa hoàn chỉnh',
-  INVALID: 'Không hợp lệ',
-};
-const sourceLabels: Record<FlightLogSourceType, string> = {
-  CSV_UPLOAD: 'Tải lên CSV',
-  MANUAL: 'Thủ công',
-};
-const processingLabels: Record<FlightLogProcessingStatus, string> = {
-  COMPLETED: 'Hoàn thành',
-  ENQUEUE_FAILED: 'Cần thử lại hàng đợi',
-  FAILED: 'Thất bại',
-  PROCESSING: 'Đang xử lý',
-  QUEUED: 'Đang chờ xử lý',
-  VALIDATED: 'Đã xác thực',
-};
-const scanLabels: Record<FlightLogScanStatus, string> = {
-  CLEAN: 'An toàn',
-  INFECTED: 'Bị từ chối',
-  LEGACY_TRUSTED: 'Tin cậy cũ',
-  QUARANTINED: 'Đang cách ly',
-  SCANNING: 'Đang quét',
-  SCAN_FAILED: 'Không thể quét',
-  SCAN_QUEUED: 'Đang chờ quét',
-};
-
 function formatDate(value: string | null): string {
   return formatUiDateTime(value, 'Không khả dụng');
 }
 
 function formatActual(value: string | null, suffix: string): string {
   return value === null ? 'Chưa xử lý' : `${value} ${suffix}`;
-}
-
-function StatusBadge({ children }: Readonly<{ children: ReactNode }>) {
-  return (
-    <span className="inline-flex rounded-md border bg-muted px-2 py-1 text-xs font-medium">
-      {children}
-    </span>
-  );
 }
 
 function FlightLogRow({ log }: Readonly<{ log: FlightLog }>) {
@@ -127,14 +99,27 @@ function FlightLogRow({ log }: Readonly<{ log: FlightLog }>) {
           >
             {log.title}
           </Link>
-          <StatusBadge>Chất lượng: {qualityLabels[log.quality.status]}</StatusBadge>
-          <StatusBadge>Nguồn: {sourceLabels[log.sourceType]}</StatusBadge>
-          <StatusBadge>
-            Xử lý:{' '}
-            {log.processing === null ? 'Không bắt buộc' : processingLabels[log.processing.status]}
-          </StatusBadge>
+          <StatusBadge
+            prefix="Chất lượng"
+            presentation={getFlightLogQualityPresentation(log.quality.status)}
+          />
+          <StatusBadge
+            prefix="Nguồn"
+            presentation={getFlightLogSourcePresentation(log.sourceType)}
+          />
+          <StatusBadge
+            prefix="Xử lý"
+            presentation={
+              log.processing === null
+                ? notApplicableStatusPresentation
+                : getFlightLogProcessingPresentation(log.processing.status)
+            }
+          />
           {log.securityScan === null ? null : (
-            <StatusBadge>Bảo mật: {scanLabels[log.securityScan.status]}</StatusBadge>
+            <StatusBadge
+              prefix="Bảo mật"
+              presentation={getFlightLogScanPresentation(log.securityScan.status)}
+            />
           )}
         </div>
         <p className="text-sm text-muted-foreground">
@@ -173,14 +158,28 @@ function FlightLogTableRow({ log }: Readonly<{ log: FlightLog }>) {
         <p className="mt-1 text-muted-foreground">{log.flightPlan.name}</p>
       </td>
       <td className="p-3">
-        <StatusBadge>{qualityLabels[log.quality.status]}</StatusBadge>
-      </td>
-      <td className="p-3">{sourceLabels[log.sourceType]}</td>
-      <td className="p-3">
-        {log.processing === null ? 'Không bắt buộc' : processingLabels[log.processing.status]}
+        <StatusBadge presentation={getFlightLogQualityPresentation(log.quality.status)} />
       </td>
       <td className="p-3">
-        {log.securityScan === null ? 'Không bắt buộc' : scanLabels[log.securityScan.status]}
+        <StatusBadge presentation={getFlightLogSourcePresentation(log.sourceType)} />
+      </td>
+      <td className="p-3">
+        <StatusBadge
+          presentation={
+            log.processing === null
+              ? notApplicableStatusPresentation
+              : getFlightLogProcessingPresentation(log.processing.status)
+          }
+        />
+      </td>
+      <td className="p-3">
+        <StatusBadge
+          presentation={
+            log.securityScan === null
+              ? notApplicableStatusPresentation
+              : getFlightLogScanPresentation(log.securityScan.status)
+          }
+        />
       </td>
       <td className="p-3">{formatDate(log.actual.startedAt)}</td>
       <td className="p-3 text-right">

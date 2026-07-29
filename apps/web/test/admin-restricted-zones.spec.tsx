@@ -106,6 +106,18 @@ describe('Admin restricted zone management', () => {
     expect((await screen.findAllByText('Airport perimeter')).length).toBe(2);
     expect(screen.getByRole('columnheader', { name: 'Hình học' })).toBeInTheDocument();
     expect(screen.getAllByText('Đang hoạt động').length).toBeGreaterThan(0);
+    expect(
+      screen
+        .getAllByText('Cấm bay')
+        .find((item) => item.closest('[data-variant]'))
+        ?.closest('[data-variant]'),
+    ).toHaveAttribute('data-variant', 'critical');
+    expect(
+      screen
+        .getAllByText('Nghiêm trọng')
+        .find((item) => item.closest('[data-variant]'))
+        ?.closest('[data-variant]'),
+    ).toHaveAttribute('data-variant', 'critical');
     fireEvent.change(screen.getByLabelText('Lọc theo vòng đời'), { target: { value: 'ACTIVE' } });
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).includes('status=ACTIVE'))).toBe(

@@ -17,6 +17,7 @@ import {
   AdminDialog,
   buttonClass,
   EmptyState,
+  EffectiveWindowBadge,
   ErrorState,
   formatDate,
   inputClass,
@@ -174,7 +175,13 @@ export function AdminSafetyRulesPage() {
                       <p className="font-medium">{item.displayName}</p>
                       <p className="text-sm text-muted-foreground">{item.version}</p>
                     </div>
-                    <StatusBadge status={item.status} />
+                    <span className="flex flex-wrap justify-end gap-2">
+                      <StatusBadge status={item.status} />
+                      <EffectiveWindowBadge
+                        effectiveFrom={item.effectiveFrom}
+                        effectiveUntil={item.effectiveUntil}
+                      />
+                    </span>
                   </div>
                   <dl className="grid grid-cols-2 gap-3 text-sm">
                     <div>
@@ -216,7 +223,13 @@ export function AdminSafetyRulesPage() {
                         <p className="text-muted-foreground">{item.version}</p>
                       </td>
                       <td className="p-3">
-                        <StatusBadge status={item.status} />
+                        <div className="flex flex-wrap gap-2">
+                          <StatusBadge status={item.status} />
+                          <EffectiveWindowBadge
+                            effectiveFrom={item.effectiveFrom}
+                            effectiveUntil={item.effectiveUntil}
+                          />
+                        </div>
                       </td>
                       <td className="p-3">
                         <p>{formatDate(item.effectiveFrom)}</p>

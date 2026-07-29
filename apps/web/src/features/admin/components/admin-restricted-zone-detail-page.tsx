@@ -1,8 +1,9 @@
 'use client';
 
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
@@ -19,7 +20,9 @@ import {
 import { AdminRestrictedZoneForm } from '@web/features/admin/components/admin-restricted-zone-form';
 import {
   buttonClass,
+  AdminDialog,
   destructiveButtonClass,
+  EffectiveWindowBadge,
   formatDate,
   inputClass,
   primaryButtonClass,
@@ -30,9 +33,11 @@ import { RestrictedZoneMapEditor } from '@web/features/admin/components/restrict
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { formatUiNumber } from '@web/lib/date-time';
 import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
-import { getStatusLabel } from '@web/content/vi/common';
 import { NotFoundState, QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
+import { StatusBadge as SemanticStatusBadge } from '@web/components/status/status-badge';
+import { getSeverityPresentation } from '@web/components/status/severity-presentations';
+import { getRestrictedZoneTypePresentation } from '@web/components/status/airspace-status-presentations';
 
 type Action = 'archive' | 'publish' | 'version' | null;
 
@@ -40,6 +45,9 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
   const { request, state } = useAuth();
   const queryClient = useQueryClient();
   const [action, setAction] = useState<Action>(null);
+  const [editing, setEditing] = useState(false);
+  const [editDirty, setEditDirty] = useState(false);
+  const [confirmEditClose, setConfirmEditClose] = useState(false);
   const [version, setVersion] = useState(1);
   const validZoneId = /^[1-9]\d*$/.test(zoneId);
   const zone = useQuery({
@@ -57,7 +65,11 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
       value,
     }: Readonly<{ input: RestrictedZoneInput; value: AdminRestrictedZone }>) =>
       updateAdminRestrictedZone(request, value, input),
-    onSuccess: refresh,
+    onSuccess: async (result) => {
+      setEditDirty(false);
+      setEditing(false);
+      await refresh(result);
+    },
   });
   const lifecycle = useMutation({
     mutationFn: ({
@@ -93,6 +105,14 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
   if (!zone.data) return null;
   const value = zone.data;
   const draft = value.status === 'DRAFT';
+  const requestEditClose = () => {
+    if (update.isPending) return;
+    if (editDirty) {
+      setConfirmEditClose(true);
+      return;
+    }
+    setEditing(false);
+  };
   return (
     <section>
       <Link className={buttonClass} href="/admin/restricted-zones">
@@ -105,8 +125,12 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
             {value.code} · phiên bản {value.version}
           </p>
           <h1 className="text-2xl font-semibold">{value.name}</h1>
-          <div className="mt-2">
+          <div className="mt-2 flex flex-wrap gap-2">
             <StatusBadge status={value.status} />
+            <EffectiveWindowBadge
+              effectiveFrom={value.effectiveFrom}
+              effectiveUntil={value.effectiveTo}
+            />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -153,7 +177,14 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
         <Info label="Mô tả" value={value.description ?? 'Không có mô tả'} />
         <Info
           label="Loại / mức độ"
-          value={`${getStatusLabel(value.restrictionType)} / ${getStatusLabel(value.severity)}`}
+          value={
+            <span className="flex flex-wrap gap-2">
+              <SemanticStatusBadge
+                presentation={getRestrictedZoneTypePresentation(value.restrictionType)}
+              />
+              <SemanticStatusBadge presentation={getSeverityPresentation(value.severity)} />
+            </span>
+          }
         />
         <Info
           label="Khoảng hiệu lực"
@@ -179,12 +210,22 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
         </p>
         <div className="mt-5">
           {draft ? (
-            <AdminRestrictedZoneForm
-              model={value}
-              pending={update.isPending}
-              preview={(input) => previewAdminRestrictedZone(request, input)}
-              submit={(input) => update.mutate({ input, value })}
-            />
+            <>
+              {value.geometry ? (
+                <RestrictedZoneMapEditor geometry={value.geometry} readOnly />
+              ) : null}
+              <button
+                className={`${primaryButtonClass} mt-4`}
+                onClick={() => {
+                  update.reset();
+                  setEditDirty(false);
+                  setEditing(true);
+                }}
+                type="button"
+              >
+                <Pencil aria-hidden="true" className="size-4" /> Chỉnh sửa bản nháp
+              </button>
+            </>
           ) : value.geometry ? (
             <>
               <RestrictedZoneMapEditor geometry={value.geometry} readOnly />
@@ -265,11 +306,52 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
           ) : null}
         </ConfirmationDialog>
       ) : null}
+      {editing ? (
+        <AdminDialog
+          bodyClassName="overflow-hidden p-0"
+          close={requestEditClose}
+          description="Chỉnh sửa chỉ thay đổi bản nháp sau khi bạn xác thực và bấm lưu."
+          pending={update.isPending}
+          size="geometry-editor"
+          title={`Chỉnh sửa ${value.name}`}
+        >
+          <AdminRestrictedZoneForm
+            cancel={requestEditClose}
+            model={value}
+            onDirtyChange={setEditDirty}
+            pending={update.isPending}
+            preview={(input) => previewAdminRestrictedZone(request, input)}
+            submit={(input) => update.mutate({ input, value })}
+            workspace
+          />
+          {update.isError ? (
+            <p
+              className="absolute bottom-20 right-5 z-10 rounded-md border bg-background p-3 text-sm text-destructive"
+              role="alert"
+            >
+              {getAdminErrorMessage(update.error)}
+            </p>
+          ) : null}
+        </AdminDialog>
+      ) : null}
+      <ConfirmationDialog
+        actionLabel="Bỏ thay đổi"
+        description="Hình học hoặc thông tin bản nháp chưa lưu sẽ bị mất."
+        intent="destructive"
+        onConfirm={() => {
+          setConfirmEditClose(false);
+          setEditDirty(false);
+          setEditing(false);
+        }}
+        onOpenChange={setConfirmEditClose}
+        open={confirmEditClose}
+        title="Bỏ thay đổi chưa lưu?"
+      />
     </section>
   );
 }
 
-function Info({ label, value }: Readonly<{ label: string; value: string }>) {
+function Info({ label, value }: Readonly<{ label: string; value: ReactNode }>) {
   return (
     <div>
       <dt className="text-xs font-medium uppercase text-muted-foreground">{label}</dt>

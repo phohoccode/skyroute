@@ -28,6 +28,14 @@ import { getStatusLabel } from '@web/content/vi/common';
 import { formatUiDateTime, formatUiNumber } from '@web/lib/date-time';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
+import { StatusBadge } from '@web/components/status/status-badge';
+import { notApplicableStatusPresentation } from '@web/components/status/status-presentation';
+import {
+  getFlightLogMetricPresentation,
+  getFlightLogProcessingPresentation,
+  getFlightLogQualityPresentation,
+  getFlightLogScanPresentation,
+} from '../status-presentations';
 
 const secondaryButtonClassName =
   'motion-action inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
@@ -53,11 +61,6 @@ function numberWithUnit(value: string | null, unit: string): string {
   return `${value} ${unit}`;
 }
 
-function processingText(log: FlightLogDetail): string {
-  if (log.processing === null) return 'Nhập thủ công: không cần xử lý nền';
-  return getStatusLabel(log.processing.status);
-}
-
 function QualitySummary({ log }: Readonly<{ log: FlightLogDetail }>) {
   const Icon =
     log.quality.status === 'CONFIRMED'
@@ -74,7 +77,10 @@ function QualitySummary({ log }: Readonly<{ log: FlightLogDetail }>) {
         <div className="flex gap-3">
           <Icon aria-hidden="true" className="mt-0.5 size-5 text-primary" />
           <div>
-            <p className="font-medium">Chất lượng: {getStatusLabel(log.quality.status)}</p>
+            <StatusBadge
+              prefix="Chất lượng"
+              presentation={getFlightLogQualityPresentation(log.quality.status)}
+            />
             <p className="mt-1 text-sm text-muted-foreground">
               Lý do: {getStatusLabel(log.quality.reasonCode)}
             </p>
@@ -86,7 +92,14 @@ function QualitySummary({ log }: Readonly<{ log: FlightLogDetail }>) {
         <div className="flex gap-3">
           <Clock3 aria-hidden="true" className="mt-0.5 size-5 text-primary" />
           <div>
-            <p className="font-medium">Xử lý: {processingText(log)}</p>
+            <StatusBadge
+              prefix="Xử lý"
+              presentation={
+                log.processing === null
+                  ? notApplicableStatusPresentation
+                  : getFlightLogProcessingPresentation(log.processing.status)
+              }
+            />
             <p className="mt-1 text-sm text-muted-foreground">
               {log.processing?.failureCode === null || log.processing === null
                 ? 'Không ghi nhận lỗi xử lý.'
@@ -118,15 +131,15 @@ function SecurityScanSummary({ log }: Readonly<{ log: FlightLogDetail }>) {
       'Trình quét bảo mật không khả dụng. Tệp vẫn được cách ly và chưa xử lý. Vui lòng tải lên lại sau.',
     SCAN_QUEUED: 'Tệp đang được cách ly và đã vào hàng đợi quét bảo mật.',
   } as const;
-  const label = getStatusLabel(scan.status).toLocaleLowerCase('vi-VN');
   return (
     <section aria-labelledby="security-scan-heading" className="border-b py-6" role="status">
       <div className="flex gap-3">
         <ShieldAlert aria-hidden="true" className="mt-0.5 size-5 text-primary" />
         <div>
           <h2 className="text-lg font-semibold" id="security-scan-heading">
-            Quét bảo mật: {label}
+            Quét bảo mật
           </h2>
+          <StatusBadge presentation={getFlightLogScanPresentation(scan.status)} size="md" />
           <p className="mt-1 text-sm text-muted-foreground">{descriptions[scan.status]}</p>
           {scan.status === 'INFECTED' || scan.status === 'SCAN_FAILED' ? (
             <Link
@@ -184,7 +197,9 @@ function MetricTable({ metrics }: Readonly<{ metrics: readonly FlightLogMetric[]
                     ? 'Không khả dụng'
                     : `${metric.percentageError}%`}
               </td>
-              <td className="px-4 py-3">{getStatusLabel(metric.status)}</td>
+              <td className="px-4 py-3">
+                <StatusBadge presentation={getFlightLogMetricPresentation(metric.status)} />
+              </td>
             </tr>
           ))}
         </tbody>

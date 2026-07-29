@@ -17,6 +17,13 @@ import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 import { getStatusLabel } from '@web/content/vi/common';
 import { getFindingMessage, getFindingRecommendation } from '@web/content/vi/domain-messages';
 import { formatUiDateTime } from '@web/lib/date-time';
+import { StatusBadge } from '@web/components/status/status-badge';
+import { getFreshnessStatusPresentation } from '@web/components/status/data-status-presentations';
+import { getSeverityPresentation } from '@web/components/status/severity-presentations';
+import {
+  getReportApplicabilityPresentation,
+  getSafetyStatusPresentation,
+} from '@web/features/flight-plans/status-presentations';
 
 function formatDate(value: string | null): string {
   return formatUiDateTime(value);
@@ -114,14 +121,15 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
           <p className="mt-2 text-sm">Chưa có phân tích hoàn thành.</p>
         ) : (
           <div className="mt-3 grid gap-3 sm:grid-cols-4">
-            <p>
+            <div>
               <span className="block text-sm text-muted-foreground">Trạng thái</span>
-              <strong>
-                {report.analysis.safetyStatus === null
-                  ? 'Không khả dụng'
-                  : getStatusLabel(report.analysis.safetyStatus)}
-              </strong>
-            </p>
+              <span className="mt-1 block">
+                <StatusBadge
+                  presentation={getSafetyStatusPresentation(report.analysis.safetyStatus)}
+                  size="md"
+                />
+              </span>
+            </div>
             <p>
               <span className="block text-sm text-muted-foreground">Điểm an toàn</span>
               <strong>{report.analysis.safetyScore ?? 'Không khả dụng'}</strong>
@@ -135,16 +143,17 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
                   : `(${getStatusLabel(report.analysis.confidenceLevel)})`}
               </strong>
             </p>
-            <p>
+            <div>
               <span className="block text-sm text-muted-foreground">Phân tích</span>
-              <strong>
-                {report.analysis.isOutdated
-                  ? 'Đã lỗi thời'
-                  : report.analysis.isLatestApplicable
-                    ? 'Hiện hành'
-                    : 'Không phải mới nhất'}
-              </strong>
-            </p>
+              <span className="mt-1 block">
+                <StatusBadge
+                  presentation={getReportApplicabilityPresentation(
+                    report.analysis.isOutdated,
+                    report.analysis.isLatestApplicable,
+                  )}
+                />
+              </span>
+            </div>
           </div>
         )}
         {!canMarkReady ? (
@@ -171,10 +180,14 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
               return (
                 <li className="border p-4" key={`${finding.code}-${index}`}>
                   <div className="flex flex-wrap justify-between gap-2">
-                    <strong>
-                      {finding.isBlocker ? 'Vấn đề chặn' : getStatusLabel(finding.severity)}:{' '}
-                      {finding.code}
-                    </strong>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge
+                        presentation={getSeverityPresentation(
+                          finding.isBlocker ? 'BLOCKING' : finding.severity,
+                        )}
+                      />
+                      <strong>{finding.code}</strong>
+                    </div>
                     {href === null ? null : (
                       <Link className="text-sm underline print:hidden" href={href}>
                         Xem vị trí trên lộ trình
@@ -206,9 +219,11 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
             <div className="border p-4" key={`${provider.type}-${provider.name}-mobile`}>
               <dt className="font-semibold">{provider.name}</dt>
               <dd className="mt-2 grid gap-2 text-sm">
-                <span>
-                  <span className="text-muted-foreground">Độ mới: </span>
-                  {getStatusLabel(provider.freshnessStatus)}
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="text-muted-foreground">Độ mới:</span>
+                  <StatusBadge
+                    presentation={getFreshnessStatusPresentation(provider.freshnessStatus)}
+                  />
                 </span>
                 <span>
                   <span className="text-muted-foreground">Lấy lúc: </span>
@@ -236,7 +251,11 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
               {report.providers.map((provider) => (
                 <tr className="border-b" key={`${provider.type}-${provider.name}`}>
                   <td className="p-2">{provider.name}</td>
-                  <td className="p-2">{getStatusLabel(provider.freshnessStatus)}</td>
+                  <td className="p-2">
+                    <StatusBadge
+                      presentation={getFreshnessStatusPresentation(provider.freshnessStatus)}
+                    />
+                  </td>
                   <td className="p-2">{formatDate(provider.fetchedAt)}</td>
                   <td className="p-2">{formatDate(provider.expiresAt)}</td>
                 </tr>

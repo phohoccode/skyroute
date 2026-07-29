@@ -1,7 +1,8 @@
 'use client';
 
 import { useAuth } from '@web/features/auth/hooks/use-auth';
-import { getStatusLabel } from '@web/content/vi/common';
+import { StatusBadge } from '@web/components/status/status-badge';
+import { getRolePresentation } from '@web/components/status/access-status-presentations';
 
 import { normalizeUiError } from '../normalize-ui-error';
 import type { ErrorPageContext } from '../types';
@@ -30,8 +31,9 @@ export function ForbiddenState({ compact = false }: Readonly<{ compact?: boolean
       title="Không có quyền truy cập"
     >
       {state.status === 'authenticated' ? (
-        <p className="mt-3 text-xs text-muted-foreground">
-          Vai trò đang đăng nhập: {getStatusLabel(state.user.role)}.
+        <p className="mt-3 flex flex-wrap items-center justify-center gap-1 text-xs text-muted-foreground">
+          <span>Vai trò đang đăng nhập: </span>
+          <StatusBadge presentation={getRolePresentation(state.user.role)} />
         </p>
       ) : null}
     </PageErrorState>

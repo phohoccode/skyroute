@@ -10,6 +10,12 @@ import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 import { getStatusLabel } from '@web/content/vi/common';
+import { StatusBadge } from '@web/components/status/status-badge';
+import { getRolePresentation } from '@web/components/status/access-status-presentations';
+import {
+  getAuditResultPresentation,
+  getUserStatusPresentation,
+} from '@web/features/admin/status/admin-status-presentations';
 
 const entityRoutes: Readonly<Record<string, string>> = {
   DRONE_MODEL: '/admin/drone-models',
@@ -78,14 +84,19 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
           </div>
           <div>
             <dt className="text-muted-foreground">Người thực hiện</dt>
-            <dd>
-              {item.actor.identifier} ({getStatusLabel(item.actor.role)},{' '}
-              {getStatusLabel(item.actor.status)})
+            <dd className="space-y-1">
+              <span className="block break-all">{item.actor.identifier}</span>
+              <span className="flex flex-wrap gap-1">
+                <StatusBadge presentation={getRolePresentation(item.actor.role)} />
+                <StatusBadge presentation={getUserStatusPresentation(item.actor.status)} />
+              </span>
             </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Kết quả</dt>
-            <dd>{getStatusLabel(item.result)}</dd>
+            <dd className="mt-1">
+              <StatusBadge presentation={getAuditResultPresentation(item.result)} />
+            </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Đối tượng</dt>

@@ -24,8 +24,9 @@ import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
-import { getStatusLabel } from '@web/content/vi/common';
 import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
+import { StatusBadge as SemanticStatusBadge } from '@web/components/status/status-badge';
+import { getRolePresentation } from '@web/components/status/access-status-presentations';
 
 type Action = 'archive' | 'lock' | 'unlock';
 
@@ -83,7 +84,9 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
       <dl className="mt-6 grid gap-x-8 gap-y-5 border-y py-6 sm:grid-cols-2 lg:grid-cols-3">
         <div>
           <dt className="text-xs font-medium uppercase text-muted-foreground">Vai trò</dt>
-          <dd className="mt-1 text-sm">{getStatusLabel(value.role)}</dd>
+          <dd className="mt-1">
+            <SemanticStatusBadge presentation={getRolePresentation(value.role)} />
+          </dd>
         </div>
         <div>
           <dt className="text-xs font-medium uppercase text-muted-foreground">Đã tạo</dt>

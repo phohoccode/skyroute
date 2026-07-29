@@ -1,140 +1,364 @@
 'use client';
 
-import { RotateCcw, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
 
+import { FileUploadButton } from '@web/components/shared/file-upload-button';
 import type { RestrictedZoneGeometry } from '@web/features/admin/api/admin-api';
-import { buttonClass, inputClass } from '@web/features/admin/components/admin-ui';
+import { buttonClass, destructiveButtonClass } from '@web/features/admin/components/admin-ui';
+import { GeometryCoordinateList } from '@web/features/admin/components/geometry-editor/geometry-coordinate-list';
+import {
+  createGeometryEditorState,
+  geometryEditorReducer,
+} from '@web/features/admin/components/geometry-editor/geometry-editor-state';
+import { GeometryEditorToolbar } from '@web/features/admin/components/geometry-editor/geometry-editor-toolbar';
+import { GeometryInspector } from '@web/features/admin/components/geometry-editor/geometry-inspector';
+import {
+  deletePolygon,
+  deleteVertex,
+  geometryFingerprint,
+  geometryToEditable,
+  moveVertex,
+  openRing,
+  parseEditableGeoJson,
+  polygonHasHoles,
+} from '@web/features/admin/components/geometry-editor/geometry-utils';
+import { validateRestrictedZoneGeometry } from '@web/features/admin/components/geometry-editor/geometry-validation';
+import type {
+  GeometryEditorMode,
+  LngLatCoordinate,
+} from '@web/features/admin/components/geometry-editor/geometry.types';
 import { LazyRestrictedZoneMapCanvas } from '@web/features/admin/components/lazy-restricted-zone-map-canvas';
+import type { RestrictedZoneMapController } from '@web/features/admin/components/restricted-zone-map-canvas';
+import { cn } from '@web/lib/utils';
 
-type Position = readonly [number, number];
-
-function outerRing(geometry: RestrictedZoneGeometry | null): readonly Position[] {
-  if (geometry === null) return [];
-  if (geometry.type === 'Polygon') return geometry.coordinates[0] ?? [];
-  return geometry.coordinates[0]?.[0] ?? [];
-}
-
-function fromRing(ring: readonly Position[]): RestrictedZoneGeometry | null {
-  if (ring.length < 3) return null;
-  const open =
-    ring.length > 1 && ring[0]?.[0] === ring.at(-1)?.[0] && ring[0]?.[1] === ring.at(-1)?.[1]
-      ? ring.slice(0, -1)
-      : ring;
-  if (open.length < 3) return null;
-  return { type: 'Polygon', coordinates: [[...open, open[0]!]] };
-}
+const instruction: Record<GeometryEditorMode, string> = {
+  pan: 'Kéo bản đồ để di chuyển. Chọn “Vẽ đa giác” để bắt đầu.',
+  draw: 'Bấm lên bản đồ để thêm đỉnh. Bấm đỉnh đầu tiên hoặc Enter để hoàn tất.',
+  edit: 'Kéo các điểm để chỉnh hình. Kéo điểm giữa cạnh để thêm đỉnh.',
+  'delete-vertex': 'Chọn một đỉnh để xóa. Đa giác phải còn ít nhất 3 đỉnh.',
+};
 
 export type RestrictedZoneMapEditorProps = Readonly<{
+  detailsPanel?: ReactNode;
   geometry: RestrictedZoneGeometry | null;
   onChange?(geometry: RestrictedZoneGeometry | null): void;
+  onValidationChange?(valid: boolean): void;
   readOnly?: boolean;
+  workspace?: boolean;
 }>;
 
+function isTextInput(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    (target instanceof HTMLElement && target.isContentEditable)
+  );
+}
+
 export function RestrictedZoneMapEditor({
+  detailsPanel,
   geometry,
   onChange,
+  onValidationChange,
   readOnly = false,
+  workspace = false,
 }: RestrictedZoneMapEditorProps) {
-  const ring = outerRing(geometry);
-  const vertices = ring.length > 1 ? ring.slice(0, -1) : ring;
-  const updateVertex = (index: number, coordinate: 0 | 1, value: number) => {
-    if (!Number.isFinite(value) || !onChange) return;
-    const next = vertices.map((point, current) =>
-      current === index
-        ? ([coordinate === 0 ? value : point[0], coordinate === 1 ? value : point[1]] as Position)
-        : point,
-    );
-    onChange(fromRing(next));
+  const [initialGeometryFingerprint] = useState(() => geometryFingerprint(geometry));
+  const [state, dispatch] = useReducer(geometryEditorReducer, geometry, createGeometryEditorState);
+  const [controller, setController] = useState<RestrictedZoneMapController | null>(null);
+  const [canComplete, setCanComplete] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const validation = useMemo(
+    () => validateRestrictedZoneGeometry(state.geometry),
+    [state.geometry],
+  );
+  const polygons = geometryToEditable(state.geometry);
+  const selectedPolygonIndex =
+    state.selectedPolygonIndex !== null && state.selectedPolygonIndex < polygons.length
+      ? state.selectedPolygonIndex
+      : polygons.length > 0
+        ? 0
+        : null;
+  const selectedPolygon =
+    selectedPolygonIndex === null ? undefined : polygons[selectedPolygonIndex];
+  const selectedVertices = openRing(selectedPolygon?.[0] ?? []);
+  const selectedCoordinate =
+    state.selectedVertexIndex === null ? undefined : selectedVertices[state.selectedVertexIndex];
+
+  useEffect(() => {
+    onValidationChange?.(validation.valid);
+  }, [onValidationChange, validation.valid]);
+
+  const commit = (
+    next: RestrictedZoneGeometry | null,
+    previousGeometry: RestrictedZoneGeometry | null = state.geometry,
+  ) => {
+    dispatch({ type: 'COMMIT_GEOMETRY', geometry: next, previousGeometry });
+    onChange?.(next);
+  };
+  const undo = () => {
+    const previous = state.past.at(-1);
+    if (previous === undefined) return;
+    dispatch({ type: 'UNDO' });
+    onChange?.(previous);
+  };
+  const redo = () => {
+    const next = state.future[0];
+    if (next === undefined) return;
+    dispatch({ type: 'REDO' });
+    onChange?.(next);
+  };
+  const removeVertex = (polygonIndex: number, vertexIndex: number) => {
+    const next = deleteVertex(state.geometry, polygonIndex, vertexIndex);
+    if (geometryFingerprint(next) === geometryFingerprint(state.geometry)) return;
+    commit(next);
+    dispatch({ type: 'SELECT_VERTEX', polygonIndex, vertexIndex: null });
+  };
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if (isTextInput(event.target)) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        redo();
+        return;
+      }
+      if (
+        (event.key === 'Delete' || event.key === 'Backspace') &&
+        selectedPolygonIndex !== null &&
+        state.selectedVertexIndex !== null
+      ) {
+        event.preventDefault();
+        removeVertex(selectedPolygonIndex, state.selectedVertexIndex);
+      }
+    };
+    window.addEventListener('keydown', keydown);
+    return () => window.removeEventListener('keydown', keydown);
+  });
+  const selectMode = (mode: GeometryEditorMode) => {
+    if (mode === 'draw' && selectedPolygon && polygonHasHoles(selectedPolygon)) {
+      setImportError(
+        'Đa giác có vùng rỗng được bảo toàn nhưng không thể chỉnh bằng chuột. Hãy thêm đa giác mới hoặc dùng tệp GeoJSON để thay đổi vùng rỗng.',
+      );
+      return;
+    }
+    setImportError(null);
+    dispatch({ type: 'SET_MODE', mode });
+  };
+  const importGeometry = async (file: File) => {
+    if (file.size === 0 || file.size > 2 * 1024 * 1024) {
+      setImportError('Tệp GeoJSON phải có nội dung và không lớn hơn 2 MB.');
+      return;
+    }
+    try {
+      const next = parseEditableGeoJson(JSON.parse(await file.text()) as unknown);
+      const result = validateRestrictedZoneGeometry(next);
+      if (!result.valid) throw new Error(result.issues[0]?.message ?? 'Hình học không hợp lệ.');
+      setImportError(null);
+      commit(next);
+      dispatch({ type: 'SELECT_POLYGON', polygonIndex: 0 });
+      requestAnimationFrame(() => controller?.fitGeometry());
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : 'Không thể đọc tệp GeoJSON.');
+    }
   };
 
-  return (
-    <div className="space-y-3">
-      <LazyRestrictedZoneMapCanvas geometry={geometry} onChange={onChange} readOnly={readOnly} />
-      <div className="flex flex-wrap items-center gap-2">
-        {!readOnly ? (
-          <button
-            className={buttonClass}
-            disabled={vertices.length === 0}
-            onClick={() => onChange?.(null)}
-            type="button"
-          >
-            <Trash2 aria-hidden="true" className="size-4" /> Xóa đa giác
-          </button>
-        ) : null}
-        <span className="text-sm text-muted-foreground">{vertices.length} đỉnh</span>
+  if (readOnly) {
+    return (
+      <div className="space-y-3">
+        <div className="h-[28rem] overflow-hidden rounded-md border">
+          <LazyRestrictedZoneMapCanvas geometry={geometry} readOnly />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {polygons.length} đa giác · {polygons.flat(2).length} vị trí · SRID 4326
+        </p>
       </div>
-      {!readOnly ? (
-        <div>
-          <p className="text-sm text-muted-foreground">
-            Nhấp bản đồ để thêm đỉnh. Tọa độ luôn theo thứ tự kinh độ, vĩ độ. Chỉnh giá trị bên dưới
-            để thao tác bằng bàn phím.
-          </p>
-          {vertices.length === 0 ? (
-            <button
-              className={`${buttonClass} mt-3`}
-              onClick={() =>
-                onChange?.(
-                  fromRing([
-                    [106.68, 10.77],
-                    [106.72, 10.77],
-                    [106.7, 10.81],
-                  ]),
-                )
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        'grid min-h-0 overflow-hidden border-y bg-background lg:grid-cols-[minmax(0,1fr)_clamp(20rem,30vw,26rem)]',
+        workspace ? 'h-full' : 'min-h-[44rem] lg:h-[46rem]',
+      )}
+      data-testid="restricted-zone-geometry-editor"
+    >
+      <div className="flex min-h-[24rem] min-w-0 flex-col lg:min-h-0">
+        <GeometryEditorToolbar
+          canComplete={canComplete}
+          canFit={state.geometry !== null}
+          canRedo={state.future.length > 0}
+          canUndo={state.past.length > 0}
+          mode={state.mode}
+          onAddPolygon={() => selectMode('draw')}
+          onComplete={() => controller?.completePolygon()}
+          onFit={() => controller?.fitGeometry()}
+          onModeChange={selectMode}
+          onRedo={redo}
+          onUndo={undo}
+        />
+        <p
+          aria-live="polite"
+          className="shrink-0 border-b bg-muted/60 px-3 py-2 text-sm"
+          id="geometry-mode-instruction"
+        >
+          {instruction[state.mode]}
+        </p>
+        <div className="min-h-[20rem] flex-1">
+          <LazyRestrictedZoneMapCanvas
+            geometry={state.geometry}
+            mode={state.mode}
+            onCanCompleteChange={setCanComplete}
+            onChange={(next, change) => {
+              if (change.commit) {
+                commit(next, change.previousGeometry ?? state.geometry);
+              } else {
+                dispatch({ type: 'REPLACE_GEOMETRY', geometry: next });
+                onChange?.(next);
               }
+            }}
+            onControllerChange={setController}
+            onDeleteVertex={removeVertex}
+            onModeResolved={(nextMode) => dispatch({ type: 'SET_MODE', mode: nextMode })}
+            onSelectPolygon={(polygonIndex) => dispatch({ type: 'SELECT_POLYGON', polygonIndex })}
+            onSelectVertex={(polygonIndex, vertexIndex) =>
+              dispatch({ type: 'SELECT_VERTEX', polygonIndex, vertexIndex })
+            }
+            readOnly={false}
+            selectedPolygonIndex={selectedPolygonIndex}
+          />
+        </div>
+      </div>
+
+      <aside className="min-h-0 overflow-y-auto border-t p-4 lg:border-l lg:border-t-0">
+        {detailsPanel ? <div className="mb-5">{detailsPanel}</div> : null}
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="font-semibold">Hình học</h3>
+            <p className="text-xs text-muted-foreground">GeoJSON [kinh độ, vĩ độ] · SRID 4326</p>
+          </div>
+          <FileUploadButton
+            accept=".geojson,.json,application/geo+json,application/json"
+            action="import"
+            className="shrink-0"
+            label="Nhập GeoJSON"
+            onFileSelect={(file) => void importGeometry(file)}
+          />
+        </div>
+        <div aria-live="polite" className="mt-4 border-y py-3 text-sm">
+          <p className="font-medium">
+            {validation.valid ? 'Hình học hợp lệ' : 'Hình học cần được sửa'}
+          </p>
+          {validation.issues.slice(0, 4).map((issue, index) => (
+            <p className="mt-1 text-destructive" key={`${issue.code}-${index}`} role="alert">
+              {issue.message}
+            </p>
+          ))}
+          {importError ? (
+            <p className="mt-1 text-destructive" role="alert">
+              {importError}
+            </p>
+          ) : null}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2" role="list" aria-label="Danh sách đa giác">
+          {polygons.map((polygon, polygonIndex) => (
+            <button
+              aria-pressed={selectedPolygonIndex === polygonIndex}
+              className={cn(
+                buttonClass,
+                'min-h-9 px-2 py-1 text-xs',
+                selectedPolygonIndex === polygonIndex &&
+                  'border-primary bg-primary text-primary-foreground',
+              )}
+              key={polygonIndex}
+              onClick={() => dispatch({ type: 'SELECT_POLYGON', polygonIndex })}
               type="button"
             >
-              <RotateCcw aria-hidden="true" className="size-4" /> Thêm tam giác mẫu có thể chỉnh sửa
+              Đa giác {polygonIndex + 1}
+              {polygonHasHoles(polygon) ? ` · ${polygon.length - 1} vùng rỗng` : ''}
             </button>
-          ) : (
-            <div className="mt-3 grid gap-2">
-              {vertices.map((position, index) => (
-                <div
-                  className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[3rem_1fr_1fr_auto]"
-                  key={`${index}-${position.join('-')}`}
-                >
-                  <span className="pb-2 text-xs font-medium">#{index + 1}</span>
-                  <label className="text-xs font-medium" htmlFor={`zone-longitude-${index}`}>
-                    Kinh độ
-                    <input
-                      className={`${inputClass} mt-1`}
-                      id={`zone-longitude-${index}`}
-                      max="180"
-                      min="-180"
-                      onChange={(event) => updateVertex(index, 0, Number(event.target.value))}
-                      step="any"
-                      type="number"
-                      value={position[0]}
-                    />
-                  </label>
-                  <label className="text-xs font-medium" htmlFor={`zone-latitude-${index}`}>
-                    Vĩ độ
-                    <input
-                      className={`${inputClass} mt-1`}
-                      id={`zone-latitude-${index}`}
-                      max="90"
-                      min="-90"
-                      onChange={(event) => updateVertex(index, 1, Number(event.target.value))}
-                      step="any"
-                      type="number"
-                      value={position[1]}
-                    />
-                  </label>
-                  <button
-                    aria-label={`Xóa đỉnh ${index + 1}`}
-                    className={buttonClass}
-                    onClick={() =>
-                      onChange?.(fromRing(vertices.filter((_, current) => current !== index)))
-                    }
-                    type="button"
-                  >
-                    <Trash2 aria-hidden="true" className="size-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+          ))}
         </div>
-      ) : null}
+        {selectedPolygonIndex !== null && selectedPolygon ? (
+          <>
+            {polygonHasHoles(selectedPolygon) ? (
+              <p className="mt-4 text-sm text-muted-foreground">
+                Đa giác này có vùng rỗng. Editor giữ nguyên toàn bộ ring và không cho kéo sửa để
+                tránh làm mất hoặc làm sai dữ liệu import.
+              </p>
+            ) : null}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                className={destructiveButtonClass}
+                onClick={() => {
+                  commit(deletePolygon(state.geometry, selectedPolygonIndex));
+                  dispatch({
+                    type: 'SELECT_POLYGON',
+                    polygonIndex: polygons.length > 1 ? 0 : null,
+                  });
+                }}
+                type="button"
+              >
+                <Trash2 aria-hidden="true" className="size-4" /> Xóa đa giác
+              </button>
+              <button className={buttonClass} onClick={() => commit(null)} type="button">
+                Xóa toàn bộ hình học
+              </button>
+            </div>
+            {selectedCoordinate &&
+            state.selectedVertexIndex !== null &&
+            !polygonHasHoles(selectedPolygon) ? (
+              <GeometryInspector
+                coordinate={selectedCoordinate as LngLatCoordinate}
+                deleteDisabled={selectedVertices.length <= 3}
+                onDelete={() => removeVertex(selectedPolygonIndex, state.selectedVertexIndex!)}
+                onUpdate={(coordinate) =>
+                  commit(
+                    moveVertex(
+                      state.geometry,
+                      selectedPolygonIndex,
+                      state.selectedVertexIndex!,
+                      coordinate,
+                    ),
+                  )
+                }
+                key={`${selectedPolygonIndex}-${state.selectedVertexIndex}-${selectedCoordinate.join('-')}`}
+                vertexIndex={state.selectedVertexIndex}
+              />
+            ) : null}
+            <GeometryCoordinateList
+              onDeleteVertex={(vertexIndex) => removeVertex(selectedPolygonIndex, vertexIndex)}
+              onFocusVertex={(vertexIndex) =>
+                controller?.focusVertex(selectedPolygonIndex, vertexIndex)
+              }
+              onSelectVertex={(vertexIndex) =>
+                dispatch({ type: 'SELECT_VERTEX', polygonIndex: selectedPolygonIndex, vertexIndex })
+              }
+              polygon={selectedPolygon}
+              polygonIndex={selectedPolygonIndex}
+            />
+          </>
+        ) : (
+          <p className="mt-4 text-sm text-muted-foreground">
+            Chọn “Vẽ đa giác” hoặc nhập GeoJSON để bắt đầu.
+          </p>
+        )}
+        <p className="mt-5 text-xs text-muted-foreground">
+          Thay đổi hiện tại:{' '}
+          {geometryFingerprint(state.geometry) === initialGeometryFingerprint
+            ? 'chưa có thay đổi'
+            : 'chưa lưu'}
+          .
+        </p>
+      </aside>
     </div>
   );
 }

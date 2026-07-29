@@ -26,9 +26,13 @@ import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 import { formatUiDateTime } from '@web/lib/date-time';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
-import { cn } from '@web/lib/utils';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
+import { StatusBadge } from '@web/components/status/status-badge';
+import {
+  getFlightPlanStatusPresentation,
+  getRouteCompletenessPresentation,
+} from '@web/features/flight-plans/status-presentations';
 
 const inputClassName =
   'motion-control h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
@@ -38,34 +42,12 @@ const primaryButtonClassName =
   'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 const pageSize = 20;
 
-const statusLabels: Record<(typeof flightPlanStatuses)[number], string> = {
-  DRAFT: 'Bản nháp',
-  ANALYZING: 'Đang phân tích',
-  ANALYZED: 'Đã phân tích',
-  ANALYSIS_FAILED: 'Phân tích thất bại',
-  READY: 'Sẵn sàng',
-  COMPLETED: 'Hoàn thành',
-  CANCELLED: 'Đã hủy',
-};
-
 function formatScheduledAt(value: string): string {
   return formatUiDateTime(value, 'Không có thời gian dự kiến');
 }
 
 function RouteState({ complete }: Readonly<{ complete: boolean }>) {
-  return (
-    <span className={cn('text-sm font-medium', complete ? 'text-success' : 'text-warning')}>
-      {complete ? 'Lộ trình hoàn chỉnh' : 'Lộ trình chưa hoàn chỉnh'}
-    </span>
-  );
-}
-
-function StatusBadge({ status }: Readonly<{ status: FlightPlanListItem['status'] }>) {
-  return (
-    <span className="motion-status inline-flex items-center rounded-md border bg-muted px-2 py-1 text-xs font-medium">
-      Trạng thái: {statusLabels[status]}
-    </span>
-  );
+  return <StatusBadge presentation={getRouteCompletenessPresentation(complete)} />;
 }
 
 type ArchiveDialogProps = Readonly<{
@@ -122,7 +104,10 @@ function FlightPlanRow({
           >
             {plan.name}
           </Link>
-          <StatusBadge status={plan.status} />
+          <StatusBadge
+            prefix="Trạng thái"
+            presentation={getFlightPlanStatusPresentation(plan.status)}
+          />
           <RouteState complete={plan.routeComplete} />
         </div>
         <dl className="grid gap-x-6 gap-y-1 text-sm text-muted-foreground sm:grid-cols-2 lg:grid-cols-3">
@@ -191,7 +176,7 @@ function FlightPlanTableRow({
           {plan.name}
         </Link>
         <div className="mt-2 flex flex-wrap gap-2">
-          <StatusBadge status={plan.status} />
+          <StatusBadge presentation={getFlightPlanStatusPresentation(plan.status)} />
           <RouteState complete={plan.routeComplete} />
         </div>
       </td>
@@ -319,7 +304,7 @@ export function FlightPlanListPage() {
             <option value="">Tất cả trạng thái đang hoạt động</option>
             {flightPlanStatuses.map((value) => (
               <option key={value} value={value}>
-                {statusLabels[value]}
+                {getFlightPlanStatusPresentation(value).label}
               </option>
             ))}
           </select>

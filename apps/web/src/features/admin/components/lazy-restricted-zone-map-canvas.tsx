@@ -9,7 +9,7 @@ export function RestrictedZoneMapLoading() {
   return (
     <div
       aria-label="Đang tải bản đồ khu vực hạn chế"
-      className="motion-state-enter grid h-72 animate-pulse place-items-center rounded-md border bg-muted text-sm text-muted-foreground motion-reduce:animate-none"
+      className="motion-state-enter grid h-72 min-h-[20rem] animate-pulse place-items-center bg-muted text-sm text-muted-foreground motion-reduce:animate-none lg:h-full"
       role="status"
     >
       Đang tải bản đồ...
@@ -24,7 +24,7 @@ const DynamicRestrictedZoneMapCanvas = dynamic(
 
 export function LazyRestrictedZoneMapCanvas(props: RestrictedZoneMapCanvasProps) {
   return (
-    <MapChunkBoundary fallbackClassName="grid h-72 place-items-center rounded-md border bg-muted p-5">
+    <MapChunkBoundary fallbackClassName="grid h-full min-h-[20rem] place-items-center bg-muted p-5">
       <DynamicRestrictedZoneMapCanvas {...props} />
     </MapChunkBoundary>
   );

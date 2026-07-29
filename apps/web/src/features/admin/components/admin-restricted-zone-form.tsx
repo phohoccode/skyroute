@@ -3,7 +3,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { cloneElement, isValidElement, useId, useMemo, useState, type ReactNode } from 'react';
+import {
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -82,17 +90,25 @@ function toInput(
 }
 
 export function AdminRestrictedZoneForm({
+  cancel,
   model,
+  onDirtyChange,
   pending,
   preview,
   submit,
+  workspace = false,
 }: Readonly<{
+  cancel?(): void;
   model?: AdminRestrictedZone;
+  onDirtyChange?(dirty: boolean): void;
   pending: boolean;
   preview(input: RestrictedZoneInput): Promise<RestrictedZonePreview>;
   submit(input: RestrictedZoneInput): void;
+  workspace?: boolean;
 }>) {
   const [geometry, setGeometry] = useState<RestrictedZoneGeometry | null>(model?.geometry ?? null);
+  const [initialGeometryFingerprint] = useState(() => JSON.stringify(model?.geometry ?? null));
+  const [clientGeometryValid, setClientGeometryValid] = useState(model?.geometry !== undefined);
   const [previewFingerprint, setPreviewFingerprint] = useState<string | null>(null);
   const form = useForm<Values, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
@@ -113,20 +129,30 @@ export function AdminRestrictedZoneForm({
   });
   const values = useWatch({ control: form.control });
   const fingerprint = useMemo(() => JSON.stringify({ values, geometry }), [geometry, values]);
+  const dirty = form.formState.isDirty || JSON.stringify(geometry) !== initialGeometryFingerprint;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [dirty]);
   const previewMutation = useMutation({
     mutationFn: preview,
     onSuccess: () => setPreviewFingerprint(fingerprint),
   });
   const resolveInput = form.handleSubmit((parsed) => {
-    if (geometry === null) {
-      form.setError('root', { message: 'Hãy vẽ hoặc nhập đa giác trước khi xem trước.' });
+    if (geometry === null || !clientGeometryValid) {
+      form.setError('root', { message: 'Hãy sửa các lỗi hình học trước khi xem trước.' });
       return;
     }
     previewMutation.mutate(toInput(parsed, geometry));
   });
   const save = form.handleSubmit((parsed) => {
-    if (geometry === null) {
-      form.setError('root', { message: 'Vui lòng cung cấp hình học.' });
+    if (geometry === null || !clientGeometryValid) {
+      form.setError('root', { message: 'Hãy sửa các lỗi hình học trước khi lưu.' });
       return;
     }
     if (previewFingerprint !== fingerprint || !previewMutation.data?.valid) {
@@ -139,110 +165,138 @@ export function AdminRestrictedZoneForm({
   const previewResult = previewMutation.data;
 
   return (
-    <form className="space-y-6" noValidate onSubmit={save}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field error={form.formState.errors.name?.message} label="Tên">
-          <input className={inputClass} {...form.register('name')} />
-        </Field>
-        <Field error={form.formState.errors.code?.message} label="Mã / định danh">
-          <input className={inputClass} disabled={identityLocked} {...form.register('code')} />
-        </Field>
-        <Field error={form.formState.errors.version?.message} label="Phiên bản">
-          <input
-            className={inputClass}
-            disabled={identityLocked}
-            min="1"
-            type="number"
-            {...form.register('version')}
-          />
-        </Field>
-        <Field error={form.formState.errors.source?.message} label="Nguồn">
-          <input className={inputClass} disabled={identityLocked} {...form.register('source')} />
-        </Field>
-        <Field label="Loại hạn chế">
-          <select className={inputClass} {...form.register('restrictionType')}>
-            <option value="PROHIBITED">Cấm bay</option>
-            <option value="WARNING">Cảnh báo</option>
-          </select>
-        </Field>
-        <Field label="Mức độ">
-          <select className={inputClass} {...form.register('severity')}>
-            <option value="CRITICAL">Nghiêm trọng</option>
-            <option value="WARNING">Cảnh báo</option>
-            <option value="INFO">Thông tin</option>
-          </select>
-        </Field>
-        <Field
-          error={form.formState.errors.effectiveFrom?.message}
-          label="Có hiệu lực từ (giờ địa phương)"
-        >
-          <input className={inputClass} type="datetime-local" {...form.register('effectiveFrom')} />
-        </Field>
-        <Field
-          error={form.formState.errors.effectiveTo?.message}
-          label="Có hiệu lực đến (giờ địa phương, không bắt buộc)"
-        >
-          <input className={inputClass} type="datetime-local" {...form.register('effectiveTo')} />
-        </Field>
-        <Field label="Độ cao sàn (mét, không bắt buộc)">
-          <input
-            className={inputClass}
-            step="any"
-            type="number"
-            {...form.register('altitudeFloorM')}
-          />
-        </Field>
-        <Field
-          error={form.formState.errors.altitudeCeilingM?.message}
-          label="Độ cao trần (mét, không bắt buộc)"
-        >
-          <input
-            className={inputClass}
-            step="any"
-            type="number"
-            {...form.register('altitudeCeilingM')}
-          />
-        </Field>
-        <Field
-          error={form.formState.errors.sourceReference?.message}
-          label="URL tham chiếu nguồn (không bắt buộc)"
-        >
-          <input className={inputClass} type="url" {...form.register('sourceReference')} />
-        </Field>
-        <Field label="Mô tả">
-          <textarea
-            className="min-h-24 w-full rounded-md border bg-background p-3 text-sm"
-            {...form.register('description')}
-          />
-        </Field>
-      </div>
-
-      <div>
-        <h3 className="text-sm font-semibold">Hình học (SRID 4326)</h3>
-        <RestrictedZoneMapEditor
-          geometry={geometry}
-          onChange={(next) => {
-            setGeometry(next);
-            setPreviewFingerprint(null);
-          }}
-        />
-      </div>
-
-      {previewMutation.isError ? (
-        <p className="text-sm text-destructive" role="alert">
-          {getAdminErrorMessage(previewMutation.error)}
-        </p>
-      ) : null}
-      {form.formState.errors.root ? (
-        <p className="text-sm text-destructive" role="alert">
-          {form.formState.errors.root.message}
-        </p>
-      ) : null}
-      {previewResult ? <PreviewPanel preview={previewResult} /> : null}
-      <div className="flex flex-wrap justify-end gap-2">
+    <form
+      className={workspace ? 'flex h-full min-h-0 flex-col' : 'space-y-5'}
+      noValidate
+      onSubmit={save}
+    >
+      <RestrictedZoneMapEditor
+        detailsPanel={
+          <div>
+            <h3 className="font-semibold">Thông tin khu vực</h3>
+            <div className="mt-4 grid gap-4">
+              <Field error={form.formState.errors.name?.message} label="Tên">
+                <input className={inputClass} {...form.register('name')} />
+              </Field>
+              <Field error={form.formState.errors.code?.message} label="Mã / định danh">
+                <input
+                  className={inputClass}
+                  disabled={identityLocked}
+                  {...form.register('code')}
+                />
+              </Field>
+              <Field error={form.formState.errors.version?.message} label="Phiên bản">
+                <input
+                  className={inputClass}
+                  disabled={identityLocked}
+                  min="1"
+                  type="number"
+                  {...form.register('version')}
+                />
+              </Field>
+              <Field error={form.formState.errors.source?.message} label="Nguồn">
+                <input
+                  className={inputClass}
+                  disabled={identityLocked}
+                  {...form.register('source')}
+                />
+              </Field>
+              <Field label="Loại hạn chế">
+                <select className={inputClass} {...form.register('restrictionType')}>
+                  <option value="PROHIBITED">Cấm bay</option>
+                  <option value="WARNING">Cảnh báo</option>
+                </select>
+              </Field>
+              <Field label="Mức độ">
+                <select className={inputClass} {...form.register('severity')}>
+                  <option value="CRITICAL">Nghiêm trọng</option>
+                  <option value="WARNING">Cảnh báo</option>
+                  <option value="INFO">Thông tin</option>
+                </select>
+              </Field>
+              <Field
+                error={form.formState.errors.effectiveFrom?.message}
+                label="Có hiệu lực từ (giờ địa phương)"
+              >
+                <input
+                  className={inputClass}
+                  type="datetime-local"
+                  {...form.register('effectiveFrom')}
+                />
+              </Field>
+              <Field
+                error={form.formState.errors.effectiveTo?.message}
+                label="Có hiệu lực đến (giờ địa phương, không bắt buộc)"
+              >
+                <input
+                  className={inputClass}
+                  type="datetime-local"
+                  {...form.register('effectiveTo')}
+                />
+              </Field>
+              <Field label="Độ cao sàn (mét, không bắt buộc)">
+                <input
+                  className={inputClass}
+                  step="any"
+                  type="number"
+                  {...form.register('altitudeFloorM')}
+                />
+              </Field>
+              <Field
+                error={form.formState.errors.altitudeCeilingM?.message}
+                label="Độ cao trần (mét, không bắt buộc)"
+              >
+                <input
+                  className={inputClass}
+                  step="any"
+                  type="number"
+                  {...form.register('altitudeCeilingM')}
+                />
+              </Field>
+              <Field
+                error={form.formState.errors.sourceReference?.message}
+                label="URL tham chiếu nguồn (không bắt buộc)"
+              >
+                <input className={inputClass} type="url" {...form.register('sourceReference')} />
+              </Field>
+              <Field label="Mô tả">
+                <textarea
+                  className="min-h-24 w-full rounded-md border bg-background p-3 text-sm"
+                  {...form.register('description')}
+                />
+              </Field>
+            </div>
+            {previewMutation.isError ? (
+              <p className="mt-4 text-sm text-destructive" role="alert">
+                {getAdminErrorMessage(previewMutation.error)}
+              </p>
+            ) : null}
+            {form.formState.errors.root ? (
+              <p className="mt-4 text-sm text-destructive" role="alert">
+                {form.formState.errors.root.message}
+              </p>
+            ) : null}
+            {previewResult ? <PreviewPanel preview={previewResult} /> : null}
+          </div>
+        }
+        geometry={geometry}
+        onChange={(next) => {
+          setGeometry(next);
+          setPreviewFingerprint(null);
+          form.clearErrors('root');
+        }}
+        onValidationChange={setClientGeometryValid}
+        workspace={workspace}
+      />
+      <footer className="shrink-0 border-t bg-background px-4 py-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        {cancel ? (
+          <button className={buttonClass} disabled={pending} onClick={cancel} type="button">
+            Hủy
+          </button>
+        ) : null}
         <button
           className={buttonClass}
-          disabled={pending || previewMutation.isPending}
+          disabled={pending || previewMutation.isPending || !clientGeometryValid}
           onClick={() => void resolveInput()}
           type="button"
         >
@@ -250,12 +304,17 @@ export function AdminRestrictedZoneForm({
         </button>
         <button
           className={primaryButtonClass}
-          disabled={pending || previewFingerprint !== fingerprint || !previewResult?.valid}
+          disabled={
+            pending ||
+            !clientGeometryValid ||
+            previewFingerprint !== fingerprint ||
+            !previewResult?.valid
+          }
           type="submit"
         >
           {pending ? 'Đang lưu...' : model ? 'Lưu bản nháp' : 'Tạo bản nháp'}
         </button>
-      </div>
+      </footer>
     </form>
   );
 }

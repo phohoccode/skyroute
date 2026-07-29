@@ -41,7 +41,7 @@ The UI routes are:
 - `/admin/restricted-zones`: server-side filters/pagination, create, and GeoJSON import;
 - `/admin/restricted-zones/:id`: map preview, draft editor, publish, version, and archive actions.
 
-The map editor supports click-to-draw a Polygon and a keyboard-accessible longitude/latitude table. MultiPolygon is rendered and supported through GeoJSON import; manual editing is intentionally limited to one polygon in the MVP. Map completion never saves or publishes automatically.
+The map editor uses explicit pan, draw, edit, and delete-vertex modes with draggable vertices, midpoint insertion, polygon movement, bounded undo/redo, a keyboard-accessible coordinate inspector, and manual MultiPolygon creation. Imported polygon holes are preserved and rendered but locked from mouse editing because the selected draw adapter does not safely mutate hole topology. Map completion never saves or publishes automatically.
 
 ## Audit and history
 

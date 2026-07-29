@@ -7,7 +7,6 @@ import {
   BatteryMedium,
   CircleAlert,
   CircleCheck,
-  Clock3,
   LoaderCircle,
   Plane,
   Plus,
@@ -19,7 +18,6 @@ import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
 
 import { DashboardSkeleton } from '@web/components/shared/loading-skeletons';
-import { getStatusLabel } from '@web/content/vi/common';
 import { getDashboardActionLabel, getDashboardAlertCopy } from '@web/content/vi/domain-messages';
 
 import { useAuth } from '@web/features/auth/hooks/use-auth';
@@ -28,6 +26,13 @@ import { cn } from '@web/lib/utils';
 
 import { dashboardQueryKeys, getDashboard } from '../api/dashboard-api';
 import type { DashboardAlertSeverity } from '../types';
+import { StatusBadge } from '@web/components/status/status-badge';
+import {
+  getDashboardAlertPresentation,
+  getDashboardDataStatePresentation,
+  getDroneSourcePresentation,
+} from '@web/features/dashboard/status-presentations';
+import { getFlightPlanStatusPresentation } from '@web/features/flight-plans/status-presentations';
 
 function severityPresentation(severity: DashboardAlertSeverity) {
   if (severity === 'BLOCKING') {
@@ -150,7 +155,7 @@ export function DashboardPage() {
                       <h3 className="text-sm font-semibold">
                         {copy?.title ?? 'Cảnh báo vận hành'}
                       </h3>
-                      <span className="text-xs font-medium">{getStatusLabel(alert.severity)}</span>
+                      <StatusBadge presentation={getDashboardAlertPresentation(alert.severity)} />
                     </div>
                     <p className="mt-1 text-sm leading-6 text-muted-foreground">
                       {copy?.description ?? 'Có dữ liệu vận hành cần được xem xét.'}
@@ -283,12 +288,13 @@ export function DashboardPage() {
                     </td>
                     <td className="px-4 py-3">{plan.selectedDrone.displayName}</td>
                     <td className="px-4 py-3">{formatUiDateTime(plan.scheduledAt)}</td>
-                    <td className="px-4 py-3">{getStatusLabel(plan.status)}</td>
                     <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Clock3 aria-hidden="true" className="size-4" />
-                        {getStatusLabel(plan.dataState)}
-                      </span>
+                      <StatusBadge presentation={getFlightPlanStatusPresentation(plan.status)} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge
+                        presentation={getDashboardDataStatePresentation(plan.dataState)}
+                      />
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link
@@ -335,7 +341,7 @@ export function DashboardPage() {
                     <h3 className="truncate text-sm font-semibold">{drone.displayName}</h3>
                     <p className="mt-1 text-xs text-muted-foreground">{drone.configurationLabel}</p>
                   </div>
-                  <span className="shrink-0 text-xs font-medium">{drone.source}</span>
+                  <StatusBadge presentation={getDroneSourcePresentation(drone.source)} />
                 </div>
                 <p className="mt-3 text-sm text-muted-foreground">
                   {drone.activeBatteryCount} active batter
