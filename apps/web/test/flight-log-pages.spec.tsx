@@ -144,6 +144,114 @@ describe('Flight Log pages', () => {
     );
   });
 
+  it('validates, replaces, and uploads a CSV only after explicit submission', async () => {
+    let resolveUpload:
+      | ((value: {
+          flightLogId: string;
+          nextStep: 'SECURITY_SCAN_PENDING';
+          scan: { status: 'QUARANTINED' };
+          sourceFileId: string;
+          statusUrl: string;
+        }) => void)
+      | undefined;
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/flight-logs?page=1&pageSize=20')
+        return Promise.resolve({ items: [], page: 1, pageSize: 20, total: 0 });
+      if (path === '/flight-plans?page=1&pageSize=100')
+        return Promise.resolve({
+          items: [{ id: 'plan-1', name: 'Harbor survey' }],
+          page: 1,
+          pageSize: 100,
+          total: 1,
+          totalPages: 1,
+        });
+      if (path === '/flight-logs/csv-schema')
+        return Promise.resolve({
+          maxFileBytes: 1_048_576,
+          requiredHeaders: ['timestamp', 'latitude'],
+          version: 'flight-log-csv-mvp-v1',
+        });
+      if (path === '/flight-logs/upload' && init?.method === 'POST')
+        return new Promise((resolve) => {
+          resolveUpload = resolve;
+        });
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<FlightLogListPage />);
+    await screen.findByText('Chưa có nhật ký chuyến bay');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập từ tệp CSV' }));
+    await screen.findByRole('option', { name: 'Harbor survey' });
+    fireEvent.change(screen.getByLabelText('Kế hoạch bay'), { target: { value: 'plan-1' } });
+    const invalid = new File(['not csv'], 'flight.txt', { type: 'text/plain' });
+    fireEvent.change(screen.getByLabelText('Chọn tệp CSV'), { target: { files: [invalid] } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Vui lòng chọn tệp .csv.');
+
+    const csv = new File(['timestamp,latitude\n0,10.7'], 'flight.csv', { type: 'text/csv' });
+    fireEvent.change(screen.getByLabelText('Chọn tệp CSV'), { target: { files: [csv] } });
+    expect(screen.getByRole('region', { name: 'Tệp đã chọn' })).toHaveTextContent('flight.csv');
+    expect(request).not.toHaveBeenCalledWith('/flight-logs/upload', expect.anything());
+
+    fireEvent.change(screen.getByLabelText('Thay tệp'), { target: { files: [invalid] } });
+    expect(screen.getByRole('region', { name: 'Tệp đã chọn' })).toHaveTextContent('flight.csv');
+    expect(screen.getByRole('alert')).toHaveTextContent('Vui lòng chọn tệp .csv.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tải tệp CSV lên' }));
+    expect(await screen.findByRole('button', { name: 'Đang tải tệp CSV lên...' })).toBeDisabled();
+    const uploadCall = request.mock.calls.find(([path]) => path === '/flight-logs/upload');
+    expect(uploadCall?.[1]?.body).toBeInstanceOf(FormData);
+    expect((uploadCall?.[1]?.body as FormData).get('file')).toBe(csv);
+
+    resolveUpload?.({
+      flightLogId: 'log-uploaded',
+      nextStep: 'SECURITY_SCAN_PENDING',
+      scan: { status: 'QUARANTINED' },
+      sourceFileId: 'source-1',
+      statusUrl: '/flight-logs/log-uploaded',
+    });
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/flight-logs/log-uploaded'));
+  });
+
+  it('keeps the selected CSV and displays a safe upload error for retry', async () => {
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/flight-logs?page=1&pageSize=20')
+        return Promise.resolve({ items: [], page: 1, pageSize: 20, total: 0 });
+      if (path === '/flight-plans?page=1&pageSize=100')
+        return Promise.resolve({
+          items: [{ id: 'plan-1', name: 'Harbor survey' }],
+          page: 1,
+          pageSize: 100,
+          total: 1,
+          totalPages: 1,
+        });
+      if (path === '/flight-logs/csv-schema')
+        return Promise.resolve({
+          maxFileBytes: 1_048_576,
+          requiredHeaders: ['timestamp'],
+          version: 'flight-log-csv-mvp-v1',
+        });
+      if (path === '/flight-logs/upload' && init?.method === 'POST')
+        return Promise.reject(
+          new ApiClientError('raw upstream payload', {
+            code: 'RATE_LIMIT_EXCEEDED',
+            correlationId: 'upload-rate-limit',
+            status: 429,
+          }),
+        );
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<FlightLogListPage initialEditor="upload" />);
+    await screen.findByRole('option', { name: 'Harbor survey' });
+    fireEvent.change(screen.getByLabelText('Kế hoạch bay'), { target: { value: 'plan-1' } });
+    const csv = new File(['timestamp\n0'], 'retry.csv', { type: 'text/csv' });
+    fireEvent.change(screen.getByLabelText('Chọn tệp CSV'), { target: { files: [csv] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tải tệp CSV lên' }));
+
+    expect(await screen.findByRole('alert')).not.toHaveTextContent('raw upstream payload');
+    expect(screen.getByRole('region', { name: 'Tệp đã chọn' })).toHaveTextContent('retry.csv');
+    expect(screen.getByRole('button', { name: 'Tải tệp CSV lên' })).toBeEnabled();
+  });
+
   it('renders server-calculated metrics, safe source metadata, and confirmation without client recalculation', async () => {
     request.mockImplementation((path: string, init?: RequestInit) => {
       if (path === '/flight-logs/log-1/confirm' && init?.method === 'POST')
@@ -202,6 +310,33 @@ describe('Flight Log pages', () => {
     expect(screen.getByText(/bị quét bảo mật từ chối và chưa được xử lý/i)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /tải xuống|xem trước/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/raw scanner|object key|bucket/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Tải tệp khác lên' })).toHaveAttribute(
+      'href',
+      '/flight-logs?upload=1',
+    );
     expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeDisabled();
+  });
+
+  it('announces a quarantined upload without claiming processing success', async () => {
+    request.mockResolvedValue({
+      ...detailLog,
+      processing: null,
+      readyForConfirmation: false,
+      securityScan: {
+        completedAt: null,
+        parsingStarted: false,
+        reasonCode: null,
+        retryAvailable: false,
+        startedAt: null,
+        status: 'QUARANTINED',
+      },
+    });
+    renderPage(<FlightLogDetailPage id="log-1" />);
+
+    expect(
+      await screen.findByRole('heading', { name: /Quét bảo mật: đang cách ly/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/đang được cách ly và chờ đưa vào hàng đợi/i)).toBeInTheDocument();
+    expect(screen.queryByText(/hoàn thành xử lý/i)).not.toBeInTheDocument();
   });
 });

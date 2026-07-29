@@ -8,6 +8,7 @@ import {
   Clock3,
   LoaderCircle,
   ShieldAlert,
+  Upload,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -127,6 +128,15 @@ function SecurityScanSummary({ log }: Readonly<{ log: FlightLogDetail }>) {
             Quét bảo mật: {label}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">{descriptions[scan.status]}</p>
+          {scan.status === 'INFECTED' || scan.status === 'SCAN_FAILED' ? (
+            <Link
+              className="motion-action mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              href="/flight-logs?upload=1"
+            >
+              <Upload aria-hidden="true" className="size-4" />
+              Tải tệp khác lên
+            </Link>
+          ) : null}
           {scan.startedAt === null ? null : (
             <p className="mt-1 text-sm text-muted-foreground">
               Đã bắt đầu quét {formatDate(scan.startedAt)}

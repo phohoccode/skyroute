@@ -6,6 +6,10 @@ const sourceRoot = resolve(webRoot, 'src');
 const allowedAbsoluteOverlays = new Map([
   ['app/page.tsx', 'Landing media contrast overlay; not interactive and not a modal.'],
   [
+    'components/shared/file-upload-button.tsx',
+    'Accessible native file input covers its visible label trigger; not a modal overlay.',
+  ],
+  [
     'features/flight-plans/components/route-map.tsx',
     'Map canvas and map-local loading states; neither has dialog semantics.',
   ],

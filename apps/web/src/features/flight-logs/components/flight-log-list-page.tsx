@@ -5,6 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   CircleAlert,
   ClipboardPlus,
+  Download,
   FileUp,
   LoaderCircle,
   Plus,
@@ -44,7 +45,9 @@ import { formatUiDateTime } from '@web/lib/date-time';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 import { cn } from '@web/lib/utils';
 import { ValidationSummary } from '@web/components/shared/accessibility';
+import { FileUploadButton } from '@web/components/shared/file-upload-button';
 import { getStatusLabel } from '@web/content/vi/common';
+import { formatFileSize, SelectedFileSummary } from '@web/components/shared/selected-file-summary';
 
 const inputClassName =
   'motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
@@ -461,14 +464,42 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             value={analysisId}
           />
         </Field>
-        <Field label="Tệp CSV">
-          <input
-            accept=".csv,text/csv"
-            className="block min-h-11 w-full text-sm"
-            onChange={(event) => onFileChange(event.target.files?.item(0) ?? null)}
-            type="file"
-          />
-        </Field>
+        <div>
+          {file === null ? (
+            <FileUploadButton
+              accept=".csv,text/csv"
+              description={`Chấp nhận tệp CSV${schemaQuery.data === undefined ? '' : `, tối đa ${formatFileSize(schemaQuery.data.maxFileBytes)}`}.`}
+              error={localError}
+              label="Chọn tệp CSV"
+              onFileSelect={onFileChange}
+            />
+          ) : (
+            <SelectedFileSummary
+              file={file}
+              onRemove={
+                mutation.isPending
+                  ? undefined
+                  : () => {
+                      setFile(null);
+                      setLocalError(null);
+                      mutation.reset();
+                    }
+              }
+              replaceControl={
+                <FileUploadButton
+                  accept=".csv,text/csv"
+                  action="replace"
+                  disabled={mutation.isPending}
+                  error={localError}
+                  label="Thay tệp"
+                  onFileSelect={onFileChange}
+                  variant="ghost"
+                />
+              }
+              statusLabel="Tệp đã vượt qua kiểm tra định dạng, kích thước và phần mở rộng ban đầu."
+            />
+          )}
+        </div>
         <Field className="md:col-span-2" label="Ghi chú">
           <textarea
             className="min-h-24 w-full rounded-md border bg-background p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -485,15 +516,14 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
               ? 'Đang tải...'
               : formatFileSize(schemaQuery.data.maxFileBytes)}
           </p>
-          <a className="mt-2 inline-block text-primary hover:underline" href={templateHref}>
-            Tải mẫu CSV
+          <a
+            className="motion-action mt-2 inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            href={templateHref}
+          >
+            <Download aria-hidden="true" className="size-4" />
+            Tải tệp mẫu CSV
           </a>
         </div>
-        {localError === null ? null : (
-          <div className="md:col-span-2">
-            <FormError message={localError} />
-          </div>
-        )}
         {mutation.isError ? (
           <div className="md:col-span-2">
             <FormError message={getFlightLogErrorMessage(mutation.error, 'upload')} />
@@ -501,7 +531,7 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
         ) : null}
         <div className="md:col-span-2">
           <button
-            className={primaryButtonClassName}
+            className={`${primaryButtonClassName} w-full sm:w-auto`}
             disabled={mutation.isPending || schemaQuery.isLoading || file === null}
             type="submit"
           >
@@ -510,7 +540,7 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             ) : (
               <Upload aria-hidden="true" className="size-4" />
             )}
-            {mutation.isPending ? 'Đang tải lên...' : 'Tải CSV lên'}
+            {mutation.isPending ? 'Đang tải tệp CSV lên...' : 'Tải tệp CSV lên'}
           </button>
         </div>
       </form>
@@ -560,11 +590,9 @@ function optionalNumber(value: string, label: string): number | undefined {
   return parsed;
 }
 
-function formatFileSize(bytes: number): string {
-  return `${(bytes / 1_048_576).toFixed(bytes % 1_048_576 === 0 ? 0 : 1)} MB`;
-}
-
-export function FlightLogListPage() {
+export function FlightLogListPage({
+  initialEditor = null,
+}: Readonly<{ initialEditor?: 'manual' | 'upload' | null }>) {
   const { request, state } = useAuth();
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedSearchValue(searchInput);
@@ -573,7 +601,7 @@ export function FlightLogListPage() {
   const [processingStatus, setProcessingStatus] = useState<FlightLogProcessingStatus | ''>('');
   const [page, setPage] = useState(1);
   const queryPage = useFirstPageOnDebouncedChange(debouncedSearch, page, setPage);
-  const [editor, setEditor] = useState<'manual' | 'upload' | null>(null);
+  const [editor, setEditor] = useState<'manual' | 'upload' | null>(initialEditor);
   const filter: FlightLogListFilter = {
     page: queryPage,
     pageSize: 20,
@@ -612,9 +640,9 @@ export function FlightLogListPage() {
             Đối chiếu chuyến bay thực tế với snapshot dự đoán bất biến.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
           <button
-            className={secondaryButtonClassName}
+            className={`${secondaryButtonClassName} w-full sm:w-auto`}
             onClick={() => setEditor('manual')}
             type="button"
           >
@@ -622,12 +650,12 @@ export function FlightLogListPage() {
             Thêm nhật ký thủ công
           </button>
           <button
-            className={primaryButtonClassName}
+            className={`${primaryButtonClassName} w-full sm:w-auto`}
             onClick={() => setEditor('upload')}
             type="button"
           >
             <FileUp aria-hidden="true" className="size-4" />
-            Tải CSV lên
+            Nhập từ tệp CSV
           </button>
         </div>
       </div>

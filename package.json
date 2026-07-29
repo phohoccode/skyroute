@@ -70,6 +70,7 @@
     "verify:ui-language-vi": "pnpm --filter @skyroute/web verify:ui-language-vi",
     "verify:ui-motion": "pnpm --filter @skyroute/web verify:ui-motion",
     "verify:ui-dialogs": "pnpm --filter @skyroute/web verify:ui-dialogs",
+    "verify:ui-upload-controls": "pnpm --filter @skyroute/web verify:ui-upload-controls",
     "infra:up": "docker compose --env-file .env.docker up -d --wait mysql redis object-storage && docker compose --env-file .env.docker run --rm object-storage-init",
     "infra:down": "docker compose --env-file .env.docker down",
     "infra:logs": "docker compose --env-file .env.docker logs --follow",

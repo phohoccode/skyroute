@@ -195,6 +195,9 @@ describe('Admin restricted zone management', () => {
   });
 
   it('previews GeoJSON and does not import before explicit confirmation', async () => {
+    let resolveCommit:
+      | ((value: { createdIds: string[]; featureCount: number; previewHash: string }) => void)
+      | undefined;
     const preview = {
       featureCount: 1,
       importable: true,
@@ -221,11 +224,60 @@ describe('Admin restricted zone management', () => {
       if (path === '/admin/restricted-zones/import/preview' && init?.method === 'POST')
         return Promise.resolve(preview);
       if (path === '/admin/restricted-zones/import' && init?.method === 'POST')
-        return Promise.resolve({
-          createdIds: ['42'],
-          featureCount: 1,
-          previewHash: preview.previewHash,
+        return new Promise((resolve) => {
+          resolveCommit = resolve;
         });
+      if (path === undefined)
+        return Promise.resolve({ items: [], page: 1, pageSize: 25, total: 0 });
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<AdminRestrictedZonesPage />);
+    await screen.findByText('Không có khu vực hạn chế phù hợp bộ lọc.');
+    const importTrigger = screen.getByRole('button', { name: 'Nhập GeoJSON' });
+    expect(importTrigger).toHaveClass('min-h-11', 'w-full', 'sm:w-auto');
+    expect(importTrigger.parentElement).toHaveClass('flex-col', 'sm:flex-row');
+    fireEvent.click(importTrigger);
+    const file = new File(
+      [JSON.stringify({ type: 'Feature', geometry, properties: { name: 'Imported' } })],
+      'zone.geojson',
+      { type: 'application/geo+json' },
+    );
+    fireEvent.change(screen.getByLabelText('Chọn tệp GeoJSON'), { target: { files: [file] } });
+    expect(request.mock.calls.some(([path]) => path === '/admin/restricted-zones/import')).toBe(
+      false,
+    );
+    expect(await screen.findByText(/sẵn sàng nhập dưới dạng bản nháp/i)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Tệp đã chọn' })).toHaveTextContent('zone.geojson');
+    const invalidReplacement = new File(['not-json'], 'replacement.txt', {
+      type: 'text/plain',
+    });
+    fireEvent.change(screen.getByLabelText('Thay tệp'), {
+      target: { files: [invalidReplacement] },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(/\.geojson hoặc \.json không rỗng/i);
+    expect(screen.getByRole('region', { name: 'Tệp đã chọn' })).toHaveTextContent('zone.geojson');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận nhập dưới dạng bản nháp' }));
+    await waitFor(() =>
+      expect(request.mock.calls.some(([path]) => path === '/admin/restricted-zones/import')).toBe(
+        true,
+      ),
+    );
+    expect(screen.getByRole('button', { name: 'Đang nhập dữ liệu...' })).toBeDisabled();
+    resolveCommit?.({
+      createdIds: ['42'],
+      featureCount: 1,
+      previewHash: preview.previewHash,
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('keeps a selected GeoJSON in the dialog when preview fails safely', async () => {
+    request.mockImplementation((path?: string, init?: RequestInit) => {
+      if (typeof path === 'string' && path.startsWith('/admin/restricted-zones?'))
+        return Promise.resolve({ items: [], page: 1, pageSize: 25, total: 0 });
+      if (path === '/admin/restricted-zones/import/preview' && init?.method === 'POST')
+        return Promise.reject(new Error('raw parser internals'));
       if (path === undefined)
         return Promise.resolve({ items: [], page: 1, pageSize: 25, total: 0 });
       return Promise.reject(new Error(`Unexpected ${path}`));
@@ -238,16 +290,10 @@ describe('Admin restricted zone management', () => {
       'zone.geojson',
       { type: 'application/geo+json' },
     );
-    fireEvent.change(screen.getByLabelText('Tệp GeoJSON'), { target: { files: [file] } });
-    expect(request.mock.calls.some(([path]) => path === '/admin/restricted-zones/import')).toBe(
-      false,
-    );
-    expect(await screen.findByText(/sẵn sàng nhập dưới dạng bản nháp/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận nhập dưới dạng bản nháp' }));
-    await waitFor(() =>
-      expect(request.mock.calls.some(([path]) => path === '/admin/restricted-zones/import')).toBe(
-        true,
-      ),
-    );
+    fireEvent.change(screen.getByLabelText('Chọn tệp GeoJSON'), { target: { files: [file] } });
+
+    expect(await screen.findByRole('alert')).not.toHaveTextContent('raw parser internals');
+    expect(screen.getByRole('region', { name: 'Tệp đã chọn' })).toHaveTextContent('zone.geojson');
+    expect(screen.getByLabelText('Thay tệp')).toBeEnabled();
   });
 });

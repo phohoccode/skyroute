@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, FileUp, Plus, Search } from 'lucide-react';
+import { Eye, FileUp, LoaderCircle, Plus, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -30,7 +30,11 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { FileUploadButton } from '@web/components/shared/file-upload-button';
+import { formatFileSize, SelectedFileSummary } from '@web/components/shared/selected-file-summary';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
+
+const restrictedZoneImportMaxBytes = 2 * 1_024 * 1_024;
 
 export function AdminRestrictedZonesPage() {
   const { request, state } = useAuth();
@@ -78,13 +82,17 @@ export function AdminRestrictedZonesPage() {
           <p className="text-sm font-medium text-muted-foreground">Quản trị không phận</p>
           <h1 className="text-2xl font-semibold">Khu vực hạn chế</h1>
         </div>
-        <div className="flex gap-2">
-          <button className={buttonClass} onClick={() => setImporting(true)} type="button">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <button
+            className={`${buttonClass} w-full sm:w-auto`}
+            onClick={() => setImporting(true)}
+            type="button"
+          >
             <FileUp aria-hidden="true" className="size-4" />
             Nhập GeoJSON
           </button>
           <button
-            className={primaryButtonClass}
+            className={`${primaryButtonClass} w-full sm:w-auto`}
             onClick={() => {
               create.reset();
               setCreating(true);
@@ -296,6 +304,7 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
   const { request } = useAuth();
   const queryClient = useQueryClient();
   const [geoJson, setGeoJson] = useState<unknown>();
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [clientError, setClientError] = useState<string | null>(null);
   const preview = useMutation({
     mutationFn: (value: unknown) => previewRestrictedZoneImport(request, value),
@@ -311,23 +320,25 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
       close();
     },
   });
-  const select = async (file: File | undefined) => {
+  const select = async (file: File) => {
     setClientError(null);
-    preview.reset();
-    commit.reset();
-    setGeoJson(undefined);
-    if (!file) return;
     const extension = file.name.toLowerCase();
     if (
       (!extension.endsWith('.geojson') && !extension.endsWith('.json')) ||
-      file.size > 2 * 1024 * 1024 ||
+      file.size === 0 ||
+      file.size > restrictedZoneImportMaxBytes ||
       !['application/geo+json', 'application/json', 'text/plain', ''].includes(file.type)
     ) {
-      setClientError('Chọn tệp văn bản .geojson hoặc .json không lớn hơn 2 MiB.');
+      setClientError(
+        `Chọn tệp văn bản .geojson hoặc .json không rỗng và không lớn hơn ${formatFileSize(restrictedZoneImportMaxBytes)}.`,
+      );
       return;
     }
     try {
       const value = JSON.parse(await file.text()) as unknown;
+      preview.reset();
+      commit.reset();
+      setSelectedFile(file);
       setGeoJson(value);
       preview.mutate(value);
     } catch {
@@ -344,20 +355,53 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
       size="lg"
       title="Nhập GeoJSON"
     >
-      <label className="mt-4 block text-sm font-medium">
-        Tệp GeoJSON
-        <input
-          accept=".geojson,.json,application/geo+json,application/json,text/plain"
-          className={`${inputClass} mt-1 pt-2`}
-          onChange={(event) => void select(event.target.files?.[0])}
-          type="file"
-        />
-      </label>
-      {clientError ? (
-        <p className="mt-3 text-sm text-destructive" role="alert">
-          {clientError}
-        </p>
-      ) : null}
+      <div className="mt-4">
+        {selectedFile === null ? (
+          <FileUploadButton
+            accept=".geojson,.json,application/geo+json,application/json,text/plain"
+            action="import"
+            description={`Chấp nhận GeoJSON dạng Polygon hoặc MultiPolygon, tối đa ${formatFileSize(restrictedZoneImportMaxBytes)}.`}
+            error={clientError}
+            label="Chọn tệp GeoJSON"
+            onFileSelect={(file) => void select(file)}
+          />
+        ) : (
+          <SelectedFileSummary
+            file={selectedFile}
+            onRemove={
+              commit.isPending
+                ? undefined
+                : () => {
+                    setSelectedFile(null);
+                    setGeoJson(undefined);
+                    setClientError(null);
+                    preview.reset();
+                    commit.reset();
+                  }
+            }
+            replaceControl={
+              <FileUploadButton
+                accept=".geojson,.json,application/geo+json,application/json,text/plain"
+                action="replace"
+                disabled={commit.isPending}
+                error={clientError}
+                label="Thay tệp"
+                onFileSelect={(file) => void select(file)}
+                pending={preview.isPending}
+                pendingLabel="Đang xác thực tệp..."
+                variant="ghost"
+              />
+            }
+            statusLabel={
+              preview.isPending
+                ? 'Đang xác thực cấu trúc và nội dung GeoJSON.'
+                : preview.data?.importable === true
+                  ? 'Tệp đã vượt qua bước xem trước và sẵn sàng để xác nhận nhập.'
+                  : 'Tệp đã chọn cần được xem xét theo kết quả xác thực bên dưới.'
+            }
+          />
+        )}
+      </div>
       {preview.isPending ? (
         <p className="mt-4 text-sm" role="status">
           Đang xác thực dữ liệu nhập...
@@ -408,7 +452,12 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
             }}
             type="button"
           >
-            {commit.isPending ? 'Đang nhập...' : 'Xác nhận nhập dưới dạng bản nháp'}
+            {commit.isPending ? (
+              <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+            ) : (
+              <FileUp aria-hidden="true" className="size-4" />
+            )}
+            {commit.isPending ? 'Đang nhập dữ liệu...' : 'Xác nhận nhập dưới dạng bản nháp'}
           </button>
         </div>
       ) : null}

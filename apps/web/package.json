@@ -18,7 +18,9 @@
     "verify:ui-language-vi": "node scripts/verify-ui-language-vi.mjs",
     "verify:ui-motion": "node scripts/verify-ui-motion.mjs",
     "verify:ui-dialogs:static": "node scripts/audit-ui-dialogs.mjs",
-    "verify:ui-dialogs": "node scripts/verify-ui-dialogs.mjs"
+    "verify:ui-dialogs": "node scripts/verify-ui-dialogs.mjs",
+    "verify:ui-upload-controls:static": "node scripts/audit-ui-upload-controls.mjs",
+    "verify:ui-upload-controls": "node scripts/verify-ui-upload-controls.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.4.0",
