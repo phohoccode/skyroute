@@ -40,6 +40,16 @@ describe('map lazy-loading boundaries', () => {
     expect(screen.getByRole('button', { name: 'Thử tải lại bản đồ' })).toBeEnabled();
   });
 
+  it('preserves the full-height chain around a dynamically loaded map', () => {
+    render(
+      <MapChunkBoundary fallbackClassName="h-72" wrapperClassName="h-full min-h-0">
+        <div data-testid="map-content" />
+      </MapChunkBoundary>,
+    );
+
+    expect(screen.getByTestId('map-content').parentElement).toHaveClass('h-full', 'min-h-0');
+  });
+
   it('keeps MapLibre behind explicit dynamic source boundaries', () => {
     const webRoot = resolve(__dirname, '..');
     const routeEditor = readFileSync(

@@ -6,6 +6,7 @@ import { Component, type ReactNode } from 'react';
 type MapChunkBoundaryProps = Readonly<{
   children: ReactNode;
   fallbackClassName: string;
+  wrapperClassName?: string;
 }>;
 
 type MapChunkBoundaryState = Readonly<{ failed: boolean }>;
@@ -23,7 +24,12 @@ export class MapChunkBoundary extends Component<MapChunkBoundaryProps, MapChunkB
   }
 
   public override render(): ReactNode {
-    if (!this.state.failed) return <div key={this.retryKey}>{this.props.children}</div>;
+    if (!this.state.failed)
+      return (
+        <div className={this.props.wrapperClassName} key={this.retryKey}>
+          {this.props.children}
+        </div>
+      );
     return (
       <div className={this.props.fallbackClassName} role="alert">
         <div className="space-y-3 text-center">

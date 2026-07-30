@@ -101,6 +101,7 @@ await command([
   'run',
   '--config',
   'test/vitest.config.ts',
+  'test/restricted-zone-map-canvas.spec.tsx',
   'test/restricted-zone-geometry-editor.spec.tsx',
   'test/admin-restricted-zone-form.spec.tsx',
   'test/admin-restricted-zones.spec.tsx',

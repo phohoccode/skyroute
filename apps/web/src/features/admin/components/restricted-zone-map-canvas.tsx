@@ -120,6 +120,25 @@ function setStaticSource(
   source?.setData(staticGeometry(geometry, readOnly));
 }
 
+function fitMapToGeometry(
+  map: MapLibreMap,
+  geometry: RestrictedZoneGeometry | null,
+  duration = 250,
+): boolean {
+  const vertices = allCoordinates(geometry);
+  if (vertices.length === 0) return false;
+  const longitudes = vertices.map((point) => point[0]);
+  const latitudes = vertices.map((point) => point[1]);
+  map.fitBounds(
+    [
+      [Math.min(...longitudes), Math.min(...latitudes)],
+      [Math.max(...longitudes), Math.max(...latitudes)],
+    ],
+    { duration, maxZoom: 14, padding: 64 },
+  );
+  return true;
+}
+
 export function RestrictedZoneMapCanvas({
   geometry,
   mode = 'pan',
@@ -151,6 +170,7 @@ export function RestrictedZoneMapCanvas({
     onSelectVertex,
   });
   const modeRef = useRef(mode);
+  const lastFittedFingerprintRef = useRef<string | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
 
@@ -182,8 +202,11 @@ export function RestrictedZoneMapCanvas({
     let active = true;
     let map: MapLibreMap | null = null;
     let resizeObserver: ResizeObserver | null = null;
+    let resizeFrame: number | null = null;
     let pointerHandler: ((event: PointerEvent) => void) | null = null;
     let doubleClickHandler: ((event: MouseEvent) => void) | null = null;
+    let loadStaticLayers: (() => void) | null = null;
+    let handleMapError: (() => void) | null = null;
     const initialize = async () => {
       try {
         const mapLibre = await loadMapLibre();
@@ -196,7 +219,8 @@ export function RestrictedZoneMapCanvas({
         });
         mapRef.current = map;
         const instance = map;
-        const loadStaticLayers = () => {
+        loadStaticLayers = () => {
+          if (!active) return;
           if (!instance.getSource(sourceId)) {
             instance.addSource(sourceId, {
               data: staticGeometry(geometryRef.current, readOnly),
@@ -234,15 +258,30 @@ export function RestrictedZoneMapCanvas({
         };
         instance.on('load', loadStaticLayers);
         instance.on('style.load', loadStaticLayers);
-        instance.on('error', () =>
-          setMapError('Không thể tải đầy đủ nền bản đồ. Hình học vẫn được giữ trong biểu mẫu.'),
-        );
+        handleMapError = () => {
+          if (!active) return;
+          setMapError('Không thể tải đầy đủ nền bản đồ. Hình học vẫn được giữ trong biểu mẫu.');
+        };
+        instance.on('error', handleMapError);
         instance.addControl(new mapLibre.NavigationControl(), 'top-right');
+
+        // The dialog can finish laying out while the style is still loading.
+        // Observe it immediately so MapLibre never keeps its constructor-time dimensions.
+        if (typeof ResizeObserver !== 'undefined') {
+          resizeObserver = new ResizeObserver(() => {
+            if (active) instance.resize();
+          });
+          resizeObserver.observe(container);
+        }
+        resizeFrame = requestAnimationFrame(() => {
+          if (active) instance.resize();
+        });
 
         if (!instance.loaded()) {
           await new Promise<void>((resolve) => instance.once('load', () => resolve()));
         }
         if (!active) return;
+        instance.resize();
 
         if (!readOnly) {
           const draw = new TerraDraw({
@@ -423,17 +462,9 @@ export function RestrictedZoneMapCanvas({
         }
 
         const fitGeometry = () => {
-          const vertices = allCoordinates(geometryRef.current);
-          if (vertices.length === 0) return;
-          const longitudes = vertices.map((point) => point[0]);
-          const latitudes = vertices.map((point) => point[1]);
-          instance.fitBounds(
-            [
-              [Math.min(...longitudes), Math.min(...latitudes)],
-              [Math.max(...longitudes), Math.max(...latitudes)],
-            ],
-            { duration: 250, maxZoom: 14, padding: 64 },
-          );
+          if (fitMapToGeometry(instance, geometryRef.current)) {
+            lastFittedFingerprintRef.current = geometryFingerprint(geometryRef.current);
+          }
         };
         callbacksRef.current.onControllerChange?.({
           completePolygon: () =>
@@ -452,9 +483,7 @@ export function RestrictedZoneMapCanvas({
               });
           },
         });
-        resizeObserver = new ResizeObserver(() => instance.resize());
-        resizeObserver.observe(containerRef.current);
-        requestAnimationFrame(() => instance.resize());
+        if (readOnly) fitGeometry();
       } catch {
         if (active)
           setMapError(
@@ -467,14 +496,21 @@ export function RestrictedZoneMapCanvas({
       active = false;
       callbacksRef.current.onControllerChange?.(null);
       resizeObserver?.disconnect();
+      if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
       if (pointerHandler && map)
         map.getCanvas().removeEventListener('pointerdown', pointerHandler, true);
       if (doubleClickHandler && map)
         map.getCanvas().removeEventListener('dblclick', doubleClickHandler, true);
       drawRef.current?.stop();
       drawRef.current = null;
+      if (map && loadStaticLayers) {
+        map.off('load', loadStaticLayers);
+        map.off('style.load', loadStaticLayers);
+      }
+      if (map && handleMapError) map.off('error', handleMapError);
       map?.remove();
       mapRef.current = null;
+      lastFittedFingerprintRef.current = null;
     };
   }, [readOnly, retryKey]);
 
@@ -506,6 +542,18 @@ export function RestrictedZoneMapCanvas({
     } finally {
       syncingRef.current = false;
     }
+  }, [geometry, readOnly]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!readOnly || !map || !map.loaded()) return;
+    const fingerprint = geometryFingerprint(geometry);
+    if (fingerprint === lastFittedFingerprintRef.current) return;
+    const frame = requestAnimationFrame(() => {
+      if (mapRef.current !== map) return;
+      if (fitMapToGeometry(map, geometry)) lastFittedFingerprintRef.current = fingerprint;
+    });
+    return () => cancelAnimationFrame(frame);
   }, [geometry, readOnly]);
 
   useEffect(() => {

@@ -24,7 +24,10 @@ const DynamicRestrictedZoneMapCanvas = dynamic(
 
 export function LazyRestrictedZoneMapCanvas(props: RestrictedZoneMapCanvasProps) {
   return (
-    <MapChunkBoundary fallbackClassName="grid h-full min-h-[20rem] place-items-center bg-muted p-5">
+    <MapChunkBoundary
+      fallbackClassName="grid h-full min-h-[20rem] place-items-center bg-muted p-5"
+      wrapperClassName="h-full min-h-0"
+    >
       <DynamicRestrictedZoneMapCanvas {...props} />
     </MapChunkBoundary>
   );
