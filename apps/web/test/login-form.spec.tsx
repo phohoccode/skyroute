@@ -85,10 +85,16 @@ describe('LoginForm', () => {
     renderForm();
 
     await screen.findByLabelText('Email');
+    expect(screen.getByRole('link', { name: 'Tạo tài khoản' })).toHaveAttribute(
+      'href',
+      '/register',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
     expect(await screen.findByText('Vui lòng nhập địa chỉ email hợp lệ.')).toBeInTheDocument();
     expect(screen.getByText('Vui lòng nhập mật khẩu.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email')).toHaveAttribute('aria-describedby', 'email-error');
+    expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('Mật khẩu')).toHaveAttribute('type', 'password');
 
     fireEvent.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }));

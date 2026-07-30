@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Mail, UserPlus, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'nextjs-toploader/app';
 import { useEffect, useState } from 'react';
@@ -11,7 +12,13 @@ import { registerAccount } from '../api/auth-api';
 import { getAuthErrorMessage } from '../errors/auth-error-messages';
 import { useAuth } from '../hooks/use-auth';
 import { registerSchema } from '../validation/auth-schemas';
-import { FormErrorAlert, PasswordInput, SubmitButton } from './auth-form-elements';
+import {
+  AuthTextInput,
+  FieldMessage,
+  FormErrorAlert,
+  PasswordInput,
+  SubmitButton,
+} from './auth-form-elements';
 
 type RegisterFormValues = z.input<typeof registerSchema>;
 
@@ -47,7 +54,11 @@ export function RegisterForm() {
   });
 
   if (state.status === 'loading') {
-    return <p className="text-sm text-muted-foreground">Đang kiểm tra phiên...</p>;
+    return (
+      <p className="motion-state-enter text-sm text-muted-foreground" role="status">
+        Đang kiểm tra phiên...
+      </p>
+    );
   }
 
   return (
@@ -56,41 +67,38 @@ export function RegisterForm() {
         <label className="text-sm font-medium" htmlFor="display-name">
           Tên hiển thị
         </label>
-        <input
+        <AuthTextInput
           autoComplete="name"
-          className="motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          icon={UserRound}
           id="display-name"
+          placeholder="Ví dụ: Nguyễn Minh Anh"
           aria-describedby={
             form.formState.errors.displayName === undefined ? undefined : 'display-name-error'
           }
           aria-invalid={form.formState.errors.displayName === undefined ? undefined : true}
           {...form.register('displayName')}
         />
-        {form.formState.errors.displayName === undefined ? null : (
-          <p className="text-sm text-destructive" id="display-name-error">
-            {form.formState.errors.displayName.message}
-          </p>
-        )}
+        <FieldMessage
+          error={form.formState.errors.displayName?.message}
+          errorId="display-name-error"
+        />
       </div>
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="email">
           Email
         </label>
-        <input
+        <AuthTextInput
           autoComplete="email"
-          className="motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          icon={Mail}
           id="email"
           inputMode="email"
+          placeholder="tenban@example.com"
           type="email"
           aria-describedby={form.formState.errors.email === undefined ? undefined : 'email-error'}
           aria-invalid={form.formState.errors.email === undefined ? undefined : true}
           {...form.register('email')}
         />
-        {form.formState.errors.email === undefined ? null : (
-          <p className="text-sm text-destructive" id="email-error">
-            {form.formState.errors.email.message}
-          </p>
-        )}
+        <FieldMessage error={form.formState.errors.email?.message} errorId="email-error" />
       </div>
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="password">
@@ -99,17 +107,17 @@ export function RegisterForm() {
         <PasswordInput
           autoComplete="new-password"
           id="password"
-          aria-describedby={
-            form.formState.errors.password === undefined ? undefined : 'password-error'
-          }
+          placeholder="Nhập mật khẩu"
+          aria-describedby="password-feedback"
           aria-invalid={form.formState.errors.password === undefined ? undefined : true}
           {...form.register('password')}
         />
-        {form.formState.errors.password === undefined ? null : (
-          <p className="text-sm text-destructive" id="password-error">
-            {form.formState.errors.password.message}
-          </p>
-        )}
+        <FieldMessage
+          error={form.formState.errors.password?.message}
+          errorId="password-feedback"
+          helper="Dùng từ 12 đến 128 ký tự và không chỉ gồm khoảng trắng."
+          helperId="password-feedback"
+        />
       </div>
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="confirm-password">
@@ -118,6 +126,7 @@ export function RegisterForm() {
         <PasswordInput
           autoComplete="new-password"
           id="confirm-password"
+          placeholder="Nhập lại mật khẩu"
           aria-describedby={
             form.formState.errors.confirmPassword === undefined
               ? undefined
@@ -126,21 +135,24 @@ export function RegisterForm() {
           aria-invalid={form.formState.errors.confirmPassword === undefined ? undefined : true}
           {...form.register('confirmPassword')}
         />
-        {form.formState.errors.confirmPassword === undefined ? null : (
-          <p className="text-sm text-destructive" id="confirm-password-error">
-            {form.formState.errors.confirmPassword.message}
-          </p>
-        )}
+        <FieldMessage
+          error={form.formState.errors.confirmPassword?.message}
+          errorId="confirm-password-error"
+        />
       </div>
       {submitError === null ? null : <FormErrorAlert>{submitError}</FormErrorAlert>}
       <SubmitButton
+        icon={UserPlus}
         idleLabel="Tạo tài khoản"
         isSubmitting={form.formState.isSubmitting}
         loadingLabel="Đang tạo tài khoản..."
       />
       <p className="text-center text-sm text-muted-foreground">
         Bạn đã có tài khoản?{' '}
-        <Link className="font-medium text-primary hover:underline" href="/login">
+        <Link
+          className="motion-control rounded-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          href="/login"
+        >
           Đăng nhập
         </Link>
       </p>
