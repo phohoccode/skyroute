@@ -27,11 +27,11 @@ import type {
   GeometryEditorMode,
 } from '@web/features/admin/components/geometry-editor/geometry.types';
 import { loadMapLibre } from '@web/features/flight-plans/components/maplibre-loader';
+import { resolveMapStyleUrl } from '@web/lib/map/map-config';
 
 const sourceId = 'admin-restricted-zone-static-geometry';
 const fillLayerId = 'admin-restricted-zone-static-fill';
 const lineLayerId = 'admin-restricted-zone-static-outline';
-const defaultStyleUrl = 'https://demotiles.maplibre.org/style.json';
 const featureIndexProperty = 'editorPolygonIndex';
 
 type EditorFeature = GeoJSONStoreFeatures & {
@@ -212,9 +212,10 @@ export function RestrictedZoneMapCanvas({
         const mapLibre = await loadMapLibre();
         if (!active || containerRef.current === null) return;
         map = new mapLibre.Map({
+          attributionControl: {},
           center: [106.7, 10.78],
           container: containerRef.current,
-          style: process.env.NEXT_PUBLIC_MAP_STYLE_URL?.trim() || defaultStyleUrl,
+          style: resolveMapStyleUrl(process.env.NEXT_PUBLIC_MAP_STYLE_URL),
           zoom: 8,
         });
         mapRef.current = map;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createWebSecurityHeaders } from '../next.config';
+import { DEFAULT_MAP_STYLE_URL } from '../src/lib/map/map-config';
 
 function asRecord(headers: ReturnType<typeof createWebSecurityHeaders>): Record<string, string> {
   return Object.fromEntries(headers.map(({ key, value }) => [key, value]));
@@ -32,5 +33,16 @@ describe('web security headers', () => {
   it('adds HSTS only when production HTTPS posture is explicitly enabled', () => {
     const headers = asRecord(createWebSecurityHeaders({ hstsEnabled: true, production: true }));
     expect(headers['Strict-Transport-Security']).toBe('max-age=31536000; includeSubDomains');
+  });
+
+  it('allows the fallback basemap origin when no style override is provided', () => {
+    const headers = asRecord(
+      createWebSecurityHeaders({
+        hstsEnabled: false,
+        production: true,
+      }),
+    );
+    const policy = headers['Content-Security-Policy'];
+    expect(policy).toContain(new URL(DEFAULT_MAP_STYLE_URL).origin);
   });
 });

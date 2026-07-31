@@ -224,6 +224,10 @@ describe('RestrictedZoneMapCanvas lifecycle', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mở trình tạo' }));
     const firstMap = await currentMap();
     expect(screen.getByRole('dialog')).toBeVisible();
+    expect(firstMap.options).toMatchObject({
+      attributionControl: {},
+      style: 'https://tiles.openfreemap.org/styles/liberty',
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
     await waitFor(() => expect(firstMap.remove).toHaveBeenCalledOnce());

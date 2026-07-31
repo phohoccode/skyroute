@@ -71,7 +71,7 @@ Only these values are exposed to browser code:
 
 ```dotenv
 NEXT_PUBLIC_API_BASE_URL=http://localhost:3001
-NEXT_PUBLIC_MAP_STYLE_URL=https://demotiles.maplibre.org/style.json
+NEXT_PUBLIC_MAP_STYLE_URL=https://tiles.openfreemap.org/styles/liberty
 ```
 
 `NEXT_PUBLIC_*` values are embedded at build time. Build each deployable Web artifact with the
@@ -79,6 +79,12 @@ public URLs for its target environment. `SECURITY_HSTS_ENABLED` is a Web server/
 is not exposed to browser code; enable it only after HTTPS termination is confirmed. The
 `SKYROUTE_NEXT_DIST_DIR` variable is injected only by isolated verifier processes and does not
 belong in a persistent env file.
+
+The default MapLibre style is OpenFreeMap Liberty. It uses OpenMapTiles data derived from
+OpenStreetMap, includes roads, water, administrative/place labels, and does not require an API key.
+MapLibre displays the attribution supplied by the provider's TileJSON. Deployments may override the
+style with `NEXT_PUBLIC_MAP_STYLE_URL`; the configured style and its tiles, glyphs, and sprites must
+be HTTPS-accessible from the browser and allowed by the Web Content Security Policy.
 
 ## Docker Compose
 

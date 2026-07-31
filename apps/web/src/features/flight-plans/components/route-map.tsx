@@ -11,7 +11,12 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { GeoJSONSource, Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl';
+import type {
+  GeoJSONSource,
+  LayerSpecification,
+  Map as MapLibreMap,
+  Marker as MapLibreMarker,
+} from 'maplibre-gl';
 
 import { loadMapLibre, type MapLibreModule } from './maplibre-loader';
 import {
@@ -45,6 +50,11 @@ import { mapMotionDuration } from '@web/lib/motion';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { getRestrictedZoneTypePresentation } from '@web/components/status/airspace-status-presentations';
 import { getSeverityPresentation } from '@web/components/status/severity-presentations';
+import {
+  DEFAULT_VIETNAM_MAP_CENTER,
+  DEFAULT_VIETNAM_MAP_ZOOM,
+  resolveMapStyleUrl,
+} from '@web/lib/map/map-config';
 
 type MapInteractionMode = 'ADD_WAYPOINT' | 'SET_HOME' | null;
 type WeatherMapSample = Pick<
@@ -92,15 +102,33 @@ type WeatherMarkerRecord = Readonly<{
   element: HTMLButtonElement;
   marker: MapLibreMarker;
 }>;
+type BasemapErrorKind = 'IMPORT' | 'NETWORK' | 'RESOURCE' | 'STYLE' | 'WEBGL';
 
-const defaultCenter: [number, number] = [108.2772, 16.0544];
-const defaultStyleUrl = 'https://demotiles.maplibre.org/style.json';
 const prohibitedPatternImageId = 'restricted-zone-prohibited-pattern';
 const warningPatternImageId = 'restricted-zone-warning-pattern';
 const noopClearRestrictedZoneSelection = (): void => undefined;
 const noopSelectRestrictedZone = (): void => undefined;
 const noopSelectWeatherSample = (): void => undefined;
 const noopSelectBatteryTimeline = (): void => undefined;
+
+function basemapErrorMessage(kind: BasemapErrorKind): string {
+  switch (kind) {
+    case 'IMPORT':
+      return 'Không thể khởi tạo bản đồ tương tác. Bạn vẫn có thể nhập tọa độ thủ công hoặc thử lại.';
+    case 'NETWORK':
+      return 'Không thể tải bản đồ nền khi thiết bị đang ngoại tuyến. Bạn vẫn có thể nhập tọa độ thủ công hoặc thử lại khi có mạng.';
+    case 'RESOURCE':
+      return 'Một phần dữ liệu bản đồ nền không tải được. Điểm lộ trình hiện tại vẫn được giữ và bạn có thể thử lại.';
+    case 'STYLE':
+      return 'Không thể tải bản đồ nền. Bạn vẫn có thể nhập tọa độ thủ công hoặc thử lại.';
+    case 'WEBGL':
+      return 'Trình duyệt hoặc thiết bị không hỗ trợ WebGL cần thiết cho bản đồ. Bạn vẫn có thể nhập tọa độ thủ công.';
+  }
+}
+
+function reportBasemapError(kind: BasemapErrorKind): void {
+  console.error('[SKYROUTE_BASEMAP_ERROR]', { kind });
+}
 
 function isCoordinate(point: EditableRoutePoint): boolean {
   return (
@@ -231,7 +259,20 @@ function registerPattern(
   }
 }
 
+function getFirstBasemapSymbolLayerId(map: MapLibreMap): string | undefined {
+  return map.getStyle().layers?.find((layer) => layer.type === 'symbol')?.id;
+}
+
+function addLayerBeforeBasemapLabels(
+  map: MapLibreMap,
+  layer: LayerSpecification,
+  beforeId: string | undefined,
+): void {
+  map.addLayer(layer, beforeId);
+}
+
 function ensureRestrictedZoneLayers(map: MapLibreMap): void {
+  const beforeBasemapLabels = getFirstBasemapSymbolLayerId(map);
   if (map.getSource(restrictedZoneSourceId) === undefined) {
     map.addSource(restrictedZoneSourceId, {
       data: asGeoJsonData(getEmptyRestrictedZoneGeoJson()),
@@ -254,48 +295,60 @@ function ensureRestrictedZoneLayers(map: MapLibreMap): void {
   const prohibitedPatternAvailable = registerPattern(map, prohibitedPatternImageId, 'PROHIBITED');
   const warningPatternAvailable = registerPattern(map, warningPatternImageId, 'WARNING');
   if (map.getLayer(restrictedZoneProhibitedFillLayerId) === undefined) {
-    map.addLayer({
-      filter: ['==', ['get', 'type'], 'PROHIBITED'],
-      id: restrictedZoneProhibitedFillLayerId,
-      paint: {
-        'fill-color': '#b91c1c',
-        'fill-opacity': prohibitedPatternAvailable ? 0.22 : 0.34,
-        ...(prohibitedPatternAvailable ? { 'fill-pattern': prohibitedPatternImageId } : {}),
+    addLayerBeforeBasemapLabels(
+      map,
+      {
+        filter: ['==', ['get', 'type'], 'PROHIBITED'],
+        id: restrictedZoneProhibitedFillLayerId,
+        paint: {
+          'fill-color': '#b91c1c',
+          'fill-opacity': prohibitedPatternAvailable ? 0.22 : 0.34,
+          ...(prohibitedPatternAvailable ? { 'fill-pattern': prohibitedPatternImageId } : {}),
+        },
+        source: restrictedZoneSourceId,
+        type: 'fill',
       },
-      source: restrictedZoneSourceId,
-      type: 'fill',
-    });
+      beforeBasemapLabels,
+    );
   }
   if (map.getLayer(restrictedZoneWarningFillLayerId) === undefined) {
-    map.addLayer({
-      filter: ['==', ['get', 'type'], 'WARNING'],
-      id: restrictedZoneWarningFillLayerId,
-      paint: {
-        'fill-color': '#d97706',
-        'fill-opacity': warningPatternAvailable ? 0.2 : 0.32,
-        ...(warningPatternAvailable ? { 'fill-pattern': warningPatternImageId } : {}),
+    addLayerBeforeBasemapLabels(
+      map,
+      {
+        filter: ['==', ['get', 'type'], 'WARNING'],
+        id: restrictedZoneWarningFillLayerId,
+        paint: {
+          'fill-color': '#d97706',
+          'fill-opacity': warningPatternAvailable ? 0.2 : 0.32,
+          ...(warningPatternAvailable ? { 'fill-pattern': warningPatternImageId } : {}),
+        },
+        source: restrictedZoneSourceId,
+        type: 'fill',
       },
-      source: restrictedZoneSourceId,
-      type: 'fill',
-    });
+      beforeBasemapLabels,
+    );
   }
   if (map.getLayer(restrictedZoneOutlineLayerId) === undefined) {
-    map.addLayer({
-      id: restrictedZoneOutlineLayerId,
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: {
-        'line-color': ['case', ['==', ['get', 'type'], 'PROHIBITED'], '#7f1d1d', '#92400e'],
-        'line-dasharray': [
-          'case',
-          ['==', ['get', 'type'], 'PROHIBITED'],
-          ['literal', [2, 1]],
-          ['literal', [1, 2]],
-        ],
-        'line-width': 2,
+    addLayerBeforeBasemapLabels(
+      map,
+      {
+        id: restrictedZoneOutlineLayerId,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': ['case', ['==', ['get', 'type'], 'PROHIBITED'], '#7f1d1d', '#92400e'],
+          'line-dasharray': [
+            'case',
+            ['==', ['get', 'type'], 'PROHIBITED'],
+            ['literal', [2, 1]],
+            ['literal', [1, 2]],
+          ],
+          'line-width': 2,
+        },
+        source: restrictedZoneSourceId,
+        type: 'line',
       },
-      source: restrictedZoneSourceId,
-      type: 'line',
-    });
+      beforeBasemapLabels,
+    );
   }
   if (map.getLayer(restrictedZoneLabelLayerId) === undefined) {
     map.addLayer({
@@ -313,22 +366,31 @@ function ensureRestrictedZoneLayers(map: MapLibreMap): void {
 }
 
 function ensureRestrictedZoneSelectionLayers(map: MapLibreMap): void {
+  const beforeBasemapLabels = getFirstBasemapSymbolLayerId(map);
   if (map.getLayer(restrictedZoneSelectedLayerId) === undefined) {
-    map.addLayer({
-      id: restrictedZoneSelectedLayerId,
-      paint: { 'line-color': '#111827', 'line-width': 4 },
-      source: 'restricted-zone-selected',
-      type: 'line',
-    });
+    addLayerBeforeBasemapLabels(
+      map,
+      {
+        id: restrictedZoneSelectedLayerId,
+        paint: { 'line-color': '#111827', 'line-width': 4 },
+        source: 'restricted-zone-selected',
+        type: 'line',
+      },
+      beforeBasemapLabels,
+    );
   }
   if (map.getLayer(restrictedZoneSelectedSegmentLayerId) === undefined) {
-    map.addLayer({
-      id: restrictedZoneSelectedSegmentLayerId,
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#0f172a', 'line-dasharray': [1, 1], 'line-width': 6 },
-      source: restrictedZoneSelectedSegmentSourceId,
-      type: 'line',
-    });
+    addLayerBeforeBasemapLabels(
+      map,
+      {
+        id: restrictedZoneSelectedSegmentLayerId,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#0f172a', 'line-dasharray': [1, 1], 'line-width': 6 },
+        source: restrictedZoneSelectedSegmentSourceId,
+        type: 'line',
+      },
+      beforeBasemapLabels,
+    );
   }
 }
 
@@ -379,7 +441,7 @@ export function RouteMap({
   const [renderVersion, setRenderVersion] = useState(0);
   const [mapError, setMapError] = useState<string | null>(null);
 
-  const styleUrl = process.env.NEXT_PUBLIC_MAP_STYLE_URL?.trim() || defaultStyleUrl;
+  const styleUrl = resolveMapStyleUrl(process.env.NEXT_PUBLIC_MAP_STYLE_URL);
 
   useEffect(() => {
     latestPropsRef.current = {
@@ -408,25 +470,42 @@ export function RouteMap({
     let active = true;
     let map: MapLibreMap | null = null;
     let resizeObserver: ResizeObserver | undefined;
+    let onStyleLoad: (() => void) | null = null;
+    let onError: (() => void) | null = null;
+    let onClick:
+      | ((event: { lngLat: Readonly<{ lat: number; lng: number }>; point?: unknown }) => void)
+      | null = null;
     const markers = markersRef.current;
     const weatherMarkers = weatherMarkersRef.current;
 
-    const initializeMap = async (): Promise<void> => {
-      try {
-        const mapLibre = await loadMapLibre();
-        if (!active || containerRef.current === null) return;
+    const showMapError = (kind: BasemapErrorKind): void => {
+      if (!active) return;
+      reportBasemapError(kind);
+      setMapError(basemapErrorMessage(kind));
+    };
 
+    const initializeMap = async (): Promise<void> => {
+      let mapLibre: MapLibreModule;
+      try {
+        mapLibre = await loadMapLibre();
+      } catch {
+        showMapError('IMPORT');
+        return;
+      }
+      if (!active || containerRef.current === null) return;
+      try {
         mapLibreRef.current = mapLibre;
         map = new mapLibre.Map({
-          center: defaultCenter,
+          attributionControl: {},
+          center: DEFAULT_VIETNAM_MAP_CENTER,
           container: containerRef.current,
           style: styleUrl,
-          zoom: 5,
+          zoom: DEFAULT_VIETNAM_MAP_ZOOM,
         });
         mapRef.current = map;
         const mapInstance = map;
 
-        const onLoad = (): void => {
+        onStyleLoad = (): void => {
           if (!active) return;
           ensureRestrictedZoneLayers(mapInstance);
           if (mapInstance.getSource(routeSourceId) === undefined) {
@@ -436,24 +515,33 @@ export function RouteMap({
             });
           }
           if (mapInstance.getLayer(routeLayerId) === undefined) {
-            mapInstance.addLayer({
-              id: routeLayerId,
-              layout: { 'line-cap': 'round', 'line-join': 'round' },
-              paint: { 'line-color': '#2563eb', 'line-width': 4 },
-              source: routeSourceId,
-              type: 'line',
-            });
+            addLayerBeforeBasemapLabels(
+              mapInstance,
+              {
+                id: routeLayerId,
+                layout: { 'line-cap': 'round', 'line-join': 'round' },
+                paint: { 'line-color': '#2563eb', 'line-width': 4 },
+                source: routeSourceId,
+                type: 'line',
+              },
+              getFirstBasemapSymbolLayerId(mapInstance),
+            );
           }
           ensureRestrictedZoneSelectionLayers(mapInstance);
           loadedRef.current = true;
           setMapError(null);
           setRenderVersion((version) => version + 1);
         };
-        const onError = (): void => {
-          if (!active) return;
-          setMapError('Không thể tải bản đồ. Hãy kiểm tra kết nối bản đồ và thử lại.');
+        onError = (): void => {
+          showMapError(
+            typeof navigator !== 'undefined' && navigator.onLine === false
+              ? 'NETWORK'
+              : loadedRef.current
+                ? 'RESOURCE'
+                : 'STYLE',
+          );
         };
-        const onClick = (event: {
+        onClick = (event: {
           lngLat: Readonly<{ lat: number; lng: number }>;
           point?: unknown;
         }): void => {
@@ -477,8 +565,7 @@ export function RouteMap({
           }
         };
 
-        mapInstance.on('load', onLoad);
-        mapInstance.on('style.load', onLoad);
+        mapInstance.on('style.load', onStyleLoad);
         mapInstance.on('error', onError);
         mapInstance.on('click', onClick);
         mapInstance.addControl(new mapLibre.NavigationControl(), 'top-right');
@@ -490,10 +577,7 @@ export function RouteMap({
 
         return;
       } catch {
-        if (active)
-          setMapError(
-            'Trình duyệt này không thể hiển thị bản đồ. Bạn vẫn có thể chỉnh sửa lộ trình bên dưới.',
-          );
+        showMapError('WEBGL');
       }
     };
 
@@ -513,6 +597,9 @@ export function RouteMap({
       lastSelectedZoneIdRef.current = null;
       lastSelectedWeatherSampleKeyRef.current = null;
       mapRef.current = null;
+      if (map !== null && onStyleLoad !== null) map.off('style.load', onStyleLoad);
+      if (map !== null && onError !== null) map.off('error', onError);
+      if (map !== null && onClick !== null) map.off('click', onClick);
       map?.remove();
     };
   }, [retryVersion, styleUrl]);
@@ -762,7 +849,7 @@ export function RouteMap({
         </p>
         <p className="flex items-center gap-2 text-xs">
           <Route aria-hidden="true" className="size-4" />
-          Bản đồ nền demo. Hãy cấu hình kiểu bản đồ cho môi trường chính thức trước khi triển khai.
+          Nguồn dữ liệu và giấy phép được hiển thị trong phần ghi công của bản đồ.
         </p>
       </div>
       <div

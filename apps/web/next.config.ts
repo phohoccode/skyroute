@@ -7,6 +7,8 @@ export type WebSecurityHeaderEnvironment = Readonly<{
   production: boolean;
 }>;
 
+const defaultMapStyleUrl = 'https://tiles.openfreemap.org/styles/liberty';
+
 type Header = Readonly<{ key: string; value: string }>;
 
 function externalOrigin(value: string | undefined): string | undefined {
@@ -25,7 +27,7 @@ function uniqueSources(values: ReadonlyArray<string | undefined>): string {
 
 export function createWebSecurityHeaders(environment: WebSecurityHeaderEnvironment): Header[] {
   const apiOrigin = externalOrigin(environment.apiBaseUrl);
-  const mapOrigin = externalOrigin(environment.mapStyleUrl);
+  const mapOrigin = externalOrigin(environment.mapStyleUrl?.trim() || defaultMapStyleUrl);
   const policy = [
     "default-src 'self'",
     "base-uri 'self'",

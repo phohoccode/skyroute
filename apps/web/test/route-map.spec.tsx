@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   loadMapLibre,
@@ -8,7 +8,7 @@ import {
 import { RouteMap } from '@web/features/flight-plans/components/route-map';
 
 const mapHarness = vi.hoisted(() => {
-  type Handler = () => void;
+  type Handler = (...arguments_: unknown[]) => void;
   const maps: FakeMap[] = [];
   const markers: FakeMarker[] = [];
 
@@ -19,40 +19,65 @@ const mapHarness = vi.hoisted(() => {
 
   class FakeMap {
     readonly addControl = vi.fn();
-    readonly addLayer = vi.fn();
+    readonly addLayer = vi.fn((layer: Readonly<{ id: string }>, beforeId?: string) => {
+      void beforeId;
+      this.layers.add(layer.id);
+    });
     readonly addSource = vi.fn((id: string) => this.sources.set(id, new FakeSource()));
     readonly easeTo = vi.fn();
     readonly fitBounds = vi.fn();
     readonly getZoom = vi.fn(() => 10);
-    readonly handlers = new Map<string, Handler>();
+    readonly handlers = new Map<string, Set<Handler>>();
+    readonly layers = new Set<string>();
+    readonly off = vi.fn((event: string, handler: Handler) => {
+      this.handlers.get(event)?.delete(handler);
+    });
+    readonly options: Record<string, unknown>;
+    readonly queryRenderedFeatures = vi.fn(() => []);
     readonly remove = vi.fn();
     readonly resize = vi.fn();
     readonly sources = new Map<string, FakeSource>();
 
-    constructor() {
+    constructor(options: Record<string, unknown>) {
+      this.options = options;
       maps.push(this);
     }
 
-    emit(event: string): void {
-      this.handlers.get(event)?.();
+    emit(event: string, ...arguments_: unknown[]): void {
+      for (const handler of this.handlers.get(event) ?? []) handler(...arguments_);
     }
 
-    getLayer(): undefined {
-      return undefined;
+    getLayer(id: string): Readonly<{ id: string }> | undefined {
+      return this.layers.has(id) ? { id } : undefined;
     }
 
     getSource(id: string): FakeSource | undefined {
       return this.sources.get(id);
     }
 
+    getStyle(): Readonly<{ layers: readonly Readonly<{ id: string; type: string }>[] }> {
+      return {
+        layers: [
+          { id: 'basemap-background', type: 'background' },
+          { id: 'basemap-road', type: 'line' },
+          { id: 'basemap-place-label', type: 'symbol' },
+        ],
+      };
+    }
+
     on(event: string, handler: Handler): void {
-      this.handlers.set(event, handler);
+      const handlers = this.handlers.get(event) ?? new Set<Handler>();
+      handlers.add(handler);
+      this.handlers.set(event, handlers);
     }
   }
 
   class FakeMarker {
     readonly element: HTMLButtonElement | undefined;
+    readonly handlers = new Map<string, Handler>();
     readonly remove = vi.fn();
+    readonly setDraggable = vi.fn(() => this);
+    readonly setLngLat = vi.fn(() => this);
 
     constructor(options?: Readonly<{ element?: HTMLButtonElement }>) {
       this.element = options?.element;
@@ -67,14 +92,12 @@ const mapHarness = vi.hoisted(() => {
       return { lat: 16, lng: 108 };
     }
 
-    on(): void {}
-
-    setLngLat(): this {
-      return this;
+    emit(event: string): void {
+      this.handlers.get(event)?.();
     }
 
-    setDraggable(): this {
-      return this;
+    on(event: string, handler: Handler): void {
+      this.handlers.set(event, handler);
     }
   }
 
@@ -94,6 +117,7 @@ const mapHarness = vi.hoisted(() => {
       Map: FakeMap,
       Marker: FakeMarker,
       NavigationControl: FakeNavigationControl,
+      supported: () => true,
     } as unknown as MapLibreModule,
     maps,
     markers,
@@ -109,6 +133,11 @@ describe('RouteMap', () => {
     mapHarness.maps.splice(0);
     mapHarness.markers.splice(0);
     vi.mocked(loadMapLibre).mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   it('creates one map, updates one stable route source, and disposes it on unmount', async () => {
@@ -131,7 +160,7 @@ describe('RouteMap', () => {
 
     await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
     const map = mapHarness.maps[0];
-    map.emit('load');
+    map.emit('style.load');
     await waitFor(() =>
       expect(map.addSource).toHaveBeenCalledWith('flight-plan-route', expect.anything()),
     );
@@ -146,6 +175,17 @@ describe('RouteMap', () => {
     expect(layerIds.indexOf('flight-plan-route-line')).toBeLessThan(
       layerIds.indexOf('restricted-zone-selected-segment-line'),
     );
+    expect(
+      map.addLayer.mock.calls
+        .filter(([, beforeId]) => beforeId !== undefined)
+        .every(([, beforeId]) => beforeId === 'basemap-place-label'),
+    ).toBe(true);
+    expect(map.options).toMatchObject({
+      attributionControl: {},
+      center: [108.2772, 16.0544],
+      zoom: 5.2,
+    });
+    await waitFor(() => expect(map.fitBounds).toHaveBeenCalled());
 
     rerender(
       <RouteMap
@@ -223,10 +263,14 @@ describe('RouteMap', () => {
     expect(mapHarness.maps).toHaveLength(1);
     await waitFor(() => expect(map.resize).toHaveBeenCalled());
     unmount();
+    expect(map.off).toHaveBeenCalledWith('style.load', expect.any(Function));
+    expect(map.off).toHaveBeenCalledWith('error', expect.any(Function));
+    expect(map.off).toHaveBeenCalledWith('click', expect.any(Function));
     expect(map.remove).toHaveBeenCalledOnce();
   });
 
   it('keeps route editing available and retries after a MapLibre load failure', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.mocked(loadMapLibre).mockRejectedValueOnce(new Error('map style unavailable'));
     render(
       <RouteMap
@@ -244,11 +288,180 @@ describe('RouteMap', () => {
 
     expect(
       await screen.findByText(
-        'Trình duyệt này không thể hiển thị bản đồ. Bạn vẫn có thể chỉnh sửa lộ trình bên dưới.',
+        'Không thể khởi tạo bản đồ tương tác. Bạn vẫn có thể nhập tọa độ thủ công hoặc thử lại.',
       ),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại bản đồ' }));
     await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+  });
+
+  it('prioritizes a configured style and falls back to the detailed public style', async () => {
+    vi.stubEnv('NEXT_PUBLIC_MAP_STYLE_URL', ' https://maps.example.test/style.json ');
+    const first = render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedClientId={null}
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    expect(mapHarness.maps[0]?.options.style).toBe('https://maps.example.test/style.json');
+    first.unmount();
+
+    vi.stubEnv('NEXT_PUBLIC_MAP_STYLE_URL', '');
+    render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedClientId={null}
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(2));
+    expect(mapHarness.maps[1]?.options.style).toBe('https://tiles.openfreemap.org/styles/liberty');
+  });
+
+  it('adds route data only after style load and remains idempotent for repeated style events', async () => {
+    render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedClientId={null}
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    const map = mapHarness.maps[0]!;
+    expect(map.addSource).not.toHaveBeenCalled();
+
+    map.emit('style.load');
+    await waitFor(() => expect(map.addSource).toHaveBeenCalled());
+    const sourceCount = map.addSource.mock.calls.length;
+    const layerCount = map.addLayer.mock.calls.length;
+
+    map.emit('style.load');
+    expect(map.addSource).toHaveBeenCalledTimes(sourceCount);
+    expect(map.addLayer).toHaveBeenCalledTimes(layerCount);
+  });
+
+  it('centers a single Home point and lets map clicks mutate only in an active add mode', async () => {
+    const onMapClick = vi.fn();
+    const { rerender } = render(
+      <RouteMap
+        fitInitialRoute
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={onMapClick}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[{ clientId: 'home', latitude: 10.78, longitude: 106.7, type: 'HOME' }]}
+        selectedClientId={null}
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    const map = mapHarness.maps[0]!;
+    map.emit('style.load');
+    await waitFor(() =>
+      expect(map.easeTo).toHaveBeenCalledWith({
+        center: [106.7, 10.78],
+        duration: 0,
+        zoom: 13,
+      }),
+    );
+
+    map.emit('click', { lngLat: { lat: 10.79, lng: 106.71 } });
+    expect(onMapClick).not.toHaveBeenCalled();
+    rerender(
+      <RouteMap
+        fitInitialRoute
+        isEditable
+        interactionMode="ADD_WAYPOINT"
+        layoutVersion={0}
+        onMapClick={onMapClick}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[{ clientId: 'home', latitude: 10.78, longitude: 106.7, type: 'HOME' }]}
+        selectedClientId={null}
+      />,
+    );
+    map.emit('click', { lngLat: { lat: 10.79, lng: 106.71 } });
+    expect(onMapClick).toHaveBeenCalledWith(106.71, 10.79);
+  });
+
+  it('updates a waypoint from a draggable marker without recreating the map', async () => {
+    const onPointDragEnd = vi.fn();
+    render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={onPointDragEnd}
+        onSelectPoint={vi.fn()}
+        points={[
+          { clientId: 'home', latitude: 16, longitude: 108, type: 'HOME' },
+          { clientId: 'waypoint-1', latitude: 16.1, longitude: 108.1, type: 'WAYPOINT' },
+        ]}
+        selectedClientId={null}
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    mapHarness.maps[0]?.emit('style.load');
+    await waitFor(() => expect(mapHarness.markers).toHaveLength(2));
+    mapHarness.markers[1]?.emit('dragend');
+    expect(onPointDragEnd).toHaveBeenCalledWith('waypoint-1', 108, 16);
+    expect(mapHarness.maps).toHaveLength(1);
+  });
+
+  it('shows a safe style error and preserves the current draft markers', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[
+          { clientId: 'home', latitude: 16, longitude: 108, type: 'HOME' },
+          { clientId: 'waypoint-1', latitude: 16.1, longitude: 108.1, type: 'WAYPOINT' },
+        ]}
+        selectedClientId="waypoint-1"
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    mapHarness.maps[0]?.emit('error', new Error('provider URL with sensitive query'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Không thể tải bản đồ nền. Bạn vẫn có thể nhập tọa độ thủ công hoặc thử lại.',
+    );
+    expect(mapHarness.markers).toHaveLength(0);
+    expect(console.error).toHaveBeenCalledWith('[SKYROUTE_BASEMAP_ERROR]', { kind: 'STYLE' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại bản đồ' }));
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(2));
+    mapHarness.maps[1]?.emit('style.load');
+    await waitFor(() => expect(mapHarness.markers).toHaveLength(2));
   });
 
   it('adds selectable weather markers without recreating the map', async () => {
@@ -279,7 +492,7 @@ describe('RouteMap', () => {
     );
 
     await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
-    mapHarness.maps[0]?.emit('load');
+    mapHarness.maps[0]?.emit('style.load');
     await waitFor(() => {
       const weatherMarker = mapHarness.markers.find((candidate) =>
         candidate.element?.getAttribute('aria-label')?.startsWith('Mẫu thời tiết:'),
@@ -345,7 +558,7 @@ describe('RouteMap', () => {
     );
 
     await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
-    mapHarness.maps[0]?.emit('load');
+    mapHarness.maps[0]?.emit('style.load');
     const marker = await waitFor(() => {
       const candidate = mapHarness.markers.find(
         (record) =>
