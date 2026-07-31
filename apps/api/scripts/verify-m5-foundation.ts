@@ -333,6 +333,9 @@ async function run(): Promise<void> {
     app.useLogger(app.get(StructuredLoggerService));
     app.flushLogs();
     await app.listen(0, '127.0.0.1');
+    const worker = app.get(AnalysisWorkerService);
+    worker.start();
+    await worker.pause();
     const server = app.getHttpServer() as unknown as { address(): string | AddressInfo | null };
     const endpoint = `http://127.0.0.1:${getAddress(server.address()).port}`;
     const request = async <T>(
@@ -971,8 +974,7 @@ async function run(): Promise<void> {
       FlightPlanStatus.DRAFT,
     );
 
-    const worker = app.get(AnalysisWorkerService);
-    worker.start();
+    worker.resume();
     const staleCompleted = await waitFor(async () => {
       const analysis = await dataSource.getRepository(FlightAnalysis).findOneBy({
         id: queuedAnalysis.id,

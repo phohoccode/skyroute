@@ -22,13 +22,14 @@ function component(key: string): AdminProviderComponent {
   };
 }
 
-function createService(databaseStatus: 'down' | 'up' = 'up') {
+function createService(databaseStatus: 'down' | 'up' = 'up', workerRegistered = true) {
   const databaseCheck = vi.fn().mockResolvedValue({ status: databaseStatus });
   const database = { check: databaseCheck } as unknown as DatabaseHealthIndicator;
   const redis = {
     check: vi.fn().mockResolvedValue({ status: 'up' }),
   } as unknown as RedisHealthIndicator;
   const queue = {
+    getWorkerStatus: () => ({ enabled: true, registered: workerRegistered }),
     getQueue: () => ({
       getJobCounts: vi.fn().mockResolvedValue({ active: 0, delayed: 0, failed: 0, waiting: 0 }),
     }),
@@ -80,5 +81,15 @@ describe('AdminProviderStatusService', () => {
       message: 'MySQL không khả dụng.',
       status: 'DOWN',
     });
+  });
+
+  it('reports the analysis queue as down when the worker is not registered', async () => {
+    const { service } = createService('up', false);
+    const result = await service.get();
+
+    expect(result.components.find((item) => item.key === 'ANALYSIS_QUEUE')).toMatchObject({
+      status: 'DOWN',
+    });
+    expect(result.overallStatus).toBe('DOWN');
   });
 });

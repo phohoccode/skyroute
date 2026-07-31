@@ -31,9 +31,25 @@ export function createAnalysisQueueConnection(
   };
 }
 
+export function analysisJobMatchesPayload(
+  actual: AnalysisJobPayload,
+  expected: AnalysisJobPayload,
+): boolean {
+  return (
+    actual.analysisId === expected.analysisId &&
+    actual.bypassWeatherCache === expected.bypassWeatherCache &&
+    actual.contractVersion === expected.contractVersion &&
+    actual.flightPlanId === expected.flightPlanId &&
+    actual.inputHash === expected.inputHash &&
+    actual.ownerId === expected.ownerId &&
+    actual.routeVersion === expected.routeVersion
+  );
+}
+
 @Injectable()
 export class AnalysisQueueService implements OnModuleInit, OnModuleDestroy {
   private queue: Queue<AnalysisJobPayload> | undefined;
+  private workerRegistered = false;
 
   public constructor(
     @Inject(redisConfig.KEY)
@@ -64,32 +80,35 @@ export class AnalysisQueueService implements OnModuleInit, OnModuleDestroy {
     correlationId: string | null,
     options: Readonly<{ bypassWeatherCache?: boolean }> = {},
   ): Promise<void> {
-    if (analysis.jobId === null) throw new AnalysisQueueUnavailableException();
+    if (analysis.jobId === null || !this.workerRegistered) {
+      throw new AnalysisQueueUnavailableException();
+    }
+
+    const payload: AnalysisJobPayload = {
+      analysisId: analysis.id,
+      bypassWeatherCache: options.bypassWeatherCache === true,
+      contractVersion: ANALYSIS_JOB_CONTRACT_VERSION,
+      correlationId,
+      flightPlanId: analysis.flightPlanId,
+      inputHash: analysis.inputHash,
+      ownerId,
+      routeVersion: analysis.routeVersion,
+    };
 
     try {
-      await this.getQueue().add(
-        ANALYSIS_JOB_NAME,
-        {
-          analysisId: analysis.id,
-          bypassWeatherCache: options.bypassWeatherCache === true,
-          contractVersion: ANALYSIS_JOB_CONTRACT_VERSION,
-          correlationId,
-          flightPlanId: analysis.flightPlanId,
-          inputHash: analysis.inputHash,
-          ownerId,
-          routeVersion: analysis.routeVersion,
+      const job = await this.getQueue().add(ANALYSIS_JOB_NAME, payload, {
+        attempts: this.queueConfig.attempts ?? 3,
+        backoff: {
+          delay: this.queueConfig.backoffMs ?? 1_000,
+          type: SKYROUTE_JOB_BACKOFF_TYPE,
         },
-        {
-          attempts: this.queueConfig.attempts ?? 3,
-          backoff: {
-            delay: this.queueConfig.backoffMs ?? 1_000,
-            type: SKYROUTE_JOB_BACKOFF_TYPE,
-          },
-          jobId: analysis.jobId,
-          removeOnComplete: { count: this.queueConfig.completedRetentionCount ?? 1_000 },
-          removeOnFail: { count: this.queueConfig.failedRetentionCount ?? 1_000 },
-        },
-      );
+        jobId: analysis.jobId,
+        removeOnComplete: { count: this.queueConfig.completedRetentionCount ?? 1_000 },
+        removeOnFail: { count: this.queueConfig.failedRetentionCount ?? 1_000 },
+      });
+      if (job.name !== ANALYSIS_JOB_NAME || !analysisJobMatchesPayload(job.data, payload)) {
+        throw new AnalysisQueueUnavailableException();
+      }
       this.metrics?.increment('jobs_enqueued_total', {
         jobName: ANALYSIS_JOB_NAME,
         queue: ANALYSIS_QUEUE_NAME,
@@ -104,6 +123,14 @@ export class AnalysisQueueService implements OnModuleInit, OnModuleDestroy {
     if (this.queue === undefined) throw new AnalysisQueueUnavailableException();
 
     return this.queue;
+  }
+
+  public getWorkerStatus(): Readonly<{ enabled: boolean; registered: boolean }> {
+    return { enabled: this.queueConfig.workerEnabled, registered: this.workerRegistered };
+  }
+
+  public setWorkerRegistered(registered: boolean): void {
+    this.workerRegistered = registered;
   }
 
   public async onModuleDestroy(): Promise<void> {

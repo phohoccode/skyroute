@@ -1,6 +1,6 @@
 'use client';
 
-import { House, MapPin, Minus, MoveDown, MoveUp, Plus, X } from 'lucide-react';
+import { House, MapPin, Minus, MoveDown, MoveUp, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -19,6 +19,7 @@ import { useWatch } from 'react-hook-form';
 import { LazyRouteMap } from './lazy-route-map';
 import { RouteCalculationPanel } from './route-calculation-panel';
 import { AnalysisPanel } from './analysis-panel';
+import { AnalysisModal } from './analysis-modal';
 import { RestrictedZoneResults } from './restricted-zone-results';
 import { WeatherResults } from './weather-results';
 import { TerrainResults } from './terrain-results';
@@ -32,13 +33,15 @@ import {
   getAnalysisTerrain,
   getRestrictedZones,
   refreshAnalysisWeather,
-  type AnalysisState,
+  retryAnalysis,
+  submitAnalysis,
 } from '../api/analysis-api';
+import { useAnalysisProgress } from '../hooks/use-analysis-progress';
 import { ApiClientError } from '@web/features/auth/api/api-client';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 
-export type PlannerTab = 'ANALYSIS' | 'MAP' | 'WAYPOINTS';
+export type PlannerTab = 'MAP' | 'WAYPOINTS';
 
 type RoutePointValues = FlightPlanFormValues['waypoints'][number];
 type RouteField = FieldArrayWithId<FlightPlanFormValues, 'waypoints', 'id'>;
@@ -123,13 +126,13 @@ export function RouteEditor({
   setValue,
   speedSource,
 }: RouteEditorProps) {
-  const { request } = useAuth();
+  const { request, stream } = useAuth();
   const queryClient = useQueryClient();
   const points = useWatch({ control, name: 'waypoints' });
+  const planName = useWatch({ control, name: 'name' });
   const [interactionMode, setInteractionMode] = useState<InteractionMode>(null);
   const [analysisId, setAnalysisId] = useState<string | null>(null);
   const [previousAnalysisId, setPreviousAnalysisId] = useState<string | null>(null);
-  const [analysisState, setAnalysisState] = useState<AnalysisState | null>(null);
   const [selectedRestrictedZoneId, setSelectedRestrictedZoneId] = useState<string | null>(null);
   const [selectedRestrictedZoneFindingKey, setSelectedRestrictedZoneFindingKey] = useState<
     string | null
@@ -142,10 +145,12 @@ export function RouteEditor({
   const [announcement, setAnnouncement] = useState('');
   const cardRefs = useRef(new Map<string, HTMLFieldSetElement>());
   const actionRefs = useRef(new Map<string, HTMLButtonElement>());
-  const analysisButtonRef = useRef<HTMLButtonElement | null>(null);
-  const analysisHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const submissionLockRef = useRef(false);
+  const retryLockRef = useRef(false);
   const focusClientIdRef = useRef<string | null>(null);
   const focusActionRef = useRef<string | null>(null);
+  const analysisProgress = useAnalysisProgress(analysisId, request, stream, analysisOpen);
+  const analysisState = analysisProgress.state;
   const restrictedZonesQuery = useQuery({
     enabled:
       analysisId !== null &&
@@ -238,12 +243,45 @@ export function RouteEditor({
   const selectAnalysis = (nextAnalysisId: string): void => {
     if (analysisId !== null && analysisId !== nextAnalysisId) setPreviousAnalysisId(analysisId);
     setAnalysisId(nextAnalysisId);
-    setAnalysisState(null);
     setSelectedRestrictedZoneId(null);
     setSelectedRestrictedZoneFindingKey(null);
     setSelectedWeatherSampleKey(null);
     setSelectedTerrainSampleKey(null);
     setSelectedBatteryTimelineKey(null);
+  };
+
+  const submission = useMutation({
+    mutationFn: () => {
+      if (flightPlanId === undefined || routeVersion === undefined) {
+        throw new Error('PLAN_NOT_SAVED');
+      }
+      return submitAnalysis(request, flightPlanId, routeVersion);
+    },
+    onSuccess: (result) => selectAnalysis(result.id),
+    onSettled: () => {
+      submissionLockRef.current = false;
+    },
+  });
+  const retry = useMutation({
+    mutationFn: () => {
+      if (analysisId === null) throw new Error('ANALYSIS_NOT_SELECTED');
+      return retryAnalysis(request, analysisId);
+    },
+    onSuccess: (result) => selectAnalysis(result.id),
+    onSettled: () => {
+      retryLockRef.current = false;
+    },
+  });
+  const canAnalyze = flightPlanId !== undefined && routeVersion !== undefined && !isRouteDirty;
+  const startAnalysis = (): void => {
+    if (!canAnalyze || submissionLockRef.current || submission.isPending) return;
+    submissionLockRef.current = true;
+    submission.mutate();
+  };
+  const retryCurrentAnalysis = (): void => {
+    if (analysisId === null || retryLockRef.current || retry.isPending) return;
+    retryLockRef.current = true;
+    retry.mutate();
   };
 
   useEffect(() => {
@@ -262,11 +300,11 @@ export function RouteEditor({
   }, [currentAnalysisStatus, queryClient]);
 
   useEffect(() => {
-    if (activeTab !== 'ANALYSIS' || selectedBatteryTimelineKey === null) return;
+    if (!analysisOpen || selectedBatteryTimelineKey === null) return;
     document.getElementById(`battery-timeline-${selectedBatteryTimelineKey}`)?.focus({
       preventScroll: false,
     });
-  }, [activeTab, selectedBatteryTimelineKey]);
+  }, [analysisOpen, selectedBatteryTimelineKey]);
 
   useEffect(() => {
     if (selectedClientId === null) return;
@@ -286,11 +324,6 @@ export function RouteEditor({
     actionRefs.current.get(action)?.focus({ preventScroll: true });
     focusActionRef.current = null;
   }, [points]);
-
-  useEffect(() => {
-    if (!analysisOpen) return;
-    analysisHeadingRef.current?.focus({ preventScroll: true });
-  }, [analysisOpen]);
 
   const selectPoint = (clientId: string): void => {
     onSelectedClientIdChange(clientId);
@@ -352,7 +385,6 @@ export function RouteEditor({
   const tabs: readonly Readonly<{ id: PlannerTab; label: string }>[] = [
     { id: 'MAP', label: 'Bản đồ' },
     { id: 'WAYPOINTS', label: 'Điểm hành trình' },
-    { id: 'ANALYSIS', label: 'Phân tích chuyến bay' },
   ];
 
   return (
@@ -409,18 +441,6 @@ export function RouteEditor({
             <Plus aria-hidden="true" className="size-4" />
             Thêm điểm hành trình
           </button>
-          <button
-            aria-expanded={analysisOpen}
-            className={secondaryButtonClassName}
-            onClick={() => {
-              onAnalysisOpenChange(!analysisOpen);
-              if (!analysisOpen) onActiveTabChange('ANALYSIS');
-            }}
-            ref={analysisButtonRef}
-            type="button"
-          >
-            Phân tích chuyến bay
-          </button>
         </div>
       </div>
       <div
@@ -439,10 +459,7 @@ export function RouteEditor({
             }
             id={`planner-${tab.id.toLowerCase()}-tab`}
             key={tab.id}
-            onClick={() => {
-              onActiveTabChange(tab.id);
-              if (tab.id === 'ANALYSIS') onAnalysisOpenChange(true);
-            }}
+            onClick={() => onActiveTabChange(tab.id)}
             role="tab"
             type="button"
           >
@@ -477,7 +494,7 @@ export function RouteEditor({
               );
               if (timelinePoint !== undefined) {
                 setSelectedBatteryTimelineKey(timelinePoint.timelineKey);
-                onActiveTabChange('ANALYSIS');
+                onAnalysisOpenChange(true);
                 return;
               }
               onActiveTabChange('WAYPOINTS');
@@ -495,7 +512,7 @@ export function RouteEditor({
             restrictedZones={restrictedZones}
             onSelectWeatherSample={(sampleKey) => {
               setSelectedWeatherSampleKey(sampleKey);
-              onActiveTabChange('ANALYSIS');
+              onAnalysisOpenChange(true);
             }}
             selectedWeatherSampleKey={selectedWeatherSampleKey}
             selectedTerrainLocation={
@@ -505,7 +522,7 @@ export function RouteEditor({
             }
             onSelectBatteryTimeline={(timelineKey) => {
               setSelectedBatteryTimelineKey(timelineKey);
-              onActiveTabChange('ANALYSIS');
+              onAnalysisOpenChange(true);
             }}
             selectedBatteryLocation={(() => {
               const point = visibleBattery?.timeline.find(
@@ -683,160 +700,127 @@ export function RouteEditor({
             })}
           </div>
         </aside>
-        {analysisOpen ? (
-          <aside
-            aria-labelledby="planner-analysis-tab"
-            className={
-              activeTab === 'ANALYSIS'
-                ? 'motion-state-enter min-w-0 border bg-card p-4 lg:col-span-2'
-                : 'min-w-0 border bg-card p-4 max-lg:hidden lg:col-span-2'
-            }
-            id="planner-analysis-panel"
-            role="tabpanel"
-          >
-            <div className="flex items-start justify-between gap-3">
+      </div>
+      <AnalysisModal
+        analysisId={analysisId}
+        analysisState={analysisState}
+        canAnalyze={canAnalyze}
+        flightPlanId={flightPlanId}
+        isOpen={analysisOpen}
+        isRouteDirty={isRouteDirty}
+        isSubmitting={submission.isPending}
+        onOpenChange={onAnalysisOpenChange}
+        onStart={startAnalysis}
+        planName={planName}
+        routeVersion={routeVersion}
+      >
+        <div className="min-w-0 space-y-8">
+          <AnalysisPanel
+            analysisId={analysisId}
+            connection={analysisProgress.connection}
+            isLongQueued={analysisProgress.isLongQueued}
+            isRetrying={retry.isPending}
+            isRouteDirty={isRouteDirty}
+            isSubmitting={submission.isPending}
+            onRefresh={analysisProgress.refresh}
+            onRetry={retryCurrentAnalysis}
+            onSubmit={startAnalysis}
+            retryError={retry.error}
+            state={analysisState}
+            submissionError={submission.error}
+          />
+          <div className="min-w-0 border-t pt-8">
+            <RouteCalculationPanel
+              calculation={calculation}
+              error={calculationError}
+              isLoading={isCalculationLoading}
+              isOutdated={isCalculationOutdated}
+              onRetry={onRetryCalculation}
+            />
+          </div>
+          {flightPlanId === undefined ||
+          analysisId === null ||
+          analysisState?.status !== 'COMPLETED' ? null : (
+            <section aria-labelledby="analysis-details-heading" className="min-w-0 border-t pt-8">
               <div>
-                <h3
-                  className="text-lg font-semibold"
-                  id="planner-analysis-tab"
-                  ref={analysisHeadingRef}
-                  tabIndex={-1}
-                >
-                  Phân tích chuyến bay
+                <h3 className="text-lg font-semibold" id="analysis-details-heading">
+                  Kết quả phân tích chi tiết
                 </h3>
-                <p className="mt-1 max-w-4xl text-sm text-muted-foreground">
-                  Đánh giá lộ trình đã lưu dựa trên khu vực hạn chế, thời tiết, địa hình, pin và quy
-                  tắc an toàn.
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Xem dữ liệu và phát hiện theo từng nguồn đã được xử lý cho lần phân tích này.
                 </p>
               </div>
-              <button
-                aria-label="Đóng bảng phân tích"
-                className="motion-action inline-flex size-11 items-center justify-center rounded-md border bg-background hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() => {
-                  onAnalysisOpenChange(false);
-                  onActiveTabChange('MAP');
-                  analysisButtonRef.current?.focus({ preventScroll: true });
-                }}
-                type="button"
-              >
-                <X aria-hidden="true" className="size-4" />
-              </button>
-            </div>
-            <div className="mt-6 min-w-0 space-y-8">
-              {flightPlanId === undefined ? null : (
-                <AnalysisPanel
-                  analysisId={analysisId}
-                  flightPlanId={flightPlanId}
+              <div className="mt-6 min-w-0 space-y-10">
+                <RestrictedZoneResults
+                  analysis={restrictedZonesQuery.data}
+                  error={restrictedZonesQuery.isError}
+                  isLoading={restrictedZonesQuery.isLoading}
+                  isOutdated={analysisState.outdated}
                   isRouteDirty={isRouteDirty}
-                  onAnalysisIdChange={selectAnalysis}
-                  onAnalysisStateChange={setAnalysisState}
-                  routeVersion={routeVersion}
+                  onRetry={() => void restrictedZonesQuery.refetch()}
+                  onSelect={(zoneId, findingKey) => {
+                    setSelectedRestrictedZoneId(zoneId);
+                    setSelectedRestrictedZoneFindingKey(findingKey);
+                  }}
+                  selectedFindingKey={selectedRestrictedZoneFindingKey}
                 />
-              )}
-              <div className={flightPlanId === undefined ? 'min-w-0' : 'min-w-0 border-t pt-8'}>
-                <RouteCalculationPanel
-                  calculation={calculation}
-                  error={calculationError}
-                  isLoading={isCalculationLoading}
-                  isOutdated={isCalculationOutdated}
-                  onRetry={onRetryCalculation}
+                <BatteryResults
+                  analysis={batteryQuery.data}
+                  error={batteryQuery.isError && previousBatteryQuery.data === undefined}
+                  isLoading={batteryQuery.isLoading && previousBatteryQuery.data === undefined}
+                  isPreviousResult={batteryShowsPrevious}
+                  isRouteDirty={isRouteDirty}
+                  isRunning={false}
+                  onRetry={() => void batteryQuery.refetch()}
+                  onSelectTimelinePoint={(timelineKey) => {
+                    setSelectedBatteryTimelineKey(timelineKey);
+                    onAnalysisOpenChange(false);
+                    onActiveTabChange('MAP');
+                  }}
+                  previousAnalysis={previousBatteryQuery.data}
+                  selectedTimelineKey={selectedBatteryTimelineKey}
                 />
-              </div>
-              {flightPlanId === undefined || analysisId === null ? null : (
-                <section
-                  aria-labelledby="analysis-details-heading"
-                  className="min-w-0 border-t pt-8"
-                >
-                  <div>
-                    <h4 className="text-lg font-semibold" id="analysis-details-heading">
-                      Kết quả phân tích chi tiết
-                    </h4>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Xem dữ liệu và phát hiện theo từng nguồn đã được xử lý cho lần phân tích này.
+                <TerrainResults
+                  analysis={terrainQuery.data}
+                  error={terrainQuery.isError}
+                  isLoading={terrainQuery.isLoading}
+                  onRetry={() => void terrainQuery.refetch()}
+                  onSelectSample={(sampleKey) => {
+                    setSelectedTerrainSampleKey(sampleKey);
+                    onAnalysisOpenChange(false);
+                    onActiveTabChange('MAP');
+                  }}
+                  selectedSampleKey={selectedTerrainSampleKey}
+                />
+                <div className="min-w-0">
+                  <WeatherResults
+                    analysis={visibleWeather}
+                    error={weatherQuery.isError && visibleWeather === undefined}
+                    isLoading={weatherQuery.isLoading && visibleWeather === undefined}
+                    isPreviousResult={weatherShowsPrevious}
+                    isRefreshing={weatherRefreshMutation.isPending}
+                    isRouteDirty={isRouteDirty}
+                    onRefresh={() => void weatherRefreshMutation.mutateAsync()}
+                    onRetry={() => void weatherQuery.refetch()}
+                    onSelectSample={(sampleKey) => {
+                      setSelectedWeatherSampleKey(sampleKey);
+                      onAnalysisOpenChange(false);
+                      onActiveTabChange('MAP');
+                    }}
+                    previousAnalysis={previousWeatherQuery.data}
+                    selectedSampleKey={selectedWeatherSampleKey}
+                  />
+                  {weatherRefreshMutation.isError ? (
+                    <p className="mt-3 text-sm text-destructive" role="alert">
+                      Hiện không thể làm mới thời tiết. Hãy giữ kết quả hiện tại và thử lại.
                     </p>
-                  </div>
-                  <div className="mt-6 min-w-0 space-y-10">
-                    <RestrictedZoneResults
-                      analysis={restrictedZonesQuery.data}
-                      error={restrictedZonesQuery.isError}
-                      isLoading={restrictedZonesQuery.isLoading}
-                      isOutdated={analysisState?.outdated === true}
-                      isRouteDirty={isRouteDirty}
-                      onRetry={() => void restrictedZonesQuery.refetch()}
-                      onSelect={(zoneId, findingKey) => {
-                        setSelectedRestrictedZoneId(zoneId);
-                        setSelectedRestrictedZoneFindingKey(findingKey);
-                      }}
-                      selectedFindingKey={selectedRestrictedZoneFindingKey}
-                    />
-                    <BatteryResults
-                      analysis={batteryQuery.data}
-                      error={batteryQuery.isError && previousBatteryQuery.data === undefined}
-                      isLoading={
-                        analysisId !== null &&
-                        (analysisIsTerminal || batteryStageReached) &&
-                        batteryQuery.isLoading &&
-                        previousBatteryQuery.data === undefined
-                      }
-                      isPreviousResult={batteryShowsPrevious}
-                      isRouteDirty={isRouteDirty}
-                      isRunning={analysisId !== null && !analysisIsTerminal}
-                      onRetry={() => void batteryQuery.refetch()}
-                      onSelectTimelinePoint={(timelineKey) => {
-                        setSelectedBatteryTimelineKey(timelineKey);
-                        onActiveTabChange('MAP');
-                      }}
-                      previousAnalysis={previousBatteryQuery.data}
-                      selectedTimelineKey={selectedBatteryTimelineKey}
-                    />
-                    <TerrainResults
-                      analysis={terrainQuery.data}
-                      error={terrainQuery.isError}
-                      isLoading={
-                        analysisId !== null && analysisIsTerminal && terrainQuery.isLoading
-                      }
-                      onRetry={() => void terrainQuery.refetch()}
-                      onSelectSample={(sampleKey) => {
-                        setSelectedTerrainSampleKey(sampleKey);
-                        onActiveTabChange('MAP');
-                      }}
-                      selectedSampleKey={selectedTerrainSampleKey}
-                    />
-                    <div className="min-w-0">
-                      <WeatherResults
-                        analysis={visibleWeather}
-                        error={weatherQuery.isError && visibleWeather === undefined}
-                        isLoading={
-                          analysisId !== null &&
-                          analysisIsTerminal &&
-                          weatherQuery.isLoading &&
-                          visibleWeather === undefined
-                        }
-                        isPreviousResult={weatherShowsPrevious}
-                        isRefreshing={weatherRefreshMutation.isPending}
-                        isRouteDirty={isRouteDirty}
-                        onRefresh={() => void weatherRefreshMutation.mutateAsync()}
-                        onRetry={() => void weatherQuery.refetch()}
-                        onSelectSample={(sampleKey) => {
-                          setSelectedWeatherSampleKey(sampleKey);
-                          onActiveTabChange('MAP');
-                        }}
-                        previousAnalysis={previousWeatherQuery.data}
-                        selectedSampleKey={selectedWeatherSampleKey}
-                      />
-                      {weatherRefreshMutation.isError ? (
-                        <p className="mt-3 text-sm text-destructive" role="alert">
-                          Hiện không thể làm mới thời tiết. Hãy giữ kết quả hiện tại và thử lại.
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-                </section>
-              )}
-            </div>
-          </aside>
-        ) : null}
-      </div>
+                  ) : null}
+                </div>
+              </div>
+            </section>
+          )}
+        </div>
+      </AnalysisModal>
     </section>
   );
 }

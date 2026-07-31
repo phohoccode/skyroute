@@ -9,11 +9,13 @@ import { createAnalysisQueueConnection } from '@api/modules/analyses/analysis-qu
 @Injectable()
 export class QueueHealthIndicator implements OnModuleDestroy {
   private readonly queue: Queue;
+  private readonly workerEnabled: boolean;
 
   public constructor(
     @Inject(redisConfig.KEY) redis: ConfigType<typeof redisConfig>,
     @Inject(analysisQueueConfig.KEY) queueConfig: ConfigType<typeof analysisQueueConfig>,
   ) {
+    this.workerEnabled = queueConfig.workerEnabled;
     this.queue = new Queue(ANALYSIS_QUEUE_NAME, {
       connection: createAnalysisQueueConnection(redis),
       prefix: queueConfig.prefix,
@@ -26,6 +28,8 @@ export class QueueHealthIndicator implements OnModuleDestroy {
       status: 'down' | 'up';
     }>
   > {
+    if (!this.workerEnabled) return { status: 'down' };
+
     try {
       const counts = await this.queue.getJobCounts('active', 'delayed', 'failed', 'waiting');
       return {

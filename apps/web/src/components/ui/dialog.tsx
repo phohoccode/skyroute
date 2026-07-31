@@ -7,7 +7,8 @@ import type { ComponentPropsWithoutRef, ElementRef, ReactNode } from 'react';
 
 import { cn } from '@web/lib/utils';
 
-type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'fullscreen-mobile' | 'geometry-editor';
+type DialogSize =
+  'sm' | 'md' | 'lg' | 'xl' | 'fullscreen' | 'fullscreen-mobile' | 'geometry-editor';
 type DialogScroll = 'content' | 'page';
 type DialogIntent = 'default' | 'destructive';
 
@@ -16,6 +17,8 @@ const sizeClasses: Record<DialogSize, string> = {
   md: 'sm:max-w-lg',
   lg: 'sm:max-w-2xl',
   xl: 'sm:max-w-4xl',
+  fullscreen:
+    'h-[100dvh] max-h-[100dvh] w-screen max-w-none rounded-none border-0 sm:h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:rounded-md sm:border',
   'fullscreen-mobile':
     'max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-full max-sm:rounded-none sm:max-w-2xl',
   'geometry-editor':
@@ -41,6 +44,7 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 type DialogContentProps = ComponentPropsWithoutRef<typeof DialogPrimitive.Content> &
   Readonly<{
+    closeLabel?: string;
     closeDisabled?: boolean;
     intent?: DialogIntent;
     scroll?: DialogScroll;
@@ -56,6 +60,7 @@ export const DialogContent = forwardRef<
     {
       children,
       className,
+      closeLabel = 'Đóng',
       closeDisabled = false,
       intent = 'default',
       onEscapeKeyDown,
@@ -93,7 +98,7 @@ export const DialogContent = forwardRef<
         {children}
         {showCloseButton ? (
           <DialogPrimitive.Close
-            aria-label="Đóng"
+            aria-label={closeLabel}
             className="motion-action absolute right-3 top-3 grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
             disabled={closeDisabled}
           >

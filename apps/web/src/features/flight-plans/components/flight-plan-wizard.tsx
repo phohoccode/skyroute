@@ -305,7 +305,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
         ? undefined
         : form.getValues('waypoints').find((_waypoint, index) => index === order);
     setStep(3);
-    setPlannerTab(routeFocus.timelineKey === undefined ? 'MAP' : 'ANALYSIS');
+    setPlannerTab('MAP');
     setAnalysisOpen(routeFocus.timelineKey !== undefined);
     setSelectedClientId(point?.clientId ?? null);
     appliedFocus.current = true;

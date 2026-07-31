@@ -52,6 +52,7 @@ export class AnalysisSubmissionService {
         principal.userId,
         this.correlationContext.getCorrelationId() ?? null,
       );
+      this.logEnqueued(prepared.analysis);
       await this.events.publishCurrent(prepared.analysis.id);
       return prepared.analysis;
     } catch (error: unknown) {
@@ -97,6 +98,7 @@ export class AnalysisSubmissionService {
         principal.userId,
         this.correlationContext.getCorrelationId() ?? null,
       );
+      this.logEnqueued(prepared.analysis);
       await this.events.publishCurrent(prepared.analysis.id);
       return prepared.analysis;
     } catch (error: unknown) {
@@ -123,6 +125,7 @@ export class AnalysisSubmissionService {
         this.correlationContext.getCorrelationId() ?? null,
         { bypassWeatherCache: true },
       );
+      this.logEnqueued(prepared.analysis);
       await this.events.publishCurrent(prepared.analysis.id);
       return prepared.analysis;
     } catch (error: unknown) {
@@ -134,5 +137,17 @@ export class AnalysisSubmissionService {
       if (error instanceof AnalysisQueueUnavailableException) throw error;
       throw new AnalysisQueueUnavailableException();
     }
+  }
+
+  private logEnqueued(analysis: FlightAnalysis): void {
+    this.logger.log(
+      'Analysis job enqueue confirmed',
+      {
+        analysisId: analysis.id,
+        flightPlanId: analysis.flightPlanId,
+        jobId: analysis.jobId,
+      },
+      AnalysisSubmissionService.name,
+    );
   }
 }

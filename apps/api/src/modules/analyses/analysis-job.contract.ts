@@ -40,8 +40,8 @@ export function createAnalysisIdempotencyKey(
   });
 }
 
-export function createAnalysisJobId(analysisId: string): string {
-  return `analysis-${analysisId}`;
+export function createAnalysisJobId(analysisId: string, inputHash: string): string {
+  return `analysis-${analysisId}-${inputHash.slice(0, 32)}`;
 }
 
 export function createAnalysisRetryIdempotencyKey(

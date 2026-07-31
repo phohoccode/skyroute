@@ -1,28 +1,26 @@
 'use client';
 
 import { CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
-import { useEffect } from 'react';
-import { useMutation } from '@tanstack/react-query';
 
-import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { getAnalysisFailureMessage } from '@web/content/vi/domain-messages';
-import {
-  retryAnalysis,
-  submitAnalysis,
-  type AnalysisState,
-  type AnalysisSubmission,
-} from '../api/analysis-api';
-import { useAnalysisProgress } from '../hooks/use-analysis-progress';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { getAnalysisStatusPresentation } from '@web/features/flight-plans/status-presentations';
+import { ApiClientError } from '@web/features/auth/api/api-client';
+import type { AnalysisState } from '../api/analysis-api';
 
 type AnalysisPanelProps = Readonly<{
   analysisId: string | null;
-  flightPlanId: string | undefined;
+  connection: 'POLLING' | 'STREAMING' | null;
+  isLongQueued: boolean;
+  isRetrying: boolean;
   isRouteDirty: boolean;
-  onAnalysisIdChange(analysisId: string): void;
-  onAnalysisStateChange(state: AnalysisState | null): void;
-  routeVersion: number | undefined;
+  isSubmitting: boolean;
+  onRefresh(): void;
+  onRetry(): void;
+  onSubmit(): void;
+  retryError: unknown | null;
+  state: AnalysisState | null;
+  submissionError: unknown | null;
 }>;
 
 const stagePresentation: Readonly<
@@ -45,7 +43,7 @@ const stagePresentation: Readonly<
     title: 'Kiểm tra quy tắc an toàn',
   },
   QUEUED: {
-    description: 'Phân tích đang chờ worker tiếp nhận.',
+    description: 'Hệ thống đang tiếp nhận yêu cầu phân tích…',
     title: 'Đang chờ xử lý',
   },
   RESTRICTED_ZONE_ANALYSIS: {
@@ -105,88 +103,111 @@ function failureAction(state: AnalysisState): string {
   return 'Kiểm tra dữ liệu kế hoạch đã lưu trước khi chạy một phân tích mới.';
 }
 
-function messageFor(error: unknown): string {
-  return error instanceof Error
-    ? 'Không thể bắt đầu phân tích. Vui lòng thử lại sau ít phút.'
-    : 'Phân tích không khả dụng.';
-}
-
 export function AnalysisPanel({
   analysisId,
-  flightPlanId,
+  connection,
+  isLongQueued,
+  isRetrying,
   isRouteDirty,
-  onAnalysisIdChange,
-  onAnalysisStateChange,
-  routeVersion,
+  isSubmitting,
+  onRefresh,
+  onRetry,
+  onSubmit,
+  retryError,
+  state,
+  submissionError,
 }: AnalysisPanelProps) {
-  const { request, stream } = useAuth();
-  const submission = useMutation({
-    mutationFn: async (): Promise<AnalysisSubmission> => {
-      if (flightPlanId === undefined || routeVersion === undefined)
-        throw new Error('PLAN_NOT_SAVED');
-      return submitAnalysis(request, flightPlanId, routeVersion);
-    },
-    onSuccess: (result) => onAnalysisIdChange(result.id),
-  });
-  const retry = useMutation({
-    mutationFn: async (): Promise<AnalysisSubmission> => {
-      if (analysisId === null) throw new Error('ANALYSIS_NOT_SELECTED');
-      return retryAnalysis(request, analysisId);
-    },
-    onSuccess: (result) => onAnalysisIdChange(result.id),
-  });
-  const progress = useAnalysisProgress(analysisId, request, stream);
-  const state = progress.state;
-  useEffect(() => onAnalysisStateChange(state), [onAnalysisStateChange, state]);
-  const canAnalyze = flightPlanId !== undefined && routeVersion !== undefined && !isRouteDirty;
   const canRetry =
     state?.status === 'FAILED' &&
     (state.retryable === true || state.failure?.retryable === true) &&
     !state.outdated;
   const stage = state === null ? null : getStagePresentation(state.progressStage);
+  const queueUnavailable =
+    submissionError instanceof ApiClientError &&
+    submissionError.options.code === 'ANALYSIS_QUEUE_UNAVAILABLE';
 
   return (
     <section aria-labelledby="analysis-status-heading" className="min-w-0 space-y-5">
-      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:gap-6">
-        <div className="min-w-0">
-          <h4 className="text-base font-semibold" id="analysis-status-heading">
-            Trạng thái phân tích
-          </h4>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Phân tích sử dụng lộ trình đã lưu mới nhất. Hãy lưu thay đổi cục bộ trước khi bắt đầu.
-          </p>
-        </div>
-        <button
-          className="motion-action inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60 max-sm:w-full max-sm:justify-center"
-          disabled={!canAnalyze || submission.isPending || retry.isPending}
-          onClick={() => void submission.mutateAsync().catch(() => undefined)}
-          type="button"
-        >
-          {submission.isPending ? (
-            <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-          ) : null}
-          Bắt đầu phân tích
-        </button>
+      <div>
+        <h3 className="text-base font-semibold" id="analysis-status-heading">
+          Trạng thái phân tích
+        </h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Phân tích sử dụng lộ trình đã lưu mới nhất. Đóng bảng này không hủy tác vụ đang chạy.
+        </p>
       </div>
-      {!canAnalyze ? (
-        <p className="text-sm text-warning" role="status">
+
+      {isRouteDirty || analysisId === null ? (
+        <p
+          className="rounded-md border border-warning/40 bg-warning/5 p-4 text-sm text-warning"
+          role="status"
+        >
           {isRouteDirty
-            ? 'Hãy lưu thay đổi lộ trình trước khi phân tích.'
-            : 'Hãy lưu kế hoạch bay hoàn chỉnh trước khi phân tích.'}
+            ? 'Lộ trình có thay đổi chưa lưu. Hãy đóng bảng, lưu kế hoạch rồi bắt đầu phân tích.'
+            : 'Hãy lưu kế hoạch bay hoàn chỉnh trước khi bắt đầu phân tích.'}
         </p>
       ) : null}
-      {submission.isError || retry.isError ? (
-        <p className="text-sm text-destructive" role="alert">
-          {messageFor(submission.error ?? retry.error)}
-        </p>
+
+      {isSubmitting ? (
+        <div
+          aria-live="polite"
+          className="flex items-center gap-3 rounded-md border p-4"
+          role="status"
+        >
+          <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
+          <div>
+            <p className="font-medium">Đang gửi yêu cầu phân tích</p>
+            <p className="text-sm text-muted-foreground">
+              Vui lòng giữ nguyên lộ trình trong giây lát.
+            </p>
+          </div>
+        </div>
       ) : null}
+
+      {submissionError !== null || retryError !== null ? (
+        <div className="rounded-md border border-destructive/40 bg-destructive/5 p-4" role="alert">
+          <p className="font-medium">
+            {queueUnavailable
+              ? 'Dịch vụ phân tích hiện chưa sẵn sàng'
+              : 'Không thể bắt đầu phân tích'}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {queueUnavailable
+              ? 'Kế hoạch của bạn vẫn được giữ nguyên. Vui lòng thử lại sau ít phút.'
+              : 'Vui lòng kiểm tra kết nối và thử lại sau ít phút.'}
+          </p>
+          {submissionError === null ? null : (
+            <button
+              className="motion-action mt-3 inline-flex min-h-11 items-center gap-2 rounded-md border bg-background px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={isSubmitting}
+              onClick={onSubmit}
+              type="button"
+            >
+              <RefreshCw aria-hidden="true" className="size-4" />
+              Thử lại
+            </button>
+          )}
+        </div>
+      ) : null}
+
+      {analysisId !== null && !isSubmitting && state === null ? (
+        <div
+          aria-live="polite"
+          className="flex items-center gap-3 rounded-md border p-4"
+          role="status"
+        >
+          <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
+          <p className="text-sm">Đang đồng bộ trạng thái phân tích mới nhất…</p>
+        </div>
+      ) : null}
+
       {state === null || stage === null ? null : (
         <div className="min-w-0 space-y-4" aria-live="polite">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <StatusBadge presentation={getAnalysisStatusPresentation(state.status)} size="md" />
-            {progress.connection === 'POLLING' ? (
-              <p className="text-sm text-muted-foreground">
-                Mất kết nối cập nhật trực tiếp. Đang đồng bộ trạng thái…
+            {connection === 'POLLING' ? (
+              <p className="text-sm text-muted-foreground" role="status">
+                Mất kết nối cập nhật trực tiếp. Đang đồng bộ trạng thái định kỳ…
               </p>
             ) : null}
           </div>
@@ -201,13 +222,13 @@ export function AnalysisPanel({
                   className="mt-0.5 size-5 shrink-0 text-destructive"
                 />
                 <div className="min-w-0">
-                  <h5 className="text-lg font-semibold">Phân tích chưa hoàn tất</h5>
+                  <h4 className="text-lg font-semibold">Phân tích chưa hoàn tất</h4>
                   <p className="mt-2 text-sm">
                     {state.failure === null
                       ? 'Không thể hoàn tất phân tích tại thời điểm này.'
                       : getAnalysisFailureMessage(state.failure.code)}
                   </p>
-                  <div className="mt-4 rounded-md bg-background/70 border p-3 text-sm">
+                  <div className="mt-4 rounded-md border bg-background/70 p-3 text-sm">
                     <p className="font-medium">Bước tiếp theo</p>
                     <p className="mt-1 text-muted-foreground">{failureAction(state)}</p>
                   </div>
@@ -219,11 +240,11 @@ export function AnalysisPanel({
                   {canRetry ? (
                     <button
                       className="motion-action mt-4 inline-flex min-h-11 items-center gap-2 rounded-md border bg-background px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 max-sm:w-full max-sm:justify-center"
-                      disabled={retry.isPending}
-                      onClick={() => void retry.mutateAsync().catch(() => undefined)}
+                      disabled={isRetrying}
+                      onClick={onRetry}
                       type="button"
                     >
-                      {retry.isPending ? (
+                      {isRetrying ? (
                         <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
                       ) : (
                         <RefreshCw aria-hidden="true" className="size-4" />
@@ -234,21 +255,50 @@ export function AnalysisPanel({
                 </div>
               </div>
             </div>
+          ) : state.status === 'COMPLETED' ? (
+            <div className="rounded-md border bg-muted/20 p-5" role="status">
+              <h4 className="font-semibold">Phân tích đã hoàn tất</h4>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Xem tổng quan lộ trình và từng nhóm kết quả ở bên dưới. Báo cáo đầy đủ có thông tin
+                nguồn và phiên bản dữ liệu.
+              </p>
+            </div>
           ) : (
-            <div className="space-y-3 rounded-md border bg-muted/20 p-5" role="status">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h5 className="font-semibold">{stage.title}</h5>
-                  <p className="mt-1 text-sm text-muted-foreground">{stage.description}</p>
+            <div className="space-y-4" role="status">
+              {state.status === 'QUEUED' && isLongQueued ? (
+                <div className="rounded-md border border-warning/40 bg-warning/5 p-4">
+                  <p className="font-medium">Phân tích đang chờ lâu hơn bình thường.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Bạn có thể kiểm tra lại trạng thái hoặc đóng bảng và tiếp tục theo dõi sau.
+                  </p>
+                  <button
+                    className="motion-action mt-3 inline-flex min-h-11 items-center gap-2 rounded-md border bg-background px-4 text-sm font-medium"
+                    onClick={onRefresh}
+                    type="button"
+                  >
+                    <RefreshCw aria-hidden="true" className="size-4" />
+                    Kiểm tra lại trạng thái
+                  </button>
                 </div>
-                <p className="text-2xl font-semibold tabular-nums">{state.progressPercent}%</p>
+              ) : null}
+              <div className="space-y-3 rounded-md border bg-muted/20 p-5">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h4 className="font-semibold">{stage.title}</h4>
+                    <p className="mt-1 text-sm text-muted-foreground">{stage.description}</p>
+                  </div>
+                  <p className="text-2xl font-semibold tabular-nums">{state.progressPercent}%</p>
+                </div>
+                <progress
+                  aria-label={`Tiến trình phân tích ${state.progressPercent}%`}
+                  aria-valuemax={100}
+                  aria-valuemin={0}
+                  aria-valuenow={state.progressPercent}
+                  className="h-2 w-full"
+                  max="100"
+                  value={state.progressPercent}
+                />
               </div>
-              <progress
-                aria-label={`Tiến trình phân tích ${state.progressPercent}%`}
-                className="h-2 w-full"
-                max="100"
-                value={state.progressPercent}
-              />
             </div>
           )}
           {state.outdated ? (

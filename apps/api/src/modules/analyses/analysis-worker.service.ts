@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 
 import {
   analysisQueueConfig,
+  ANALYSIS_JOB_CONTRACT_VERSION,
   ANALYSIS_JOB_NAME,
   ANALYSIS_QUEUE_NAME,
 } from '@api/config/analysis-queue.config';
@@ -15,7 +16,10 @@ import { jobBackoffStrategy, withJobTimeout } from '@api/common/operations/job-b
 import { OperationalMetricsService } from '@api/common/operations/operational-metrics.service';
 import { sha256CanonicalJson } from '@api/modules/analyses/canonical-json';
 import { AnalysisSegment } from '@api/modules/analyses/entities/analysis-segment.entity';
-import { AnalysisProgressStage } from '@api/modules/analyses/entities/analysis.enums';
+import {
+  AnalysisProgressStage,
+  FlightAnalysisStatus,
+} from '@api/modules/analyses/entities/analysis.enums';
 import { FlightAnalysis } from '@api/modules/analyses/entities/flight-analysis.entity';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 import {
@@ -39,7 +43,12 @@ import {
 } from './entities/analysis-weather-snapshot.entity';
 
 import { AnalysisJobInvalidException, AnalysisStateConflictException } from './analysis.exceptions';
-import { type AnalysisJobPayload, type AnalysisJobResult } from './analysis-job.contract';
+import {
+  createAnalysisJobId,
+  type AnalysisJobPayload,
+  type AnalysisJobResult,
+} from './analysis-job.contract';
+import { analysisJobMatchesPayload } from './analysis-queue.service';
 import { AnalysisLifecycleService } from './analysis-lifecycle.service';
 import { AnalysisQueueService } from './analysis-queue.service';
 import {
@@ -141,9 +150,24 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
   ) {}
 
   public onModuleInit(): void {
-    if (!this.queueConfig.workerEnabled) return;
+    if (!this.queueConfig.workerEnabled) {
+      this.logger.warn(
+        'Analysis worker is disabled',
+        { queue: ANALYSIS_QUEUE_NAME, queuePrefix: this.queueConfig.prefix },
+        AnalysisWorkerService.name,
+      );
+      return;
+    }
 
     this.start();
+    void this.recoverOrphanedQueuedAnalyses().catch((error: unknown) => {
+      this.logger.error(
+        'Queued analysis recovery scan failed',
+        undefined,
+        { errorType: error instanceof Error ? error.name : typeof error },
+        AnalysisWorkerService.name,
+      );
+    });
   }
 
   public start(): void {
@@ -164,6 +188,16 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
         settings: { backoffStrategy: jobBackoffStrategy },
       },
     );
+    this.queue.setWorkerRegistered(true);
+    this.logger.log(
+      'Analysis worker registered',
+      {
+        concurrency: this.queueConfig.workerConcurrency,
+        queue: ANALYSIS_QUEUE_NAME,
+        queuePrefix: this.queueConfig.prefix,
+      },
+      AnalysisWorkerService.name,
+    );
     this.worker.on('error', (error: Error) => {
       this.logger.error(
         'Analysis worker connection failed',
@@ -183,12 +217,23 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
   }
 
   public async onApplicationShutdown(): Promise<void> {
+    this.queue.setWorkerRegistered(false);
     await this.worker?.close();
   }
 
   private async process(
     job: Job<AnalysisJobPayload, AnalysisJobResult>,
   ): Promise<AnalysisJobResult> {
+    this.logger.log(
+      'Analysis worker received job',
+      {
+        analysisId: job.data.analysisId,
+        attempt: job.attemptsMade + 1,
+        flightPlanId: job.data.flightPlanId,
+        jobId: job.id,
+      },
+      AnalysisWorkerService.name,
+    );
     const start = await this.lifecycle.markRunning(job.data.analysisId);
     if (!start.shouldProcess) {
       this.metrics.increment('jobs_idempotent_noop_total', {
@@ -354,6 +399,83 @@ export class AnalysisWorkerService implements OnModuleInit, OnApplicationShutdow
       }
       throw error;
     }
+  }
+
+  private async recoverOrphanedQueuedAnalyses(): Promise<void> {
+    const analyses = await this.dataSource.getRepository(FlightAnalysis).find({
+      order: { queuedAt: 'ASC' },
+      take: 100,
+      where: { status: FlightAnalysisStatus.QUEUED },
+    });
+
+    for (const analysis of analyses) {
+      try {
+        const flightPlan = await this.dataSource
+          .getRepository(FlightPlan)
+          .findOneByOrFail({ id: analysis.flightPlanId });
+        if (await this.hasProcessableJob(analysis, flightPlan.ownerId)) continue;
+
+        const previousJobId = analysis.jobId;
+        const jobId = createAnalysisJobId(analysis.id, analysis.inputHash);
+        const update = await this.dataSource
+          .getRepository(FlightAnalysis)
+          .update({ id: analysis.id, status: FlightAnalysisStatus.QUEUED }, { jobId });
+        if (update.affected !== 1) continue;
+
+        analysis.jobId = jobId;
+        await this.queue.enqueue(analysis, flightPlan.ownerId, null);
+        this.logger.warn(
+          'Recovered orphaned queued analysis',
+          {
+            analysisId: analysis.id,
+            flightPlanId: analysis.flightPlanId,
+            jobId,
+            previousJobId,
+          },
+          AnalysisWorkerService.name,
+        );
+      } catch (error: unknown) {
+        try {
+          await this.lifecycle.fail(analysis.id, {
+            code: 'ANALYSIS_ENQUEUE_FAILED',
+            message: 'Analysis could not be queued. Try again later.',
+            retryable: true,
+          });
+        } catch {
+          // The structured recovery error below remains the safe operational signal.
+        }
+        this.logger.error(
+          'Queued analysis recovery failed',
+          undefined,
+          {
+            analysisId: analysis.id,
+            errorType: error instanceof Error ? error.name : typeof error,
+            flightPlanId: analysis.flightPlanId,
+          },
+          AnalysisWorkerService.name,
+        );
+      }
+    }
+  }
+
+  private async hasProcessableJob(analysis: FlightAnalysis, ownerId: string): Promise<boolean> {
+    if (analysis.jobId === null) return false;
+    const job = await this.queue.getQueue().getJob(analysis.jobId);
+    if (job === undefined) return false;
+    const expected: AnalysisJobPayload = {
+      analysisId: analysis.id,
+      bypassWeatherCache: job.data.bypassWeatherCache,
+      contractVersion: ANALYSIS_JOB_CONTRACT_VERSION,
+      correlationId: null,
+      flightPlanId: analysis.flightPlanId,
+      inputHash: analysis.inputHash,
+      ownerId,
+      routeVersion: analysis.routeVersion,
+    };
+    if (!analysisJobMatchesPayload(job.data, expected)) return false;
+    return ['active', 'delayed', 'prioritized', 'waiting', 'waiting-children'].includes(
+      await job.getState(),
+    );
   }
 
   private async assertSegmentsMatch(analysis: FlightAnalysis): Promise<void> {

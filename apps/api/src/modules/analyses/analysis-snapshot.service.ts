@@ -503,7 +503,7 @@ export class AnalysisSnapshotService {
         status: FlightAnalysisStatus.QUEUED,
       }),
     );
-    analysis.jobId = createAnalysisJobId(analysis.id);
+    analysis.jobId = createAnalysisJobId(analysis.id, analysis.inputHash);
     await analysisRepository.save(analysis);
     const segments = snapshot.calculation.segments.map((segment) =>
       manager.getRepository(AnalysisSegment).create({

@@ -160,6 +160,7 @@ export class AdminProviderStatusService {
   private async checkQueue(): Promise<AdminProviderComponent> {
     const started = performance.now();
     try {
+      const worker = this.queue.getWorkerStatus();
       const counts = await this.queue
         .getQueue()
         .getJobCounts('active', 'delayed', 'failed', 'waiting');
@@ -172,16 +173,19 @@ export class AdminProviderStatusService {
       const degraded =
         queueCounts.waiting >= ADMIN_QUEUE_DEGRADED_WAITING_COUNT ||
         queueCounts.failed >= ADMIN_QUEUE_DEGRADED_FAILED_COUNT;
+      const workerUnavailable = !worker.enabled || !worker.registered;
       return {
         key: 'ANALYSIS_QUEUE',
         label: 'Hàng đợi phân tích',
         latencyMs: Math.round(performance.now() - started),
         lastSuccessfulCheck: new Date().toISOString(),
-        message: degraded
-          ? 'Tồn đọng trong hàng đợi cần được xem xét.'
-          : 'Hàng đợi đang phản hồi bình thường.',
+        message: workerUnavailable
+          ? 'Dịch vụ xử lý phân tích chưa đăng ký với hàng đợi.'
+          : degraded
+            ? 'Tồn đọng trong hàng đợi cần được xem xét.'
+            : 'Hàng đợi đang phản hồi bình thường.',
         queueCounts,
-        status: degraded ? 'DEGRADED' : 'UP',
+        status: workerUnavailable ? 'DOWN' : degraded ? 'DEGRADED' : 'UP',
       };
     } catch {
       return {

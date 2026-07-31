@@ -8,11 +8,12 @@ import { FlightPlanWizard } from '@web/features/flight-plans/components/flight-p
 import type { FlightPlan } from '@web/features/flight-plans/types';
 
 const request = vi.fn();
+const stream = vi.fn();
 const push = vi.fn();
 const replace = vi.fn();
 
 vi.mock('@web/features/auth/hooks/use-auth', () => ({
-  useAuth: () => ({ request }),
+  useAuth: () => ({ request, stream }),
 }));
 
 vi.mock('next/navigation', () => ({

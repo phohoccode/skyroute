@@ -37,6 +37,26 @@ function DialogHarness() {
   );
 }
 
+function FullscreenDialogHarness() {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <button type="button">Mở phân tích</button>
+      </DialogTrigger>
+      <DialogContent closeLabel="Đóng bảng phân tích" size="fullscreen">
+        <DialogHeader>
+          <DialogTitle>Phân tích chuyến bay</DialogTitle>
+          <DialogDescription>Trạng thái và kết quả phân tích.</DialogDescription>
+        </DialogHeader>
+        <DialogBody data-testid="fullscreen-dialog-body">Nội dung dài</DialogBody>
+        <DialogFooter>
+          <button type="button">Hoàn tất</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function PendingConfirmationHarness({ confirm }: Readonly<{ confirm(): void }>) {
   const [open, setOpen] = useState(true);
   const [pending, setPending] = useState(false);
@@ -107,6 +127,29 @@ describe('shared dialog foundation', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(trigger).toHaveFocus();
+  });
+
+  it('uses one scrolling body in a mobile fullscreen and desktop inset dialog', () => {
+    render(<FullscreenDialogHarness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở phân tích' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Phân tích chuyến bay' });
+    expect(dialog).toHaveClass(
+      'h-[100dvh]',
+      'max-h-[100dvh]',
+      'w-screen',
+      'max-w-none',
+      'rounded-none',
+      'sm:h-[calc(100dvh-2rem)]',
+      'sm:w-[calc(100vw-2rem)]',
+      'sm:rounded-md',
+    );
+    expect(screen.getByTestId('fullscreen-dialog-body')).toHaveClass(
+      'min-h-0',
+      'flex-1',
+      'overflow-y-auto',
+    );
+    expect(screen.getByRole('button', { name: 'Đóng bảng phân tích' })).toBeInTheDocument();
   });
 
   it('closes a regular dialog when the user interacts outside it', async () => {
