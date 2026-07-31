@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  LoaderCircle,
   LocateFixed,
   MapPin,
   MousePointer2,
@@ -103,6 +104,10 @@ type WeatherMarkerRecord = Readonly<{
   marker: MapLibreMarker;
 }>;
 type BasemapErrorKind = 'IMPORT' | 'NETWORK' | 'RESOURCE' | 'STYLE' | 'WEBGL';
+type GeolocationState = Readonly<{
+  message: string | null;
+  status: 'ERROR' | 'IDLE' | 'LOCATING' | 'SUCCESS';
+}>;
 
 const prohibitedPatternImageId = 'restricted-zone-prohibited-pattern';
 const warningPatternImageId = 'restricted-zone-warning-pattern';
@@ -110,6 +115,33 @@ const noopClearRestrictedZoneSelection = (): void => undefined;
 const noopSelectRestrictedZone = (): void => undefined;
 const noopSelectWeatherSample = (): void => undefined;
 const noopSelectBatteryTimeline = (): void => undefined;
+const geolocationOptions: PositionOptions = {
+  enableHighAccuracy: true,
+  maximumAge: 30_000,
+  timeout: 10_000,
+};
+
+function geolocationErrorMessage(error: GeolocationPositionError): string {
+  switch (error.code) {
+    case error.PERMISSION_DENIED:
+      return 'Quyền truy cập vị trí đã bị từ chối. Hãy cho phép vị trí trong cài đặt trình duyệt rồi thử lại.';
+    case error.POSITION_UNAVAILABLE:
+      return 'Không thể xác định vị trí hiện tại. Hãy kiểm tra dịch vụ định vị trên thiết bị rồi thử lại.';
+    case error.TIMEOUT:
+      return 'Việc xác định vị trí mất quá nhiều thời gian. Hãy thử lại ở nơi có tín hiệu tốt hơn.';
+    default:
+      return 'Không thể xác định vị trí hiện tại. Hãy thử lại.';
+  }
+}
+
+function createUserLocationElement(): HTMLDivElement {
+  const element = document.createElement('div');
+  element.className =
+    'size-4 rounded-full border-2 border-white bg-primary shadow-[0_0_0_4px_hsl(var(--primary)/0.25)]';
+  element.setAttribute('aria-label', 'Vị trí hiện tại của bạn');
+  element.setAttribute('title', 'Vị trí hiện tại của bạn');
+  return element;
+}
 
 function basemapErrorMessage(kind: BasemapErrorKind): string {
   switch (kind) {
@@ -423,6 +455,8 @@ export function RouteMap({
   const markersRef = useRef(new Map<string, MarkerRecord>());
   const weatherMarkersRef = useRef(new Map<string, WeatherMarkerRecord>());
   const batteryMarkerRef = useRef<MarkerRecord | null>(null);
+  const userLocationMarkerRef = useRef<MapLibreMarker | null>(null);
+  const geolocationRequestRef = useRef(0);
   const loadedRef = useRef(false);
   const routeWasFittedRef = useRef(false);
   const lastRouteSignatureRef = useRef<string | null>(null);
@@ -440,6 +474,10 @@ export function RouteMap({
   const [retryVersion, setRetryVersion] = useState(0);
   const [renderVersion, setRenderVersion] = useState(0);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [geolocation, setGeolocation] = useState<GeolocationState>({
+    message: null,
+    status: 'IDLE',
+  });
 
   const styleUrl = resolveMapStyleUrl(process.env.NEXT_PUBLIC_MAP_STYLE_URL);
 
@@ -592,6 +630,9 @@ export function RouteMap({
       weatherMarkers.clear();
       batteryMarkerRef.current?.marker.remove();
       batteryMarkerRef.current = null;
+      userLocationMarkerRef.current?.remove();
+      userLocationMarkerRef.current = null;
+      geolocationRequestRef.current += 1;
       loadedRef.current = false;
       lastRouteSignatureRef.current = null;
       lastSelectedZoneIdRef.current = null;
@@ -828,6 +869,69 @@ export function RouteMap({
     lastSelectedZoneIdRef.current = selectedZone.id;
   }, [points, renderVersion, restrictedZones, selectedFinding, selectedZone]);
 
+  const locateUser = (): void => {
+    if (geolocation.status === 'LOCATING') return;
+    if (typeof navigator === 'undefined' || navigator.geolocation === undefined) {
+      setGeolocation({
+        message:
+          'Trình duyệt này không hỗ trợ xác định vị trí. Bạn vẫn có thể nhập tọa độ thủ công.',
+        status: 'ERROR',
+      });
+      return;
+    }
+    if (globalThis.isSecureContext === false) {
+      setGeolocation({
+        message: 'Trình duyệt chỉ cho phép xác định vị trí qua kết nối an toàn hoặc localhost.',
+        status: 'ERROR',
+      });
+      return;
+    }
+    const map = mapRef.current;
+    if (map === null || !loadedRef.current) {
+      setGeolocation({
+        message: 'Bản đồ chưa sẵn sàng. Hãy đợi bản đồ tải xong rồi thử lại.',
+        status: 'ERROR',
+      });
+      return;
+    }
+
+    const requestId = geolocationRequestRef.current + 1;
+    geolocationRequestRef.current = requestId;
+    setGeolocation({ message: 'Đang xác định vị trí của bạn…', status: 'LOCATING' });
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (geolocationRequestRef.current !== requestId) return;
+        const activeMap = mapRef.current;
+        const mapLibre = mapLibreRef.current;
+        if (activeMap === null || mapLibre === null || !loadedRef.current) return;
+        const coordinates: [number, number] = [position.coords.longitude, position.coords.latitude];
+        if (userLocationMarkerRef.current === null) {
+          userLocationMarkerRef.current = new mapLibre.Marker({
+            element: createUserLocationElement(),
+          })
+            .setLngLat(coordinates)
+            .addTo(activeMap);
+        } else {
+          userLocationMarkerRef.current.setLngLat(coordinates);
+        }
+        activeMap.easeTo({
+          center: coordinates,
+          duration: mapMotionDuration(),
+          zoom: Math.max(activeMap.getZoom(), 15),
+        });
+        setGeolocation({
+          message: 'Đã hiển thị vị trí hiện tại. Vị trí này chưa được thêm vào lộ trình.',
+          status: 'SUCCESS',
+        });
+      },
+      (error) => {
+        if (geolocationRequestRef.current !== requestId) return;
+        setGeolocation({ message: geolocationErrorMessage(error), status: 'ERROR' });
+      },
+      geolocationOptions,
+    );
+  };
+
   const cursorClassName = interactionMode === null ? '' : 'cursor-crosshair';
   const modeMessage =
     interactionMode === 'SET_HOME'
@@ -858,6 +962,20 @@ export function RouteMap({
         role="application"
       >
         <div className={`absolute inset-0 ${cursorClassName}`} ref={containerRef} />
+        <button
+          aria-label="Xác định vị trí của tôi"
+          className="motion-action absolute right-3 top-26 z-10 inline-flex size-11 items-center justify-center rounded-md border bg-background/95 shadow-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
+          disabled={geolocation.status === 'LOCATING' || mapError !== null}
+          onClick={locateUser}
+          title="Vị trí của tôi"
+          type="button"
+        >
+          {geolocation.status === 'LOCATING' ? (
+            <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+          ) : (
+            <LocateFixed aria-hidden="true" className="size-4" />
+          )}
+        </button>
         <details
           className="absolute left-3 top-3 z-10 max-w-64 border bg-background/95 p-2 text-xs"
           open
@@ -886,7 +1004,7 @@ export function RouteMap({
               Điểm xuất phát
             </li>
             <li className="flex items-center gap-2">
-              <span aria-hidden="true" className="weather-map-marker scale-75">
+              <span aria-hidden="true" className="weather-map-marker shrink-0 scale-75">
                 {'\u2191'}
               </span>{' '}
               Mẫu thời tiết; nội dung cho biết hướng gió được báo cáo
@@ -1004,6 +1122,19 @@ export function RouteMap({
           </div>
         )}
       </div>
+      {geolocation.message === null ? null : (
+        <p
+          aria-live="polite"
+          className={
+            geolocation.status === 'ERROR'
+              ? 'text-sm text-destructive'
+              : 'text-sm text-muted-foreground'
+          }
+          role={geolocation.status === 'ERROR' ? 'alert' : 'status'}
+        >
+          {geolocation.message}
+        </p>
+      )}
       <p
         className="flex items-center gap-2 text-xs text-muted-foreground"
         id="route-map-keyboard-help"

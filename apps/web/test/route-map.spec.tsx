@@ -73,13 +73,13 @@ const mapHarness = vi.hoisted(() => {
   }
 
   class FakeMarker {
-    readonly element: HTMLButtonElement | undefined;
+    readonly element: HTMLElement | undefined;
     readonly handlers = new Map<string, Handler>();
     readonly remove = vi.fn();
     readonly setDraggable = vi.fn(() => this);
     readonly setLngLat = vi.fn(() => this);
 
-    constructor(options?: Readonly<{ element?: HTMLButtonElement }>) {
+    constructor(options?: Readonly<{ element?: HTMLElement }>) {
       this.element = options?.element;
       markers.push(this);
     }
@@ -136,8 +136,248 @@ describe('RouteMap', () => {
   });
 
   afterEach(() => {
+    Reflect.deleteProperty(navigator, 'geolocation');
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('requests geolocation only on demand and displays it without changing the route', async () => {
+    const onMapClick = vi.fn();
+    const onPointDragEnd = vi.fn();
+    const getCurrentPosition = vi.fn(
+      (success: PositionCallback, _error: PositionErrorCallback, _options?: PositionOptions) => {
+        void _error;
+        void _options;
+        success({
+          coords: {
+            accuracy: 5,
+            altitude: null,
+            altitudeAccuracy: null,
+            heading: null,
+            latitude: 10.7769,
+            longitude: 106.7009,
+            speed: null,
+            toJSON: () => ({}),
+          },
+          timestamp: Date.now(),
+          toJSON: () => ({}),
+        });
+      },
+    );
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={onMapClick}
+        onPointDragEnd={onPointDragEnd}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedClientId={null}
+      />,
+    );
+
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    const map = mapHarness.maps[0]!;
+    map.emit('style.load');
+    fireEvent.click(screen.getByRole('button', { name: 'Xác định vị trí của tôi' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Đã hiển thị vị trí hiện tại. Vị trí này chưa được thêm vào lộ trình.',
+      ),
+    );
+    expect(getCurrentPosition).toHaveBeenCalledWith(expect.any(Function), expect.any(Function), {
+      enableHighAccuracy: true,
+      maximumAge: 30_000,
+      timeout: 10_000,
+    });
+    expect(map.easeTo).toHaveBeenCalledWith({
+      center: [106.7009, 10.7769],
+      duration: expect.any(Number),
+      zoom: 15,
+    });
+    expect(
+      mapHarness.markers.some(
+        (marker) => marker.element?.getAttribute('aria-label') === 'Vị trí hiện tại của bạn',
+      ),
+    ).toBe(true);
+    expect(onMapClick).not.toHaveBeenCalled();
+    expect(onPointDragEnd).not.toHaveBeenCalled();
+  });
+
+  it('reports denied and unsupported geolocation without exposing coordinates', async () => {
+    const getCurrentPosition = vi.fn((_success: PositionCallback, error: PositionErrorCallback) => {
+      error({
+        code: 1,
+        message: 'browser detail',
+        PERMISSION_DENIED: 1,
+        POSITION_UNAVAILABLE: 2,
+        TIMEOUT: 3,
+      });
+    });
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    const view = render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedClientId={null}
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    mapHarness.maps[0]?.emit('style.load');
+    fireEvent.click(screen.getByRole('button', { name: 'Xác định vị trí của tôi' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Quyền truy cập vị trí đã bị từ chối.',
+    );
+    expect(screen.getByRole('alert')).not.toHaveTextContent('browser detail');
+
+    view.unmount();
+    mapHarness.maps.splice(0);
+    Reflect.deleteProperty(navigator, 'geolocation');
+    render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedClientId={null}
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    mapHarness.maps[0]?.emit('style.load');
+    fireEvent.click(screen.getByRole('button', { name: 'Xác định vị trí của tôi' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Trình duyệt này không hỗ trợ xác định vị trí.',
+    );
+  });
+
+  it('prevents duplicate location requests and removes camera animation for reduced motion', async () => {
+    let resolvePosition: PositionCallback | undefined;
+    const getCurrentPosition = vi.fn((success: PositionCallback) => {
+      resolvePosition = success;
+    });
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        addEventListener: vi.fn(),
+        matches: true,
+        media: '(prefers-reduced-motion: reduce)',
+        onchange: null,
+        removeEventListener: vi.fn(),
+      })),
+    );
+    render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedClientId={null}
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    const map = mapHarness.maps[0]!;
+    map.emit('style.load');
+    const locateButton = screen.getByRole('button', { name: 'Xác định vị trí của tôi' });
+    fireEvent.click(locateButton);
+    fireEvent.click(locateButton);
+    expect(getCurrentPosition).toHaveBeenCalledOnce();
+    expect(locateButton).toBeDisabled();
+
+    resolvePosition?.({
+      coords: {
+        accuracy: 10,
+        altitude: null,
+        altitudeAccuracy: null,
+        heading: null,
+        latitude: 16.0544,
+        longitude: 108.2772,
+        speed: null,
+        toJSON: () => ({}),
+      },
+      timestamp: Date.now(),
+      toJSON: () => ({}),
+    });
+    await waitFor(() =>
+      expect(map.easeTo).toHaveBeenCalledWith({
+        center: [108.2772, 16.0544],
+        duration: 0,
+        zoom: 15,
+      }),
+    );
+  });
+
+  it('distinguishes geolocation timeout from an unavailable device position', async () => {
+    let requestCount = 0;
+    const getCurrentPosition = vi.fn((_success: PositionCallback, error: PositionErrorCallback) => {
+      requestCount += 1;
+      const code = requestCount === 1 ? 3 : 2;
+      error({
+        code,
+        message: 'browser detail',
+        PERMISSION_DENIED: 1,
+        POSITION_UNAVAILABLE: 2,
+        TIMEOUT: 3,
+      });
+    });
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedClientId={null}
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    mapHarness.maps[0]?.emit('style.load');
+    const locateButton = screen.getByRole('button', { name: 'Xác định vị trí của tôi' });
+
+    fireEvent.click(locateButton);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Việc xác định vị trí mất quá nhiều thời gian.',
+    );
+    fireEvent.click(locateButton);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Không thể xác định vị trí hiện tại. Hãy kiểm tra dịch vụ định vị',
+    );
   });
 
   it('creates one map, updates one stable route source, and disposes it on unmount', async () => {

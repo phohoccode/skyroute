@@ -352,7 +352,7 @@ export function RouteEditor({
   const tabs: readonly Readonly<{ id: PlannerTab; label: string }>[] = [
     { id: 'MAP', label: 'Bản đồ' },
     { id: 'WAYPOINTS', label: 'Điểm hành trình' },
-    { id: 'ANALYSIS', label: 'Tính toán lộ trình' },
+    { id: 'ANALYSIS', label: 'Phân tích chuyến bay' },
   ];
 
   return (
@@ -419,7 +419,7 @@ export function RouteEditor({
             ref={analysisButtonRef}
             type="button"
           >
-            Tính toán lộ trình
+            Phân tích chuyến bay
           </button>
         </div>
       </div>
@@ -450,13 +450,7 @@ export function RouteEditor({
           </button>
         ))}
       </div>
-      <div
-        className={
-          analysisOpen
-            ? 'grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,26rem)_minmax(18rem,22rem)]'
-            : 'grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,26rem)]'
-        }
-      >
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,26rem)]">
         <section
           aria-labelledby="planner-map-tab"
           className={activeTab === 'MAP' ? 'motion-state-enter min-w-0' : 'min-w-0 max-lg:hidden'}
@@ -536,13 +530,13 @@ export function RouteEditor({
           aria-labelledby="planner-waypoints-tab"
           className={
             activeTab === 'WAYPOINTS'
-              ? 'motion-state-enter min-w-0 border bg-card lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto'
-              : 'min-w-0 border bg-card max-lg:hidden lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto'
+              ? 'motion-state-enter min-w-0 border bg-card'
+              : 'min-w-0 border bg-card max-lg:hidden'
           }
           id="planner-waypoints-panel"
           role="tabpanel"
         >
-          <div className="sticky top-0 z-10 border-b bg-card p-4">
+          <div className="z-10 border-b bg-card p-4">
             <h3 className="font-semibold" id="planner-waypoints-tab">
               Điểm hành trình
             </h3>
@@ -694,8 +688,8 @@ export function RouteEditor({
             aria-labelledby="planner-analysis-tab"
             className={
               activeTab === 'ANALYSIS'
-                ? 'motion-state-enter min-w-0 border bg-card p-4'
-                : 'min-w-0 border bg-card p-4 max-lg:hidden'
+                ? 'motion-state-enter min-w-0 border bg-card p-4 lg:col-span-2'
+                : 'min-w-0 border bg-card p-4 max-lg:hidden lg:col-span-2'
             }
             id="planner-analysis-panel"
             role="tabpanel"
@@ -703,13 +697,17 @@ export function RouteEditor({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3
-                  className="font-semibold"
+                  className="text-lg font-semibold"
                   id="planner-analysis-tab"
                   ref={analysisHeadingRef}
                   tabIndex={-1}
                 >
-                  Tính toán lộ trình
+                  Phân tích chuyến bay
                 </h3>
+                <p className="mt-1 max-w-4xl text-sm text-muted-foreground">
+                  Đánh giá lộ trình đã lưu dựa trên khu vực hạn chế, thời tiết, địa hình, pin và quy
+                  tắc an toàn.
+                </p>
               </div>
               <button
                 aria-label="Đóng bảng phân tích"
@@ -724,18 +722,40 @@ export function RouteEditor({
                 <X aria-hidden="true" className="size-4" />
               </button>
             </div>
-            <div className="mt-6">
+            <div className="mt-6 min-w-0 space-y-8">
               {flightPlanId === undefined ? null : (
-                <>
-                  <AnalysisPanel
-                    analysisId={analysisId}
-                    flightPlanId={flightPlanId}
-                    isRouteDirty={isRouteDirty}
-                    onAnalysisIdChange={selectAnalysis}
-                    onAnalysisStateChange={setAnalysisState}
-                    routeVersion={routeVersion}
-                  />
-                  <div className="mt-6 border-t pt-6">
+                <AnalysisPanel
+                  analysisId={analysisId}
+                  flightPlanId={flightPlanId}
+                  isRouteDirty={isRouteDirty}
+                  onAnalysisIdChange={selectAnalysis}
+                  onAnalysisStateChange={setAnalysisState}
+                  routeVersion={routeVersion}
+                />
+              )}
+              <div className={flightPlanId === undefined ? 'min-w-0' : 'min-w-0 border-t pt-8'}>
+                <RouteCalculationPanel
+                  calculation={calculation}
+                  error={calculationError}
+                  isLoading={isCalculationLoading}
+                  isOutdated={isCalculationOutdated}
+                  onRetry={onRetryCalculation}
+                />
+              </div>
+              {flightPlanId === undefined || analysisId === null ? null : (
+                <section
+                  aria-labelledby="analysis-details-heading"
+                  className="min-w-0 border-t pt-8"
+                >
+                  <div>
+                    <h4 className="text-lg font-semibold" id="analysis-details-heading">
+                      Kết quả phân tích chi tiết
+                    </h4>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Xem dữ liệu và phát hiện theo từng nguồn đã được xử lý cho lần phân tích này.
+                    </p>
+                  </div>
+                  <div className="mt-6 min-w-0 space-y-10">
                     <RestrictedZoneResults
                       analysis={restrictedZonesQuery.data}
                       error={restrictedZonesQuery.isError}
@@ -749,8 +769,6 @@ export function RouteEditor({
                       }}
                       selectedFindingKey={selectedRestrictedZoneFindingKey}
                     />
-                  </div>
-                  <div className="mt-6 border-t pt-6">
                     <BatteryResults
                       analysis={batteryQuery.data}
                       error={batteryQuery.isError && previousBatteryQuery.data === undefined}
@@ -771,8 +789,6 @@ export function RouteEditor({
                       previousAnalysis={previousBatteryQuery.data}
                       selectedTimelineKey={selectedBatteryTimelineKey}
                     />
-                  </div>
-                  <div className="mt-6 border-t pt-6">
                     <TerrainResults
                       analysis={terrainQuery.data}
                       error={terrainQuery.isError}
@@ -786,46 +802,37 @@ export function RouteEditor({
                       }}
                       selectedSampleKey={selectedTerrainSampleKey}
                     />
+                    <div className="min-w-0">
+                      <WeatherResults
+                        analysis={visibleWeather}
+                        error={weatherQuery.isError && visibleWeather === undefined}
+                        isLoading={
+                          analysisId !== null &&
+                          analysisIsTerminal &&
+                          weatherQuery.isLoading &&
+                          visibleWeather === undefined
+                        }
+                        isPreviousResult={weatherShowsPrevious}
+                        isRefreshing={weatherRefreshMutation.isPending}
+                        isRouteDirty={isRouteDirty}
+                        onRefresh={() => void weatherRefreshMutation.mutateAsync()}
+                        onRetry={() => void weatherQuery.refetch()}
+                        onSelectSample={(sampleKey) => {
+                          setSelectedWeatherSampleKey(sampleKey);
+                          onActiveTabChange('MAP');
+                        }}
+                        previousAnalysis={previousWeatherQuery.data}
+                        selectedSampleKey={selectedWeatherSampleKey}
+                      />
+                      {weatherRefreshMutation.isError ? (
+                        <p className="mt-3 text-sm text-destructive" role="alert">
+                          Hiện không thể làm mới thời tiết. Hãy giữ kết quả hiện tại và thử lại.
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
-                  <div className="mt-6 border-t pt-6">
-                    <WeatherResults
-                      analysis={visibleWeather}
-                      error={weatherQuery.isError && visibleWeather === undefined}
-                      isLoading={
-                        analysisId !== null &&
-                        analysisIsTerminal &&
-                        weatherQuery.isLoading &&
-                        visibleWeather === undefined
-                      }
-                      isPreviousResult={weatherShowsPrevious}
-                      isRefreshing={weatherRefreshMutation.isPending}
-                      isRouteDirty={isRouteDirty}
-                      onRefresh={() => void weatherRefreshMutation.mutateAsync()}
-                      onRetry={() => void weatherQuery.refetch()}
-                      onSelectSample={(sampleKey) => {
-                        setSelectedWeatherSampleKey(sampleKey);
-                        onActiveTabChange('MAP');
-                      }}
-                      previousAnalysis={previousWeatherQuery.data}
-                      selectedSampleKey={selectedWeatherSampleKey}
-                    />
-                    {weatherRefreshMutation.isError ? (
-                      <p className="mt-3 text-sm text-destructive" role="alert">
-                        Hiện không thể làm mới thời tiết. Hãy giữ kết quả hiện tại và thử lại.
-                      </p>
-                    ) : null}
-                  </div>
-                </>
+                </section>
               )}
-            </div>
-            <div className="mt-6 border-t pt-6">
-              <RouteCalculationPanel
-                calculation={calculation}
-                error={calculationError}
-                isLoading={isCalculationLoading}
-                isOutdated={isCalculationOutdated}
-                onRetry={onRetryCalculation}
-              />
             </div>
           </aside>
         ) : null}

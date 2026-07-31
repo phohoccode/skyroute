@@ -117,6 +117,21 @@ describe('OpenMeteoWeatherProvider', () => {
     expect(snapshot.conditions.temperatureCelsius).toBe(30);
   });
 
+  it('accepts a departure earlier in the current forecast hour', async () => {
+    const data = fixture();
+    const hourly = data.hourly as Record<string, unknown>;
+    hourly.time = ['2030-01-01T09:00', '2030-01-01T10:00'];
+    const provider = createProvider(() => Promise.resolve(response(data)));
+
+    const snapshot = await provider.fetchForecast({
+      location: { latitude: 10.75, longitude: 106.65 },
+      targetForecastAt: '2030-01-01T09:15:00.000Z',
+    });
+
+    expect(snapshot.metadata.forecastAt).toBe('2030-01-01T09:00:00.000Z');
+    expect(snapshot.metadata.selectionOffsetMinutes).toBe(-15);
+  });
+
   it('preserves unavailable optional weather fields as null rather than fabricated zero values', async () => {
     const provider = createProvider(() =>
       Promise.resolve(
@@ -158,7 +173,7 @@ describe('OpenMeteoWeatherProvider', () => {
     await expect(
       provider.fetchForecast({
         location: { latitude: 10.75, longitude: 106.65 },
-        targetForecastAt: '2030-01-01T09:29:00.000Z',
+        targetForecastAt: '2030-01-01T08:59:00.000Z',
       }),
     ).rejects.toMatchObject({ code: 'WEATHER_FORECAST_TIME_UNSUPPORTED' });
     await expect(

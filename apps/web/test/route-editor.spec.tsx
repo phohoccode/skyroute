@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { RouteEditor } from '@web/features/flight-plans/components/route-editor';
+import type { RouteCalculation } from '@web/features/flight-plans/types';
 import type { FlightPlanFormValues } from '@web/features/flight-plans/validation/flight-plan-schemas';
 
 vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
@@ -35,9 +36,74 @@ vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
   ),
 }));
 
-vi.mock('@web/features/auth/hooks/use-auth', () => ({
-  useAuth: () => ({ request: vi.fn() }),
+vi.mock('@web/features/flight-plans/components/analysis-panel', () => ({
+  AnalysisPanel: ({
+    onAnalysisIdChange,
+  }: Readonly<{ onAnalysisIdChange(analysisId: string): void }>) => (
+    <button onClick={() => onAnalysisIdChange('analysis-1')} type="button">
+      Hoàn tất phân tích kiểm thử
+    </button>
+  ),
 }));
+
+vi.mock('@web/features/flight-plans/components/restricted-zone-results', () => ({
+  RestrictedZoneResults: () => <section>Kết quả khu vực hạn chế</section>,
+}));
+
+vi.mock('@web/features/flight-plans/components/battery-results', () => ({
+  BatteryResults: () => <section>Kết quả pin</section>,
+}));
+
+vi.mock('@web/features/flight-plans/components/terrain-results', () => ({
+  TerrainResults: () => <section>Kết quả địa hình</section>,
+}));
+
+vi.mock('@web/features/flight-plans/components/weather-results', () => ({
+  WeatherResults: () => <section>Kết quả thời tiết</section>,
+}));
+
+vi.mock('@web/features/auth/hooks/use-auth', () => ({
+  useAuth: () => ({ request: vi.fn(), stream: vi.fn() }),
+}));
+
+const routeCalculation: RouteCalculation = {
+  calculationVersion: 'mvp-v1',
+  diagnostics: [],
+  kpis: {
+    outboundDistanceMeters: 1_000,
+    outboundTravelSeconds: 100,
+    reserveTimeSeconds: null,
+    returnDistanceMeters: 1_000,
+    returnSpeedMps: 10,
+    returnTravelSeconds: 100,
+    segmentCount: 2,
+    totalDistanceMeters: 2_000,
+    totalHoverSeconds: 30,
+    totalMissionSeconds: 230,
+    totalTravelSeconds: 200,
+    waypointCount: 2,
+  },
+  routeVersion: 1,
+  segments: [],
+  timeline: [
+    {
+      arrivalElapsedSeconds: 0,
+      cumulativeDistanceMeters: 0,
+      departureElapsedSeconds: 0,
+      eventType: 'MISSION_START',
+      hoverSeconds: 0,
+      point: { altitudeMeters: 10, latitude: 16, longitude: 108, order: 0, type: 'HOME' },
+    },
+    {
+      arrivalElapsedSeconds: 230,
+      cumulativeDistanceMeters: 2_000,
+      departureElapsedSeconds: 230,
+      eventType: 'RETURN_HOME',
+      hoverSeconds: 0,
+      point: { altitudeMeters: 10, latitude: 16, longitude: 108, order: 0, type: 'HOME' },
+    },
+  ],
+};
 
 function point(
   clientId: string,
@@ -54,7 +120,13 @@ function point(
   };
 }
 
-function RouteEditorHarness() {
+function RouteEditorHarness({
+  calculation,
+  flightPlanId,
+}: Readonly<{
+  calculation?: RouteCalculation;
+  flightPlanId?: string;
+}> = {}) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -84,7 +156,7 @@ function RouteEditorHarness() {
         activeTab={activeTab}
         analysisOpen={analysisOpen}
         append={waypoints.append}
-        calculation={undefined}
+        calculation={calculation}
         calculationError={undefined}
         control={form.control}
         errors={form.formState.errors}
@@ -95,6 +167,7 @@ function RouteEditorHarness() {
         isSaving={false}
         layoutVersion={layoutVersion}
         maximumSpeedMps={5}
+        flightPlanId={flightPlanId}
         move={waypoints.move}
         onActiveTabChange={(tab) => {
           setActiveTab(tab);
@@ -113,6 +186,7 @@ function RouteEditorHarness() {
         onSelectedClientIdChange={setSelectedClientId}
         register={form.register}
         remove={waypoints.remove}
+        routeVersion={flightPlanId === undefined ? undefined : 1}
         selectedClientId={selectedClientId}
         setValue={form.setValue}
         speedSource="Test configuration"
@@ -165,16 +239,69 @@ describe('RouteEditor', () => {
     expect(screen.getAllByLabelText('Độ cao (m)')[1]).toHaveValue(25);
     expect(screen.getByText('Đã chọn')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tính toán lộ trình' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Phân tích chuyến bay' }));
     expect(
       await screen.findByText(
         'Hãy lưu lộ trình hoàn chỉnh để tính quãng đường, thời gian di chuyển, bay treo và quay về.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Tính toán lộ trình' })).toHaveFocus();
+    const analysisHeading = screen.getByRole('heading', { name: 'Phân tích chuyến bay' });
+    expect(analysisHeading).toHaveFocus();
+    expect(analysisHeading.closest('aside')).toHaveClass('lg:col-span-2');
+    expect(screen.getByRole('tabpanel', { name: 'Điểm hành trình' })).not.toHaveClass(
+      'lg:overflow-y-auto',
+    );
+    expect(screen.getByRole('button', { name: 'Select waypoint-1' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng phân tích' }));
-    expect(screen.getByRole('button', { name: 'Tính toán lộ trình' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Phân tích chuyến bay' })).toHaveFocus();
     expect(screen.getAllByLabelText('Độ cao (m)')[1]).toHaveValue(25);
+  });
+
+  it('uses the full analysis panel for route summary without reserving an empty details column', async () => {
+    render(<RouteEditorHarness calculation={routeCalculation} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Phân tích chuyến bay' }));
+
+    const analysisPanel = await screen.findByRole('tabpanel', { name: 'Phân tích chuyến bay' });
+    expect(
+      screen.getByText(
+        'Đánh giá lộ trình đã lưu dựa trên khu vực hạn chế, thời tiết, địa hình, pin và quy tắc an toàn.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tổng quan lộ trình' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Chỉ số lộ trình')).toHaveTextContent('2.00 km');
+    expect(screen.getByRole('list', { name: 'Các mốc lộ trình' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Kết quả phân tích chi tiết' }),
+    ).not.toBeInTheDocument();
+    expect(
+      Array.from(analysisPanel.querySelectorAll('[class]')).some((element) =>
+        element.getAttribute('class')?.includes('xl:grid-cols-2'),
+      ),
+    ).toBe(false);
+  });
+
+  it('renders completed analysis detail sections below the route timeline', async () => {
+    render(<RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Phân tích chuyến bay' }));
+    expect(
+      screen.queryByRole('heading', { name: 'Kết quả phân tích chi tiết' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất phân tích kiểm thử' }));
+
+    const detailsHeading = await screen.findByRole('heading', {
+      name: 'Kết quả phân tích chi tiết',
+    });
+    const timelineHeading = screen.getByRole('heading', { name: 'Dòng thời gian lộ trình' });
+    expect(
+      timelineHeading.compareDocumentPosition(detailsHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText('Kết quả khu vực hạn chế')).toBeInTheDocument();
+    expect(screen.getByText('Kết quả pin')).toBeInTheDocument();
+    expect(screen.getByText('Kết quả địa hình')).toBeInTheDocument();
+    expect(screen.getByText('Kết quả thời tiết')).toBeInTheDocument();
   });
 
   it('announces reordering and keeps focus on an available action for the moved waypoint', async () => {

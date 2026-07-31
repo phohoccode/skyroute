@@ -633,7 +633,12 @@ export class FlightPlansService {
             failure:
               analysis.failureCode === null || analysis.failureMessage === null
                 ? null
-                : { code: analysis.failureCode, message: analysis.failureMessage },
+                : {
+                    code: analysis.failureCode,
+                    message: analysis.failureMessage,
+                    retryable: analysis.failureRetryable === true,
+                    stage: analysis.failedStage ?? analysis.progressStage,
+                  },
             flightPlanId: analysis.flightPlanId,
             inputHashPrefix: analysis.inputHash.slice(0, 12),
             lifecycleVersion: analysis.lifecycleVersion,

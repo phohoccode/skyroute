@@ -58,33 +58,46 @@ function isNonRetryable(error: unknown): boolean {
   );
 }
 
-function toFailure(error: unknown): Readonly<{ code: string; message: string }> {
+type AnalysisFailure = Readonly<{ code: string; message: string; retryable: boolean }>;
+
+function toFailure(error: unknown): AnalysisFailure {
   if (error instanceof AnalysisJobInvalidException) {
     return {
       code: 'ANALYSIS_JOB_INVALID',
       message: 'The queued analysis input is no longer valid.',
+      retryable: false,
     };
   }
 
   if (error instanceof AnalysisStateConflictException) {
-    return { code: 'ANALYSIS_STATE_CONFLICT', message: 'The analysis can no longer be processed.' };
+    return {
+      code: 'ANALYSIS_STATE_CONFLICT',
+      message: 'The analysis can no longer be processed.',
+      retryable: false,
+    };
   }
 
   if (error instanceof RestrictedZoneAnalysisError) {
     return {
       code: error.code,
       message: 'Restricted-zone analysis could not be completed. Try again later.',
+      retryable: error.retryable,
     };
   }
 
   if (error instanceof WeatherAnalysisError) {
-    return { code: error.code, message: 'Weather data could not be collected for this analysis.' };
+    return {
+      code: error.code,
+      message: 'Weather data could not be collected for this analysis.',
+      retryable: error.retryable,
+    };
   }
 
   if (error instanceof BatteryEstimationError) {
     return {
       code: error.code,
       message: 'Battery estimation could not be completed for this analysis.',
+      retryable: false,
     };
   }
 
@@ -92,12 +105,14 @@ function toFailure(error: unknown): Readonly<{ code: string; message: string }> 
     return {
       code: error.code,
       message: 'Safety-rule evaluation could not be completed for this analysis.',
+      retryable: false,
     };
   }
 
   return {
     code: 'ANALYSIS_PROCESSING_FAILED',
     message: 'Analysis processing could not be completed. Try again later.',
+    retryable: true,
   };
 }
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RouteCalculationPanel } from '@web/features/flight-plans/components/route-calculation-panel';
@@ -39,6 +39,22 @@ const calculation: RouteCalculation = {
       point: { altitudeMeters: 30, latitude: 10, longitude: 106, order: 0, type: 'HOME' },
     },
     {
+      arrivalElapsedSeconds: 100,
+      cumulativeDistanceMeters: 1_000,
+      departureElapsedSeconds: 130,
+      eventType: 'WAYPOINT_ARRIVAL',
+      hoverSeconds: 30,
+      point: { altitudeMeters: 50, latitude: 10.1, longitude: 106.1, order: 1, type: 'WAYPOINT' },
+    },
+    {
+      arrivalElapsedSeconds: 100,
+      cumulativeDistanceMeters: 1_000,
+      departureElapsedSeconds: 130,
+      eventType: 'WAYPOINT_DEPARTURE',
+      hoverSeconds: 30,
+      point: { altitudeMeters: 50, latitude: 10.1, longitude: 106.1, order: 1, type: 'WAYPOINT' },
+    },
+    {
       arrivalElapsedSeconds: 230,
       cumulativeDistanceMeters: 2_000,
       departureElapsedSeconds: 230,
@@ -50,7 +66,7 @@ const calculation: RouteCalculation = {
 };
 
 describe('RouteCalculationPanel', () => {
-  it('renders server calculation KPI, timeline, and non-blocking diagnostics', () => {
+  it('renders all route metrics and the ordered full-width timeline', () => {
     render(
       <RouteCalculationPanel
         calculation={calculation}
@@ -61,14 +77,32 @@ describe('RouteCalculationPanel', () => {
       />,
     );
 
-    expect(screen.getByText('Tổng quãng đường')).toBeInTheDocument();
-    expect(screen.getByText('2.00 km')).toBeInTheDocument();
-    expect(screen.getByText('Dòng thời gian lộ trình')).toBeInTheDocument();
-    expect(screen.getByText('Bắt đầu nhiệm vụ')).toBeInTheDocument();
-    expect(screen.getByText('Quay về')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tổng quan lộ trình' })).toBeInTheDocument();
+    const metrics = screen.getByLabelText('Chỉ số lộ trình');
+    expect(metrics).toHaveClass('sm:grid-cols-2', 'xl:grid-cols-5');
+    expect(metrics.querySelectorAll('dt')).toHaveLength(5);
+    expect(metrics).toHaveTextContent('Tổng quãng đường2.00 km');
+    expect(metrics).toHaveTextContent('Tổng thời gian ước tính3 phút 50 giây');
+    expect(metrics).toHaveTextContent('Thời gian di chuyển3 phút 20 giây');
+    expect(metrics).toHaveTextContent('Thời gian bay treo30 giây');
+    expect(metrics).toHaveTextContent('Thời gian quay về1 phút 40 giây');
+
+    const timeline = screen.getByRole('list', { name: 'Các mốc lộ trình' });
+    expect(timeline.tagName).toBe('OL');
+    const timelineItems = within(timeline).getAllByRole('listitem');
+    expect(timelineItems).toHaveLength(4);
+    expect(timelineItems.map((item) => item.querySelector('p')?.textContent)).toEqual([
+      'Bắt đầu nhiệm vụ',
+      'Đến điểm hành trình 1',
+      'Rời điểm hành trình 1',
+      'Quay về',
+    ]);
+    expect(timelineItems[1]).toHaveTextContent('1 phút 40 giây đã trôi qua · 1.00 km');
+    expect(timelineItems[1]).toHaveTextContent('Bay treo 30 giây');
     expect(screen.getByLabelText('Chẩn đoán lộ trình')).toHaveTextContent(
       'Chặng lộ trình có tọa độ đầu và cuối giống nhau.',
     );
+    expect(screen.getByLabelText('Thông tin phép tính')).toHaveTextContent('Phiên bản mvp-v1');
     expect(screen.queryByText(/Safety score/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Weather impact/i)).not.toBeInTheDocument();
   });

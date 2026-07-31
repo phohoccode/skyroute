@@ -41,6 +41,7 @@ const openMeteoHourlyFields = [
 const responseLimitBytes = 1_000_000;
 const maxForecastHorizonHours = 16 * 24;
 const hourlyResolutionMinutes = 60;
+const hourlyResolutionMilliseconds = hourlyResolutionMinutes * 60_000;
 
 const weatherValueArraySchema = z.array(z.number().finite().nullable());
 const openMeteoResponseSchema = z.object({
@@ -303,7 +304,8 @@ export class OpenMeteoWeatherProvider implements WeatherProvider {
     const targetTime = validated.targetForecastAt.getTime();
     const fetchedAtTime = fetchedAt.getTime();
 
-    if (targetTime < fetchedAtTime) {
+    const currentForecastHourStart = fetchedAtTime - (fetchedAtTime % hourlyResolutionMilliseconds);
+    if (targetTime < currentForecastHourStart) {
       throw new WeatherProviderError('WEATHER_FORECAST_TIME_UNSUPPORTED', { provider: this.name });
     }
 

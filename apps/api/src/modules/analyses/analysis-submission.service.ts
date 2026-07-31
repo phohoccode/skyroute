@@ -59,6 +59,7 @@ export class AnalysisSubmissionService {
         await this.lifecycle.fail(prepared.analysis.id, {
           code: 'ANALYSIS_ENQUEUE_FAILED',
           message: 'Analysis could not be queued. Try again later.',
+          retryable: true,
         });
       } catch (compensationError: unknown) {
         this.logger.error(
@@ -102,6 +103,7 @@ export class AnalysisSubmissionService {
       await this.lifecycle.fail(prepared.analysis.id, {
         code: 'ANALYSIS_ENQUEUE_FAILED',
         message: 'Analysis could not be queued. Try again later.',
+        retryable: true,
       });
       if (error instanceof AnalysisQueueUnavailableException) throw error;
       throw new AnalysisQueueUnavailableException();
@@ -127,6 +129,7 @@ export class AnalysisSubmissionService {
       await this.lifecycle.fail(prepared.analysis.id, {
         code: 'ANALYSIS_ENQUEUE_FAILED',
         message: 'Analysis could not be queued. Try again later.',
+        retryable: true,
       });
       if (error instanceof AnalysisQueueUnavailableException) throw error;
       throw new AnalysisQueueUnavailableException();

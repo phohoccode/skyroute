@@ -117,6 +117,12 @@ export class FlightAnalysis {
   @Column({ name: 'failure_message', type: 'varchar', length: 500, nullable: true })
   public failureMessage!: string | null;
 
+  @Column({ name: 'failed_stage', type: 'varchar', length: 80, nullable: true })
+  public failedStage!: string | null;
+
+  @Column({ name: 'failure_retryable', type: 'boolean', nullable: true })
+  public failureRetryable!: boolean | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'datetime', precision: 3 })
   public createdAt!: Date;
 

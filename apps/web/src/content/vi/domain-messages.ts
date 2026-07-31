@@ -150,6 +150,30 @@ const analysisFailureMessages: Readonly<Record<string, string>> = {
   ANALYSIS_SAFETY_EVALUATION_FAILED: 'Không thể hoàn tất đánh giá quy tắc an toàn.',
   ANALYSIS_STATE_CONFLICT: 'Phân tích không còn ở trạng thái có thể xử lý.',
   ANALYSIS_WEATHER_FAILED: 'Không thể thu thập dữ liệu thời tiết cho phân tích này.',
+  BATTERY_ESTIMATION_UNAVAILABLE: 'Không đủ dữ liệu pin để hoàn tất ước tính cho kế hoạch bay này.',
+  ELEVATION_DATA_UNAVAILABLE: 'Không đủ dữ liệu địa hình để hoàn tất phân tích tại thời điểm này.',
+  ELEVATION_PROVIDER_RATE_LIMITED:
+    'Dịch vụ địa hình đang giới hạn yêu cầu. Vui lòng thử lại sau ít phút.',
+  ELEVATION_PROVIDER_TIMEOUT: 'Dịch vụ địa hình phản hồi quá chậm. Vui lòng thử lại sau ít phút.',
+  ELEVATION_PROVIDER_UNAVAILABLE:
+    'Dịch vụ địa hình hiện không khả dụng. Vui lòng thử lại sau ít phút.',
+  RESTRICTED_ZONE_ANALYSIS_FAILED:
+    'Không thể hoàn tất phân tích khu vực hạn chế tại thời điểm này.',
+  RESTRICTED_ZONE_DATA_UNAVAILABLE: 'Dữ liệu khu vực hạn chế cần thiết hiện không khả dụng.',
+  WEATHER_FORECAST_FETCH_FAILED: 'Không thể lấy đủ dữ liệu dự báo thời tiết cho lộ trình này.',
+  WEATHER_FORECAST_TIME_UNSUPPORTED:
+    'Thời gian dự kiến nằm ngoài khoảng dự báo thời tiết được hỗ trợ.',
+  WEATHER_MINIMUM_COVERAGE_NOT_MET:
+    'Dữ liệu dự báo chưa bao phủ đủ lộ trình để hoàn tất phân tích.',
+  WEATHER_PROVIDER_RATE_LIMITED:
+    'Dịch vụ thời tiết đang giới hạn yêu cầu. Vui lòng thử lại sau ít phút.',
+  WEATHER_PROVIDER_TIMEOUT: 'Dịch vụ thời tiết phản hồi quá chậm. Vui lòng thử lại sau ít phút.',
+  WEATHER_PROVIDER_UNAVAILABLE:
+    'Dịch vụ thời tiết hiện không khả dụng. Vui lòng thử lại sau ít phút.',
+  WEATHER_SAMPLE_SELECTION_FAILED:
+    'Không thể xác định các điểm lấy mẫu thời tiết cho lộ trình này.',
+  WEATHER_SNAPSHOT_PERSISTENCE_FAILED:
+    'Không thể lưu kết quả thời tiết. Vui lòng thử phân tích lại.',
 };
 
 const batteryAssumptions: Readonly<Record<string, string>> = {

@@ -19,10 +19,6 @@ export type AnalysisDetailResponse = AnalysisEventPayload &
     retryable: boolean;
   }>;
 
-function isRetryableFailure(code: string | null): boolean {
-  return code === 'ANALYSIS_ENQUEUE_FAILED' || code === 'ANALYSIS_PROCESSING_FAILED';
-}
-
 @Injectable()
 export class AnalysisReadService {
   public constructor(private readonly dataSource: DataSource) {}
@@ -110,7 +106,7 @@ export class AnalysisReadService {
       retryable:
         analysis.status === FlightAnalysisStatus.FAILED &&
         !event.outdated &&
-        isRetryableFailure(analysis.failureCode),
+        analysis.failureRetryable === true,
     };
   }
 
@@ -123,7 +119,12 @@ export class AnalysisReadService {
       failure:
         analysis.failureCode === null || analysis.failureMessage === null
           ? null
-          : { code: analysis.failureCode, message: analysis.failureMessage },
+          : {
+              code: analysis.failureCode,
+              message: analysis.failureMessage,
+              retryable: analysis.failureRetryable === true,
+              stage: analysis.failedStage ?? analysis.progressStage,
+            },
       flightPlanId: analysis.flightPlanId,
       inputHashPrefix: analysis.inputHash.slice(0, 12),
       lifecycleVersion: analysis.lifecycleVersion,

@@ -125,6 +125,8 @@ export class AnalysisLifecycleService {
       analysis.failedAt = null;
       analysis.failureCode = null;
       analysis.failureMessage = null;
+      analysis.failedStage = null;
+      analysis.failureRetryable = null;
       analysis.executionCapabilities = ANALYSIS_FOUNDATION_CAPABILITIES;
       analysis.progressPercent = 100;
       analysis.progressStage = AnalysisProgressStage.COMPLETED;
@@ -138,7 +140,7 @@ export class AnalysisLifecycleService {
 
   public async fail(
     analysisId: string,
-    failure: Readonly<{ code: string; message: string }>,
+    failure: Readonly<{ code: string; message: string; retryable: boolean }>,
   ): Promise<void> {
     let changed = false;
     await this.dataSource.transaction(async (manager) => {
@@ -156,10 +158,12 @@ export class AnalysisLifecycleService {
         throw new AnalysisStateConflictException();
       }
 
+      analysis.failedStage = analysis.progressStage;
       analysis.status = FlightAnalysisStatus.FAILED;
       analysis.failedAt = new Date();
       analysis.failureCode = failure.code;
       analysis.failureMessage = failure.message;
+      analysis.failureRetryable = failure.retryable;
       analysis.progressStage = AnalysisProgressStage.FAILED;
       analysis.lifecycleVersion += 1;
       await manager.getRepository(FlightAnalysis).save(analysis);

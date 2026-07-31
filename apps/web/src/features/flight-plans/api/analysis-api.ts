@@ -4,7 +4,12 @@ export type AnalysisState = Readonly<{
   analysisId: string;
   completedAt: string | null;
   createdAt: string;
-  failure: Readonly<{ code: string; message: string }> | null;
+  failure: Readonly<{
+    code: string;
+    message: string;
+    retryable: boolean;
+    stage: string;
+  }> | null;
   flightPlanId: string;
   lifecycleVersion: number;
   outdated: boolean;
