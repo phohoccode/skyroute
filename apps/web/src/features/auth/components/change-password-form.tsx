@@ -68,6 +68,7 @@ export function ChangePasswordForm() {
           Mật khẩu hiện tại
         </label>
         <PasswordInput
+          placeholder="Nhập mật khẩu hiện tại"
           autoComplete="current-password"
           id="current-password"
           aria-describedby={
@@ -89,6 +90,7 @@ export function ChangePasswordForm() {
           Mật khẩu mới
         </label>
         <PasswordInput
+          placeholder="Nhập mật khẩu mới"
           autoComplete="new-password"
           id="new-password"
           aria-describedby={
@@ -108,6 +110,7 @@ export function ChangePasswordForm() {
           Xác nhận mật khẩu mới
         </label>
         <PasswordInput
+          placeholder="Nhập lại mật khẩu mới"
           autoComplete="new-password"
           id="confirm-new-password"
           aria-describedby={

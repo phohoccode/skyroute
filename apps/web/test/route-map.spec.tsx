@@ -142,6 +142,34 @@ describe('RouteMap', () => {
     vi.restoreAllMocks();
   });
 
+  it('moves map-local controls outside the desktop inspector without recreating the map', async () => {
+    const props = {
+      fitInitialRoute: false,
+      isEditable: true,
+      interactionMode: null,
+      layoutVersion: 0,
+      onMapClick: vi.fn(),
+      onPointDragEnd: vi.fn(),
+      onSelectPoint: vi.fn(),
+      points: [],
+      selectedClientId: null,
+    } as const;
+    const { rerender } = render(<RouteMap {...props} inspectorOpen />);
+
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    const map = mapHarness.maps[0];
+    expect(screen.getByRole('button', { name: 'Xác định vị trí của tôi' })).toHaveClass(
+      'lg:right-[calc(clamp(22.5rem,34vw,27.5rem)+0.75rem)]',
+    );
+
+    rerender(<RouteMap {...props} inspectorOpen={false} />);
+    expect(screen.getByRole('button', { name: 'Xác định vị trí của tôi' })).not.toHaveClass(
+      'lg:right-[calc(clamp(22.5rem,34vw,27.5rem)+0.75rem)]',
+    );
+    expect(mapHarness.maps).toHaveLength(1);
+    expect(map?.remove).not.toHaveBeenCalled();
+  });
+
   it('requests geolocation only on demand and displays it without changing the route', async () => {
     const onMapClick = vi.fn();
     const onPointDragEnd = vi.fn();

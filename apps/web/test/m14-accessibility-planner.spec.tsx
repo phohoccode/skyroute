@@ -46,7 +46,11 @@ describe('M14 accessibility and responsive planner', () => {
 
     expect(routeEditor).toContain('Di chuyển điểm hành trình ${index} lên');
     expect(routeEditor).toContain('Di chuyển điểm hành trình ${index} xuống');
-    expect(routeEditor).toContain('role="tablist"');
+    expect(routeEditor).toContain('route-point-inspector');
+    expect(routeEditor).toContain('inert={isWaypointPanelOpen ? undefined : true}');
+    expect(routeEditor).toContain('lg:w-[clamp(22.5rem,34vw,27.5rem)]');
+    expect(routeEditor).toContain('max-h-[min(78%,32rem)]');
+    expect(routeEditor).toContain('overflow-y-auto');
     expect(routeEditor).toContain('min-h-11');
     expect(report).toContain('md:hidden');
     expect(report).toContain('hidden md:block');

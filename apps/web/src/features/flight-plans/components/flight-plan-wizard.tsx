@@ -35,7 +35,7 @@ import {
   localDateTimeToIso,
   type FlightPlanFormValues,
 } from '../validation/flight-plan-schemas';
-import { RouteEditor, type PlannerTab } from './route-editor';
+import { RouteEditor } from './route-editor';
 import { getBatteries, getDrones, droneQueryKeys } from '@web/features/drones/api/drone-api';
 import type { UserDrone } from '@web/features/drones/types';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
@@ -182,9 +182,8 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   const router = useRouter();
   const [step, setStep] = useState<WizardStep>(1);
   const [persistedPlan, setPersistedPlan] = useState<FlightPlan | null>(null);
-  const [plannerTab, setPlannerTab] = useState<PlannerTab>('MAP');
+  const [waypointPanelOpen, setWaypointPanelOpen] = useState(false);
   const [analysisOpen, setAnalysisOpen] = useState(false);
-  const [layoutVersion, setLayoutVersion] = useState(0);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [saveConfirmation, setSaveConfirmation] = useState(false);
   const [validationErrors, setValidationErrors] = useState<readonly string[]>([]);
@@ -305,7 +304,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
         ? undefined
         : form.getValues('waypoints').find((_waypoint, index) => index === order);
     setStep(3);
-    setPlannerTab('MAP');
+    setWaypointPanelOpen(point !== undefined);
     setAnalysisOpen(routeFocus.timelineKey !== undefined);
     setSelectedClientId(point?.clientId ?? null);
     appliedFocus.current = true;
@@ -531,14 +530,8 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
     void performReloadLatest(false);
   };
 
-  const setActivePlannerTab = (tab: PlannerTab): void => {
-    setPlannerTab(tab);
-    setLayoutVersion((version) => version + 1);
-  };
-
   const setAnalysisDrawerOpen = (open: boolean): void => {
     setAnalysisOpen(open);
-    setLayoutVersion((version) => version + 1);
   };
 
   const retryRouteSave = (): void => {
@@ -586,7 +579,10 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
 
   return (
     <FormProvider {...form}>
-      <section aria-labelledby="flight-plan-editor-heading" className="mx-auto max-w-6xl">
+      <section
+        aria-labelledby="flight-plan-editor-heading"
+        className={cn('mx-auto w-full', step === 3 ? 'max-w-none' : 'max-w-6xl')}
+      >
         <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
           <div>
             <h1 className="text-2xl font-semibold" id="flight-plan-editor-heading">
@@ -878,7 +874,6 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
               onSubmit={handleFinalSaveSubmit}
             >
               <RouteEditor
-                activeTab={plannerTab}
                 analysisOpen={analysisOpen}
                 append={waypoints.append}
                 calculation={calculationQuery.data}
@@ -891,16 +886,17 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 isCalculationOutdated={isCalculationOutdated}
                 isRouteDirty={isDirty}
                 isSaving={isSaving}
-                layoutVersion={layoutVersion}
+                isWaypointPanelOpen={waypointPanelOpen}
                 maximumSpeedMps={speedSpecification?.maximumSpeedMps}
                 flightPlanId={activePlan?.id}
                 focusTimelineKey={routeFocus?.timelineKey}
                 move={waypoints.move}
-                onActiveTabChange={setActivePlannerTab}
                 onAnalysisOpenChange={setAnalysisDrawerOpen}
                 onCreatePoint={routePoint}
                 onRetryCalculation={() => void calculationQuery.refetch()}
                 onSelectedClientIdChange={setSelectedClientId}
+                onWaypointPanelOpenChange={setWaypointPanelOpen}
+                prepend={waypoints.prepend}
                 register={form.register}
                 remove={waypoints.remove}
                 selectedClientId={selectedClientId}

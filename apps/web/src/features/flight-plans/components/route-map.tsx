@@ -73,6 +73,7 @@ type BatteryFocusLocation = Readonly<{
 
 export type RouteMapProps = Readonly<{
   fitInitialRoute: boolean;
+  inspectorOpen?: boolean;
   isEditable: boolean;
   interactionMode: MapInteractionMode;
   layoutVersion: number;
@@ -428,6 +429,7 @@ function ensureRestrictedZoneSelectionLayers(map: MapLibreMap): void {
 
 export function RouteMap({
   fitInitialRoute,
+  inspectorOpen = false,
   isEditable,
   interactionMode,
   layoutVersion,
@@ -964,7 +966,11 @@ export function RouteMap({
         <div className={`absolute inset-0 ${cursorClassName}`} ref={containerRef} />
         <button
           aria-label="Xác định vị trí của tôi"
-          className="motion-action absolute right-3 top-26 z-10 inline-flex size-11 items-center justify-center rounded-md border bg-background/95 shadow-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
+          className={`motion-action absolute top-26 z-10 inline-flex size-11 items-center justify-center rounded-md border bg-background/95 shadow-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60 ${
+            inspectorOpen
+              ? 'right-3 lg:right-[calc(clamp(22.5rem,34vw,27.5rem)+0.75rem)]'
+              : 'right-3'
+          }`}
           disabled={geolocation.status === 'LOCATING' || mapError !== null}
           onClick={locateUser}
           title="Vị trí của tôi"
@@ -981,7 +987,7 @@ export function RouteMap({
           open
         >
           <summary className="cursor-pointer font-medium">Chú giải bản đồ</summary>
-          <ul className="mt-2 space-y-1" aria-label="Chú giải khu vực hạn chế">
+          <ul className="mt-2 space-y-2" aria-label="Chú giải khu vực hạn chế">
             <li className="flex items-center gap-2">
               <span aria-hidden="true" className="border-2 border-dashed border-destructive px-1">
                 |||
@@ -1016,9 +1022,6 @@ export function RouteMap({
               Sự kiện dòng thời gian pin đã chọn
             </li>
           </ul>
-          <p className="mt-2 text-muted-foreground">
-            Dữ liệu khu vực demo chỉ hỗ trợ lập kế hoạch; hãy kiểm tra yêu cầu địa phương hiện hành.
-          </p>
         </details>
         {selectedZone === undefined ? null : (
           <aside

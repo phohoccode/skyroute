@@ -149,6 +149,19 @@
   animation: motion-sheet-in var(--motion-duration-normal) var(--motion-ease-enter) both;
 }
 
+.route-point-inspector {
+  transition-duration: var(--motion-duration-normal);
+  transition-property: transform;
+  transition-timing-function: var(--motion-ease-emphasized);
+}
+
+@media (min-width: 64rem) {
+  .route-map-workspace[data-inspector-open='true'] .maplibregl-ctrl-top-right,
+  .route-map-workspace[data-inspector-open='true'] .maplibregl-ctrl-bottom-right {
+    right: clamp(22.5rem, 34vw, 27.5rem);
+  }
+}
+
 .ui-dialog-overlay[data-state='open'] {
   animation: motion-fade-in var(--motion-duration-normal) var(--motion-ease-enter) both;
 }
@@ -385,8 +398,10 @@
   .motion-sheet-enter,
   .ui-dialog-overlay,
   .ui-dialog-content,
-  .ui-sheet-content {
+  .ui-sheet-content,
+  .route-point-inspector {
     animation: none !important;
+    transition-duration: 0.01ms !important;
   }
 
   .motion-action:hover,

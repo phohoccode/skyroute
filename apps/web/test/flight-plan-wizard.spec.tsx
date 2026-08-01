@@ -181,6 +181,12 @@ async function selectRouteInputs(): Promise<void> {
   await screen.findByText('Các điểm lộ trình');
 }
 
+function selectRoutePoint(name: RegExp): void {
+  const trigger = screen.queryByRole('button', { name: /Mở bảng điểm hành trình/ });
+  if (trigger !== null) fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole('button', { name }));
+}
+
 describe('FlightPlanWizard', () => {
   beforeEach(() => {
     push.mockReset();
@@ -269,7 +275,8 @@ describe('FlightPlanWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
 
     await screen.findByText('Các điểm lộ trình');
-    fireEvent.change(screen.getAllByLabelText('Vĩ độ')[1], { target: { value: '16.4' } });
+    selectRoutePoint(/^Điểm hành trình 1/);
+    fireEvent.change(screen.getByLabelText('Vĩ độ'), { target: { value: '16.4' } });
     await waitFor(() => {
       expect(flightPlanMutationCalls()).toHaveLength(0);
       expect(replace).not.toHaveBeenCalled();
@@ -283,7 +290,7 @@ describe('FlightPlanWizard', () => {
     expect(screen.getByLabelText('Tỷ lệ dự phòng')).toHaveValue(25);
 
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
-    expect((await screen.findAllByLabelText('Vĩ độ'))[1]).toHaveValue(16.4);
+    expect(await screen.findByLabelText('Vĩ độ')).toHaveValue(16.4);
     await waitFor(() => {
       expect(flightPlanMutationCalls()).toHaveLength(0);
       expect(replace).not.toHaveBeenCalled();
@@ -458,7 +465,8 @@ describe('FlightPlanWizard', () => {
   it('blocks a route speed above the selected drone limit before saving', async () => {
     renderWizard();
     await selectRouteInputs();
-    fireEvent.change(screen.getAllByLabelText('Tốc độ (m/s)')[0], { target: { value: '13' } });
+    selectRoutePoint(/^Điểm xuất phát/);
+    fireEvent.change(screen.getByLabelText('Tốc độ (m/s)'), { target: { value: '13' } });
     expect(await screen.findByText('Tốc độ không được vượt quá 12 m/s.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Tạo kế hoạch bay' }));
     await waitFor(() =>
@@ -525,13 +533,14 @@ describe('FlightPlanWizard', () => {
     });
     renderWizard();
     await selectRouteInputs();
-    fireEvent.change(screen.getAllByLabelText('Vĩ độ')[1], { target: { value: '16.4' } });
+    selectRoutePoint(/^Điểm hành trình 1/);
+    fireEvent.change(screen.getByLabelText('Vĩ độ'), { target: { value: '16.4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tạo kế hoạch bay' }));
 
     expect(
       await screen.findByText('Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau ít phút.'),
     ).toBeInTheDocument();
-    expect(screen.getAllByLabelText('Vĩ độ')[1]).toHaveValue(16.4);
+    expect(screen.getByLabelText('Vĩ độ')).toHaveValue(16.4);
     fireEvent.click(screen.getByRole('button', { name: 'Thử lưu lại' }));
 
     await waitFor(() => expect(routeAttempts).toBe(2));
@@ -567,7 +576,8 @@ describe('FlightPlanWizard', () => {
   it('warns before leaving unsaved work and only navigates after confirmation', async () => {
     renderWizard();
     await selectRouteInputs();
-    fireEvent.change(screen.getAllByLabelText('Vĩ độ')[1], { target: { value: '16.4' } });
+    selectRoutePoint(/^Điểm hành trình 1/);
+    fireEvent.change(screen.getByLabelText('Vĩ độ'), { target: { value: '16.4' } });
     expect(await screen.findByText('Có thay đổi chưa lưu')).toBeInTheDocument();
 
     const unload = new Event('beforeunload', { cancelable: true });

@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { RouteEditor } from '@web/features/flight-plans/components/route-editor';
-import type { PlannerTab } from '@web/features/flight-plans/components/route-editor';
 import type { AnalysisState } from '@web/features/flight-plans/api/analysis-api';
 import type * as AnalysisApiModule from '@web/features/flight-plans/api/analysis-api';
 import {
@@ -29,7 +28,7 @@ vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
     onSelectPoint(clientId: string): void;
     points: readonly FlightPlanFormValues['waypoints'][number][];
   }>) => (
-    <div>
+    <div data-testid="mock-route-map">
       <button onClick={() => onMapClick(108.2, 16.1)} type="button">
         Click map
       </button>
@@ -188,11 +187,13 @@ function analysisState(overrides: Partial<AnalysisState> = {}): AnalysisState {
 function RouteEditorHarness({
   calculation,
   flightPlanId,
+  initialWaypoints,
   isRouteDirty = false,
   onParentSubmit,
 }: Readonly<{
   calculation?: RouteCalculation;
   flightPlanId?: string;
+  initialWaypoints?: FlightPlanFormValues['waypoints'];
   isRouteDirty?: boolean;
   onParentSubmit?(): void;
 }> = {}) {
@@ -209,15 +210,14 @@ function RouteEditorHarness({
       reservePercent: 20,
       scheduledAt: '2030-01-01T10:00',
       userDroneId: '1',
-      waypoints: [point('home', 'HOME'), point('waypoint-1', 'WAYPOINT')],
+      waypoints: initialWaypoints ?? [point('home', 'HOME'), point('waypoint-1', 'WAYPOINT')],
     },
     mode: 'onChange',
   });
   const waypoints = useFieldArray({ control: form.control, name: 'waypoints' });
-  const [activeTab, setActiveTab] = useState<PlannerTab>('MAP');
+  const [waypointPanelOpen, setWaypointPanelOpen] = useState(false);
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
-  const [layoutVersion, setLayoutVersion] = useState(0);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -228,7 +228,6 @@ function RouteEditorHarness({
         }}
       >
         <RouteEditor
-          activeTab={activeTab}
           analysisOpen={analysisOpen}
           append={waypoints.append}
           calculation={calculation}
@@ -241,18 +240,11 @@ function RouteEditorHarness({
           isCalculationOutdated={false}
           isRouteDirty={isRouteDirty}
           isSaving={false}
-          layoutVersion={layoutVersion}
+          isWaypointPanelOpen={waypointPanelOpen}
           maximumSpeedMps={5}
           flightPlanId={flightPlanId}
           move={waypoints.move}
-          onActiveTabChange={(tab) => {
-            setActiveTab(tab);
-            setLayoutVersion((version) => version + 1);
-          }}
-          onAnalysisOpenChange={(open) => {
-            setAnalysisOpen(open);
-            setLayoutVersion((version) => version + 1);
-          }}
+          onAnalysisOpenChange={setAnalysisOpen}
           onCreatePoint={(type, longitude = 0, latitude = 0) => ({
             ...point(`new-${waypoints.fields.length}`, type),
             latitude,
@@ -260,6 +252,8 @@ function RouteEditorHarness({
           })}
           onRetryCalculation={() => undefined}
           onSelectedClientIdChange={setSelectedClientId}
+          onWaypointPanelOpenChange={setWaypointPanelOpen}
+          prepend={waypoints.prepend}
           register={form.register}
           remove={waypoints.remove}
           routeVersion={flightPlanId === undefined ? undefined : 1}
@@ -267,6 +261,18 @@ function RouteEditorHarness({
           setValue={form.setValue}
           speedSource="Test configuration"
         />
+        <output data-testid="route-dirty">{String(form.formState.isDirty)}</output>
+        <button
+          onClick={() =>
+            form.setError('waypoints.1.latitude', { message: 'Vĩ độ của điểm không hợp lệ.' })
+          }
+          type="button"
+        >
+          Simulate waypoint validation error
+        </button>
+        <button onClick={() => waypoints.remove(1)} type="button">
+          Simulate point removed by refetch
+        </button>
       </form>
     </QueryClientProvider>
   );
@@ -294,6 +300,137 @@ describe('RouteEditor', () => {
     });
   });
 
+  it('keeps a full-width map mounted while the responsive inspector opens and closes', () => {
+    render(<RouteEditorHarness />);
+
+    const workspace = screen.getByTestId('route-map-workspace');
+    const map = screen.getByTestId('mock-route-map');
+    const trigger = screen.getByRole('button', {
+      name: 'Mở bảng điểm hành trình, hiện có 2 điểm lộ trình',
+    });
+
+    expect(workspace).toHaveClass('relative', 'overflow-hidden');
+    expect(workspace).not.toHaveClass('grid');
+    expect(screen.getByTestId('route-map-surface')).toContainElement(map);
+    expect(screen.getByTestId('route-dirty')).toHaveTextContent('false');
+
+    fireEvent.click(trigger);
+    const inspector = screen.getByRole('complementary', { name: 'Điểm hành trình' });
+    expect(inspector).toHaveClass(
+      'absolute',
+      'bottom-0',
+      'lg:inset-y-0',
+      'lg:w-[clamp(22.5rem,34vw,27.5rem)]',
+      'translate-y-0',
+      'lg:translate-x-0',
+    );
+    expect(screen.queryByRole('button', { name: /Mở bảng điểm hành trình/ })).toBeNull();
+    expect(screen.getByTestId('mock-route-map')).toBe(map);
+    expect(screen.getByTestId('route-dirty')).toHaveTextContent('false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng điểm hành trình' }));
+    const restoredTrigger = screen.getByRole('button', { name: /Mở bảng điểm hành trình/ });
+    expect(restoredTrigger).toHaveFocus();
+    expect(screen.getByTestId('mock-route-map')).toBe(map);
+    expect(screen.getByTestId('route-dirty')).toHaveTextContent('false');
+
+    fireEvent.click(restoredTrigger);
+    fireEvent.keyDown(inspector, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: /Mở bảng điểm hành trình/ })).toHaveFocus();
+  });
+
+  it('opens and selects the explicit point for HOME, map add, manual add, drag, and marker actions', () => {
+    render(<RouteEditorHarness />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đặt điểm xuất phát' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
+    expect(screen.getByRole('group', { name: 'Chi tiết Điểm xuất phát' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Vĩ độ')).toHaveValue(16.1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng điểm hành trình' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select waypoint-1' }));
+    expect(screen.getByRole('group', { name: 'Chi tiết Điểm hành trình 1' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng điểm hành trình' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn điểm trên bản đồ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
+    expect(screen.getByRole('group', { name: 'Chi tiết Điểm hành trình 2' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng điểm hành trình' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập tọa độ thủ công' }));
+    expect(screen.getByRole('group', { name: 'Chi tiết Điểm hành trình 3' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Vĩ độ')).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng điểm hành trình' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Drag home marker' }));
+    expect(screen.getByRole('group', { name: 'Chi tiết Điểm xuất phát' })).toBeInTheDocument();
+  });
+
+  it('creates and selects HOME when an incomplete persisted draft has no route points', () => {
+    render(<RouteEditorHarness initialWaypoints={[]} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đặt điểm xuất phát' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
+
+    expect(screen.getByRole('group', { name: 'Chi tiết Điểm xuất phát' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Vĩ độ')).toHaveValue(16.1);
+    expect(screen.getByRole('button', { name: 'Select new-0' })).toBeInTheDocument();
+    expect(screen.getByText('Đã đặt điểm xuất phát.')).toBeInTheDocument();
+  });
+
+  it('renders compact summaries, preserves unmounted field values, and clears stale selection', () => {
+    render(<RouteEditorHarness />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Mở bảng điểm hành trình/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Điểm xuất phát/ }));
+    expect(screen.getAllByRole('spinbutton')).toHaveLength(5);
+    fireEvent.change(screen.getByLabelText('Độ cao (m)'), { target: { value: '25' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Điểm hành trình 1/ }));
+    expect(screen.getAllByRole('spinbutton')).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: /^Điểm xuất phát/ }));
+    expect(screen.getByLabelText('Độ cao (m)')).toHaveValue(25);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Điểm hành trình 1/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simulate point removed by refetch' }));
+    expect(screen.queryByText('Đã chọn')).toBeNull();
+    expect(screen.queryByRole('group', { name: /Chi tiết/ })).toBeNull();
+  });
+
+  it('opens the inspector and focuses the first invalid selected-point field', async () => {
+    render(<RouteEditorHarness />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Simulate waypoint validation error' }));
+
+    expect(
+      await screen.findByRole('group', { name: 'Chi tiết Điểm hành trình 1' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Vĩ độ')).toHaveFocus();
+    expect(screen.getByText('Vĩ độ của điểm không hợp lệ.')).toHaveAttribute(
+      'id',
+      'waypoints.1.latitude-error',
+    );
+  });
+
+  it('does not reopen a manually closed inspector when the latest-analysis query resolves', async () => {
+    let resolveLatest: ((value: Awaited<ReturnType<typeof getLatestAnalyses>>) => void) | undefined;
+    vi.mocked(getLatestAnalyses).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveLatest = resolve;
+        }),
+    );
+    render(<RouteEditorHarness flightPlanId="plan-1" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select waypoint-1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng điểm hành trình' }));
+    resolveLatest?.({ currentCompleted: null, latestAttempt: null, latestCompleted: null });
+
+    await waitFor(() => expect(getLatestAnalyses).toHaveBeenCalledOnce());
+    expect(screen.getByRole('button', { name: /Mở bảng điểm hành trình/ })).toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: 'Điểm hành trình' })).toBeNull();
+  });
+
   it('adds, moves, removes, and synchronizes route points through the form state', async () => {
     render(<RouteEditorHarness />);
 
@@ -303,16 +440,17 @@ describe('RouteEditor', () => {
       screen.getByRole('button', { name: 'Di chuyển điểm hành trình 2 lên' }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Di chuyển điểm hành trình 2 lên' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Điểm hành trình 2/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Xóa điểm hành trình 2' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Đặt điểm xuất phát' }));
     fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
-    expect(screen.getAllByLabelText('Vĩ độ')[0]).toHaveValue(16.1);
-    expect(screen.getAllByLabelText('Kinh độ')[0]).toHaveValue(108.2);
+    expect(screen.getByLabelText('Vĩ độ')).toHaveValue(16.1);
+    expect(screen.getByLabelText('Kinh độ')).toHaveValue(108.2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Drag home marker' }));
-    expect(screen.getAllByLabelText('Vĩ độ')[0]).toHaveValue(16.2);
-    expect(screen.getAllByLabelText('Kinh độ')[0]).toHaveValue(108.3);
+    expect(screen.getByLabelText('Vĩ độ')).toHaveValue(16.2);
+    expect(screen.getByLabelText('Kinh độ')).toHaveValue(108.3);
 
     fireEvent.click(screen.getByRole('button', { name: 'Select new-2' }));
     await waitFor(() => expect(screen.getByText('Đã chọn')).toBeInTheDocument());
@@ -320,7 +458,11 @@ describe('RouteEditor', () => {
 
   it('shows an inline speed error when the drone limit is exceeded', async () => {
     render(<RouteEditorHarness />);
-    fireEvent.change(screen.getAllByLabelText('Tốc độ (m/s)')[0], { target: { value: '6' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Mở bảng điểm hành trình, hiện có 2 điểm lộ trình' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Điểm xuất phát/ }));
+    fireEvent.change(screen.getByLabelText('Tốc độ (m/s)'), { target: { value: '6' } });
     expect(await screen.findByText('Tốc độ không được vượt quá 5 m/s.')).toBeInTheDocument();
   });
 
@@ -328,14 +470,8 @@ describe('RouteEditor', () => {
     render(<RouteEditorHarness flightPlanId="plan-1" isRouteDirty />);
     fireEvent.click(screen.getByRole('button', { name: 'Select waypoint-1' }));
     expect(await screen.findByText('Đã chọn')).toBeInTheDocument();
-    fireEvent.change(screen.getAllByLabelText('Độ cao (m)')[1], { target: { value: '25' } });
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Điểm hành trình' }));
-    expect(screen.getByRole('tab', { name: 'Điểm hành trình' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    expect(screen.getAllByLabelText('Độ cao (m)')[1]).toHaveValue(25);
+    fireEvent.change(screen.getByLabelText('Độ cao (m)'), { target: { value: '25' } });
+    expect(screen.getByLabelText('Độ cao (m)')).toHaveValue(25);
     expect(screen.getByText('Đã chọn')).toBeInTheDocument();
 
     const trigger = screen.getByRole('button', { name: 'Bắt đầu phân tích' });
@@ -349,7 +485,7 @@ describe('RouteEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng phân tích' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(trigger).toHaveFocus();
-    expect(screen.getAllByLabelText('Độ cao (m)')[1]).toHaveValue(25);
+    expect(screen.getByLabelText('Độ cao (m)')).toHaveValue(25);
     expect(screen.getByText('Đã chọn')).toBeInTheDocument();
   });
 
