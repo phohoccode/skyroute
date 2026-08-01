@@ -142,7 +142,6 @@ describe('shared dialog foundation', () => {
       'rounded-none',
       'sm:h-[calc(100dvh-2rem)]',
       'sm:w-[calc(100vw-2rem)]',
-      'sm:rounded-md',
     );
     expect(screen.getByTestId('fullscreen-dialog-body')).toHaveClass(
       'min-h-0',

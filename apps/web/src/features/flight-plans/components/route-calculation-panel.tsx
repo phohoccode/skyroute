@@ -11,6 +11,7 @@ import {
 
 import type { RouteCalculation } from '../types';
 import { getRouteDiagnosticMessage } from '@web/content/vi/domain-messages';
+import { buttonStyles } from '@web/components/ui/button';
 
 type RouteCalculationPanelProps = Readonly<{
   calculation: RouteCalculation | undefined;
@@ -20,8 +21,7 @@ type RouteCalculationPanelProps = Readonly<{
   onRetry(): void;
 }>;
 
-const retryButtonClassName =
-  'motion-action inline-flex min-h-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const retryButtonClassName = buttonStyles();
 
 function formatDistance(value: number): string {
   return value >= 1_000 ? `${(value / 1_000).toFixed(2)} km` : `${value.toFixed(0)} m`;

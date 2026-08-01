@@ -18,7 +18,7 @@ const sizeClasses: Record<DialogSize, string> = {
   lg: 'sm:max-w-2xl',
   xl: 'sm:max-w-4xl',
   fullscreen:
-    'h-[100dvh] max-h-[100dvh] w-screen max-w-none rounded-none border-0 sm:h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:rounded-md sm:border',
+    'h-[100dvh] max-h-[100dvh] w-screen max-w-none rounded-none border-0 sm:h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:border',
   'fullscreen-mobile':
     'max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-full max-sm:rounded-none sm:max-w-2xl',
   'geometry-editor':
@@ -76,7 +76,7 @@ export const DialogContent = forwardRef<
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          'ui-dialog-content fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-md border bg-background shadow-xl outline-none',
+          'ui-dialog-content fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-none border bg-background shadow-xl outline-none',
           sizeClasses[size],
           intent === 'destructive' && 'border-destructive/50',
           scroll === 'page' && 'overflow-y-auto',
@@ -99,7 +99,7 @@ export const DialogContent = forwardRef<
         {showCloseButton ? (
           <DialogPrimitive.Close
             aria-label={closeLabel}
-            className="motion-action absolute right-3 top-3 grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            className="motion-action absolute right-3 top-3 grid size-11 place-items-center rounded-none text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
             disabled={closeDisabled}
           >
             <X aria-hidden="true" className="size-5" />

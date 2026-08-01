@@ -1,11 +1,13 @@
 'use client';
 
-import { AlertCircle, Eye, EyeOff, LoaderCircle, LockKeyhole } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { forwardRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 
 import { cn } from '@web/lib/utils';
+import { Button } from '@web/components/ui/button';
+import { fieldControlStyles } from '@web/components/ui/form-controls';
 
 type AuthTextInputProps = ComponentPropsWithoutRef<'input'> & {
   icon: LucideIcon;
@@ -18,17 +20,7 @@ export const AuthTextInput = forwardRef<HTMLInputElement, AuthTextInputProps>(
         aria-hidden="true"
         className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
       />
-      <input
-        className={cn(
-          'motion-control h-11 w-full rounded-md border border-input bg-background px-3 pl-10 text-sm outline-none',
-          'placeholder:text-muted-foreground/70',
-          'focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30',
-          'aria-invalid:border-destructive aria-invalid:ring-destructive/20',
-          className,
-        )}
-        ref={ref}
-        {...props}
-      />
+      <input className={cn(fieldControlStyles(), 'pl-10', className)} ref={ref} {...props} />
     </div>
   ),
 );
@@ -47,20 +39,14 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
         />
         <input
-          className={cn(
-            'motion-control h-11 w-full rounded-md border border-input bg-background px-10 pr-12 text-sm outline-none',
-            'placeholder:text-muted-foreground/70',
-            'focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30',
-            'aria-invalid:border-destructive aria-invalid:ring-destructive/20',
-            className,
-          )}
+          className={cn(fieldControlStyles(), 'px-10 pr-12', className)}
           ref={ref}
           type={visible ? 'text' : 'password'}
           {...props}
         />
         <button
           aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-          className="motion-action absolute inset-y-0 right-0 grid min-w-11 place-items-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="motion-action absolute inset-y-0 right-0 grid min-w-11 place-items-center rounded-none text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           onClick={() => setVisible((current) => !current)}
           onMouseDown={(event) => event.preventDefault()}
           type="button"
@@ -112,7 +98,7 @@ type FormErrorAlertProps = Readonly<{
 export function FormErrorAlert({ children }: FormErrorAlertProps) {
   return (
     <p
-      className="motion-feedback-enter flex gap-2 rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-sm leading-5 text-destructive"
+      className="motion-feedback-enter flex gap-2 rounded-none border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-sm leading-5 text-destructive"
       role="alert"
     >
       <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -137,17 +123,16 @@ export function SubmitButton({
   loadingLabel,
 }: SubmitButtonProps) {
   return (
-    <button
-      className="motion-action flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+    <Button
+      className="w-full px-4"
       disabled={disabled || isSubmitting}
+      pending={isSubmitting}
+      pendingLabel={loadingLabel}
       type="submit"
+      variant="primary"
     >
-      {isSubmitting ? (
-        <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-      ) : Icon === undefined ? null : (
-        <Icon aria-hidden="true" className="size-4" />
-      )}
-      {isSubmitting ? loadingLabel : idleLabel}
-    </button>
+      {Icon === undefined ? null : <Icon aria-hidden="true" className="size-4" />}
+      {idleLabel}
+    </Button>
   );
 }

@@ -18,6 +18,7 @@ import {
 import { StatusBadge } from '@web/components/status/status-badge';
 import { getAnalysisStatusPresentation } from '../status-presentations';
 import type { AnalysisState } from '../api/analysis-api';
+import { buttonStyles } from '@web/components/ui/button';
 
 type AnalysisContentBoundaryProps = Readonly<{ children: ReactNode }>;
 type AnalysisContentBoundaryState = Readonly<{ failed: boolean }>;
@@ -48,7 +49,7 @@ class AnalysisContentBoundary extends Component<
               Đóng bảng này rồi mở lại để tải trạng thái mới nhất. Tác vụ đang chạy không bị hủy.
             </p>
             <button
-              className="motion-action mt-4 inline-flex min-h-11 items-center gap-2 rounded-md border bg-background px-4 text-sm font-medium"
+              className={buttonStyles({ className: 'mt-4 px-4' })}
               onClick={() => this.setState({ failed: false })}
               type="button"
             >
@@ -77,10 +78,8 @@ type AnalysisModalProps = Readonly<{
   routeVersion: number | undefined;
 }>;
 
-const primaryButtonClassName =
-  'motion-action inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
-const secondaryButtonClassName =
-  'motion-action inline-flex min-h-11 items-center justify-center gap-2 rounded-md border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+const primaryButtonClassName = buttonStyles({ className: 'px-4', variant: 'primary' });
+const secondaryButtonClassName = buttonStyles({ className: 'px-4' });
 
 function triggerLabel(
   analysisId: string | null,

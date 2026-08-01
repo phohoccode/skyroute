@@ -29,7 +29,7 @@ export const SheetContent = forwardRef<
       {children}
       <DialogPrimitive.Close
         aria-label="Đóng"
-        className="motion-action absolute right-3 top-3 grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="motion-action absolute right-3 top-3 grid size-11 place-items-center rounded-none text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X aria-hidden="true" className="size-5" />
       </DialogPrimitive.Close>

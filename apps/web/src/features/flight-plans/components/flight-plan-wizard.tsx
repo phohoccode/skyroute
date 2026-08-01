@@ -45,13 +45,12 @@ import { cn } from '@web/lib/utils';
 import { getUiTimeZone } from '@web/lib/date-time';
 import { ValidationSummary } from '@web/components/shared/accessibility';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
+import { buttonStyles } from '@web/components/ui/button';
+import { fieldControlStyles } from '@web/components/ui/form-controls';
 
-const inputClassName =
-  'motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
-const secondaryButtonClassName =
-  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
-const primaryButtonClassName =
-  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+const inputClassName = fieldControlStyles();
+const secondaryButtonClassName = buttonStyles();
+const primaryButtonClassName = buttonStyles({ variant: 'primary' });
 
 type WizardStep = 1 | 2 | 3;
 type RoutePointValues = FlightPlanFormValues['waypoints'][number];

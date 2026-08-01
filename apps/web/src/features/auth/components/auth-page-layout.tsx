@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { cn } from '@web/lib/utils';
+import { cardStyles } from '@web/components/ui/card';
 
 type AuthPageLayoutProps = Readonly<{
   children: ReactNode;
@@ -112,10 +113,7 @@ export function AuthPageLayout({
           </div>
           <section
             aria-labelledby="auth-heading"
-            className={cn(
-              'w-full rounded-lg border bg-card p-6 shadow-sm sm:p-8',
-              compact && 'sm:p-7',
-            )}
+            className={cardStyles(cn('w-full p-6 sm:p-8', compact && 'sm:p-7'))}
           >
             <p className="text-sm font-medium text-primary">Tài khoản SkyRoute</p>
             <h1

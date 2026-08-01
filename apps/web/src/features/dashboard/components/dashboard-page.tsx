@@ -198,7 +198,7 @@ export function DashboardPage() {
               action.code === 'ADD_DRONE' ? Plus : action.code.includes('DRONE') ? Plane : Route;
             return action.enabled ? (
               <Link
-                className="motion-action flex min-h-20 items-center gap-3 rounded-md border bg-card p-4 text-sm font-medium hover:bg-muted hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="motion-action flex min-h-20 items-center gap-3 rounded-md border bg-card p-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 href={action.href}
                 key={action.code}
               >

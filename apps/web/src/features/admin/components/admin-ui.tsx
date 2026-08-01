@@ -4,6 +4,8 @@ import { RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { StatusBadge as SemanticStatusBadge } from '@web/components/status/status-badge';
+import { buttonStyles } from '@web/components/ui/button';
+import { fieldControlStyles } from '@web/components/ui/form-controls';
 import { cn } from '@web/lib/utils';
 import {
   Dialog,
@@ -20,18 +22,10 @@ import {
 } from '@web/features/admin/status/admin-status-presentations';
 import { formatUiDateTime } from '@web/lib/date-time';
 
-export const inputClass =
-  'motion-control h-11 w-full rounded-md border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
-export const buttonClass =
-  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
-export const primaryButtonClass = cn(
-  buttonClass,
-  'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
-);
-export const destructiveButtonClass = cn(
-  buttonClass,
-  'border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90',
-);
+export const inputClass = fieldControlStyles();
+export const buttonClass = buttonStyles();
+export const primaryButtonClass = buttonStyles({ variant: 'primary' });
+export const destructiveButtonClass = buttonStyles({ variant: 'destructive' });
 
 export function StatusBadge({ status }: Readonly<{ status: string }>) {
   const presentation =

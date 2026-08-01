@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 
 import { logClientError } from '@web/features/errors/client-error-logging';
 import { getErrorReference } from '@web/features/errors/normalize-ui-error';
+import { buttonStyles } from '@web/components/ui/button';
 
 export default function GlobalError({
   error,
@@ -40,7 +41,7 @@ export default function GlobalError({
             ) : null}
             <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
               <button
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+                className={buttonStyles({ className: 'px-4', variant: 'primary' })}
                 onClick={reset}
                 type="button"
               >
@@ -49,10 +50,7 @@ export default function GlobalError({
               </button>
               {/* This fallback must remain usable when Next providers and routing have failed. */}
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-              <a
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium"
-                href="/"
-              >
+              <a className={buttonStyles({ className: 'px-4' })} href="/">
                 <House aria-hidden="true" className="size-4" />
                 Về trang chủ
               </a>

@@ -34,13 +34,12 @@ import {
   getFlightPlanStatusPresentation,
   getRouteCompletenessPresentation,
 } from '@web/features/flight-plans/status-presentations';
+import { buttonStyles } from '@web/components/ui/button';
+import { fieldControlStyles } from '@web/components/ui/form-controls';
 
-const inputClassName =
-  'motion-control h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
-const secondaryButtonClassName =
-  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
-const primaryButtonClassName =
-  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+const inputClassName = fieldControlStyles({ size: 'sm' });
+const secondaryButtonClassName = buttonStyles();
+const primaryButtonClassName = buttonStyles({ variant: 'primary' });
 const pageSize = 20;
 
 function formatScheduledAt(value: string): string {

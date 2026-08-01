@@ -69,6 +69,8 @@ import {
 } from '@web/components/ui/dialog';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
+import { buttonStyles } from '@web/components/ui/button';
+import { fieldControlStyles } from '@web/components/ui/form-controls';
 
 type DroneEditor = Readonly<{ drone: UserDrone | null; open: boolean }>;
 type BatteryEditor = Readonly<{ battery: Battery | null; open: boolean }>;
@@ -76,12 +78,9 @@ type ArchiveTarget =
   | Readonly<{ id: string; kind: 'drone'; name: string }>
   | Readonly<{ id: string; kind: 'battery'; name: string }>;
 
-const inputClassName =
-  'motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
-const secondaryButtonClassName =
-  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
-const primaryButtonClassName =
-  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+const inputClassName = fieldControlStyles();
+const secondaryButtonClassName = buttonStyles();
+const primaryButtonClassName = buttonStyles({ variant: 'primary' });
 const emptyDrones: readonly UserDrone[] = [];
 const emptyBatteries: readonly Battery[] = [];
 const submittingForms = new WeakSet<HTMLFormElement>();
@@ -698,7 +697,7 @@ function DroneCard({
       <article
         className={cn(
           'rounded-md border bg-card p-4 transition-colors',
-          selected && 'border-primary/60 bg-accent/35 shadow-sm',
+          selected && 'border-primary/60 bg-accent/35',
         )}
       >
         <div className="flex items-start justify-between gap-3">
@@ -951,6 +950,15 @@ function DroneDetail({
               {formatActiveBatteryCount(activeBatteryCount)}
             </p>
           </div>
+          <button
+            className={primaryButtonClassName}
+            disabled={drone.archived}
+            onClick={onAddBattery}
+            type="button"
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            Thêm pin
+          </button>
         </div>
         <p className="mt-3 text-sm text-muted-foreground">
           Sức khỏe pin phản ánh khả năng giữ dung lượng dài hạn, không phải mức pin hiện tại.
@@ -974,15 +982,6 @@ function DroneDetail({
               <p className="mt-1 text-sm text-muted-foreground">
                 Thêm pin để có thể chọn drone trong kế hoạch bay và ước tính mức tiêu thụ.
               </p>
-              <button
-                className={cn(primaryButtonClassName, 'mt-4')}
-                disabled={drone.archived}
-                onClick={onAddBattery}
-                type="button"
-              >
-                <Plus aria-hidden="true" className="size-4" />
-                Thêm pin
-              </button>
             </div>
           ) : null}
           {batteries.map((battery) => (

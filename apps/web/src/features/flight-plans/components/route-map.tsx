@@ -138,7 +138,7 @@ function geolocationErrorMessage(error: GeolocationPositionError): string {
 function createUserLocationElement(): HTMLDivElement {
   const element = document.createElement('div');
   element.className =
-    'size-4 rounded-full border-2 border-white bg-primary shadow-[0_0_0_4px_hsl(var(--primary)/0.25)]';
+    'size-4 rounded-full border-2 border-background bg-primary ring-4 ring-primary/25';
   element.setAttribute('aria-label', 'Vị trí hiện tại của bạn');
   element.setAttribute('title', 'Vị trí hiện tại của bạn');
   return element;
@@ -966,7 +966,7 @@ export function RouteMap({
         <div className={`absolute inset-0 ${cursorClassName}`} ref={containerRef} />
         <button
           aria-label="Xác định vị trí của tôi"
-          className={`motion-action absolute top-26 z-10 inline-flex size-11 items-center justify-center rounded-md border bg-background/95 shadow-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60 ${
+          className={`motion-action absolute top-26 z-10 inline-flex size-11 items-center justify-center rounded-md border bg-background/95 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60 ${
             inspectorOpen
               ? 'right-3 lg:right-[calc(clamp(22.5rem,34vw,27.5rem)+0.75rem)]'
               : 'right-3'

@@ -56,13 +56,12 @@ import { getStatusLabel } from '@web/content/vi/common';
 import { formatFileSize, SelectedFileSummary } from '@web/components/shared/selected-file-summary';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { notApplicableStatusPresentation } from '@web/components/status/status-presentation';
+import { buttonStyles } from '@web/components/ui/button';
+import { fieldControlStyles } from '@web/components/ui/form-controls';
 
-const inputClassName =
-  'motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
-const secondaryButtonClassName =
-  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
-const primaryButtonClassName =
-  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+const inputClassName = fieldControlStyles();
+const secondaryButtonClassName = buttonStyles();
+const primaryButtonClassName = buttonStyles({ variant: 'primary' });
 
 const manualSchema = z.object({
   actualBatteryEndPercent: z.string(),

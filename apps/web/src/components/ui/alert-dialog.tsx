@@ -6,9 +6,9 @@ import { forwardRef, useInsertionEffect, useRef } from 'react';
 import type { ComponentPropsWithoutRef, ElementRef, ReactNode } from 'react';
 
 import { cn } from '@web/lib/utils';
+import { buttonStyles } from '@web/components/ui/button';
 
-const buttonClass =
-  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
+const buttonClass = buttonStyles();
 
 export const AlertDialog = AlertDialogPrimitive.Root;
 export const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
@@ -35,7 +35,7 @@ export const AlertDialogContent = forwardRef<
     <AlertDialogOverlay />
     <AlertDialogPrimitive.Content
       className={cn(
-        'ui-dialog-content fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-md border bg-background shadow-xl outline-none',
+        'ui-dialog-content fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-none border bg-background shadow-xl outline-none',
         size === 'sm' && 'sm:max-w-sm',
         size === 'md' && 'sm:max-w-lg',
         size === 'lg' && 'sm:max-w-2xl',
@@ -147,12 +147,9 @@ export function ConfirmationDialog({
         <footer className="shrink-0 border-t px-5 py-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
           <button
-            className={cn(
-              buttonClass,
-              intent === 'destructive'
-                ? 'border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90'
-                : 'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
-            )}
+            className={buttonStyles({
+              variant: intent === 'destructive' ? 'destructive' : 'primary',
+            })}
             disabled={pending || actionDisabled}
             onClick={onConfirm}
             type="button"

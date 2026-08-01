@@ -42,7 +42,7 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        'motion-status inline-flex max-w-full items-center gap-1.5 rounded-md border font-semibold leading-5 whitespace-normal',
+        'motion-status inline-flex max-w-full items-center gap-1.5 rounded-none border font-semibold leading-5 whitespace-normal',
         sizeClasses[size],
         variantClasses[presentation.variant],
       )}

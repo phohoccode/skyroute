@@ -36,11 +36,10 @@ import {
   getFlightLogQualityPresentation,
   getFlightLogScanPresentation,
 } from '../status-presentations';
+import { buttonStyles } from '@web/components/ui/button';
 
-const secondaryButtonClassName =
-  'motion-action inline-flex min-h-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
-const primaryButtonClassName =
-  'motion-action inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+const secondaryButtonClassName = buttonStyles();
+const primaryButtonClassName = buttonStyles({ variant: 'primary' });
 
 const metricLabels: Record<string, string> = {
   BATTERY_CONSUMPTION: 'Mức tiêu thụ pin',

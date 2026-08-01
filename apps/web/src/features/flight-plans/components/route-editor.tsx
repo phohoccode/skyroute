@@ -42,6 +42,8 @@ import { useAnalysisProgress } from '../hooks/use-analysis-progress';
 import { ApiClientError } from '@web/features/auth/api/api-client';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
+import { buttonStyles } from '@web/components/ui/button';
+import { fieldControlStyles } from '@web/components/ui/form-controls';
 
 type RoutePointValues = FlightPlanFormValues['waypoints'][number];
 type RouteField = FieldArrayWithId<FlightPlanFormValues, 'waypoints', 'id'>;
@@ -78,10 +80,8 @@ type RouteEditorProps = Readonly<{
   speedSource: string | undefined;
 }>;
 
-const inputClassName =
-  'motion-control h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
-const secondaryButtonClassName =
-  'motion-action inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+const inputClassName = fieldControlStyles();
+const secondaryButtonClassName = buttonStyles();
 const routePointFieldIds = [
   'latitude',
   'longitude',
@@ -754,7 +754,7 @@ export function RouteEditor({
                         aria-current={selected ? 'true' : undefined}
                         className={
                           selected
-                            ? 'motion-status flex min-h-11 w-full items-start gap-3 border-2 border-primary bg-primary/5 p-3 text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                            ? 'motion-status flex min-h-11 w-full items-start gap-3 border-2 border-primary bg-primary/5 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                             : 'motion-status flex min-h-11 w-full items-start gap-3 border p-3 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                         }
                         onClick={() => selectPoint(point.clientId)}

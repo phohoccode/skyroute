@@ -4,6 +4,7 @@ import { ArrowRight, LayoutDashboard, ShieldUser } from 'lucide-react';
 import Link from 'next/link';
 
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { buttonStyles } from '@web/components/ui/button';
 import { cn } from '@web/lib/utils';
 
 type LandingActionsProps = Readonly<{
@@ -11,8 +12,7 @@ type LandingActionsProps = Readonly<{
   inverse?: boolean;
 }>;
 
-const buttonClass =
-  'motion-action inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto';
+const buttonClass = buttonStyles({ className: 'w-full px-4 sm:w-auto' });
 
 export function LandingActions({ compact = false, inverse = false }: LandingActionsProps) {
   const { state } = useAuth();
@@ -26,7 +26,7 @@ export function LandingActions({ compact = false, inverse = false }: LandingActi
       >
         <span
           aria-hidden="true"
-          className="h-10 w-full animate-pulse rounded-md bg-muted/40 motion-reduce:animate-none"
+          className="h-10 w-full animate-pulse rounded-none bg-muted/40 motion-reduce:animate-none"
         />
       </div>
     );

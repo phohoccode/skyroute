@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 
 import { cn } from '@web/lib/utils';
+import { buttonStyles } from '@web/components/ui/button';
 
 export type ErrorStateAction =
   | Readonly<{ href: string; label: string; type: 'link' }>
@@ -24,8 +25,7 @@ type PageErrorStateProps = Readonly<{
   title: string;
 }>;
 
-const actionClass =
-  'motion-action inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto';
+const actionClass = buttonStyles({ className: 'w-full px-4 sm:w-auto' });
 
 function actionIcon(label: string) {
   if (label.toLowerCase().includes('retry') || label.toLowerCase().includes('again')) {
