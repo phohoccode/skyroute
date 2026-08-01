@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+
+import { AnalysisReadService } from '@api/modules/analyses/analysis-read.service';
+import {
+  AnalysisProgressStage,
+  FlightAnalysisStatus,
+} from '@api/modules/analyses/entities/analysis.enums';
+import { FlightAnalysis } from '@api/modules/analyses/entities/flight-analysis.entity';
+import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
+import { FlightPlanNotFoundException } from '@api/modules/flight-plans/flight-plan.exceptions';
+import { UserRole } from '@api/modules/users/entities/user.enums';
+
+const owner = { role: UserRole.USER, sessionId: 'session-1', userId: 'owner-1' };
+
+function analysis(
+  id: string,
+  status: FlightAnalysisStatus,
+  routeVersion: number,
+  planRouteVersion = 2,
+): FlightAnalysis {
+  const createdAt = new Date(`2030-01-01T00:00:0${id}.000Z`);
+  return {
+    completedAt: status === FlightAnalysisStatus.COMPLETED ? createdAt : null,
+    createdAt,
+    executionCapabilities: null,
+    failedStage: status === FlightAnalysisStatus.FAILED ? 'WEATHER_EVALUATION' : null,
+    failureCode: status === FlightAnalysisStatus.FAILED ? 'PROVIDER_UNAVAILABLE' : null,
+    failureMessage: status === FlightAnalysisStatus.FAILED ? 'Safe failure summary' : null,
+    failureRetryable: status === FlightAnalysisStatus.FAILED,
+    flightPlan: {
+      id: 'plan-1',
+      ownerId: owner.userId,
+      routeVersion: planRouteVersion,
+    } as FlightPlan,
+    flightPlanId: 'plan-1',
+    id,
+    inputHash: 'a'.repeat(64),
+    lifecycleVersion: 2,
+    progressPercent: status === FlightAnalysisStatus.RUNNING ? 50 : 100,
+    progressStage:
+      status === FlightAnalysisStatus.COMPLETED
+        ? AnalysisProgressStage.COMPLETED
+        : status === FlightAnalysisStatus.FAILED
+          ? AnalysisProgressStage.FAILED
+          : AnalysisProgressStage.WEATHER_EVALUATION,
+    retryOfAnalysisId: null,
+    routeVersion,
+    status,
+    updatedAt: createdAt,
+  } as FlightAnalysis;
+}
+
+function chain<T>(one: T | null, many: readonly FlightAnalysis[] = []) {
+  const builder = {
+    addOrderBy: () => builder,
+    andWhere: () => builder,
+    getMany: () => Promise.resolve([...many]),
+    getOne: () => Promise.resolve(one),
+    innerJoinAndSelect: () => builder,
+    orderBy: () => builder,
+    where: () => builder,
+  };
+  return builder;
+}
+
+function dataSource(
+  plan: FlightPlan | null,
+  analyses: readonly FlightAnalysis[],
+  ownedAnalysis: FlightAnalysis | null = analyses[0] ?? null,
+) {
+  return {
+    getRepository(entity: unknown) {
+      if (entity === FlightPlan) return { createQueryBuilder: () => chain(plan) };
+      if (entity === FlightAnalysis) {
+        return { createQueryBuilder: () => chain(ownedAnalysis, analyses) };
+      }
+      throw new Error('Unexpected repository');
+    },
+  };
+}
+
+describe('AnalysisReadService', () => {
+  it('returns an empty latest-analysis result for an owned plan without analyses', async () => {
+    const service = new AnalysisReadService(
+      dataSource({ id: 'plan-1', ownerId: owner.userId } as FlightPlan, []) as never,
+    );
+
+    await expect(service.getLatestOwned(owner, 'plan-1')).resolves.toEqual({
+      currentCompleted: null,
+      latestAttempt: null,
+      latestCompleted: null,
+    });
+  });
+
+  it('classifies the latest attempt, latest completed, and current completed analysis accurately', async () => {
+    const failedRetry = analysis('3', FlightAnalysisStatus.FAILED, 2);
+    const currentCompleted = analysis('2', FlightAnalysisStatus.COMPLETED, 2);
+    const outdatedCompleted = analysis('1', FlightAnalysisStatus.COMPLETED, 1);
+    const service = new AnalysisReadService(
+      dataSource({ id: 'plan-1', ownerId: owner.userId } as FlightPlan, [
+        failedRetry,
+        currentCompleted,
+        outdatedCompleted,
+      ]) as never,
+    );
+
+    const result = await service.getLatestOwned(owner, 'plan-1');
+
+    expect(result.latestAttempt).toMatchObject({
+      analysisId: '3',
+      isLatestAttempt: true,
+      isLatestCompleted: false,
+      status: FlightAnalysisStatus.FAILED,
+    });
+    expect(result.latestCompleted).toMatchObject({
+      analysisId: '2',
+      isCurrent: true,
+      isLatestAttempt: false,
+      isLatestCompleted: true,
+    });
+    expect(result.currentCompleted?.analysisId).toBe('2');
+  });
+
+  it('does not reveal a missing or foreign plan through the latest endpoint', async () => {
+    const service = new AnalysisReadService(dataSource(null, []) as never);
+
+    await expect(service.getLatestOwned(owner, 'plan-1')).rejects.toBeInstanceOf(
+      FlightPlanNotFoundException,
+    );
+  });
+
+  it('returns accurate latest flags when an older analysis is read directly', async () => {
+    const latest = analysis('2', FlightAnalysisStatus.COMPLETED, 2);
+    const older = analysis('1', FlightAnalysisStatus.COMPLETED, 1);
+    const service = new AnalysisReadService(
+      dataSource(
+        { id: 'plan-1', ownerId: owner.userId } as FlightPlan,
+        [latest, older],
+        older,
+      ) as never,
+    );
+
+    await expect(service.getOwned(owner, '1')).resolves.toMatchObject({
+      analysisId: '1',
+      isCurrent: false,
+      isLatestAttempt: false,
+      isLatestCompleted: false,
+      outdated: true,
+    });
+  });
+});

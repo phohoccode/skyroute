@@ -46,6 +46,20 @@ type FlightPlanResponse = Readonly<{
   waypoints: readonly WaypointResponse[];
 }>;
 
+type FlightPlanListResponse = Readonly<{
+  items: readonly Omit<FlightPlanResponse, 'waypoints'>[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}>;
+
+type LatestAnalysesResponse = Readonly<{
+  currentCompleted: Readonly<Record<string, unknown>> | null;
+  latestAttempt: Readonly<Record<string, unknown>> | null;
+  latestCompleted: Readonly<Record<string, unknown>> | null;
+}>;
+
 type RouteCalculationResponse = Readonly<{
   calculationVersion: string;
   kpis: Readonly<{
@@ -336,18 +350,44 @@ async function run(): Promise<void> {
     assert.equal(createdFlightPlan.body.status, 'DRAFT');
     assert.equal(createdFlightPlan.body.waypoints.length, 0);
 
-    const filteredList = await request<readonly FlightPlanResponse[]>(
+    const emptyLatestAnalyses = await request<LatestAnalysesResponse>(
+      'GET',
+      `/flight-plans/${createdFlightPlan.body.id}/analyses/latest`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(emptyLatestAnalyses.status, 200);
+    assert.deepEqual(emptyLatestAnalyses.body, {
+      currentCompleted: null,
+      latestAttempt: null,
+      latestCompleted: null,
+    });
+
+    const foreignLatestAnalyses = await request<ApiError>(
+      'GET',
+      `/flight-plans/${createdFlightPlan.body.id}/analyses/latest`,
+      undefined,
+      other.accessToken,
+    );
+    assertError(
+      foreignLatestAnalyses,
+      404,
+      'FLIGHT_PLAN_NOT_FOUND',
+      `/flight-plans/${createdFlightPlan.body.id}/analyses/latest`,
+    );
+
+    const filteredList = await request<FlightPlanListResponse>(
       'GET',
       '/flight-plans?status=DRAFT&search=Owner%20plan',
       undefined,
       owner.accessToken,
     );
     assert.equal(filteredList.status, 200);
-    assert.equal(filteredList.body.length, 1);
-    assert.equal(filteredList.body[0]?.id, createdFlightPlan.body.id);
-    assert.equal(filteredList.body[0]?.routeComplete, false);
-    assert.equal(filteredList.body[0]?.userDroneName, 'Owner drone');
-    assert.equal(filteredList.body[0]?.batteryName, 'Owner battery');
+    assert.equal(filteredList.body.items.length, 1);
+    assert.equal(filteredList.body.items[0]?.id, createdFlightPlan.body.id);
+    assert.equal(filteredList.body.items[0]?.routeComplete, false);
+    assert.equal(filteredList.body.items[0]?.userDroneName, 'Owner drone');
+    assert.equal(filteredList.body.items[0]?.batteryName, 'Owner battery');
     const invalidListFilter = await request<ApiError>(
       'GET',
       '/flight-plans?status=UNSUPPORTED',
@@ -355,14 +395,14 @@ async function run(): Promise<void> {
       owner.accessToken,
     );
     assertError(invalidListFilter, 400, 'VALIDATION_ERROR', '/flight-plans');
-    const otherUserList = await request<readonly FlightPlanResponse[]>(
+    const otherUserList = await request<FlightPlanListResponse>(
       'GET',
       '/flight-plans',
       undefined,
       other.accessToken,
     );
     assert.equal(otherUserList.status, 200);
-    assert.equal(otherUserList.body.length, 0);
+    assert.equal(otherUserList.body.items.length, 0);
 
     const emptyClone = await request<FlightPlanResponse>(
       'POST',
@@ -847,7 +887,7 @@ async function run(): Promise<void> {
       `/flight-plans/${createdFlightPlan.body.id}/route-calculation`,
     );
 
-    const plansBeforeFailedClone = await request<readonly FlightPlanResponse[]>(
+    const plansBeforeFailedClone = await request<FlightPlanListResponse>(
       'GET',
       '/flight-plans',
       undefined,
@@ -878,13 +918,13 @@ async function run(): Promise<void> {
     } finally {
       await app.get(DataSource).query('DROP TRIGGER IF EXISTS `m34_block_waypoint_clone`');
     }
-    const plansAfterFailedClone = await request<readonly FlightPlanResponse[]>(
+    const plansAfterFailedClone = await request<FlightPlanListResponse>(
       'GET',
       '/flight-plans',
       undefined,
       owner.accessToken,
     );
-    assert.equal(plansAfterFailedClone.body.length, plansBeforeFailedClone.body.length);
+    assert.equal(plansAfterFailedClone.body.items.length, plansBeforeFailedClone.body.items.length);
 
     const clone = await request<FlightPlanResponse>(
       'POST',
@@ -1181,7 +1221,7 @@ async function run(): Promise<void> {
     );
     assert.equal(archived.status, 200);
     assert.equal(archived.body.archived, true);
-    const activeList = await request<readonly FlightPlanResponse[]>(
+    const activeList = await request<FlightPlanListResponse>(
       'GET',
       '/flight-plans',
       undefined,
@@ -1189,7 +1229,7 @@ async function run(): Promise<void> {
     );
     assert.equal(activeList.status, 200);
     assert.equal(
-      activeList.body.some((plan) => plan.id === createdFlightPlan.body.id),
+      activeList.body.items.some((plan) => plan.id === createdFlightPlan.body.id),
       false,
     );
     const archivedUpdate = await request<ApiError>(

@@ -24,7 +24,11 @@ import {
 
 import { AnalysisSubmissionService } from './analysis-submission.service';
 import { AnalysisEventsService } from './analysis-events.service';
-import { AnalysisReadService, type AnalysisDetailResponse } from './analysis-read.service';
+import {
+  AnalysisReadService,
+  type AnalysisDetailResponse,
+  type LatestAnalysesResponse,
+} from './analysis-read.service';
 import {
   RestrictedZoneAnalysisReadService,
   type RestrictedZoneAnalysisResponse,
@@ -53,8 +57,15 @@ export class AnalysisController {
   public constructor(
     private readonly submissions: AnalysisSubmissionService,
     private readonly reads: AnalysisReadService,
-    private readonly events: AnalysisEventsService,
   ) {}
+
+  @Get(':id/analyses/latest')
+  public latest(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
+  ): Promise<LatestAnalysesResponse> {
+    return this.reads.getLatestOwned(principal, id);
+  }
 
   @Post(':id/analyses')
   @SecurityRateLimit('ANALYSIS_CREATE')

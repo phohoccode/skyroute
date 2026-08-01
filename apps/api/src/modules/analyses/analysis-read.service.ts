@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 
 import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-principal';
 import { FlightPlanNotFoundException } from '@api/modules/flight-plans/flight-plan.exceptions';
+import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 
 import type { AnalysisEventPayload } from '@api/common/analysis-events/analysis-event.contract';
 
@@ -19,6 +20,18 @@ export type AnalysisDetailResponse = AnalysisEventPayload &
     retryable: boolean;
   }>;
 
+export type LatestAnalysesResponse = Readonly<{
+  currentCompleted: AnalysisDetailResponse | null;
+  latestAttempt: AnalysisDetailResponse | null;
+  latestCompleted: AnalysisDetailResponse | null;
+}>;
+
+type LatestAnalyses = Readonly<{
+  currentCompleted: FlightAnalysis | null;
+  latestAttempt: FlightAnalysis | null;
+  latestCompleted: FlightAnalysis | null;
+}>;
+
 @Injectable()
 export class AnalysisReadService {
   public constructor(private readonly dataSource: DataSource) {}
@@ -28,7 +41,10 @@ export class AnalysisReadService {
     analysisId: string,
   ): Promise<AnalysisDetailResponse> {
     const analysis = await this.loadOwned(principal.userId, analysisId);
-    return this.toDetail(analysis);
+    const latest = this.classifyLatest(
+      await this.loadAnalysesForPlan(principal.userId, analysis.flightPlanId),
+    );
+    return this.toDetail(analysis, latest);
   }
 
   public async getOwnedForStream(
@@ -50,20 +66,40 @@ export class AnalysisReadService {
   public async getLatestOwned(
     principal: AuthenticatedPrincipal,
     flightPlanId: string,
-  ): Promise<{
-    currentCompleted: AnalysisDetailResponse | null;
-    latestAttempt: AnalysisDetailResponse | null;
-    latestCompleted: AnalysisDetailResponse | null;
-  }> {
-    const analyses = await this.repository()
+  ): Promise<LatestAnalysesResponse> {
+    const plan = await this.dataSource
+      .getRepository(FlightPlan)
+      .createQueryBuilder('flightPlan')
+      .where('flightPlan.id = :flightPlanId', { flightPlanId })
+      .andWhere('flightPlan.owner_id = :ownerId', { ownerId: principal.userId })
+      .getOne();
+    if (plan === null) throw new FlightPlanNotFoundException();
+
+    const latest = this.classifyLatest(
+      await this.loadAnalysesForPlan(principal.userId, flightPlanId),
+    );
+    return {
+      currentCompleted:
+        latest.currentCompleted === null ? null : this.toDetail(latest.currentCompleted, latest),
+      latestAttempt:
+        latest.latestAttempt === null ? null : this.toDetail(latest.latestAttempt, latest),
+      latestCompleted:
+        latest.latestCompleted === null ? null : this.toDetail(latest.latestCompleted, latest),
+    };
+  }
+
+  private loadAnalysesForPlan(ownerId: string, flightPlanId: string): Promise<FlightAnalysis[]> {
+    return this.repository()
       .createQueryBuilder('analysis')
       .innerJoinAndSelect('analysis.flightPlan', 'flightPlan')
       .where('analysis.flight_plan_id = :flightPlanId', { flightPlanId })
-      .andWhere('flightPlan.owner_id = :ownerId', { ownerId: principal.userId })
+      .andWhere('flightPlan.owner_id = :ownerId', { ownerId })
       .orderBy('analysis.created_at', 'DESC')
       .addOrderBy('analysis.id', 'DESC')
       .getMany();
-    if (analyses.length === 0) throw new FlightPlanNotFoundException();
+  }
+
+  private classifyLatest(analyses: readonly FlightAnalysis[]): LatestAnalyses {
     const latestAttempt = analyses[0] ?? null;
     const completed = analyses.filter(
       (analysis) => analysis.status === FlightAnalysisStatus.COMPLETED,
@@ -72,11 +108,7 @@ export class AnalysisReadService {
     const currentCompleted =
       completed.find((analysis) => analysis.routeVersion === analysis.flightPlan.routeVersion) ??
       null;
-    return {
-      currentCompleted: currentCompleted === null ? null : this.toDetail(currentCompleted),
-      latestAttempt: latestAttempt === null ? null : this.toDetail(latestAttempt),
-      latestCompleted: latestCompleted === null ? null : this.toDetail(latestCompleted),
-    };
+    return { currentCompleted, latestAttempt, latestCompleted };
   }
 
   private repository() {
@@ -94,14 +126,14 @@ export class AnalysisReadService {
     return analysis;
   }
 
-  private toDetail(analysis: FlightAnalysis): AnalysisDetailResponse {
+  private toDetail(analysis: FlightAnalysis, latest: LatestAnalyses): AnalysisDetailResponse {
     const event = this.toEventPayload(analysis);
     return {
       ...event,
       capabilities: analysis.executionCapabilities,
       isCurrent: !event.outdated && analysis.status === FlightAnalysisStatus.COMPLETED,
-      isLatestAttempt: true,
-      isLatestCompleted: analysis.status === FlightAnalysisStatus.COMPLETED,
+      isLatestAttempt: latest.latestAttempt?.id === analysis.id,
+      isLatestCompleted: latest.latestCompleted?.id === analysis.id,
       retryOfAnalysisId: analysis.retryOfAnalysisId,
       retryable:
         analysis.status === FlightAnalysisStatus.FAILED &&

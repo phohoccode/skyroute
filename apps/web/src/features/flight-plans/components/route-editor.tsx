@@ -1,7 +1,7 @@
 'use client';
 
 import { House, ListPlus, MapPin, Minus, MoveDown, MoveUp } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   Control,
@@ -31,6 +31,7 @@ import {
   getAnalysisBattery,
   getAnalysisWeather,
   getAnalysisTerrain,
+  getLatestAnalyses,
   getRestrictedZones,
   refreshAnalysisWeather,
   retryAnalysis,
@@ -149,8 +150,23 @@ export function RouteEditor({
   const retryLockRef = useRef(false);
   const focusClientIdRef = useRef<string | null>(null);
   const focusActionRef = useRef<string | null>(null);
+  const hydratedAnalysisPlanRef = useRef<string | null>(null);
+  const latestAnalysesQuery = useQuery({
+    enabled: flightPlanId !== undefined,
+    queryFn: () => {
+      if (flightPlanId === undefined) throw new Error('PLAN_NOT_SAVED');
+      return getLatestAnalyses(request, flightPlanId);
+    },
+    queryKey: analysisQueryKeys.latestForPlan(flightPlanId ?? 'new'),
+    retry: (failureCount, error) =>
+      !(error instanceof ApiClientError && error.options.status === 401) && failureCount < 2,
+    staleTime: 30_000,
+  });
   const analysisProgress = useAnalysisProgress(analysisId, request, stream, analysisOpen);
-  const analysisState = analysisProgress.state;
+  const hydratedAnalysis = latestAnalysesQuery.data?.latestAttempt ?? null;
+  const analysisState =
+    analysisProgress.state ??
+    (hydratedAnalysis?.analysisId === analysisId ? hydratedAnalysis : null);
   const restrictedZonesQuery = useQuery({
     enabled:
       analysisId !== null &&
@@ -240,15 +256,32 @@ export function RouteEditor({
   const batteryShowsPrevious =
     batteryQuery.data === undefined && previousBatteryQuery.data !== undefined;
 
-  const selectAnalysis = (nextAnalysisId: string): void => {
-    if (analysisId !== null && analysisId !== nextAnalysisId) setPreviousAnalysisId(analysisId);
-    setAnalysisId(nextAnalysisId);
+  const selectAnalysis = useCallback((nextAnalysisId: string): void => {
+    setAnalysisId((currentAnalysisId) => {
+      if (currentAnalysisId !== null && currentAnalysisId !== nextAnalysisId) {
+        setPreviousAnalysisId(currentAnalysisId);
+      }
+      return nextAnalysisId;
+    });
     setSelectedRestrictedZoneId(null);
     setSelectedRestrictedZoneFindingKey(null);
     setSelectedWeatherSampleKey(null);
     setSelectedTerrainSampleKey(null);
     setSelectedBatteryTimelineKey(null);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (
+      flightPlanId === undefined ||
+      latestAnalysesQuery.data === undefined ||
+      hydratedAnalysisPlanRef.current === flightPlanId
+    ) {
+      return;
+    }
+    hydratedAnalysisPlanRef.current = flightPlanId;
+    const latest = latestAnalysesQuery.data.latestAttempt ?? null;
+    if (analysisId === null && latest !== null) selectAnalysis(latest.analysisId);
+  }, [analysisId, flightPlanId, latestAnalysesQuery.data, selectAnalysis]);
 
   const submission = useMutation({
     mutationFn: () => {

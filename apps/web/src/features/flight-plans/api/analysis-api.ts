@@ -26,6 +26,12 @@ export type AnalysisSubmission = Readonly<{
   status: AnalysisState['status'];
 }>;
 
+export type LatestAnalyses = Readonly<{
+  currentCompleted: AnalysisState | null;
+  latestAttempt: AnalysisState | null;
+  latestCompleted: AnalysisState | null;
+}>;
+
 export type RestrictedZoneAnalysisZone = Readonly<{
   affectedSegmentIndexes: readonly number[];
   dataQuality: 'DEMO' | 'UNKNOWN';
@@ -277,10 +283,19 @@ export type BatteryAnalysis = Readonly<{
 }>;
 
 export const analysisQueryKeys = {
+  latestForPlan: (flightPlanId: string) =>
+    ['flight-plans', flightPlanId, 'analyses', 'latest'] as const,
   battery: (analysisId: string) => ['analysis', 'battery', analysisId] as const,
   weather: (analysisId: string) => ['analysis', 'weather', analysisId] as const,
   terrain: (analysisId: string) => ['analysis', 'terrain', analysisId] as const,
 };
+
+export function getLatestAnalyses(
+  request: RequestWithSession,
+  flightPlanId: string,
+): Promise<LatestAnalyses> {
+  return request<LatestAnalyses>(`/flight-plans/${flightPlanId}/analyses/latest`);
+}
 
 export function getAnalysis(request: RequestWithSession, id: string): Promise<AnalysisState> {
   return request<AnalysisState>(`/analyses/${id}`);

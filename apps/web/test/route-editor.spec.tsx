@@ -8,7 +8,11 @@ import { RouteEditor } from '@web/features/flight-plans/components/route-editor'
 import type { PlannerTab } from '@web/features/flight-plans/components/route-editor';
 import type { AnalysisState } from '@web/features/flight-plans/api/analysis-api';
 import type * as AnalysisApiModule from '@web/features/flight-plans/api/analysis-api';
-import { getRestrictedZones, submitAnalysis } from '@web/features/flight-plans/api/analysis-api';
+import {
+  getLatestAnalyses,
+  getRestrictedZones,
+  submitAnalysis,
+} from '@web/features/flight-plans/api/analysis-api';
 import type { RouteCalculation } from '@web/features/flight-plans/types';
 import type { FlightPlanFormValues } from '@web/features/flight-plans/validation/flight-plan-schemas';
 import { ApiClientError } from '@web/features/auth/api/api-client';
@@ -44,13 +48,17 @@ vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
 const progressHarness = vi.hoisted(() => ({
   connection: null as 'POLLING' | 'STREAMING' | null,
   state: null as AnalysisState | null,
+  trackedAnalysisId: null as string | null,
 }));
 
 vi.mock('@web/features/flight-plans/hooks/use-analysis-progress', () => ({
-  useAnalysisProgress: () => ({
-    connection: progressHarness.connection,
-    state: progressHarness.state,
-  }),
+  useAnalysisProgress: (analysisId: string | null) => {
+    progressHarness.trackedAnalysisId = analysisId;
+    return {
+      connection: progressHarness.connection,
+      state: progressHarness.state?.analysisId === analysisId ? progressHarness.state : null,
+    };
+  },
 }));
 
 vi.mock('@web/features/flight-plans/api/analysis-api', async (importOriginal) => {
@@ -60,6 +68,11 @@ vi.mock('@web/features/flight-plans/api/analysis-api', async (importOriginal) =>
     getAnalysisBattery: vi.fn(async () => ({ timeline: [] })),
     getAnalysisTerrain: vi.fn(async () => ({ samples: [] })),
     getAnalysisWeather: vi.fn(async () => ({ samples: [] })),
+    getLatestAnalyses: vi.fn(async () => ({
+      currentCompleted: null,
+      latestAttempt: null,
+      latestCompleted: null,
+    })),
     getRestrictedZones: vi.fn(async () => ({ scheduledAt: '2030-01-01', zones: [] })),
     retryAnalysis: vi.fn(async () => ({ id: 'analysis-retry', status: 'QUEUED' as const })),
     submitAnalysis: vi.fn(async () => ({ id: 'analysis-1', status: 'QUEUED' as const })),
@@ -263,9 +276,16 @@ describe('RouteEditor', () => {
   beforeEach(() => {
     progressHarness.connection = null;
     progressHarness.state = null;
+    progressHarness.trackedAnalysisId = null;
     vi.mocked(submitAnalysis).mockClear();
     vi.mocked(submitAnalysis).mockResolvedValue({ id: 'analysis-1', status: 'QUEUED' });
     vi.mocked(getRestrictedZones).mockReset();
+    vi.mocked(getLatestAnalyses).mockReset();
+    vi.mocked(getLatestAnalyses).mockResolvedValue({
+      currentCompleted: null,
+      latestAttempt: null,
+      latestCompleted: null,
+    });
     vi.mocked(getRestrictedZones).mockResolvedValue({
       analysisId: 'analysis-1',
       provider: { freshness: 'FRESH', state: 'AVAILABLE' },
@@ -365,6 +385,56 @@ describe('RouteEditor', () => {
     await screen.findByRole('dialog', { name: 'Phân tích chuyến bay' });
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
     expect(submitAnalysis).toHaveBeenCalledOnce();
+  });
+
+  it('hydrates the latest analysis after a page refresh without opening or submitting', async () => {
+    const completed = analysisState({
+      completedAt: '2030-01-01T00:01:00.000Z',
+      progressPercent: 100,
+      progressStage: 'COMPLETED',
+      status: 'COMPLETED',
+    });
+    vi.mocked(getLatestAnalyses).mockResolvedValue({
+      currentCompleted: completed,
+      latestAttempt: completed,
+      latestCompleted: completed,
+    });
+
+    render(<RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />);
+
+    const viewResult = await screen.findByRole('button', { name: 'Xem kết quả' });
+    expect(getLatestAnalyses).toHaveBeenCalledWith(expect.any(Function), 'plan-1');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(submitAnalysis).not.toHaveBeenCalled();
+
+    fireEvent.click(viewResult);
+    expect(await screen.findByRole('dialog', { name: 'Phân tích chuyến bay' })).toBeInTheDocument();
+    expect(submitAnalysis).not.toHaveBeenCalled();
+  });
+
+  it('does not let a delayed hydration response replace a newly submitted analysis', async () => {
+    let resolveLatest: ((value: Awaited<ReturnType<typeof getLatestAnalyses>>) => void) | undefined;
+    vi.mocked(getLatestAnalyses).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveLatest = resolve;
+        }),
+    );
+    render(<RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu phân tích' }));
+    await waitFor(() => expect(submitAnalysis).toHaveBeenCalledOnce());
+    await waitFor(() => expect(progressHarness.trackedAnalysisId).toBe('analysis-1'));
+
+    const oldCompleted = analysisState({ analysisId: 'analysis-old', status: 'COMPLETED' });
+    resolveLatest?.({
+      currentCompleted: oldCompleted,
+      latestAttempt: oldCompleted,
+      latestCompleted: oldCompleted,
+    });
+
+    await waitFor(() => expect(getLatestAnalyses).toHaveBeenCalledOnce());
+    expect(progressHarness.trackedAnalysisId).toBe('analysis-1');
   });
 
   it('locks rapid start interactions to one analysis submission', async () => {
