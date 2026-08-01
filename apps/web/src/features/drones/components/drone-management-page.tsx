@@ -5,13 +5,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Archive,
   BatteryCharging,
+  Check,
   CircleAlert,
   ClipboardList,
   LoaderCircle,
   Pencil,
   Plus,
   RefreshCw,
-  X,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -31,6 +31,16 @@ import {
   updateDrone,
 } from '../api/drone-api';
 import { getDroneErrorMessage } from '../errors/drone-error-messages';
+import {
+  batterySpecificationSourceLabels,
+  formatActiveBatteryCount,
+  formatBatteryHealth,
+  formatMetric,
+  getDroneConfigurationLabel,
+  getDroneConfigurationName,
+  getInventoryLifecycle,
+  inventoryLifecyclePresentations,
+} from '../drone-presentations';
 import type {
   Battery,
   BatteryFormValues,
@@ -48,6 +58,16 @@ import { cn } from '@web/lib/utils';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 import { ValidationSummary } from '@web/components/shared/accessibility';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@web/components/ui/dialog';
+import { StatusBadge } from '@web/components/status/status-badge';
 import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
 
 type DroneEditor = Readonly<{ drone: UserDrone | null; open: boolean }>;
@@ -65,10 +85,6 @@ const primaryButtonClassName =
 const emptyDrones: readonly UserDrone[] = [];
 const emptyBatteries: readonly Battery[] = [];
 const submittingForms = new WeakSet<HTMLFormElement>();
-
-function formatNumber(value: number | string, unit: string): string {
-  return `${value} ${unit}`;
-}
 
 function getDroneFormValues(drone: UserDrone | null): DroneFormValues {
   if (drone?.configuration.type === 'STANDARD') {
@@ -230,155 +246,153 @@ function DroneForm({ drone, isCatalogLoading, isSaving, models, onClose, onSave 
   const modelError = form.formState.errors.droneModelId?.message;
 
   return (
-    <section aria-labelledby="drone-editor-heading" className="border-b pb-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold" id="drone-editor-heading">
-            {drone === null ? 'Thêm drone' : `Chỉnh sửa ${drone.displayName}`}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Chọn mẫu đang hoạt động trong danh mục hoặc tự cung cấp đầy đủ cấu hình.
-          </p>
-        </div>
-        <button
-          aria-label="Đóng trình chỉnh sửa drone"
-          className={secondaryButtonClassName}
-          onClick={onClose}
-          type="button"
-        >
-          <X aria-hidden="true" className="size-4" />
-          Đóng
-        </button>
-      </div>
-      <form className="mt-5 space-y-5" noValidate onSubmit={onSubmit}>
-        {form.formState.isSubmitted ? (
-          <ValidationSummary
-            errors={[...new Set(collectValidationMessages(form.formState.errors))]}
-            summaryRef={validationSummaryRef}
-          />
-        ) : null}
-        <fieldset disabled={isSaving}>
-          <div className="grid gap-5 md:grid-cols-2">
-            <div className="space-y-2 md:col-span-2">
-              <label className="text-sm font-medium" htmlFor="drone-display-name">
-                Tên drone
-              </label>
-              <input
-                className={inputClassName}
-                id="drone-display-name"
-                aria-describedby={
-                  form.formState.errors.displayName === undefined
-                    ? undefined
-                    : 'drone-display-name-error'
-                }
-                aria-invalid={form.formState.errors.displayName === undefined ? undefined : true}
-                {...form.register('displayName')}
+    <Dialog open onOpenChange={(open) => !open && !isSaving && onClose()}>
+      <DialogContent closeDisabled={isSaving} size="lg">
+        <form className="flex min-h-0 flex-1 flex-col" noValidate onSubmit={onSubmit}>
+          <DialogHeader>
+            <DialogTitle>
+              {drone === null ? 'Thêm drone' : `Chỉnh sửa ${drone.displayName}`}
+            </DialogTitle>
+            <DialogDescription>
+              Chọn mẫu đang hoạt động trong danh mục hoặc tự cung cấp đầy đủ cấu hình.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody className="space-y-5">
+            {form.formState.isSubmitted ? (
+              <ValidationSummary
+                errors={[...new Set(collectValidationMessages(form.formState.errors))]}
+                summaryRef={validationSummaryRef}
               />
-              <FieldError
-                id="drone-display-name-error"
-                message={form.formState.errors.displayName?.message}
-              />
-            </div>
-            <div className="space-y-2 md:col-span-2">
-              <p className="text-sm font-medium" id="drone-configuration-label">
-                Loại cấu hình
-              </p>
-              <div
-                aria-labelledby="drone-configuration-label"
-                className="inline-flex rounded-md border p-1"
-                role="group"
-              >
-                <button
-                  aria-pressed={mode === 'STANDARD'}
-                  className={cn(
-                    'min-h-11 rounded-sm px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    mode === 'STANDARD'
-                      ? 'bg-accent text-accent-foreground'
-                      : 'text-muted-foreground hover:bg-muted',
-                  )}
-                  onClick={() => setMode('STANDARD')}
-                  type="button"
-                >
-                  Mẫu tiêu chuẩn
-                </button>
-                <button
-                  aria-pressed={mode === 'CUSTOM'}
-                  className={cn(
-                    'min-h-11 rounded-sm px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    mode === 'CUSTOM'
-                      ? 'bg-accent text-accent-foreground'
-                      : 'text-muted-foreground hover:bg-muted',
-                  )}
-                  onClick={() => setMode('CUSTOM')}
-                  type="button"
-                >
-                  Cấu hình tùy chỉnh
-                </button>
-              </div>
-            </div>
-            {mode === 'STANDARD' ? (
-              <div className="space-y-2 md:col-span-2">
-                <label className="text-sm font-medium" htmlFor="drone-model">
-                  Mẫu đang hoạt động trong danh mục
-                </label>
-                <select
-                  className={inputClassName}
-                  disabled={isCatalogLoading || models.length === 0}
-                  id="drone-model"
-                  aria-describedby={modelError === undefined ? undefined : 'drone-model-error'}
-                  aria-invalid={modelError === undefined ? undefined : true}
-                  {...form.register('droneModelId')}
-                >
-                  <option value="">
-                    {isCatalogLoading ? 'Đang tải mẫu drone...' : 'Chọn mẫu drone'}
-                  </option>
-                  {models.map((model) => (
-                    <option key={model.id} value={model.id}>
-                      {model.manufacturer} {model.modelName} v{model.version}
-                    </option>
-                  ))}
-                </select>
-                {isCatalogLoading ? (
-                  <p className="text-sm text-muted-foreground">
-                    Đang tải mẫu drone đang hoạt động...
+            ) : null}
+            <fieldset disabled={isSaving}>
+              <div className="grid gap-5 md:grid-cols-2">
+                <div className="space-y-2 md:col-span-2">
+                  <label className="text-sm font-medium" htmlFor="drone-display-name">
+                    Tên drone
+                  </label>
+                  <input
+                    className={inputClassName}
+                    id="drone-display-name"
+                    aria-describedby={
+                      form.formState.errors.displayName === undefined
+                        ? undefined
+                        : 'drone-display-name-error'
+                    }
+                    aria-invalid={
+                      form.formState.errors.displayName === undefined ? undefined : true
+                    }
+                    {...form.register('displayName')}
+                  />
+                  <FieldError
+                    id="drone-display-name-error"
+                    message={form.formState.errors.displayName?.message}
+                  />
+                </div>
+                <div className="space-y-2 md:col-span-2">
+                  <p className="text-sm font-medium" id="drone-configuration-label">
+                    Loại cấu hình
                   </p>
-                ) : null}
-                {!isCatalogLoading && models.length === 0 ? (
-                  <p className="text-sm text-muted-foreground" role="status">
-                    Không có mẫu drone đang hoạt động. Hãy dùng cấu hình tùy chỉnh hoặc thử lại sau.
-                  </p>
-                ) : null}
-                <FieldError id="drone-model-error" message={modelError} />
-                {models.length > 0 ? (
-                  <ModelSpecifications model={models.find((item) => item.id === selectedModelId)} />
-                ) : null}
+                  <div
+                    aria-labelledby="drone-configuration-label"
+                    className="inline-flex rounded-md border p-1"
+                    role="group"
+                  >
+                    <button
+                      aria-pressed={mode === 'STANDARD'}
+                      className={cn(
+                        'min-h-11 rounded-sm px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        mode === 'STANDARD'
+                          ? 'bg-accent text-accent-foreground'
+                          : 'text-muted-foreground hover:bg-muted',
+                      )}
+                      onClick={() => setMode('STANDARD')}
+                      type="button"
+                    >
+                      Mẫu tiêu chuẩn
+                    </button>
+                    <button
+                      aria-pressed={mode === 'CUSTOM'}
+                      className={cn(
+                        'min-h-11 rounded-sm px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        mode === 'CUSTOM'
+                          ? 'bg-accent text-accent-foreground'
+                          : 'text-muted-foreground hover:bg-muted',
+                      )}
+                      onClick={() => setMode('CUSTOM')}
+                      type="button"
+                    >
+                      Cấu hình tùy chỉnh
+                    </button>
+                  </div>
+                </div>
+                {mode === 'STANDARD' ? (
+                  <div className="space-y-2 md:col-span-2">
+                    <label className="text-sm font-medium" htmlFor="drone-model">
+                      Mẫu đang hoạt động trong danh mục
+                    </label>
+                    <select
+                      className={inputClassName}
+                      disabled={isCatalogLoading || models.length === 0}
+                      id="drone-model"
+                      aria-describedby={modelError === undefined ? undefined : 'drone-model-error'}
+                      aria-invalid={modelError === undefined ? undefined : true}
+                      {...form.register('droneModelId')}
+                    >
+                      <option value="">
+                        {isCatalogLoading ? 'Đang tải mẫu drone...' : 'Chọn mẫu drone'}
+                      </option>
+                      {models.map((model) => (
+                        <option key={model.id} value={model.id}>
+                          {model.manufacturer} {model.modelName} v{model.version}
+                        </option>
+                      ))}
+                    </select>
+                    {isCatalogLoading ? (
+                      <p className="text-sm text-muted-foreground">
+                        Đang tải mẫu drone đang hoạt động...
+                      </p>
+                    ) : null}
+                    {!isCatalogLoading && models.length === 0 ? (
+                      <p className="text-sm text-muted-foreground" role="status">
+                        Không có mẫu drone đang hoạt động. Hãy dùng cấu hình tùy chỉnh hoặc thử lại
+                        sau.
+                      </p>
+                    ) : null}
+                    <FieldError id="drone-model-error" message={modelError} />
+                    {models.length > 0 ? (
+                      <ModelSpecifications
+                        model={models.find((item) => item.id === selectedModelId)}
+                      />
+                    ) : null}
+                  </div>
+                ) : (
+                  <CustomSpecificationsFields form={form} />
+                )}
               </div>
-            ) : (
-              <CustomSpecificationsFields form={form} />
-            )}
-          </div>
-        </fieldset>
-        <FormError message={submitError} />
-        <div className="flex flex-wrap gap-3">
-          <button className={primaryButtonClassName} disabled={isSaving} type="submit">
-            {isSaving ? (
-              <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-            ) : (
-              <Plus aria-hidden="true" className="size-4" />
-            )}
-            {isSaving ? 'Đang lưu...' : drone === null ? 'Thêm drone' : 'Lưu drone'}
-          </button>
-          <button
-            className={secondaryButtonClassName}
-            disabled={isSaving}
-            onClick={onClose}
-            type="button"
-          >
-            Hủy
-          </button>
-        </div>
-      </form>
-    </section>
+            </fieldset>
+            <FormError message={submitError} />
+          </DialogBody>
+          <DialogFooter>
+            <button
+              className={secondaryButtonClassName}
+              disabled={isSaving}
+              onClick={onClose}
+              type="button"
+            >
+              Hủy
+            </button>
+            <button className={primaryButtonClassName} disabled={isSaving} type="submit">
+              {isSaving ? (
+                <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+              ) : (
+                <Plus aria-hidden="true" className="size-4" />
+              )}
+              {isSaving ? 'Đang lưu...' : drone === null ? 'Thêm drone' : 'Lưu drone'}
+            </button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -401,19 +415,19 @@ function ModelSpecifications({ model }: Readonly<{ model: DroneModel | undefined
       </div>
       <div>
         <dt className="text-muted-foreground">Khối lượng</dt>
-        <dd>{formatNumber(model.weightKg, 'kg')}</dd>
+        <dd>{formatMetric(model.weightKg, 'kg')}</dd>
       </div>
       <div>
         <dt className="text-muted-foreground">Tốc độ hành trình</dt>
-        <dd>{formatNumber(model.cruiseSpeedMps, 'm/s')}</dd>
+        <dd>{formatMetric(model.cruiseSpeedMps, 'm/s')}</dd>
       </div>
       <div>
         <dt className="text-muted-foreground">Tốc độ tối đa</dt>
-        <dd>{formatNumber(model.maxSpeedMps, 'm/s')}</dd>
+        <dd>{formatMetric(model.maxSpeedMps, 'm/s')}</dd>
       </div>
       <div>
         <dt className="text-muted-foreground">Thời gian bay</dt>
-        <dd>{formatNumber(model.nominalFlightMinutes, 'min')}</dd>
+        <dd>{formatMetric(model.nominalFlightMinutes, 'phút')}</dd>
       </div>
     </dl>
   );
@@ -432,7 +446,7 @@ function CustomSpecificationsFields({ form }: Readonly<{ form: UseFormReturn<Dro
     { id: 'cruiseSpeedMps', label: 'Tốc độ hành trình', unit: 'm/s' },
     { id: 'maxSpeedMps', label: 'Tốc độ tối đa', unit: 'm/s' },
     { id: 'maxWindSpeedMps', label: 'Tốc độ gió tối đa', unit: 'm/s' },
-    { id: 'nominalFlightMinutes', label: 'Thời gian bay danh định', unit: 'minutes' },
+    { id: 'nominalFlightMinutes', label: 'Thời gian bay danh định', unit: 'phút' },
   ];
 
   return (
@@ -525,98 +539,96 @@ function BatteryForm({
   const fieldError = (field: keyof BatteryFormValues) => form.formState.errors[field]?.message;
 
   return (
-    <section aria-labelledby="battery-editor-heading" className="border-b pb-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold" id="battery-editor-heading">
-            {battery === null ? 'Thêm pin' : `Chỉnh sửa ${battery.name}`}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Sức khỏe pin mặc định là 100%. Giá trị hiệu dụng chỉ dựa trên cấu hình drone đã chọn.
-          </p>
-        </div>
-        <button
-          aria-label="Đóng trình chỉnh sửa pin"
-          className={secondaryButtonClassName}
-          onClick={onClose}
-          type="button"
-        >
-          <X aria-hidden="true" className="size-4" />
-          Đóng
-        </button>
-      </div>
-      <form className="mt-5 space-y-5" noValidate onSubmit={onSubmit}>
-        {form.formState.isSubmitted ? (
-          <ValidationSummary
-            errors={[...new Set(collectValidationMessages(form.formState.errors))]}
-            summaryRef={validationSummaryRef}
-          />
-        ) : null}
-        <fieldset disabled={isSaving}>
-          <div className="grid gap-5 md:grid-cols-2">
-            <div className="space-y-2 md:col-span-2">
-              <label className="text-sm font-medium" htmlFor="battery-drone">
-                Drone đang hoạt động
-              </label>
-              <select
-                className={inputClassName}
-                disabled={battery !== null}
-                id="battery-drone"
-                aria-describedby={
-                  fieldError('userDroneId') === undefined ? undefined : 'battery-drone-error'
-                }
-                aria-invalid={fieldError('userDroneId') === undefined ? undefined : true}
-                {...form.register('userDroneId')}
-              >
-                <option value="">Chọn drone đang hoạt động</option>
-                {drones.map((drone) => (
-                  <option key={drone.id} value={drone.id}>
-                    {drone.displayName}
-                  </option>
-                ))}
-              </select>
-              {battery !== null ? (
-                <p className="text-sm text-muted-foreground">Pin vẫn được gán cho drone ban đầu.</p>
-              ) : null}
-              <FieldError id="battery-drone-error" message={fieldError('userDroneId')} />
-            </div>
-            <BatteryInput form={form} id="name" label="Tên pin" type="text" />
-            <BatteryInput
-              form={form}
-              id="capacityMilliampHours"
-              label="Dung lượng danh định (mAh)"
-              type="number"
-            />
-            <BatteryInput form={form} id="healthPercent" label="Sức khỏe pin (%)" type="number" />
-            <BatteryInput
-              form={form}
-              id="cycleCount"
-              label="Số chu kỳ (không bắt buộc)"
-              type="number"
-            />
-          </div>
-        </fieldset>
-        <FormError message={submitError} />
-        <div className="flex flex-wrap gap-3">
-          <button className={primaryButtonClassName} disabled={isSaving} type="submit">
-            {isSaving ? (
-              <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-            ) : (
-              <BatteryCharging aria-hidden="true" className="size-4" />
-            )}
-            {isSaving ? 'Đang lưu...' : battery === null ? 'Thêm pin' : 'Lưu pin'}
-          </button>
-          <button
-            className={secondaryButtonClassName}
-            disabled={isSaving}
-            onClick={onClose}
-            type="button"
-          >
-            Hủy
-          </button>
-        </div>
-      </form>
-    </section>
+    <Dialog open onOpenChange={(open) => !open && !isSaving && onClose()}>
+      <DialogContent closeDisabled={isSaving} size="lg">
+        <form className="flex min-h-0 flex-1 flex-col" noValidate onSubmit={onSubmit}>
+          <DialogHeader>
+            <DialogTitle>{battery === null ? 'Thêm pin' : `Chỉnh sửa ${battery.name}`}</DialogTitle>
+            <DialogDescription>
+              Sức khỏe pin mặc định là 100%. Giá trị hiệu dụng chỉ dựa trên cấu hình drone đã chọn.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody className="space-y-5">
+            {form.formState.isSubmitted ? (
+              <ValidationSummary
+                errors={[...new Set(collectValidationMessages(form.formState.errors))]}
+                summaryRef={validationSummaryRef}
+              />
+            ) : null}
+            <fieldset disabled={isSaving}>
+              <div className="grid gap-5 md:grid-cols-2">
+                <div className="space-y-2 md:col-span-2">
+                  <label className="text-sm font-medium" htmlFor="battery-drone">
+                    Drone đang hoạt động
+                  </label>
+                  <select
+                    className={inputClassName}
+                    disabled={battery !== null}
+                    id="battery-drone"
+                    aria-describedby={
+                      fieldError('userDroneId') === undefined ? undefined : 'battery-drone-error'
+                    }
+                    aria-invalid={fieldError('userDroneId') === undefined ? undefined : true}
+                    {...form.register('userDroneId')}
+                  >
+                    <option value="">Chọn drone đang hoạt động</option>
+                    {drones.map((drone) => (
+                      <option key={drone.id} value={drone.id}>
+                        {drone.displayName}
+                      </option>
+                    ))}
+                  </select>
+                  {battery !== null ? (
+                    <p className="text-sm text-muted-foreground">
+                      Pin vẫn được gán cho drone ban đầu.
+                    </p>
+                  ) : null}
+                  <FieldError id="battery-drone-error" message={fieldError('userDroneId')} />
+                </div>
+                <BatteryInput form={form} id="name" label="Tên pin" type="text" />
+                <BatteryInput
+                  form={form}
+                  id="capacityMilliampHours"
+                  label="Dung lượng danh định (mAh)"
+                  type="number"
+                />
+                <BatteryInput
+                  form={form}
+                  id="healthPercent"
+                  label="Sức khỏe pin (%)"
+                  type="number"
+                />
+                <BatteryInput
+                  form={form}
+                  id="cycleCount"
+                  label="Số chu kỳ (không bắt buộc)"
+                  type="number"
+                />
+              </div>
+            </fieldset>
+            <FormError message={submitError} />
+          </DialogBody>
+          <DialogFooter>
+            <button
+              className={secondaryButtonClassName}
+              disabled={isSaving}
+              onClick={onClose}
+              type="button"
+            >
+              Hủy
+            </button>
+            <button className={primaryButtonClassName} disabled={isSaving} type="submit">
+              {isSaving ? (
+                <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+              ) : (
+                <BatteryCharging aria-hidden="true" className="size-4" />
+              )}
+              {isSaving ? 'Đang lưu...' : battery === null ? 'Thêm pin' : 'Lưu pin'}
+            </button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -668,106 +680,73 @@ function BatteryInput({
 function DroneCard({
   drone,
   batteryCount,
-  onArchive,
-  onEdit,
   onSelect,
   selected,
 }: Readonly<{
   batteryCount: number;
   drone: UserDrone;
-  onArchive(): void;
-  onEdit(): void;
   onSelect(): void;
   selected: boolean;
 }>) {
-  const configuration = drone.configuration;
-  const source =
-    configuration.type === 'STANDARD'
-      ? `${configuration.droneModel.manufacturer} ${configuration.droneModel.modelName} v${configuration.droneModel.version}`
-      : configuration.label;
+  const specifications =
+    drone.configuration.type === 'STANDARD'
+      ? drone.configuration.droneModel
+      : drone.configuration.specs;
 
   return (
-    <article className={cn('rounded-md border bg-card p-4', selected && 'ring-2 ring-ring')}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="font-semibold">{drone.displayName}</h3>
-          <p className="mt-1 text-sm text-muted-foreground">{source}</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {batteryCount} active {batteryCount === 1 ? 'battery' : 'batteries'}
-          </p>
+    <li>
+      <article
+        className={cn(
+          'rounded-md border bg-card p-4 transition-colors',
+          selected && 'border-primary/60 bg-accent/35 shadow-sm',
+        )}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="break-words font-semibold">{drone.displayName}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{getDroneConfigurationName(drone)}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {getDroneConfigurationLabel(drone)}
+            </p>
+          </div>
+          <StatusBadge
+            presentation={inventoryLifecyclePresentations[getInventoryLifecycle(drone.archived)]}
+          />
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button className={secondaryButtonClassName} onClick={onSelect} type="button">
-            <BatteryCharging aria-hidden="true" className="size-4" />
-            Pin
-          </button>
+        <dl className="mt-4 grid grid-cols-3 gap-3 border-y py-3 text-sm">
+          <div>
+            <dt className="text-xs text-muted-foreground">Khối lượng</dt>
+            <dd className="mt-1 font-medium">{formatMetric(specifications.weightKg, 'kg')}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Tốc độ tối đa</dt>
+            <dd className="mt-1 font-medium">{formatMetric(specifications.maxSpeedMps, 'm/s')}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Thời gian bay</dt>
+            <dd className="mt-1 font-medium">
+              {formatMetric(specifications.nominalFlightMinutes, 'phút')}
+            </dd>
+          </div>
+        </dl>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">{formatActiveBatteryCount(batteryCount)}</p>
           <button
-            aria-label={`Chỉnh sửa ${drone.displayName}`}
-            className={secondaryButtonClassName}
-            onClick={onEdit}
-            title="Chỉnh sửa drone"
+            aria-label={`${selected ? 'Đang xem' : 'Xem chi tiết'} ${drone.displayName}`}
+            aria-pressed={selected}
+            className={cn(
+              secondaryButtonClassName,
+              selected && 'border-primary/40 bg-primary/10 text-primary',
+            )}
+            onClick={onSelect}
             type="button"
           >
-            <Pencil aria-hidden="true" className="size-4" />
-            Chỉnh sửa
-          </button>
-          <button
-            aria-label={`Lưu trữ ${drone.displayName}`}
-            className={secondaryButtonClassName}
-            onClick={onArchive}
-            title="Lưu trữ drone"
-            type="button"
-          >
-            <Archive aria-hidden="true" className="size-4" />
-            Lưu trữ
+            {selected ? <Check aria-hidden="true" className="size-4" /> : null}
+            {selected ? 'Đang xem' : 'Xem chi tiết'}
           </button>
         </div>
-      </div>
-      {configuration.type === 'STANDARD' ? (
-        <ModelSpecifications model={configuration.droneModel} />
-      ) : (
-        <CustomDroneSpecifications specs={configuration.specs} />
-      )}
-    </article>
-  );
-}
-
-function CustomDroneSpecifications({
-  specs,
-}: Readonly<{
-  specs: UserDrone['configuration'] extends infer Configuration
-    ? Configuration extends Readonly<{ specs: infer Specifications }>
-      ? Specifications
-      : never
-    : never;
-}>) {
-  return (
-    <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 rounded-md bg-muted p-3 text-sm sm:grid-cols-3">
-      <div>
-        <dt className="text-muted-foreground">Cấu hình</dt>
-        <dd>Cấu hình do bạn cung cấp</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">Khối lượng</dt>
-        <dd>{formatNumber(specs.weightKg, 'kg')}</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">Tốc độ hành trình</dt>
-        <dd>{formatNumber(specs.cruiseSpeedMps, 'm/s')}</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">Tốc độ tối đa</dt>
-        <dd>{formatNumber(specs.maxSpeedMps, 'm/s')}</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">Gió tối đa</dt>
-        <dd>{formatNumber(specs.maxWindSpeedMps, 'm/s')}</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">Thời gian bay</dt>
-        <dd>{formatNumber(specs.nominalFlightMinutes, 'min')}</dd>
-      </div>
-    </dl>
+      </article>
+    </li>
   );
 }
 
@@ -779,62 +758,253 @@ function BatteryCard({
   const specs = battery.effectiveSpecifications;
 
   return (
-    <article className="rounded-md border bg-card p-4">
+    <article className="rounded-md border bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h3 className="font-semibold">{battery.name}</h3>
-          <p className="mt-1 text-sm text-muted-foreground">Sức khỏe: {specs.healthPercent}%</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Sức khỏe pin:{' '}
+            <strong className="font-semibold text-foreground">
+              {formatBatteryHealth(specs.healthPercent)}
+            </strong>
+          </p>
         </div>
-        <div className="flex gap-2">
+        <StatusBadge
+          presentation={inventoryLifecyclePresentations[getInventoryLifecycle(battery.archived)]}
+        />
+      </div>
+      <dl className="mt-4 grid gap-x-6 gap-y-4 border-y py-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
+        <div>
+          <dt className="text-muted-foreground">Dung lượng hiệu dụng</dt>
+          <dd className="mt-1 font-semibold">
+            {formatMetric(specs.capacity.effectiveMilliampHours, specs.capacity.unit)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Thời gian bay</dt>
+          <dd className="mt-1 font-semibold">
+            {formatMetric(specs.flightTimeBasis.effectiveMinutes, 'phút')}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Số chu kỳ</dt>
+          <dd className="mt-1 font-semibold">
+            {battery.cycleCount === null
+              ? 'Chưa cập nhật'
+              : formatMetric(battery.cycleCount, 'chu kỳ')}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Nguồn cấu hình</dt>
+          <dd className="mt-1 font-semibold">
+            {batterySpecificationSourceLabels[specs.flightTimeBasis.source]}
+          </dd>
+        </div>
+      </dl>
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+        <button
+          aria-label={`Chỉnh sửa ${battery.name}`}
+          className={secondaryButtonClassName}
+          disabled={battery.archived}
+          onClick={onEdit}
+          title="Chỉnh sửa pin"
+          type="button"
+        >
+          <Pencil aria-hidden="true" className="size-4" />
+          Chỉnh sửa
+        </button>
+        <button
+          aria-label={`Lưu trữ ${battery.name}`}
+          className={cn(secondaryButtonClassName, 'text-destructive hover:bg-destructive/10')}
+          disabled={battery.archived}
+          onClick={onArchive}
+          title="Lưu trữ pin"
+          type="button"
+        >
+          <Archive aria-hidden="true" className="size-4" />
+          Lưu trữ
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function DroneDetail({
+  batteries,
+  batteriesError,
+  batteriesLoading,
+  drone,
+  onAddBattery,
+  onArchiveBattery,
+  onArchiveDrone,
+  onEditBattery,
+  onEditDrone,
+  onRetryBatteries,
+}: Readonly<{
+  batteries: readonly Battery[];
+  batteriesError: unknown;
+  batteriesLoading: boolean;
+  drone: UserDrone | null;
+  onAddBattery(): void;
+  onArchiveBattery(battery: Battery): void;
+  onArchiveDrone(): void;
+  onEditBattery(battery: Battery): void;
+  onEditDrone(): void;
+  onRetryBatteries(): void;
+}>) {
+  if (drone === null) {
+    return (
+      <section aria-labelledby="drone-detail-heading" className="min-w-0 lg:border-l lg:pl-6">
+        <div className="grid min-h-64 place-items-center rounded-md border border-dashed p-6 text-center">
+          <div>
+            <ClipboardList aria-hidden="true" className="mx-auto size-7 text-muted-foreground" />
+            <h2 className="mt-3 font-semibold" id="drone-detail-heading">
+              Chọn một drone
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Xem thông số kỹ thuật và quản lý pin của drone đã chọn.
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const specifications =
+    drone.configuration.type === 'STANDARD'
+      ? drone.configuration.droneModel
+      : drone.configuration.specs;
+  const activeBatteryCount = batteries.filter((battery) => !battery.archived).length;
+
+  return (
+    <section
+      aria-labelledby="drone-detail-heading"
+      className="min-w-0 space-y-6 lg:border-l lg:pl-6"
+    >
+      <header className="flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="break-words text-xl font-semibold" id="drone-detail-heading">
+              {drone.displayName}
+            </h2>
+            <StatusBadge
+              presentation={inventoryLifecyclePresentations[getInventoryLifecycle(drone.archived)]}
+            />
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">{getDroneConfigurationName(drone)}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{getDroneConfigurationLabel(drone)}</p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
           <button
-            aria-label={`Chỉnh sửa ${battery.name}`}
+            aria-label={`Chỉnh sửa ${drone.displayName}`}
             className={secondaryButtonClassName}
-            onClick={onEdit}
-            title="Chỉnh sửa pin"
+            disabled={drone.archived}
+            onClick={onEditDrone}
             type="button"
           >
             <Pencil aria-hidden="true" className="size-4" />
             Chỉnh sửa
           </button>
           <button
-            aria-label={`Lưu trữ ${battery.name}`}
-            className={secondaryButtonClassName}
-            onClick={onArchive}
-            title="Lưu trữ pin"
+            aria-label={`Lưu trữ ${drone.displayName}`}
+            className={cn(secondaryButtonClassName, 'text-destructive hover:bg-destructive/10')}
+            disabled={drone.archived}
+            onClick={onArchiveDrone}
             type="button"
           >
             <Archive aria-hidden="true" className="size-4" />
             Lưu trữ
           </button>
         </div>
-      </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 rounded-md bg-muted p-3 text-sm sm:grid-cols-3">
-        <div>
-          <dt className="text-muted-foreground">Dung lượng hiệu dụng</dt>
-          <dd>
-            {specs.capacity.effectiveMilliampHours} {specs.capacity.unit}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Thời gian bay hiệu dụng</dt>
-          <dd>
-            {specs.flightTimeBasis.effectiveMinutes} {specs.flightTimeBasis.unit}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Nguồn</dt>
-          <dd>
-            {specs.flightTimeBasis.source}: {specs.flightTimeBasis.sourceLabel}
-          </dd>
-        </div>
-        {battery.cycleCount === null ? null : (
+      </header>
+
+      <section aria-labelledby="drone-specifications-heading">
+        <h3 className="font-semibold" id="drone-specifications-heading">
+          Thông số kỹ thuật
+        </h3>
+        <dl className="mt-4 grid gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
+          <Metric label="Khối lượng" value={formatMetric(specifications.weightKg, 'kg')} />
+          <Metric
+            label="Tốc độ hành trình"
+            value={formatMetric(specifications.cruiseSpeedMps, 'm/s')}
+          />
+          <Metric label="Tốc độ tối đa" value={formatMetric(specifications.maxSpeedMps, 'm/s')} />
+          <Metric
+            label="Giới hạn gió"
+            value={formatMetric(specifications.maxWindSpeedMps, 'm/s')}
+          />
+          <Metric
+            label="Thời gian bay"
+            value={formatMetric(specifications.nominalFlightMinutes, 'phút')}
+          />
+          <Metric label="Nguồn cấu hình" value={getDroneConfigurationLabel(drone)} />
+        </dl>
+      </section>
+
+      <section aria-labelledby="battery-list-heading" className="border-t pt-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <dt className="text-muted-foreground">Số chu kỳ</dt>
-            <dd>{battery.cycleCount}</dd>
+            <h3 className="font-semibold" id="battery-list-heading">
+              Pin
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {formatActiveBatteryCount(activeBatteryCount)}
+            </p>
           </div>
-        )}
-      </dl>
-    </article>
+        </div>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Sức khỏe pin phản ánh khả năng giữ dung lượng dài hạn, không phải mức pin hiện tại.
+        </p>
+
+        <div className="mt-5 space-y-4">
+          {batteriesLoading ? <LoadingSkeleton label="Đang tải pin" /> : null}
+          {batteriesError === null ? null : (
+            <QueryError
+              message={getDroneErrorMessage(batteriesError, 'load')}
+              onRetry={onRetryBatteries}
+            />
+          )}
+          {!batteriesLoading && batteriesError === null && batteries.length === 0 ? (
+            <div className="rounded-md border border-dashed p-6 text-center">
+              <BatteryCharging
+                aria-hidden="true"
+                className="mx-auto size-7 text-muted-foreground"
+              />
+              <h4 className="mt-3 font-semibold">Drone này chưa có pin</h4>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Thêm pin để có thể chọn drone trong kế hoạch bay và ước tính mức tiêu thụ.
+              </p>
+              <button
+                className={cn(primaryButtonClassName, 'mt-4')}
+                disabled={drone.archived}
+                onClick={onAddBattery}
+                type="button"
+              >
+                <Plus aria-hidden="true" className="size-4" />
+                Thêm pin
+              </button>
+            </div>
+          ) : null}
+          {batteries.map((battery) => (
+            <BatteryCard
+              battery={battery}
+              key={battery.id}
+              onArchive={() => onArchiveBattery(battery)}
+              onEdit={() => onEditBattery(battery)}
+            />
+          ))}
+        </div>
+      </section>
+    </section>
+  );
+}
+
+function Metric({ label, value }: Readonly<{ label: string; value: string }>) {
+  return (
+    <div className="border-b pb-3">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="mt-1 break-words font-semibold">{value}</dd>
+    </div>
   );
 }
 
@@ -880,10 +1050,10 @@ export function DroneManagementPage() {
   });
   const drones = dronesQuery.data ?? emptyDrones;
   const batteries = batteriesQuery.data ?? emptyBatteries;
-  const selectedDrone = drones.find((drone) => drone.id === selectedDroneId) ?? null;
+  const selectedDrone = drones.find((drone) => drone.id === selectedDroneId) ?? drones[0] ?? null;
   const activeDroneId = selectedDrone?.id ?? null;
 
-  const activeBatteries = useMemo(
+  const selectedBatteries = useMemo(
     () => batteries.filter((battery) => battery.userDroneId === activeDroneId),
     [activeDroneId, batteries],
   );
@@ -942,15 +1112,14 @@ export function DroneManagementPage() {
   }
 
   return (
-    <section aria-labelledby="drones-heading" className="mx-auto max-w-6xl space-y-6">
+    <section aria-labelledby="drones-heading" className="mx-auto max-w-7xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-primary">Đội drone</p>
-          <h1 className="mt-2 text-2xl font-semibold" id="drones-heading">
+          <h1 className="text-2xl font-semibold" id="drones-heading">
             Drone và pin
           </h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Quản lý drone và pin dùng cho các kế hoạch bay.
+            Quản lý drone và pin được sử dụng cho các kế hoạch bay.
           </p>
         </div>
         <button
@@ -1008,13 +1177,15 @@ export function DroneManagementPage() {
         </ConfirmationDialog>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]">
-        <section aria-labelledby="drone-list-heading" className="space-y-4">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)] xl:grid-cols-[minmax(22rem,26rem)_minmax(0,1fr)]">
+        <section aria-labelledby="drone-list-heading" className="min-w-0 space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold" id="drone-list-heading">
-              Drone của bạn
+              Danh sách drone
             </h2>
-            <span className="text-sm text-muted-foreground">{drones.length} active</span>
+            <span className="text-sm text-muted-foreground">
+              {drones.filter((drone) => !drone.archived).length} drone đang hoạt động
+            </span>
           </div>
           {dronesQuery.isLoading ? <LoadingSkeleton label="Đang tải drone" /> : null}
           {dronesQuery.isError ? (
@@ -1026,9 +1197,9 @@ export function DroneManagementPage() {
           {!dronesQuery.isLoading && !dronesQuery.isError && drones.length === 0 ? (
             <div className="rounded-md border border-dashed p-6 text-center">
               <ClipboardList aria-hidden="true" className="mx-auto size-6 text-muted-foreground" />
-              <h3 className="mt-3 font-semibold">Chưa có drone đang hoạt động</h3>
+              <h3 className="mt-3 font-semibold">Chưa có drone</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Thêm mẫu tiêu chuẩn hoặc cấu hình do bạn cung cấp để bắt đầu.
+                Thêm drone đầu tiên để bắt đầu tạo kế hoạch bay.
               </p>
               <button
                 className={cn(primaryButtonClassName, 'mt-4')}
@@ -1040,76 +1211,46 @@ export function DroneManagementPage() {
               </button>
             </div>
           ) : null}
-          {drones.map((drone) => (
-            <DroneCard
-              batteryCount={batteries.filter((battery) => battery.userDroneId === drone.id).length}
-              drone={drone}
-              key={drone.id}
-              onArchive={() =>
-                setArchiveTarget({ kind: 'drone', id: drone.id, name: drone.displayName })
-              }
-              onEdit={() => setDroneEditor({ drone, open: true })}
-              onSelect={() => setSelectedDroneId(drone.id)}
-              selected={selectedDroneId === drone.id}
-            />
-          ))}
+          <ul className="space-y-3">
+            {drones.map((drone) => (
+              <DroneCard
+                batteryCount={
+                  batteries.filter(
+                    (battery) => battery.userDroneId === drone.id && !battery.archived,
+                  ).length
+                }
+                drone={drone}
+                key={drone.id}
+                onSelect={() => setSelectedDroneId(drone.id)}
+                selected={activeDroneId === drone.id}
+              />
+            ))}
+          </ul>
         </section>
 
-        <section aria-labelledby="battery-list-heading" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold" id="battery-list-heading">
-                Pin
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {selectedDrone === null
-                  ? 'Chọn drone để xem pin được gán.'
-                  : selectedDrone.displayName}
-              </p>
-            </div>
-            <button
-              className={secondaryButtonClassName}
-              disabled={selectedDrone === null}
-              onClick={() => setBatteryEditor({ battery: null, open: true })}
-              type="button"
-            >
-              <Plus aria-hidden="true" className="size-4" />
-              Thêm pin
-            </button>
-          </div>
-          {batteriesQuery.isLoading ? <LoadingSkeleton label="Đang tải pin" /> : null}
-          {batteriesQuery.isError ? (
-            <QueryError
-              message={getDroneErrorMessage(batteriesQuery.error, 'load')}
-              onRetry={() => void batteriesQuery.refetch()}
-            />
-          ) : null}
-          {!batteriesQuery.isLoading &&
-          !batteriesQuery.isError &&
-          selectedDrone !== null &&
-          activeBatteries.length === 0 ? (
-            <div className="rounded-md border border-dashed p-6 text-center">
-              <BatteryCharging
-                aria-hidden="true"
-                className="mx-auto size-6 text-muted-foreground"
-              />
-              <h3 className="mt-3 font-semibold">Chưa có pin đang hoạt động</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Thêm pin cho {selectedDrone.displayName}.
-              </p>
-            </div>
-          ) : null}
-          {activeBatteries.map((battery) => (
-            <BatteryCard
-              battery={battery}
-              key={battery.id}
-              onArchive={() =>
-                setArchiveTarget({ kind: 'battery', id: battery.id, name: battery.name })
-              }
-              onEdit={() => setBatteryEditor({ battery, open: true })}
-            />
-          ))}
-        </section>
+        <DroneDetail
+          batteries={selectedBatteries}
+          batteriesError={batteriesQuery.isError ? batteriesQuery.error : null}
+          batteriesLoading={batteriesQuery.isLoading}
+          drone={selectedDrone}
+          onAddBattery={() => setBatteryEditor({ battery: null, open: true })}
+          onArchiveBattery={(battery) =>
+            setArchiveTarget({ kind: 'battery', id: battery.id, name: battery.name })
+          }
+          onArchiveDrone={() => {
+            if (selectedDrone === null) return;
+            setArchiveTarget({
+              kind: 'drone',
+              id: selectedDrone.id,
+              name: selectedDrone.displayName,
+            });
+          }}
+          onEditBattery={(battery) => setBatteryEditor({ battery, open: true })}
+          onEditDrone={() => {
+            if (selectedDrone !== null) setDroneEditor({ drone: selectedDrone, open: true });
+          }}
+          onRetryBatteries={() => void batteriesQuery.refetch()}
+        />
       </div>
     </section>
   );

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiClientError } from '@web/features/auth/api/api-client';
@@ -46,6 +46,25 @@ const drone: UserDrone = {
   createdAt: '2026-07-19T00:00:00.000Z',
   updatedAt: '2026-07-19T00:00:00.000Z',
   configuration: { type: 'STANDARD', droneModel: model },
+};
+
+const customDrone: UserDrone = {
+  id: '2',
+  displayName: 'Custom unit',
+  archived: false,
+  createdAt: '2026-07-20T00:00:00.000Z',
+  updatedAt: '2026-07-20T00:00:00.000Z',
+  configuration: {
+    type: 'CUSTOM',
+    label: 'User-provided configuration',
+    specs: {
+      weightKg: 1.25,
+      cruiseSpeedMps: 12,
+      maxSpeedMps: 20,
+      maxWindSpeedMps: 10,
+      nominalFlightMinutes: 35,
+    },
+  },
 };
 
 const battery: Battery = {
@@ -110,6 +129,7 @@ function respondWith(drones: readonly UserDrone[], batteries: readonly Battery[]
     if (path === '/drones' && init?.method === undefined) return Promise.resolve(drones);
     if (path === '/batteries') return Promise.resolve(batteries);
     if (path === '/drones' && init?.method === 'POST') return Promise.resolve(drone);
+    if (path === '/drones/1' && init?.method === 'PATCH') return Promise.resolve(drone);
     if (path === '/drones/1' && init?.method === 'DELETE')
       return Promise.resolve({ ...drone, archived: true });
     if (path === '/drones/1/batteries' && init?.method === 'POST') return Promise.resolve(battery);
@@ -139,7 +159,7 @@ describe('DroneManagementPage', () => {
     expect(screen.getByRole('status', { name: 'Đang tải drone' })).toBeInTheDocument();
     resolveDrones?.([]);
 
-    expect(await screen.findByText('Chưa có drone đang hoạt động')).toBeInTheDocument();
+    expect(await screen.findByText('Chưa có drone')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Thêm drone' })).not.toHaveLength(0);
   });
 
@@ -169,6 +189,7 @@ describe('DroneManagementPage', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Thêm drone' }));
+    expect(screen.getByRole('dialog', { name: 'Thêm drone' })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Tên drone'), { target: { value: '  Field unit  ' } });
     fireEvent.change(screen.getByLabelText('Mẫu đang hoạt động trong danh mục'), {
       target: { value: '10' },
@@ -221,13 +242,69 @@ describe('DroneManagementPage', () => {
     });
   });
 
-  it('shows effective values and supports default and explicit zero battery health', async () => {
+  it('edits the selected drone through the detail action without changing its ownership', async () => {
     respondWith([drone], [battery]);
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Pin' }));
-    expect(await screen.findByText('STANDARD_MODEL: DJI Mavic 3 v2')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Chỉnh sửa Survey drone' }));
+    expect(screen.getByRole('dialog', { name: 'Chỉnh sửa Survey drone' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Tên drone'), {
+      target: { value: '  Survey drone updated  ' },
+    });
+    fireEvent.click(submitButton('Lưu drone'));
+
+    await waitFor(() => {
+      const call = request.mock.calls.find(
+        ([path, init]) =>
+          path === '/drones/1' && (init as RequestInit | undefined)?.method === 'PATCH',
+      );
+      const payload = JSON.parse(String((call?.[1] as RequestInit).body));
+      expect(payload).toEqual({ displayName: 'Survey drone updated', droneModelId: '10' });
+      expect(payload).not.toHaveProperty('ownerId');
+    });
+  });
+
+  it('keeps a clear selected drone and translates configuration sources in master-detail', async () => {
+    respondWith([drone, customDrone], [battery]);
+    renderPage();
+
+    const selectedButton = await screen.findByRole('button', { name: 'Đang xem Survey drone' });
+    expect(selectedButton).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('heading', { level: 2, name: 'Survey drone' })).toBeInTheDocument();
+    expect(screen.getAllByText('Từ danh mục SkyRoute').length).toBeGreaterThan(0);
+    const detail = screen.getByRole('region', { name: 'Survey drone' });
+    expect(detail).toHaveClass('min-w-0', 'lg:border-l');
+    expect(detail.parentElement).toHaveClass(
+      'grid',
+      'lg:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)]',
+    );
+
+    const customButton = screen.getByRole('button', { name: 'Xem chi tiết Custom unit' });
+    expect(customButton.tagName).toBe('BUTTON');
+    customButton.focus();
+    expect(customButton).toHaveFocus();
+    fireEvent.click(customButton);
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Custom unit' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Do người dùng cung cấp').length).toBeGreaterThan(0);
+    expect(screen.queryByText('User-provided configuration')).not.toBeInTheDocument();
+  });
+
+  it('shows localized effective values and supports default and explicit zero battery health', async () => {
+    respondWith([drone], [battery]);
+    renderPage();
+
+    expect(await screen.findByText('4.000 mAh')).toBeInTheDocument();
+    expect(screen.getByText('36,8 phút')).toBeInTheDocument();
+    expect(screen.getByText('80%')).toBeInTheDocument();
+    expect(screen.getAllByText('Từ danh mục SkyRoute').length).toBeGreaterThan(0);
+    expect(
+      screen.queryByText(/STANDARD_MODEL|USER_PROVIDED_CONFIGURATION|minutes/),
+    ).not.toBeInTheDocument();
     fireEvent.click(actionButton('Thêm pin'));
+    expect(screen.getByRole('dialog', { name: 'Thêm pin' })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Tên pin'), { target: { value: 'New battery' } });
     fireEvent.change(screen.getByLabelText('Dung lượng danh định (mAh)'), {
       target: { value: '5000' },
@@ -281,7 +358,42 @@ describe('DroneManagementPage', () => {
       ),
     ).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ drone' }));
-    expect(await screen.findByText('Chưa có drone đang hoạt động')).toBeInTheDocument();
-    expect(screen.getByText('Chọn drone để xem pin được gán.')).toBeInTheDocument();
+    expect(await screen.findByText('Chưa có drone')).toBeInTheDocument();
+    expect(screen.getByText('Chọn một drone')).toBeInTheDocument();
+  });
+
+  it('requires confirmation before archiving a battery and refreshes its list', async () => {
+    let archived = false;
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/drone-models') return Promise.resolve([model]);
+      if (path === '/drones') return Promise.resolve([drone]);
+      if (path === '/batteries') return Promise.resolve(archived ? [] : [battery]);
+      if (path === '/batteries/20' && init?.method === 'DELETE') {
+        archived = true;
+        return Promise.resolve({ ...battery, archived: true });
+      }
+      return Promise.resolve(undefined);
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Lưu trữ Main battery' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Lưu trữ Main battery?');
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ pin' }));
+
+    expect(await screen.findByText('Drone này chưa có pin')).toBeInTheDocument();
+  });
+
+  it('renders archived inventory as read-only with explicit lifecycle labels', async () => {
+    const archivedDrone = { ...drone, archived: true };
+    const archivedBattery = { ...battery, archived: true };
+    respondWith([archivedDrone], [archivedBattery]);
+    renderPage();
+
+    const detail = await screen.findByRole('region', { name: 'Survey drone' });
+    expect(within(detail).getAllByText('Đã lưu trữ')).toHaveLength(2);
+    expect(within(detail).getByRole('button', { name: 'Chỉnh sửa Survey drone' })).toBeDisabled();
+    expect(within(detail).getByRole('button', { name: 'Lưu trữ Survey drone' })).toBeDisabled();
+    expect(within(detail).getByRole('button', { name: 'Thêm pin' })).toBeDisabled();
+    expect(within(detail).getByRole('button', { name: 'Chỉnh sửa Main battery' })).toBeDisabled();
   });
 });
