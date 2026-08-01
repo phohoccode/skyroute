@@ -46,7 +46,7 @@ export function ProtectedRoute({ children, returnTo }: ProtectedRouteProps) {
             <h1 className="mt-3 text-lg font-semibold">Không thể kiểm tra phiên</h1>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">{message}</p>
             <button
-              className="motion-action mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+              className="motion-action mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
               disabled={retrying}
               onClick={() => {
                 setRetrying(true);

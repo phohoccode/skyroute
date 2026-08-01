@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, Search } from 'lucide-react';
+import { Archive, Eye, Lock, LockOpen, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -181,6 +181,7 @@ export function AdminUsersPage() {
                           title={self ? 'Bạn không thể khóa tài khoản của mình' : undefined}
                           type="button"
                         >
+                          <Lock aria-hidden="true" className="size-4" />
                           Khóa
                         </button>
                       ) : user.status === 'LOCKED' ? (
@@ -189,6 +190,7 @@ export function AdminUsersPage() {
                           onClick={() => openAction(user, 'unlock')}
                           type="button"
                         >
+                          <LockOpen aria-hidden="true" className="size-4" />
                           Mở khóa
                         </button>
                       ) : null}
@@ -200,6 +202,7 @@ export function AdminUsersPage() {
                           title={self ? 'Bạn không thể lưu trữ tài khoản của mình' : undefined}
                           type="button"
                         >
+                          <Archive aria-hidden="true" className="size-4" />
                           Lưu trữ
                         </button>
                       ) : null}
@@ -254,6 +257,7 @@ export function AdminUsersPage() {
                                 title={self ? 'Bạn không thể khóa tài khoản của mình' : undefined}
                                 onClick={() => openAction(user, 'lock')}
                               >
+                                <Lock aria-hidden="true" className="size-4" />
                                 Khóa
                               </button>
                             ) : user.status === 'LOCKED' ? (
@@ -261,6 +265,7 @@ export function AdminUsersPage() {
                                 className={buttonClass}
                                 onClick={() => openAction(user, 'unlock')}
                               >
+                                <LockOpen aria-hidden="true" className="size-4" />
                                 Mở khóa
                               </button>
                             ) : null}
@@ -273,6 +278,7 @@ export function AdminUsersPage() {
                                 }
                                 onClick={() => openAction(user, 'archive')}
                               >
+                                <Archive aria-hidden="true" className="size-4" />
                                 Lưu trữ
                               </button>
                             ) : null}

@@ -117,7 +117,12 @@ describe('TerrainResults', () => {
         'Dữ liệu địa hình có độ phân giải thấp: chi tiết hồ sơ bị giới hạn theo độ phân giải nhà cung cấp.',
       ),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Tập trung mẫu bản đồ tại 0 mét' }));
+    const focusMapButton = screen.getByRole('button', {
+      name: 'Tập trung mẫu bản đồ tại 0 mét',
+    });
+    expect(focusMapButton).toHaveAttribute('aria-label', 'Tập trung mẫu bản đồ tại 0 mét');
+    expect(focusMapButton).toHaveClass('size-11');
+    fireEvent.click(focusMapButton);
     expect(onSelectSample).toHaveBeenCalledWith('home');
   });
 

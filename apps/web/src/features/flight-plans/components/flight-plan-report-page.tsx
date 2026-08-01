@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, Printer } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, MapPin, Pencil, Printer } from 'lucide-react';
 import Link from 'next/link';
 
 import {
@@ -86,6 +86,7 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
               className="inline-flex min-h-11 min-w-11 items-center border px-3 text-sm"
               href={`/flight-plans/${planId}`}
             >
+              <Pencil aria-hidden="true" className="size-4" />
               Chỉnh sửa kế hoạch
             </Link>
             <button
@@ -189,7 +190,11 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
                       <strong>{finding.code}</strong>
                     </div>
                     {href === null ? null : (
-                      <Link className="text-sm underline print:hidden" href={href}>
+                      <Link
+                        className="inline-flex min-h-11 items-center gap-2 text-sm underline print:hidden"
+                        href={href}
+                      >
+                        <MapPin aria-hidden="true" className="size-4" />
                         Xem vị trí trên lộ trình
                       </Link>
                     )}

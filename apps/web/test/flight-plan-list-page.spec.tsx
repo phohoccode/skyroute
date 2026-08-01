@@ -104,6 +104,11 @@ describe('FlightPlanListPage', () => {
     ).toHaveAttribute('data-variant', 'success');
     expect(screen.getByText('Drone: Drone A')).toBeInTheDocument();
     expect(screen.getByText('Pin: Battery A')).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('link', { name: 'Chỉnh sửa' }).every((link) => {
+        return link.querySelector('svg')?.getAttribute('aria-hidden') === 'true';
+      }),
+    ).toBe(true);
 
     fireEvent.change(screen.getByLabelText('Tìm kế hoạch bay'), { target: { value: 'survey' } });
     fireEvent.change(screen.getByLabelText('Lọc theo trạng thái'), { target: { value: 'DRAFT' } });

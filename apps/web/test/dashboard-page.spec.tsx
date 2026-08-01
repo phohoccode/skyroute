@@ -119,6 +119,9 @@ describe('DashboardPage', () => {
       'href',
       '/flight-plans/new',
     );
+    const allPlansLink = screen.getByRole('link', { name: 'Xem tất cả' });
+    expect(allPlansLink).toHaveAttribute('href', '/flight-plans');
+    expect(allPlansLink.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     const plans = screen.getByRole('table');
     expect(within(plans).getByText('Harbor inspection')).toBeInTheDocument();
     expect(within(plans).getByText('Dữ liệu đầu vào đã cũ')).toBeInTheDocument();

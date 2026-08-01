@@ -1,5 +1,6 @@
 'use client';
 
+import { House, RefreshCw } from 'lucide-react';
 import { useEffect } from 'react';
 
 import { logClientError } from '@web/features/errors/client-error-logging';
@@ -39,18 +40,20 @@ export default function GlobalError({
             ) : null}
             <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
               <button
-                className="inline-flex min-h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
                 onClick={reset}
                 type="button"
               >
+                <RefreshCw aria-hidden="true" className="size-4" />
                 Thử lại
               </button>
               {/* This fallback must remain usable when Next providers and routing have failed. */}
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
               <a
-                className="inline-flex min-h-10 items-center justify-center rounded-md border px-4 text-sm font-medium"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium"
                 href="/"
               >
+                <House aria-hidden="true" className="size-4" />
                 Về trang chủ
               </a>
             </div>

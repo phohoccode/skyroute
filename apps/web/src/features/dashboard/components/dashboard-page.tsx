@@ -64,7 +64,7 @@ export function DashboardPage() {
           thế.
         </p>
         <button
-          className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => void dashboard.refetch()}
           type="button"
         >
@@ -115,7 +115,7 @@ export function DashboardPage() {
           </p>
         </div>
         <button
-          className="motion-action inline-flex h-10 items-center justify-center gap-2 rounded-md border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          className="motion-action inline-flex min-h-11 items-center justify-center gap-2 rounded-md border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           disabled={dashboard.isFetching}
           onClick={() => void dashboard.refetch()}
           type="button"
@@ -232,8 +232,12 @@ export function DashboardPage() {
           <h2 className="text-lg font-semibold" id="recent-plans-heading">
             Kế hoạch bay gần đây
           </h2>
-          <Link className="text-sm font-medium text-primary hover:underline" href="/flight-plans">
+          <Link
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:underline"
+            href="/flight-plans"
+          >
             Xem tất cả
+            <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </div>
         {data.recentPlans.length === 0 ? (

@@ -22,7 +22,15 @@ describe('AuthPageLayout', () => {
     );
     expect(brandPanel).toHaveClass('hidden', 'lg:flex');
     expect(within(brandPanel).getByText('Lập kế hoạch theo tuyến bay')).toBeInTheDocument();
-    expect(screen.getByTestId('auth-route-illustration')).toHaveAttribute('aria-hidden', 'true');
+    const capabilities = within(brandPanel).getByRole('list', {
+      name: 'Khả năng chính của SkyRoute',
+    });
+    expect(within(capabilities).getAllByRole('listitem')).toHaveLength(3);
+    expect(
+      Array.from(capabilities.querySelectorAll('svg')).every(
+        (icon) => icon.getAttribute('aria-hidden') === 'true',
+      ),
+    ).toBe(true);
     expect(formRegion).toContainElement(screen.getByRole('form', { name: 'Biểu mẫu kiểm tra' }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tiêu đề biểu mẫu');
   });

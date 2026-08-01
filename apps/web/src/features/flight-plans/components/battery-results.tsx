@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertTriangle, BatteryCharging, MapPin, RefreshCw } from 'lucide-react';
-import type { KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 
 import type { BatteryAnalysis } from '../api/analysis-api';
 import {
@@ -113,6 +113,7 @@ function TimelineChart({
   onSelect(timelineKey: string): void;
   selectedTimelineKey: string | null;
 }>) {
+  const [focusedTimelineKey, setFocusedTimelineKey] = useState<string | null>(null);
   const estimate = analysis.estimate;
   if (estimate === null || analysis.timeline.length === 0) return null;
 
@@ -220,7 +221,8 @@ function TimelineChart({
             strokeWidth="2"
           />
           {points.map((point) => {
-            const selected = point.timelineKey === selectedTimelineKey;
+            const selected =
+              point.timelineKey === selectedTimelineKey || point.timelineKey === focusedTimelineKey;
             const breach = breachKeys.has(point.timelineKey);
             return (
               <circle
@@ -229,8 +231,9 @@ function TimelineChart({
                 cy={y(point.expectedRemainingPercent)}
                 fill={breach ? '#b91c1c' : selected ? '#0f172a' : '#ffffff'}
                 key={point.timelineKey}
+                onBlur={() => setFocusedTimelineKey(null)}
                 onClick={() => onSelect(point.timelineKey)}
-                onFocus={() => onSelect(point.timelineKey)}
+                onFocus={() => setFocusedTimelineKey(point.timelineKey)}
                 onKeyDown={(event) => keyDown(event, point.timelineKey)}
                 r={selected ? 5 : 4}
                 role="button"
@@ -397,7 +400,7 @@ export function BatteryResults({
       <div className="space-y-3 border border-destructive p-3" role="alert">
         <p>Chi tiết pin hiện không khả dụng. Hãy thử lại trước khi dùng ước tính này.</p>
         <button
-          className="inline-flex h-10 items-center gap-2 border px-3 text-sm font-medium"
+          className="inline-flex min-h-11 items-center gap-2 border px-3 text-sm font-medium"
           onClick={onRetry}
           type="button"
         >
@@ -602,7 +605,7 @@ export function BatteryResults({
                     <td className="p-2">
                       <button
                         aria-label={`Tập trung ${eventLabel(point)} trên bản đồ`}
-                        className="inline-flex size-8 items-center justify-center border"
+                        className="motion-action inline-flex size-11 items-center justify-center rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         onClick={() => onSelectTimelinePoint(point.timelineKey)}
                         type="button"
                       >

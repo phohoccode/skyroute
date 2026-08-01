@@ -140,6 +140,8 @@ describe('Flight Log pages', () => {
       'data-variant',
       'success',
     );
+    const detailLink = screen.getByRole('link', { name: 'Xem chi tiết' });
+    expect(detailLink.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.change(screen.getByLabelText('Tìm nhật ký chuyến bay'), {
       target: { value: 'harbor' },
     });

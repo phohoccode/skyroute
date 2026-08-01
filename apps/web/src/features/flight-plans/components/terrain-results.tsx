@@ -216,7 +216,7 @@ export function TerrainResults({
       <div className="space-y-3 border border-destructive p-3" role="alert">
         <p>Chi tiết địa hình hiện không khả dụng. Hãy thử lại trước khi dùng kết quả này.</p>
         <button
-          className="inline-flex h-10 items-center gap-2 border px-3 text-sm font-medium"
+          className="inline-flex min-h-11 items-center gap-2 border px-3 text-sm font-medium"
           onClick={onRetry}
           type="button"
         >
@@ -346,16 +346,14 @@ export function TerrainResults({
                   </td>
                   <td className="p-2">
                     <button
+                      aria-label={`Tập trung mẫu bản đồ tại ${sample.cumulativeDistanceMeters.toFixed(0)} mét`}
                       aria-pressed={sample.sampleKey === selectedSampleKey}
-                      className="inline-flex size-8 items-center justify-center border"
+                      className="motion-action inline-flex size-11 items-center justify-center rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={() => onSelectSample(sample.sampleKey)}
                       title="Tập trung mẫu trên bản đồ"
                       type="button"
                     >
                       <MapPin aria-hidden="true" className="size-4" />
-                      <span className="sr-only">
-                        Tập trung mẫu bản đồ tại {sample.cumulativeDistanceMeters.toFixed(0)} mét
-                      </span>
                     </button>
                   </td>
                 </tr>

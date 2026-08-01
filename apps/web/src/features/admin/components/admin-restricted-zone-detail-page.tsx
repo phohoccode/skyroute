@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Pencil } from 'lucide-react';
+import { Archive, ArrowLeft, CopyPlus, Pencil, Send } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -143,6 +143,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
               }}
               type="button"
             >
+              <Send aria-hidden="true" className="size-4" />
               Phát hành
             </button>
           ) : null}
@@ -156,6 +157,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
               }}
               type="button"
             >
+              <CopyPlus aria-hidden="true" className="size-4" />
               Tạo phiên bản
             </button>
           ) : null}
@@ -168,6 +170,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
               }}
               type="button"
             >
+              <Archive aria-hidden="true" className="size-4" />
               Lưu trữ
             </button>
           ) : null}

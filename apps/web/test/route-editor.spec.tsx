@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useState } from 'react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { StrictMode, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -8,9 +8,10 @@ import { RouteEditor } from '@web/features/flight-plans/components/route-editor'
 import type { PlannerTab } from '@web/features/flight-plans/components/route-editor';
 import type { AnalysisState } from '@web/features/flight-plans/api/analysis-api';
 import type * as AnalysisApiModule from '@web/features/flight-plans/api/analysis-api';
-import { submitAnalysis } from '@web/features/flight-plans/api/analysis-api';
+import { getRestrictedZones, submitAnalysis } from '@web/features/flight-plans/api/analysis-api';
 import type { RouteCalculation } from '@web/features/flight-plans/types';
 import type { FlightPlanFormValues } from '@web/features/flight-plans/validation/flight-plan-schemas';
+import { ApiClientError } from '@web/features/auth/api/api-client';
 
 vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
   LazyRouteMap: ({
@@ -66,7 +67,21 @@ vi.mock('@web/features/flight-plans/api/analysis-api', async (importOriginal) =>
 });
 
 vi.mock('@web/features/flight-plans/components/restricted-zone-results', () => ({
-  RestrictedZoneResults: () => <section>Kết quả khu vực hạn chế</section>,
+  RestrictedZoneResults: ({
+    error,
+    isLoading,
+    onRetry,
+  }: Readonly<{ error: boolean; isLoading: boolean; onRetry(): void }>) => (
+    <section>
+      Kết quả khu vực hạn chế
+      {isLoading ? <p role="status">Đang tải khu vực hạn chế</p> : null}
+      {error ? (
+        <button onClick={onRetry} type="button">
+          Thử tải lại khu vực hạn chế
+        </button>
+      ) : null}
+    </section>
+  ),
 }));
 
 vi.mock('@web/features/flight-plans/components/battery-results', () => ({
@@ -139,14 +154,34 @@ function point(
   };
 }
 
+function analysisState(overrides: Partial<AnalysisState> = {}): AnalysisState {
+  return {
+    analysisId: 'analysis-1',
+    completedAt: null,
+    createdAt: '2030-01-01T00:00:00.000Z',
+    failure: null,
+    flightPlanId: 'plan-1',
+    lifecycleVersion: 1,
+    outdated: false,
+    progressPercent: 25,
+    progressStage: 'ROUTE_PREPARATION',
+    routeVersion: 1,
+    status: 'RUNNING',
+    updatedAt: '2030-01-01T00:00:01.000Z',
+    ...overrides,
+  };
+}
+
 function RouteEditorHarness({
   calculation,
   flightPlanId,
   isRouteDirty = false,
+  onParentSubmit,
 }: Readonly<{
   calculation?: RouteCalculation;
   flightPlanId?: string;
   isRouteDirty?: boolean;
+  onParentSubmit?(): void;
 }> = {}) {
   const [queryClient] = useState(
     () =>
@@ -173,46 +208,53 @@ function RouteEditorHarness({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <RouteEditor
-        activeTab={activeTab}
-        analysisOpen={analysisOpen}
-        append={waypoints.append}
-        calculation={calculation}
-        calculationError={undefined}
-        control={form.control}
-        errors={form.formState.errors}
-        fields={waypoints.fields}
-        fitInitialRoute={false}
-        isCalculationLoading={false}
-        isCalculationOutdated={false}
-        isRouteDirty={isRouteDirty}
-        isSaving={false}
-        layoutVersion={layoutVersion}
-        maximumSpeedMps={5}
-        flightPlanId={flightPlanId}
-        move={waypoints.move}
-        onActiveTabChange={(tab) => {
-          setActiveTab(tab);
-          setLayoutVersion((version) => version + 1);
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onParentSubmit?.();
         }}
-        onAnalysisOpenChange={(open) => {
-          setAnalysisOpen(open);
-          setLayoutVersion((version) => version + 1);
-        }}
-        onCreatePoint={(type, longitude = 0, latitude = 0) => ({
-          ...point(`new-${waypoints.fields.length}`, type),
-          latitude,
-          longitude,
-        })}
-        onRetryCalculation={() => undefined}
-        onSelectedClientIdChange={setSelectedClientId}
-        register={form.register}
-        remove={waypoints.remove}
-        routeVersion={flightPlanId === undefined ? undefined : 1}
-        selectedClientId={selectedClientId}
-        setValue={form.setValue}
-        speedSource="Test configuration"
-      />
+      >
+        <RouteEditor
+          activeTab={activeTab}
+          analysisOpen={analysisOpen}
+          append={waypoints.append}
+          calculation={calculation}
+          calculationError={undefined}
+          control={form.control}
+          errors={form.formState.errors}
+          fields={waypoints.fields}
+          fitInitialRoute={false}
+          isCalculationLoading={false}
+          isCalculationOutdated={false}
+          isRouteDirty={isRouteDirty}
+          isSaving={false}
+          layoutVersion={layoutVersion}
+          maximumSpeedMps={5}
+          flightPlanId={flightPlanId}
+          move={waypoints.move}
+          onActiveTabChange={(tab) => {
+            setActiveTab(tab);
+            setLayoutVersion((version) => version + 1);
+          }}
+          onAnalysisOpenChange={(open) => {
+            setAnalysisOpen(open);
+            setLayoutVersion((version) => version + 1);
+          }}
+          onCreatePoint={(type, longitude = 0, latitude = 0) => ({
+            ...point(`new-${waypoints.fields.length}`, type),
+            latitude,
+            longitude,
+          })}
+          onRetryCalculation={() => undefined}
+          onSelectedClientIdChange={setSelectedClientId}
+          register={form.register}
+          remove={waypoints.remove}
+          routeVersion={flightPlanId === undefined ? undefined : 1}
+          selectedClientId={selectedClientId}
+          setValue={form.setValue}
+          speedSource="Test configuration"
+        />
+      </form>
     </QueryClientProvider>
   );
 }
@@ -223,12 +265,20 @@ describe('RouteEditor', () => {
     progressHarness.state = null;
     vi.mocked(submitAnalysis).mockClear();
     vi.mocked(submitAnalysis).mockResolvedValue({ id: 'analysis-1', status: 'QUEUED' });
+    vi.mocked(getRestrictedZones).mockReset();
+    vi.mocked(getRestrictedZones).mockResolvedValue({
+      analysisId: 'analysis-1',
+      provider: { freshness: 'FRESH', state: 'AVAILABLE' },
+      scheduledAt: '2030-01-01',
+      zones: [],
+    });
   });
 
   it('adds, moves, removes, and synchronizes route points through the form state', async () => {
     render(<RouteEditorHarness />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm hành trình' }));
+    expect(screen.getByRole('button', { name: 'Chọn điểm trên bản đồ' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập tọa độ thủ công' }));
     expect(
       screen.getByRole('button', { name: 'Di chuyển điểm hành trình 2 lên' }),
     ).toBeInTheDocument();
@@ -298,25 +348,16 @@ describe('RouteEditor', () => {
   });
 
   it('submits once, closes a running view without cancellation, and reopens without resubmission', async () => {
-    progressHarness.state = {
-      analysisId: 'analysis-1',
-      completedAt: null,
-      createdAt: '2030-01-01T00:00:00.000Z',
-      failure: null,
-      flightPlanId: 'plan-1',
-      lifecycleVersion: 1,
-      outdated: false,
-      progressPercent: 25,
-      progressStage: 'ROUTE_PREPARATION',
-      routeVersion: 1,
-      status: 'RUNNING',
-      updatedAt: '2030-01-01T00:00:01.000Z',
-    };
-    render(<RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />);
+    const view = render(
+      <RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />,
+    );
 
-    const initialTrigger = screen.getByRole('button', { name: 'Xem tiến độ' });
+    const initialTrigger = screen.getByRole('button', { name: 'Bắt đầu phân tích' });
     fireEvent.click(initialTrigger);
     await waitFor(() => expect(submitAnalysis).toHaveBeenCalledOnce());
+    progressHarness.state = analysisState();
+    view.rerender(<RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />);
+    expect(await screen.findByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
     fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng phân tích' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
@@ -337,23 +378,36 @@ describe('RouteEditor', () => {
   });
 
   it('renders completed analysis details and the full report action', async () => {
-    progressHarness.state = {
-      analysisId: 'analysis-1',
+    const onParentSubmit = vi.fn();
+    const view = render(
+      <StrictMode>
+        <RouteEditorHarness
+          calculation={routeCalculation}
+          flightPlanId="plan-1"
+          onParentSubmit={onParentSubmit}
+        />
+      </StrictMode>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu phân tích' }));
+    await waitFor(() => expect(submitAnalysis).toHaveBeenCalledOnce());
+    progressHarness.state = analysisState({
       completedAt: '2030-01-01T00:01:00.000Z',
-      createdAt: '2030-01-01T00:00:00.000Z',
-      failure: null,
-      flightPlanId: 'plan-1',
       lifecycleVersion: 2,
-      outdated: false,
       progressPercent: 100,
       progressStage: 'COMPLETED',
-      routeVersion: 1,
       status: 'COMPLETED',
       updatedAt: '2030-01-01T00:01:00.000Z',
-    };
-    render(<RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Xem kết quả' }));
+    });
+    view.rerender(
+      <StrictMode>
+        <RouteEditorHarness
+          calculation={routeCalculation}
+          flightPlanId="plan-1"
+          onParentSubmit={onParentSubmit}
+        />
+      </StrictMode>,
+    );
 
     const detailsHeading = await screen.findByRole('heading', {
       name: 'Kết quả phân tích chi tiết',
@@ -370,11 +424,123 @@ describe('RouteEditor', () => {
       'href',
       '/flight-plans/plan-1/report',
     );
+    expect(screen.getByRole('dialog', { name: 'Phân tích chuyến bay' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng phân tích' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    for (let cycle = 0; cycle < 2; cycle += 1) {
+      const viewResult = screen.getByRole('button', { name: 'Xem kết quả' });
+      expect(viewResult).toHaveAttribute('type', 'button');
+      fireEvent.click(viewResult);
+      const dialog = await screen.findByRole('dialog', { name: 'Phân tích chuyến bay' });
+      await waitFor(() => expect(dialog).toBeInTheDocument());
+      expect(within(dialog).getByRole('heading', { name: 'Phân tích chuyến bay' })).toHaveFocus();
+      fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng phân tích' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    }
+
+    expect(onParentSubmit).not.toHaveBeenCalled();
+    expect(submitAnalysis).toHaveBeenCalledOnce();
+  });
+
+  it('keeps running, failed, and outdated analysis views open across status rerenders', async () => {
+    const view = render(
+      <RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu phân tích' }));
+    await waitFor(() => expect(submitAnalysis).toHaveBeenCalledOnce());
+
+    progressHarness.state = analysisState();
+    view.rerender(<RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />);
+    expect(await screen.findByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
+
+    progressHarness.state = analysisState({
+      failure: {
+        code: 'ANALYSIS_FAILED',
+        message: 'Internal detail must not be rendered',
+        retryable: false,
+        stage: 'WEATHER_EVALUATION',
+      },
+      lifecycleVersion: 2,
+      progressPercent: 100,
+      progressStage: 'FAILED',
+      status: 'FAILED',
+    });
+    view.rerender(<RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />);
+    expect(await screen.findByText('Phân tích chưa hoàn tất')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Phân tích chuyến bay' })).toBeInTheDocument();
+    expect(screen.queryByText('Internal detail must not be rendered')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng phân tích' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Xem kết quả' }));
+    expect(await screen.findByText('Phân tích chưa hoàn tất')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Phân tích chuyến bay' })).toBeInTheDocument();
+    expect(submitAnalysis).toHaveBeenCalledOnce();
+
+    progressHarness.state = analysisState({
+      completedAt: '2030-01-01T00:01:00.000Z',
+      lifecycleVersion: 3,
+      outdated: true,
+      progressPercent: 100,
+      progressStage: 'COMPLETED',
+      status: 'COMPLETED',
+    });
+    view.rerender(<RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />);
+    expect(
+      await screen.findByText(/Đã lỗi thời: kết quả này dùng phiên bản lộ trình 1/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Phân tích chuyến bay' })).toBeInTheDocument();
+    expect(submitAnalysis).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the completed modal mounted through result query loading, error, and retry', async () => {
+    let rejectRestrictedZones: ((reason: unknown) => void) | undefined;
+    vi.mocked(getRestrictedZones).mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectRestrictedZones = reject;
+        }),
+    );
+    const view = render(
+      <RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu phân tích' }));
+    await waitFor(() => expect(submitAnalysis).toHaveBeenCalledOnce());
+    progressHarness.state = analysisState({
+      completedAt: '2030-01-01T00:01:00.000Z',
+      progressPercent: 100,
+      progressStage: 'COMPLETED',
+      status: 'COMPLETED',
+    });
+    view.rerender(<RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />);
+
+    expect(await screen.findByText('Đang tải khu vực hạn chế')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Phân tích chuyến bay' })).toBeInTheDocument();
+    rejectRestrictedZones?.(
+      new ApiClientError('Internal response', {
+        code: 'INVALID_ACCESS_TOKEN',
+        correlationId: 'test-correlation-id',
+        status: 401,
+      }),
+    );
+    const retryButton = await screen.findByRole('button', {
+      name: 'Thử tải lại khu vực hạn chế',
+    });
+    expect(screen.getByRole('dialog', { name: 'Phân tích chuyến bay' })).toBeInTheDocument();
+    fireEvent.click(retryButton);
+    await waitFor(() => expect(getRestrictedZones).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Thử tải lại khu vực hạn chế' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('dialog', { name: 'Phân tích chuyến bay' })).toBeInTheDocument();
   });
 
   it('announces reordering and keeps focus on an available action for the moved waypoint', async () => {
     render(<RouteEditorHarness />);
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm hành trình' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập tọa độ thủ công' }));
     fireEvent.click(screen.getByRole('button', { name: 'Di chuyển điểm hành trình 2 lên' }));
 
     expect(await screen.findByText('Đã di chuyển điểm hành trình 2 lên.')).toBeInTheDocument();

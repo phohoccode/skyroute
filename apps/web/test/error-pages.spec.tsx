@@ -159,6 +159,7 @@ describe('shared error pages', () => {
     expect(markup).toContain('<body>');
     expect(markup).toContain('Không thể khởi động SkyRoute');
     expect(markup).toContain('global:digest-1');
+    expect(markup).toContain('aria-hidden="true"');
     expect(markup).not.toContain('raw startup failure');
   });
 

@@ -84,9 +84,12 @@ describe('Admin user management', () => {
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).includes('role=USER'))).toBe(true),
     );
-    fireEvent.click(
-      within(await screen.findByTestId('admin-users-table')).getByRole('button', { name: 'Khóa' }),
-    );
+    const lockButton = within(await screen.findByTestId('admin-users-table')).getByRole('button', {
+      name: 'Khóa',
+    });
+    expect(lockButton).toHaveTextContent('Khóa');
+    expect(lockButton.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    fireEvent.click(lockButton);
     expect(request.mock.calls.some(([path]) => String(path).includes('/actions/lock'))).toBe(false);
     fireEvent.click(await screen.findByRole('button', { name: 'Khóa người dùng' }));
     await waitFor(() =>
@@ -192,7 +195,9 @@ describe('Admin drone model management', () => {
     const { client } = renderPage(<AdminDroneModelDetailPage modelId="10" />);
     client.setQueryData(['drone-models'], [model]);
     expect(await screen.findByRole('button', { name: 'Lưu bản nháp' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Phát hành' }));
+    const publishButton = screen.getByRole('button', { name: 'Phát hành' });
+    expect(publishButton.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    fireEvent.click(publishButton);
     fireEvent.click(screen.getByRole('button', { name: 'Phát hành mẫu drone' }));
     await waitFor(() =>
       expect(request.mock.calls.some(([path]) => String(path).endsWith('/actions/publish'))).toBe(

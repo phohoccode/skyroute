@@ -148,12 +148,25 @@ describe('BatteryResults', () => {
     const onSelectTimelinePoint = vi.fn();
     renderResults({ onSelectTimelinePoint });
 
-    fireEvent.keyDown(screen.getByLabelText(/Bắt đầu quay về tại 20 phút 0 giây/i), {
+    const timelinePoint = screen.getByLabelText(/Bắt đầu quay về tại 20 phút 0 giây/i);
+    fireEvent.focus(timelinePoint);
+    expect(onSelectTimelinePoint).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(timelinePoint, {
       key: 'Enter',
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Tập trung Bắt đầu quay về trên bản đồ' }));
+    expect(onSelectTimelinePoint).toHaveBeenCalledTimes(1);
+    expect(onSelectTimelinePoint).toHaveBeenLastCalledWith('return-home');
 
-    expect(onSelectTimelinePoint).toHaveBeenCalledWith('return-home');
+    const focusMapButton = screen.getByRole('button', {
+      name: 'Tập trung Bắt đầu quay về trên bản đồ',
+    });
+    expect(focusMapButton).toHaveClass('size-11');
+    expect(focusMapButton.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    fireEvent.click(focusMapButton);
+
+    expect(onSelectTimelinePoint).toHaveBeenCalledTimes(2);
+    expect(onSelectTimelinePoint).toHaveBeenLastCalledWith('return-home');
   });
 
   it('renders loading, error retry, previous-result, and outdated states without hiding the prior result', () => {

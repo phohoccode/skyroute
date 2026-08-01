@@ -7,6 +7,7 @@ import {
   ClipboardPlus,
   Copy,
   LoaderCircle,
+  Pencil,
   RefreshCw,
   Search,
 } from 'lucide-react';
@@ -127,6 +128,7 @@ function FlightPlanRow({
       </div>
       <div className="flex flex-wrap gap-2 sm:justify-end">
         <Link className={secondaryButtonClassName} href={`/flight-plans/${plan.id}`}>
+          <Pencil aria-hidden="true" className="size-4" />
           Chỉnh sửa
         </Link>
         <button
@@ -186,6 +188,7 @@ function FlightPlanTableRow({
       <td className="p-3">
         <div className="flex flex-wrap justify-end gap-2">
           <Link className={secondaryButtonClassName} href={`/flight-plans/${plan.id}`}>
+            <Pencil aria-hidden="true" className="size-4" />
             Chỉnh sửa
           </Link>
           <button

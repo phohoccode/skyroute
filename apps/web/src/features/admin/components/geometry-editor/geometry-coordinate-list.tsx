@@ -59,7 +59,7 @@ export function GeometryCoordinateList({
                     <div className="flex justify-end gap-1">
                       <button
                         aria-label={`Căn bản đồ vào đỉnh ${vertexIndex + 1}`}
-                        className={`${buttonClass} min-h-9 min-w-9 p-2`}
+                        className={`${buttonClass} min-h-11 min-w-11 p-2`}
                         onClick={() => {
                           onSelectVertex(vertexIndex);
                           onFocusVertex(vertexIndex);
@@ -70,7 +70,7 @@ export function GeometryCoordinateList({
                       </button>
                       <button
                         aria-label={`Xóa đỉnh ${vertexIndex + 1}`}
-                        className={`${buttonClass} min-h-9 min-w-9 p-2`}
+                        className={`${buttonClass} min-h-11 min-w-11 p-2`}
                         disabled={vertices.length <= 3 || polygon.length > 1}
                         onClick={() => onDeleteVertex(vertexIndex)}
                         type="button"

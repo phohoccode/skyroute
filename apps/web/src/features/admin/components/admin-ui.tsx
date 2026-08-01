@@ -1,5 +1,6 @@
 'use client';
 
+import { RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { StatusBadge as SemanticStatusBadge } from '@web/components/status/status-badge';
@@ -59,6 +60,7 @@ export function ErrorState({ message, retry }: Readonly<{ message: string; retry
     <div className="motion-state-enter border-y py-8 text-center" role="alert">
       <p className="text-sm">{message}</p>
       <button className={cn(buttonClass, 'mt-4')} onClick={retry} type="button">
+        <RefreshCw aria-hidden="true" className="size-4" />
         Thử lại
       </button>
     </div>

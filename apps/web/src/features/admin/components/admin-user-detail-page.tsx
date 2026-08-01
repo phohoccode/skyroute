@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft } from 'lucide-react';
+import { Archive, ArrowLeft, Lock, LockOpen } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -111,10 +111,12 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
       <div className="mt-6 flex gap-2">
         {value.status === 'ACTIVE' ? (
           <button className={buttonClass} disabled={self} onClick={() => setPending('lock')}>
+            <Lock aria-hidden="true" className="size-4" />
             Khóa
           </button>
         ) : value.status === 'LOCKED' ? (
           <button className={primaryButtonClass} onClick={() => setPending('unlock')}>
+            <LockOpen aria-hidden="true" className="size-4" />
             Mở khóa
           </button>
         ) : null}
@@ -124,6 +126,7 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
             disabled={self}
             onClick={() => setPending('archive')}
           >
+            <Archive aria-hidden="true" className="size-4" />
             Lưu trữ
           </button>
         ) : null}

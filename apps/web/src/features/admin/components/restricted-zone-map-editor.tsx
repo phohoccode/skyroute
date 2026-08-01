@@ -274,7 +274,7 @@ export function RestrictedZoneMapEditor({
               aria-pressed={selectedPolygonIndex === polygonIndex}
               className={cn(
                 buttonClass,
-                'min-h-9 px-2 py-1 text-xs',
+                'min-h-11 px-2 py-1 text-xs',
                 selectedPolygonIndex === polygonIndex &&
                   'border-primary bg-primary text-primary-foreground',
               )}
@@ -310,6 +310,7 @@ export function RestrictedZoneMapEditor({
                 <Trash2 aria-hidden="true" className="size-4" /> Xóa đa giác
               </button>
               <button className={buttonClass} onClick={() => commit(null)} type="button">
+                <Trash2 aria-hidden="true" className="size-4" />
                 Xóa toàn bộ hình học
               </button>
             </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { House, MapPin, Minus, MoveDown, MoveUp, Plus } from 'lucide-react';
+import { House, ListPlus, MapPin, Minus, MoveDown, MoveUp } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -430,7 +430,7 @@ export function RouteEditor({
             type="button"
           >
             <MapPin aria-hidden="true" className="size-4" />
-            Thêm trên bản đồ
+            Chọn điểm trên bản đồ
           </button>
           <button
             className={secondaryButtonClassName}
@@ -438,8 +438,8 @@ export function RouteEditor({
             onClick={() => addWaypoint()}
             type="button"
           >
-            <Plus aria-hidden="true" className="size-4" />
-            Thêm điểm hành trình
+            <ListPlus aria-hidden="true" className="size-4" />
+            Nhập tọa độ thủ công
           </button>
         </div>
       </div>

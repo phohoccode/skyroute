@@ -118,7 +118,7 @@ export function RestrictedZoneResults({
           Chi tiết khu vực hạn chế không khả dụng. Hãy thử lại trước khi dùng kết quả này.
         </p>
         <button
-          className="inline-flex h-10 items-center gap-2 rounded-md border bg-background px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center gap-2 rounded-md border bg-background px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={onRetry}
           type="button"
         >

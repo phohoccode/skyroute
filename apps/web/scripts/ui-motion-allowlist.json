@@ -33,5 +33,15 @@
     "pattern": "requestAnimationFrame",
     "scope": "src/features/flight-plans/components/route-map.tsx",
     "reason": "Schedules one MapLibre resize after layout changes; it is cancelled on cleanup and is not a frame loop."
+  },
+  {
+    "pattern": "requestAnimationFrame",
+    "scope": "src/features/admin/components/restricted-zone-map-canvas.tsx",
+    "reason": "Schedules one MapLibre resize or read-only geometry fit after render; callbacks are cancelled on cleanup and do not form a frame loop."
+  },
+  {
+    "pattern": "requestAnimationFrame",
+    "scope": "src/features/admin/components/restricted-zone-map-editor.tsx",
+    "reason": "Fits imported geometry after React commits it; this schedules one map action and is not an animation loop."
   }
 ]

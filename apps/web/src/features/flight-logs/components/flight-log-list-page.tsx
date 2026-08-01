@@ -6,6 +6,7 @@ import {
   CircleAlert,
   ClipboardPlus,
   Download,
+  Eye,
   FileUp,
   LoaderCircle,
   Plus,
@@ -184,6 +185,7 @@ function FlightLogTableRow({ log }: Readonly<{ log: FlightLog }>) {
       <td className="p-3">{formatDate(log.actual.startedAt)}</td>
       <td className="p-3 text-right">
         <Link className={secondaryButtonClassName} href={`/flight-logs/${log.id}`}>
+          <Eye aria-hidden="true" className="size-4" />
           Xem chi tiết
         </Link>
       </td>

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft } from 'lucide-react';
+import { Archive, ArrowLeft, CopyPlus, Send } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -125,6 +125,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
               setAction('publish');
             }}
           >
+            <Send aria-hidden="true" className="size-4" />
             Phát hành
           </button>
         ) : (
@@ -136,6 +137,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
               setAction('version');
             }}
           >
+            <CopyPlus aria-hidden="true" className="size-4" />
             Tạo phiên bản mới
           </button>
         )}
@@ -147,6 +149,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
               setAction('archive');
             }}
           >
+            <Archive aria-hidden="true" className="size-4" />
             Lưu trữ
           </button>
         ) : null}

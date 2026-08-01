@@ -425,7 +425,7 @@ describe('FlightPlanWizard', () => {
     await selectRouteInputs();
     expect(flightPlanMutationCalls()).toHaveLength(0);
     expect(replace).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm hành trình' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập tọa độ thủ công' }));
     expect(
       screen.getByRole('button', { name: 'Di chuyển điểm hành trình 2 lên' }),
     ).toBeInTheDocument();
@@ -558,7 +558,7 @@ describe('FlightPlanWizard', () => {
 
     expect(await screen.findByText('Đang lưu thay đổi')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Đang lưu lộ trình...' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Thêm điểm hành trình' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Nhập tọa độ thủ công' })).toBeDisabled();
     expect(completeRoute).toBeDefined();
     completeRoute?.({ ...plan(1), routeComplete: true });
     expect(await screen.findByText('Đã lưu thay đổi')).toBeInTheDocument();

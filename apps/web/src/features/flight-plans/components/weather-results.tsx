@@ -229,7 +229,7 @@ export function WeatherResults({
       <div className="space-y-3 border border-destructive p-3" role="alert">
         <p>Chi tiết thời tiết hiện không khả dụng. Hãy thử lại trước khi dùng kết quả này.</p>
         <button
-          className="inline-flex h-10 items-center gap-2 border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center gap-2 border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={onRetry}
           type="button"
         >
@@ -277,7 +277,7 @@ export function WeatherResults({
             <p className="mt-1 text-sm text-muted-foreground">{providerMessage(analysis)}</p>
           </div>
           <button
-            className="motion-action inline-flex h-10 items-center gap-2 border px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="motion-action inline-flex min-h-11 items-center gap-2 border px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             disabled={!canRefresh || isRefreshing}
             onClick={onRefresh}
             type="button"

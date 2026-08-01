@@ -1,8 +1,8 @@
 'use client';
 
-import { CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
+import { CircleAlert, FileText, LoaderCircle, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
-import { Component, type ReactNode } from 'react';
+import { Component, useRef, type ReactNode } from 'react';
 
 import {
   Dialog,
@@ -115,6 +115,7 @@ export function AnalysisModal({
   planName,
   routeVersion,
 }: AnalysisModalProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const hasAnalysis = analysisId !== null;
   const label = triggerLabel(analysisId, analysisState, isSubmitting);
   const completed = analysisState?.status === 'COMPLETED';
@@ -155,9 +156,18 @@ export function AnalysisModal({
         </div>
       </section>
 
-      <DialogContent closeLabel="Đóng bảng phân tích" size="fullscreen">
+      <DialogContent
+        closeLabel="Đóng bảng phân tích"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          titleRef.current?.focus({ preventScroll: true });
+        }}
+        size="fullscreen"
+      >
         <DialogHeader className="border-b">
-          <DialogTitle>Phân tích chuyến bay</DialogTitle>
+          <DialogTitle ref={titleRef} tabIndex={-1}>
+            Phân tích chuyến bay
+          </DialogTitle>
           <DialogDescription>
             {planName.trim().length === 0 ? 'Kế hoạch bay chưa đặt tên' : planName} · Phiên bản lộ
             trình {routeVersion ?? 'chưa lưu'}
@@ -177,6 +187,7 @@ export function AnalysisModal({
               className={secondaryButtonClassName}
               href={`/flight-plans/${flightPlanId}/report`}
             >
+              <FileText aria-hidden="true" className="size-4" />
               Xem báo cáo đầy đủ
             </Link>
           ) : null}
