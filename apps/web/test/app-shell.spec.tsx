@@ -57,6 +57,7 @@ describe('AppShell', () => {
     expect(screen.getByText('Main workspace content')).toBeInTheDocument();
     expect(screen.getAllByText('Tổng quan')).not.toHaveLength(0);
     expect(screen.getByText('pilot@example.com')).toBeInTheDocument();
+    expect(screen.getByText('Người dùng')).toBeInTheDocument();
     expect(screen.queryByText('access-token')).not.toBeInTheDocument();
 
     const root = screen.getByTestId('workspace-shell');

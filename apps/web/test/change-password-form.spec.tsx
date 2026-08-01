@@ -98,6 +98,20 @@ describe('ChangePasswordForm', () => {
     expect(await screen.findByText('Mật khẩu mới xác nhận không khớp.')).toBeInTheDocument();
   });
 
+  it('toggles password visibility without submitting the form', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response(user));
+    vi.stubGlobal('fetch', fetcher);
+    renderForm();
+
+    const currentPassword = await screen.findByLabelText('Mật khẩu hiện tại');
+    expect(currentPassword).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hiện mật khẩu' })[0]!);
+    expect(currentPassword).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ẩn mật khẩu' })[0]!);
+    expect(currentPassword).toHaveAttribute('type', 'password');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it('clears tokens and redirects to login after a successful password change', async () => {
     const fetcher = vi
       .fn<typeof fetch>()
@@ -122,6 +136,34 @@ describe('ChangePasswordForm', () => {
     expect(new Headers(changeCall?.[1]?.headers).get('authorization')).toBe('Bearer access-token');
   });
 
+  it('prevents duplicate password-change submissions while the request is pending', async () => {
+    let resolveChange: ((value: Response) => void) | undefined;
+    const pendingChange = new Promise<Response>((resolve) => {
+      resolveChange = resolve;
+    });
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response(user))
+      .mockImplementationOnce(() => pendingChange);
+    vi.stubGlobal('fetch', fetcher);
+    renderForm();
+
+    await waitFor(() => expect(screen.getByLabelText('Mật khẩu hiện tại')).toBeInTheDocument());
+    fillValidForm();
+    const form = screen.getByRole('button', { name: 'Đổi mật khẩu' }).closest('form');
+    expect(form).not.toBeNull();
+    fireEvent.submit(form!);
+    fireEvent.submit(form!);
+
+    await waitFor(() =>
+      expect(
+        fetcher.mock.calls.filter(([input]) => String(input).endsWith('/auth/change-password')),
+      ).toHaveLength(1),
+    );
+    resolveChange?.(response({ success: true }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/login?passwordChanged=1'));
+  });
+
   it.each([
     ['INVALID_CURRENT_PASSWORD', 'Mật khẩu hiện tại không đúng.'],
     ['PASSWORD_REUSE_NOT_ALLOWED', 'Mật khẩu mới phải khác mật khẩu hiện tại.'],
@@ -141,5 +183,9 @@ describe('ChangePasswordForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(authTokenStorage.read()).toEqual({
+      accessToken: 'access-token',
+      refreshToken: 'refresh-token',
+    });
   });
 });

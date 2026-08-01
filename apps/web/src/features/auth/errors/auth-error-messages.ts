@@ -1,6 +1,6 @@
 import { ApiClientError } from '../api/api-client';
 
-export type AuthErrorContext = 'change-password' | 'login' | 'register';
+export type AuthErrorContext = 'change-password' | 'login' | 'profile' | 'register';
 
 const messages: Readonly<Record<AuthErrorContext, Readonly<Record<string, string>>>> = {
   login: {
@@ -10,6 +10,12 @@ const messages: Readonly<Record<AuthErrorContext, Readonly<Record<string, string
   },
   register: {
     EMAIL_ALREADY_EXISTS: 'Đã có tài khoản sử dụng email này.',
+  },
+  profile: {
+    ACCOUNT_ARCHIVED: 'Tài khoản này đã được lưu trữ.',
+    ACCOUNT_LOCKED: 'Tài khoản này đã bị khóa.',
+    AUTHENTICATION_REQUIRED: 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
+    INVALID_ACCESS_TOKEN: 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
   },
   'change-password': {
     ACCOUNT_ARCHIVED: 'Tài khoản này đã được lưu trữ.',

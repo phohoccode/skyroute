@@ -17,6 +17,7 @@ import {
   SheetTrigger,
 } from '@web/components/ui/sheet';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { getRolePresentation } from '@web/components/status/access-status-presentations';
 import {
   getNavigationForRole,
   isNavigationItemActive,
@@ -100,7 +101,9 @@ function NavigationContent({ onNavigate }: NavigationContentProps) {
         <div className="min-w-0 pt-1">
           <p className="truncate text-sm font-medium">{state.user.displayName}</p>
           <p className="truncate text-xs text-muted-foreground">{state.user.email}</p>
-          <p className="mt-1 text-xs font-medium text-muted-foreground">{state.user.role}</p>
+          <p className="mt-1 text-xs font-medium text-muted-foreground">
+            {getRolePresentation(state.user.role).label}
+          </p>
         </div>
         <button
           className="motion-action flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

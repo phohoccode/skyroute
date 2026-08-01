@@ -13,6 +13,12 @@ export const passwordSchema = z
   .max(128, 'Mật khẩu không được dài quá 128 ký tự.')
   .refine((value) => value.trim().length > 0, 'Mật khẩu không được chỉ gồm khoảng trắng.');
 
+export const displayNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Vui lòng nhập tên hiển thị.')
+  .max(120, 'Tên hiển thị không được dài quá 120 ký tự.');
+
 export const loginSchema = z.object({
   email: emailSchema,
   password: z
@@ -24,11 +30,7 @@ export const loginSchema = z.object({
 export const registerSchema = z
   .object({
     email: emailSchema,
-    displayName: z
-      .string()
-      .trim()
-      .min(1, 'Vui lòng nhập tên hiển thị.')
-      .max(120, 'Tên hiển thị không được dài quá 120 ký tự.'),
+    displayName: displayNameSchema,
     password: passwordSchema,
     confirmPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu.'),
   })
@@ -54,3 +56,7 @@ export const changePasswordSchema = z
     message: 'Mật khẩu mới phải khác mật khẩu hiện tại.',
     path: ['newPassword'],
   });
+
+export const updateProfileSchema = z.object({
+  displayName: displayNameSchema,
+});

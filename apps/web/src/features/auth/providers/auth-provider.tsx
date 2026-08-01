@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 import { clearProtectedQueryCache } from '@web/components/providers/query-provider';
 
 import { ApiClientError, requestJson, requestStream } from '../api/api-client';
+import { updateProfile as updateProfileRequest } from '../api/auth-api';
 import { authTokenStorage } from '../storage/auth-token-storage';
 import type {
   AuthenticationResponse,
@@ -21,6 +22,7 @@ import type {
   AuthTokens,
   CurrentUser,
   LoginInput,
+  UpdateProfileInput,
 } from '../types';
 
 type AuthContextValue = Readonly<{
@@ -31,6 +33,7 @@ type AuthContextValue = Readonly<{
   request<T>(path: string, init?: RequestInit): Promise<T>;
   stream(path: string, init?: RequestInit): Promise<Response>;
   state: AuthState;
+  updateProfile(input: UpdateProfileInput): Promise<CurrentUser>;
 }>;
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -274,6 +277,29 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [clearSession]);
 
+  const updateProfile = useCallback(
+    async (input: UpdateProfileInput): Promise<CurrentUser> => {
+      const sessionVersion = sessionVersionRef.current;
+      const user = await updateProfileRequest(request, input);
+
+      if (sessionVersionRef.current !== sessionVersion || tokensRef.current === null) {
+        throw new ApiClientError('Authentication session changed', {
+          code: 'AUTHENTICATION_REQUIRED',
+          correlationId: null,
+          status: 401,
+        });
+      }
+
+      setState((current) =>
+        current.status === 'authenticated' && current.user.id === user.id
+          ? { status: 'authenticated', user }
+          : current,
+      );
+      return user;
+    },
+    [request],
+  );
+
   useEffect(() => {
     const restoreSession = async (): Promise<void> => {
       const tokens = authTokenStorage.read();
@@ -306,8 +332,26 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [clearSession, request]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ clearAfterPasswordChange, login, logout, refreshSession, request, state, stream }),
-    [clearAfterPasswordChange, login, logout, refreshSession, request, state, stream],
+    () => ({
+      clearAfterPasswordChange,
+      login,
+      logout,
+      refreshSession,
+      request,
+      state,
+      stream,
+      updateProfile,
+    }),
+    [
+      clearAfterPasswordChange,
+      login,
+      logout,
+      refreshSession,
+      request,
+      state,
+      stream,
+      updateProfile,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

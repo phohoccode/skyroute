@@ -259,4 +259,36 @@ describe('AuthProvider', () => {
       user: null,
     });
   });
+
+  it('does not restore profile state when an update resolves after session invalidation', async () => {
+    authTokenStorage.write({ accessToken: 'access-token', refreshToken: 'refresh-token' });
+    let resolveUpdate: ((value: Response) => void) | undefined;
+    const updateResponse = new Promise<Response>((resolve) => {
+      resolveUpdate = resolve;
+    });
+    const fetcher = vi.fn<typeof fetch>((input, init) => {
+      if (String(input).endsWith('/auth/me') && init?.method === 'PATCH') {
+        return updateResponse;
+      }
+
+      return Promise.resolve(response(user));
+    });
+    vi.stubGlobal('fetch', fetcher);
+
+    renderProvider();
+    await waitFor(() => expect(auth?.state.status).toBe('authenticated'));
+    const pendingUpdate = auth?.updateProfile({ displayName: 'Stale profile' });
+    act(() => auth?.clearAfterPasswordChange());
+    resolveUpdate?.(response({ ...user, displayName: 'Stale profile' }));
+
+    await expect(pendingUpdate).rejects.toMatchObject({
+      options: { code: 'AUTHENTICATION_REQUIRED' },
+    });
+    expect(authTokenStorage.read()).toBeNull();
+    expect(auth?.state).toEqual({
+      reason: 'PASSWORD_CHANGED',
+      status: 'unauthenticated',
+      user: null,
+    });
+  });
 });

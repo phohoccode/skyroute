@@ -56,6 +56,10 @@ export type ChangePasswordInput = Readonly<{
   newPassword: string;
 }>;
 
+export type UpdateProfileInput = Readonly<{
+  displayName: string;
+}>;
+
 export type SuccessfulActionResponse = Readonly<{
   success: true;
 }>;

@@ -2,8 +2,9 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'nextjs-toploader/app';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import type { FormEvent } from 'react';
 import type { z } from 'zod';
 
 import { changePassword } from '../api/auth-api';
@@ -17,13 +18,14 @@ type ChangePasswordFormValues = z.input<typeof changePasswordSchema>;
 export function ChangePasswordForm() {
   const { clearAfterPasswordChange, request } = useAuth();
   const router = useRouter();
+  const submissionRef = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const form = useForm<ChangePasswordFormValues>({
     resolver: zodResolver(changePasswordSchema),
     defaultValues: { confirmPassword: '', currentPassword: '', newPassword: '' },
   });
 
-  const onSubmit = form.handleSubmit(async (input) => {
+  const submitPasswordChange = async (input: ChangePasswordFormValues) => {
     setSubmitError(null);
 
     try {
@@ -37,7 +39,27 @@ export function ChangePasswordForm() {
     } catch (error) {
       setSubmitError(getAuthErrorMessage(error, 'change-password'));
     }
-  });
+  };
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    if (submissionRef.current) {
+      event.preventDefault();
+      return;
+    }
+
+    submissionRef.current = true;
+    void form.handleSubmit(
+      async (input) => {
+        try {
+          await submitPasswordChange(input);
+        } finally {
+          submissionRef.current = false;
+        }
+      },
+      () => {
+        submissionRef.current = false;
+      },
+    )(event);
+  };
 
   return (
     <form className="mt-6 max-w-md space-y-5" noValidate onSubmit={onSubmit}>

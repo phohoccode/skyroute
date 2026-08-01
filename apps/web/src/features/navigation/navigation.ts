@@ -105,7 +105,7 @@ export const navigationItems: readonly NavigationItem[] = [
     href: '/settings/security',
     icon: ShieldCheck,
     id: 'security',
-    label: 'Bảo mật',
+    label: 'Tài khoản',
     roles: ['USER', 'ADMIN'],
     section: 'SETTINGS',
   },

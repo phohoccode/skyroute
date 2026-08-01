@@ -122,6 +122,7 @@ export function FormErrorAlert({ children }: FormErrorAlertProps) {
 }
 
 type SubmitButtonProps = Readonly<{
+  disabled?: boolean;
   icon?: LucideIcon;
   idleLabel: string;
   isSubmitting: boolean;
@@ -129,6 +130,7 @@ type SubmitButtonProps = Readonly<{
 }>;
 
 export function SubmitButton({
+  disabled = false,
   icon: Icon,
   idleLabel,
   isSubmitting,
@@ -137,7 +139,7 @@ export function SubmitButton({
   return (
     <button
       className="motion-action flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
-      disabled={isSubmitting}
+      disabled={disabled || isSubmitting}
       type="submit"
     >
       {isSubmitting ? (

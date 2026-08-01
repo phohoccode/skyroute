@@ -4,6 +4,8 @@ import type { DataSource, EntityTarget, ObjectLiteral, Repository } from 'typeor
 import {
   ExpiredRefreshTokenException,
   InvalidAccessTokenException,
+  InvalidCurrentPasswordException,
+  PasswordReuseNotAllowedException,
   RevokedRefreshTokenException,
 } from '@api/modules/auth/auth.exceptions';
 import { RefreshTokenSession } from '@api/modules/auth/entities/refresh-token-session.entity';
@@ -326,5 +328,45 @@ describe('RefreshSessionService', () => {
     await expect(service.rotate(second.refreshToken)).rejects.toBeInstanceOf(
       RevokedRefreshTokenException,
     );
+  });
+
+  it('keeps the password and sessions active when the current password is invalid', async () => {
+    const { service, state } = createSessionService();
+    const first = await service.create('1');
+    const second = await service.create('1');
+    const previousHash = state.user.passwordHash;
+
+    await expect(
+      service.changePasswordAndRevokeSessions({
+        userId: '1',
+        sessionId: first.session.id,
+        currentPassword: 'Wrong Password 123!',
+        newPassword: 'New Password 456!',
+        newPasswordHash: 'new-password-hash',
+      }),
+    ).rejects.toBeInstanceOf(InvalidCurrentPasswordException);
+
+    expect(state.user.passwordHash).toBe(previousHash);
+    expect(state.sessions.every((session) => session.revokedAt === null)).toBe(true);
+    await expect(service.rotate(second.refreshToken)).resolves.toBeDefined();
+  });
+
+  it('keeps the password and sessions active when the new password reuses the current password', async () => {
+    const { service, state } = createSessionService();
+    const first = await service.create('1');
+    const previousHash = state.user.passwordHash;
+
+    await expect(
+      service.changePasswordAndRevokeSessions({
+        userId: '1',
+        sessionId: first.session.id,
+        currentPassword: 'Secure Password 123!',
+        newPassword: 'Secure Password 123!',
+        newPasswordHash: 'new-password-hash',
+      }),
+    ).rejects.toBeInstanceOf(PasswordReuseNotAllowedException);
+
+    expect(state.user.passwordHash).toBe(previousHash);
+    expect(state.sessions.every((session) => session.revokedAt === null)).toBe(true);
   });
 });
