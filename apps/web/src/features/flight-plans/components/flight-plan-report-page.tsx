@@ -14,6 +14,7 @@ import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
+import { buttonStyles } from '@web/components/ui/button';
 import { getStatusLabel } from '@web/content/vi/common';
 import { getFindingMessage, getFindingRecommendation } from '@web/content/vi/domain-messages';
 import { formatUiDateTime } from '@web/lib/date-time';
@@ -87,22 +88,15 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
             </p>
           </div>
           <div className="flex flex-wrap gap-2 print:hidden">
-            <Link
-              className="inline-flex min-h-11 min-w-11 items-center border px-3 text-sm"
-              href={`/flight-plans/${planId}`}
-            >
+            <Link className={buttonStyles()} href={`/flight-plans/${planId}`}>
               <Pencil aria-hidden="true" className="size-4" />
               Chỉnh sửa kế hoạch
             </Link>
-            <button
-              className="inline-flex min-h-11 min-w-11 items-center gap-2 border px-3 text-sm"
-              onClick={() => window.print()}
-              type="button"
-            >
+            <button className={buttonStyles()} onClick={() => window.print()} type="button">
               <Printer aria-hidden="true" className="size-4" /> In
             </button>
             <button
-              className="motion-action inline-flex min-h-11 min-w-11 items-center gap-2 bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"
+              className={buttonStyles({ variant: 'primary' })}
               disabled={!canMarkReady || readyMutation.isPending}
               onClick={() => void readyMutation.mutate()}
               type="button"

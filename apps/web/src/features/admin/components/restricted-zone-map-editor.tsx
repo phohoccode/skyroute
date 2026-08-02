@@ -276,7 +276,7 @@ export function RestrictedZoneMapEditor({
                 buttonClass,
                 'min-h-11 px-2 py-1 text-xs',
                 selectedPolygonIndex === polygonIndex &&
-                  'border-primary bg-primary text-primary-foreground',
+                  'border-primary bg-accent text-accent-foreground',
               )}
               key={polygonIndex}
               onClick={() => dispatch({ type: 'SELECT_POLYGON', polygonIndex })}

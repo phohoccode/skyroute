@@ -13,6 +13,10 @@ type LandingActionsProps = Readonly<{
 }>;
 
 const buttonClass = buttonStyles({ className: 'w-full px-4 sm:w-auto' });
+const primaryButtonClass = buttonStyles({
+  className: 'w-full px-4 sm:w-auto',
+  variant: 'primary',
+});
 
 export function LandingActions({ compact = false, inverse = false }: LandingActionsProps) {
   const { state } = useAuth();
@@ -37,11 +41,9 @@ export function LandingActions({ compact = false, inverse = false }: LandingActi
       <div className={cn('flex gap-3', compact ? 'flex-row' : 'flex-col sm:flex-row')}>
         <Link
           className={cn(
-            buttonClass,
+            inverse ? buttonClass : primaryButtonClass,
             compact && 'w-auto px-3',
-            inverse
-              ? 'border-white bg-white text-slate-950 hover:bg-slate-100'
-              : 'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
+            inverse ? 'border-white bg-white text-slate-950 hover:bg-slate-100' : undefined,
           )}
           href="/dashboard"
         >
@@ -70,11 +72,9 @@ export function LandingActions({ compact = false, inverse = false }: LandingActi
     <div className={cn('flex gap-3', compact ? 'flex-row' : 'flex-col sm:flex-row')}>
       <Link
         className={cn(
-          buttonClass,
+          inverse ? buttonClass : primaryButtonClass,
           compact && 'w-auto px-3',
-          inverse
-            ? 'border-white bg-white text-slate-950 hover:bg-slate-100'
-            : 'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
+          inverse ? 'border-white bg-white text-slate-950 hover:bg-slate-100' : undefined,
         )}
         href="/register"
       >

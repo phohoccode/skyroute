@@ -3,15 +3,16 @@
 import { FileUp, LoaderCircle, RefreshCw, Upload } from 'lucide-react';
 import { useId } from 'react';
 
+import { buttonStyles } from '@web/components/ui/button';
 import { cn } from '@web/lib/utils';
 
 type FileUploadAction = 'import' | 'replace' | 'upload';
 type FileUploadVariant = 'ghost' | 'primary' | 'secondary';
 
 const variantClasses: Record<FileUploadVariant, string> = {
-  ghost: 'border-transparent bg-transparent hover:bg-muted',
-  primary: 'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
-  secondary: 'border-input bg-background hover:bg-muted',
+  ghost: buttonStyles({ variant: 'ghost' }),
+  primary: buttonStyles({ variant: 'primary' }),
+  secondary: buttonStyles({ variant: 'outline' }),
 };
 
 const actionIcons = {
@@ -59,10 +60,10 @@ export function FileUploadButton({
     <div className={cn('min-w-0', className)}>
       <label
         className={cn(
-          'motion-action relative inline-flex min-h-11 w-full min-w-11 items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium sm:w-auto',
+          variantClasses[variant],
+          'relative w-full sm:w-auto',
           'has-[:focus-visible]:outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
           blocked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
-          variantClasses[variant],
         )}
         htmlFor={inputId}
       >

@@ -14,7 +14,7 @@ import {
 } from '@web/features/admin/api/admin-api';
 import {
   buttonClass,
-  destructiveButtonClass,
+  cautionButtonClass,
   formatDate,
   inputClass,
   primaryButtonClass,
@@ -110,7 +110,7 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
       </dl>
       <div className="mt-6 flex gap-2">
         {value.status === 'ACTIVE' ? (
-          <button className={buttonClass} disabled={self} onClick={() => setPending('lock')}>
+          <button className={cautionButtonClass} disabled={self} onClick={() => setPending('lock')}>
             <Lock aria-hidden="true" className="size-4" />
             Khóa
           </button>
@@ -122,7 +122,7 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
         ) : null}
         {value.status !== 'ARCHIVED' ? (
           <button
-            className={destructiveButtonClass}
+            className={cautionButtonClass}
             disabled={self}
             onClick={() => setPending('archive')}
           >
@@ -150,7 +150,7 @@ export function AdminUserDetailPage({ userId }: Readonly<{ userId: string }>) {
               ? 'Khôi phục quyền truy cập tài khoản nhưng không khôi phục phiên đã thu hồi.'
               : 'Các phiên đang hoạt động sẽ bị thu hồi khi thay đổi thành công.'
           }
-          intent={pending === 'unlock' ? 'default' : 'destructive'}
+          intent={pending === 'unlock' ? 'default' : 'caution'}
           onConfirm={() => mutation.mutate({ action: pending, value })}
           onOpenChange={(open) => !open && setPending(null)}
           open

@@ -25,6 +25,7 @@
     "verify:ui-status-badges": "node scripts/verify-ui-status-badges.mjs",
     "verify:ui-visual-consistency:static": "node scripts/audit-ui-visual-consistency.mjs",
     "verify:ui-visual-consistency": "node scripts/verify-ui-visual-consistency.mjs",
+    "verify:ui-button-colors": "node scripts/audit-ui-button-colors.mjs",
     "verify:no-internal-codes": "node scripts/verify-no-internal-codes-in-ui.mjs",
     "verify:restricted-zone-geometry-editor": "node scripts/verify-restricted-zone-geometry-editor.mjs"
   },

@@ -81,6 +81,7 @@ type ArchiveTarget =
 const inputClassName = fieldControlStyles();
 const secondaryButtonClassName = buttonStyles();
 const primaryButtonClassName = buttonStyles({ variant: 'primary' });
+const cautionButtonClassName = buttonStyles({ variant: 'caution' });
 const emptyDrones: readonly UserDrone[] = [];
 const emptyBatteries: readonly Battery[] = [];
 const submittingForms = new WeakSet<HTMLFormElement>();
@@ -735,7 +736,7 @@ function DroneCard({
             aria-pressed={selected}
             className={cn(
               secondaryButtonClassName,
-              selected && 'border-primary/40 bg-primary/10 text-primary',
+              selected && 'border-primary bg-accent text-accent-foreground',
             )}
             onClick={onSelect}
             type="button"
@@ -814,7 +815,7 @@ function BatteryCard({
         </button>
         <button
           aria-label={`Lưu trữ ${battery.name}`}
-          className={cn(secondaryButtonClassName, 'text-destructive hover:bg-destructive/10')}
+          className={cautionButtonClassName}
           disabled={battery.archived}
           onClick={onArchive}
           title="Lưu trữ pin"
@@ -906,7 +907,7 @@ function DroneDetail({
           </button>
           <button
             aria-label={`Lưu trữ ${drone.displayName}`}
-            className={cn(secondaryButtonClassName, 'text-destructive hover:bg-destructive/10')}
+            className={cautionButtonClassName}
             disabled={drone.archived}
             onClick={onArchiveDrone}
             type="button"
@@ -1162,7 +1163,7 @@ export function DroneManagementPage() {
         <ConfirmationDialog
           actionLabel={`Lưu trữ ${archiveTarget.kind === 'drone' ? 'drone' : 'pin'}`}
           description={`Mục “${archiveTarget.name}” sẽ bị loại khỏi danh sách đang hoạt động nhưng không bị xóa vĩnh viễn.`}
-          intent="destructive"
+          intent="caution"
           onConfirm={() => archiveMutation.mutate(archiveTarget)}
           onOpenChange={(open) => !open && setArchiveTarget(null)}
           open

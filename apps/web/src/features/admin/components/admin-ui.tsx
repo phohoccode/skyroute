@@ -26,6 +26,7 @@ import { formatUiDateTime } from '@web/lib/date-time';
 export const inputClass = fieldControlStyles();
 export const buttonClass = buttonStyles();
 export const primaryButtonClass = buttonStyles({ variant: 'primary' });
+export const cautionButtonClass = buttonStyles({ variant: 'caution' });
 export const destructiveButtonClass = buttonStyles({ variant: 'destructive' });
 
 export function StatusBadge({ status }: Readonly<{ status: string }>) {

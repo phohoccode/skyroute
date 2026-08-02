@@ -25,7 +25,11 @@ type PageErrorStateProps = Readonly<{
   title: string;
 }>;
 
-const actionClass = buttonStyles({ className: 'w-full px-4 sm:w-auto' });
+const primaryActionClass = buttonStyles({
+  className: 'w-full px-4 sm:w-auto',
+  variant: 'primary',
+});
+const secondaryActionClass = buttonStyles({ className: 'w-full px-4 sm:w-auto' });
 
 function actionIcon(label: string) {
   if (label.toLowerCase().includes('retry') || label.toLowerCase().includes('again')) {
@@ -90,12 +94,7 @@ export function PageErrorState({
           {actions.map((action, index) =>
             action.type === 'link' ? (
               <Link
-                className={cn(
-                  actionClass,
-                  index === 0
-                    ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90'
-                    : 'bg-background hover:bg-muted',
-                )}
+                className={index === 0 ? primaryActionClass : secondaryActionClass}
                 href={action.href}
                 key={`${action.label}-${action.href}`}
               >
@@ -104,12 +103,7 @@ export function PageErrorState({
               </Link>
             ) : (
               <button
-                className={cn(
-                  actionClass,
-                  index === 0
-                    ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90'
-                    : 'bg-background hover:bg-muted',
-                )}
+                className={index === 0 ? primaryActionClass : secondaryActionClass}
                 key={action.label}
                 onClick={action.onClick}
                 type="button"
@@ -121,7 +115,7 @@ export function PageErrorState({
           )}
           {showBack ? (
             <button
-              className={cn(actionClass, 'bg-background hover:bg-muted')}
+              className={secondaryActionClass}
               onClick={() => {
                 if (window.history.length > 1) router.back();
                 else router.replace(fallbackHref);

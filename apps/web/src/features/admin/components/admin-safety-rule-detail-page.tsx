@@ -21,7 +21,7 @@ import {
 import { AdminSafetyRuleForm } from '@web/features/admin/components/admin-safety-rule-form';
 import {
   buttonClass,
-  destructiveButtonClass,
+  cautionButtonClass,
   EffectiveWindowBadge,
   formatDate,
   inputClass,
@@ -186,7 +186,7 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
           ) : null}
           {value.status !== 'ARCHIVED' ? (
             <button
-              className={destructiveButtonClass}
+              className={cautionButtonClass}
               onClick={() => setAction('archive')}
               type="button"
             >
@@ -262,7 +262,7 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
                 ? 'Lưu trữ không phải xóa. Phân tích mới sẽ không chọn phiên bản này, còn báo cáo lịch sử và lần thử lại vẫn giữ phiên bản.'
                 : 'Tạo một bản nháp mới mà không thay đổi các phân tích và báo cáo hiện có.'
           }
-          intent={action === 'archive' ? 'destructive' : 'default'}
+          intent={action === 'archive' ? 'caution' : 'default'}
           onConfirm={() => lifecycle.mutate({ current: value, selected: action })}
           onOpenChange={(open) => !open && setAction(null)}
           open

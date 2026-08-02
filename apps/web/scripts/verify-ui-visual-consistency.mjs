@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 const webRoot = fileURLToPath(new URL('..', import.meta.url));
 const focusedTests = [
+  'test/button-color-semantics.spec.tsx',
   'test/ui-visual-system.spec.tsx',
   'test/ui-dialog.spec.tsx',
   'test/status-badge.spec.tsx',
@@ -29,6 +30,7 @@ function run(command, arguments_) {
 }
 
 run('node', ['scripts/audit-ui-visual-consistency.mjs']);
+run('node', ['scripts/audit-ui-button-colors.mjs']);
 run('pnpm', ['exec', 'vitest', 'run', '--config', 'test/vitest.config.ts', ...focusedTests]);
 
 console.log(`UI visual consistency verification passed (${focusedTests.length} test files).`);

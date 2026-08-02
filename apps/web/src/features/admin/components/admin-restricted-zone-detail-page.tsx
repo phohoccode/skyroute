@@ -21,7 +21,7 @@ import { AdminRestrictedZoneForm } from '@web/features/admin/components/admin-re
 import {
   buttonClass,
   AdminDialog,
-  destructiveButtonClass,
+  cautionButtonClass,
   EffectiveWindowBadge,
   formatDate,
   inputClass,
@@ -163,7 +163,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
           ) : null}
           {value.status !== 'ARCHIVED' ? (
             <button
-              className={destructiveButtonClass}
+              className={cautionButtonClass}
               onClick={() => {
                 lifecycle.reset();
                 setAction('archive');
@@ -270,7 +270,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
                 ? 'Lưu trữ không phải xóa. Phân tích mới sẽ không chọn phiên bản này; các báo cáo cũ vẫn giữ dữ liệu gốc.'
                 : 'Tạo một bản nháp mới từ khu vực hiện tại mà không làm thay đổi các báo cáo cũ.'
           }
-          intent={action === 'archive' ? 'destructive' : 'default'}
+          intent={action === 'archive' ? 'caution' : 'default'}
           onConfirm={() => lifecycle.mutate({ selected: action, value })}
           onOpenChange={(open) => !open && setAction(null)}
           open

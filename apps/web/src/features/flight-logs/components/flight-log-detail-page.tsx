@@ -366,7 +366,7 @@ function MarkInvalidDialog({
     <ConfirmationDialog
       actionLabel="Đánh dấu không hợp lệ"
       description="Dữ liệu vẫn được lưu để kiểm toán nhưng không đủ điều kiện dùng cho đánh giá chính thức."
-      intent="destructive"
+      intent="caution"
       onConfirm={() =>
         onConfirm({
           ...(notes.trim().length === 0 ? {} : { notes: notes.trim() }),

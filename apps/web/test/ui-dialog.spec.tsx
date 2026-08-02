@@ -64,7 +64,7 @@ function PendingConfirmationHarness({ confirm }: Readonly<{ confirm(): void }>) 
     <ConfirmationDialog
       actionLabel="Lưu trữ kế hoạch bay"
       description="Kế hoạch không còn xuất hiện trong danh sách đang hoạt động."
-      intent="destructive"
+      intent="caution"
       onConfirm={() => {
         confirm();
         setPending(true);
@@ -87,7 +87,7 @@ function OutcomeConfirmationHarness({ outcome }: Readonly<{ outcome: 'error' | '
     <ConfirmationDialog
       actionLabel="Lưu trữ kế hoạch bay"
       description="Kế hoạch không còn xuất hiện trong danh sách đang hoạt động."
-      intent="destructive"
+      intent="caution"
       onConfirm={() => {
         if (outcome === 'error') setError('Không thể lưu trữ. Hãy thử lại.');
         else setOpen(false);
@@ -164,7 +164,7 @@ describe('shared dialog foundation', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('focuses cancel instead of the destructive action and keeps pending work open', async () => {
+  it('focuses cancel instead of the caution action and keeps pending work open', async () => {
     const confirm = vi.fn();
     render(<PendingConfirmationHarness confirm={confirm} />);
 

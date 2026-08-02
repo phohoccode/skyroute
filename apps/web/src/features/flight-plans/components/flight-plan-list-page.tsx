@@ -63,7 +63,7 @@ function ArchiveDialog({ error, isArchiving, plan, onCancel, onConfirm }: Archiv
     <ConfirmationDialog
       actionLabel="Lưu trữ kế hoạch bay"
       description="Thao tác này loại kế hoạch bay khỏi danh sách đang hoạt động. Lịch sử vẫn được giữ và kế hoạch không thể chỉnh sửa sau đó."
-      intent="destructive"
+      intent="caution"
       onConfirm={onConfirm}
       onOpenChange={(open) => !open && onCancel()}
       open
@@ -252,9 +252,9 @@ export function FlightPlanListPage() {
     onSuccess: async () => {
       setArchiveTarget(null);
       setMutationError(null);
+      focusMainHeadingAfterDialogClose();
       await queryClient.invalidateQueries({ queryKey: flightPlanQueryKeys.all });
       await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
-      focusMainHeadingAfterDialogClose();
     },
     onError: (error: unknown) => setMutationError(getFlightPlanErrorMessage(error, 'archive')),
   });

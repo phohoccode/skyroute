@@ -23,6 +23,10 @@
   --accent-foreground: #1e3a8a;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
+  --caution: #fffbeb;
+  --caution-border: #d97706;
+  --caution-foreground: #78350f;
+  --caution-hover: #fef3c7;
   --success: #16a34a;
   --success-foreground: #ffffff;
   --warning: #d97706;
@@ -313,7 +317,7 @@
   --card-foreground: #f8fafc;
   --popover: #111827;
   --popover-foreground: #f8fafc;
-  --primary: #3b82f6;
+  --primary: #2563eb;
   --primary-foreground: #ffffff;
   --secondary: #1f2937;
   --secondary-foreground: #f8fafc;
@@ -321,8 +325,12 @@
   --muted-foreground: #94a3b8;
   --accent: #1e3a5f;
   --accent-foreground: #dbeafe;
-  --destructive: #ef4444;
+  --destructive: #dc2626;
   --destructive-foreground: #ffffff;
+  --caution: #451a03;
+  --caution-border: #f59e0b;
+  --caution-foreground: #fde68a;
+  --caution-hover: #78350f;
   --success: #22c55e;
   --success-foreground: #052e16;
   --warning: #f59e0b;
@@ -373,6 +381,10 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-caution: var(--caution);
+  --color-caution-border: var(--caution-border);
+  --color-caution-foreground: var(--caution-foreground);
+  --color-caution-hover: var(--caution-hover);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);

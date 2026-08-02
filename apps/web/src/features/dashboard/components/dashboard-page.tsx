@@ -18,6 +18,7 @@ import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
 
 import { DashboardSkeleton } from '@web/components/shared/loading-skeletons';
+import { buttonStyles } from '@web/components/ui/button';
 import { getDashboardActionLabel, getDashboardAlertCopy } from '@web/content/vi/domain-messages';
 
 import { useAuth } from '@web/features/auth/hooks/use-auth';
@@ -63,7 +64,7 @@ export function DashboardPage() {
           SkyRoute không thể tải thông tin tổng hợp của bạn. Hãy thử lại để xem dữ liệu mới nhất.
         </p>
         <button
-          className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={buttonStyles({ className: 'mt-5', variant: 'primary' })}
           onClick={() => void dashboard.refetch()}
           type="button"
         >
@@ -114,7 +115,7 @@ export function DashboardPage() {
           </p>
         </div>
         <button
-          className="motion-action inline-flex min-h-11 items-center justify-center gap-2 rounded-md border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          className={buttonStyles()}
           disabled={dashboard.isFetching}
           onClick={() => void dashboard.refetch()}
           type="button"
@@ -160,10 +161,7 @@ export function DashboardPage() {
                       {copy?.description ?? 'Có dữ liệu vận hành cần được xem xét.'}
                     </p>
                   </div>
-                  <Link
-                    className="motion-action inline-flex h-9 shrink-0 items-center gap-2 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    href={alert.cta.href}
-                  >
+                  <Link className={buttonStyles({ className: 'shrink-0' })} href={alert.cta.href}>
                     {copy?.cta ?? getDashboardActionLabel('', alert.cta.label)}
                     <ArrowRight aria-hidden="true" className="size-4" />
                   </Link>
@@ -229,10 +227,7 @@ export function DashboardPage() {
           <h2 className="text-lg font-semibold" id="recent-plans-heading">
             Kế hoạch bay gần đây
           </h2>
-          <Link
-            className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:underline"
-            href="/flight-plans"
-          >
+          <Link className={buttonStyles({ variant: 'link' })} href="/flight-plans">
             Xem tất cả
             <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
@@ -247,7 +242,7 @@ export function DashboardPage() {
                 : 'Tạo kế hoạch bay đầu tiên khi bạn đã sẵn sàng.'}
             </p>
             <Link
-              className="mt-4 inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"
+              className={buttonStyles({ className: 'mt-4', variant: 'primary' })}
               href={isNewWorkspace ? '/drones' : '/flight-plans/new'}
             >
               {isNewWorkspace ? 'Thêm drone đầu tiên' : 'Tạo kế hoạch bay đầu tiên'}

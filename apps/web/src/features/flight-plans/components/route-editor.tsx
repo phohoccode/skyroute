@@ -62,6 +62,7 @@ import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { buttonStyles } from '@web/components/ui/button';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
+import { cn } from '@web/lib/utils';
 import {
   Dialog,
   DialogBody,
@@ -754,7 +755,11 @@ export function RouteEditor({
               <>
                 <button
                   aria-pressed={interactionMode === primaryMapMode}
-                  className={secondaryButtonClassName}
+                  className={cn(
+                    secondaryButtonClassName,
+                    interactionMode === primaryMapMode &&
+                      'border-primary bg-accent text-accent-foreground',
+                  )}
                   disabled={isSaving}
                   onClick={() =>
                     setInteractionMode((mode) => (mode === primaryMapMode ? null : primaryMapMode))
@@ -1047,7 +1052,11 @@ export function RouteEditor({
                             {point.type === 'HOME' ? (
                               <button
                                 aria-pressed={interactionMode === 'SET_HOME'}
-                                className={secondaryButtonClassName}
+                                className={cn(
+                                  secondaryButtonClassName,
+                                  interactionMode === 'SET_HOME' &&
+                                    'border-primary bg-accent text-accent-foreground',
+                                )}
                                 disabled={isSaving}
                                 onClick={() => {
                                   setInteractionMode('SET_HOME');

@@ -4,13 +4,16 @@ import type { ComponentPropsWithoutRef } from 'react';
 
 import { cn } from '@web/lib/utils';
 
-export type ButtonVariant = 'destructive' | 'ghost' | 'outline' | 'primary' | 'secondary';
+export type ButtonVariant =
+  'caution' | 'destructive' | 'ghost' | 'link' | 'outline' | 'primary' | 'secondary';
 export type ButtonSize = 'default' | 'icon' | 'lg' | 'sm';
 
 const variantClasses: Record<ButtonVariant, string> = {
+  caution: 'border-caution-border bg-caution text-caution-foreground hover:bg-caution-hover',
   destructive:
     'border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90',
   ghost: 'border-transparent bg-transparent hover:bg-muted',
+  link: 'border-transparent bg-transparent text-primary underline-offset-4 hover:underline',
   outline: 'border-border bg-background hover:bg-muted',
   primary: 'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
   secondary: 'border-secondary bg-secondary text-secondary-foreground hover:bg-secondary/80',

@@ -515,10 +515,7 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
               ? 'Đang tải...'
               : formatFileSize(schemaQuery.data.maxFileBytes)}
           </p>
-          <a
-            className="motion-action mt-2 inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            href={templateHref}
-          >
+          <a className={buttonStyles({ className: 'mt-2', variant: 'link' })} href={templateHref}>
             <Download aria-hidden="true" className="size-4" />
             Tải tệp mẫu CSV
           </a>

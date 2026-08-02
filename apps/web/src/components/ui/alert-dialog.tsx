@@ -6,7 +6,7 @@ import { forwardRef, useInsertionEffect, useRef } from 'react';
 import type { ComponentPropsWithoutRef, ElementRef, ReactNode } from 'react';
 
 import { cn } from '@web/lib/utils';
-import { buttonStyles } from '@web/components/ui/button';
+import { buttonStyles, type ButtonVariant } from '@web/components/ui/button';
 
 const buttonClass = buttonStyles();
 
@@ -93,7 +93,7 @@ type ConfirmationDialogProps = Readonly<{
   cancelLabel?: string;
   children?: ReactNode;
   description: string;
-  intent?: 'default' | 'destructive';
+  intent?: 'caution' | 'default' | 'destructive';
   onConfirm(): void;
   onOpenChange(open: boolean): void;
   open: boolean;
@@ -119,6 +119,7 @@ export function ConfirmationDialog({
   title,
 }: ConfirmationDialogProps) {
   const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const actionVariant: ButtonVariant = intent === 'default' ? 'primary' : intent;
   useInsertionEffect(() => {
     if (!open || !(document.activeElement instanceof HTMLElement)) return;
     restoreFocusRef.current = document.activeElement;
@@ -147,9 +148,7 @@ export function ConfirmationDialog({
         <footer className="shrink-0 border-t px-5 py-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
           <button
-            className={buttonStyles({
-              variant: intent === 'destructive' ? 'destructive' : 'primary',
-            })}
+            className={buttonStyles({ variant: actionVariant })}
             disabled={pending || actionDisabled}
             onClick={onConfirm}
             type="button"

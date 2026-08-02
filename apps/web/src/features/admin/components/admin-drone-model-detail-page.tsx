@@ -18,7 +18,7 @@ import {
 import { AdminDroneModelForm } from '@web/features/admin/components/admin-drone-model-form';
 import {
   buttonClass,
-  destructiveButtonClass,
+  cautionButtonClass,
   EffectiveWindowBadge,
   formatDate,
   inputClass,
@@ -143,7 +143,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
         )}
         {value.status !== 'ARCHIVED' ? (
           <button
-            className={destructiveButtonClass}
+            className={cautionButtonClass}
             onClick={() => {
               lifecycle.reset();
               setAction('archive');
@@ -205,7 +205,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
                 ? 'Phiên bản sẽ không còn được cung cấp cho lựa chọn mới. Drone và kế hoạch bay hiện có vẫn giữ tham chiếu.'
                 : 'Tạo một bản nháp mới từ phiên bản hiện tại mà không làm thay đổi các báo cáo cũ.'
           }
-          intent={action === 'archive' ? 'destructive' : 'default'}
+          intent={action === 'archive' ? 'caution' : 'default'}
           onConfirm={() => lifecycle.mutate({ selected: action, value })}
           onOpenChange={(open) => !open && setAction(null)}
           open

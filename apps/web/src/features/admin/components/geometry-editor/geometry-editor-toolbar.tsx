@@ -68,7 +68,7 @@ export function GeometryEditorToolbar({
             buttonClass,
             'shrink-0 px-2.5',
             mode === actionMode &&
-              'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
+              'border-primary bg-accent text-accent-foreground hover:bg-accent/80',
           )}
           key={actionMode}
           onClick={() => onModeChange(actionMode)}
