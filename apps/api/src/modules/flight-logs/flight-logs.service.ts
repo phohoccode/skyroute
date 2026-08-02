@@ -82,6 +82,7 @@ export type FlightLogResponse = Readonly<{
     updatedAt: Date;
   }>;
   securityScan: Readonly<{
+    assurance: 'LEGACY_TRUSTED' | 'LIVE_ANTIVIRUS' | 'TEST_SCANNER' | 'UNAVAILABLE';
     completedAt: Date | null;
     parsingStarted: boolean;
     reasonCode: string | null;
@@ -608,6 +609,7 @@ export class FlightLogsService {
         source === null
           ? null
           : {
+              assurance: resolveScanAssurance(source.scanStatus, source.scanProvider),
               completedAt: source.scanCompletedAt,
               parsingStarted: processing !== null,
               reasonCode: source.scanReasonCode,
@@ -686,4 +688,19 @@ export class FlightLogsService {
   ): Readonly<Record<string, unknown>> {
     return Object.fromEntries(Object.entries(summary).filter(([key]) => key !== 'sourceChecksum'));
   }
+}
+
+export function resolveScanAssurance(
+  status: FlightLogScanStatus,
+  provider: string | null,
+): 'LEGACY_TRUSTED' | 'LIVE_ANTIVIRUS' | 'TEST_SCANNER' | 'UNAVAILABLE' {
+  if (status === FlightLogScanStatus.LEGACY_TRUSTED) return 'LEGACY_TRUSTED';
+  if (provider === 'DETERMINISTIC_TEST') return 'TEST_SCANNER';
+  if (
+    provider === 'CLAMAV' &&
+    (status === FlightLogScanStatus.CLEAN || status === FlightLogScanStatus.INFECTED)
+  ) {
+    return 'LIVE_ANTIVIRUS';
+  }
+  return 'UNAVAILABLE';
 }

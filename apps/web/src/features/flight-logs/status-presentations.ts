@@ -17,6 +17,7 @@ import {
 import type {
   FlightLogProcessingStatus,
   FlightLogQualityStatus,
+  FlightLogScanAssurance,
   FlightLogScanStatus,
   FlightLogSourceType,
 } from '@web/features/flight-logs/types';
@@ -43,11 +44,19 @@ export const flightLogProcessingPresentations = {
 
 export const flightLogScanPresentations = {
   CLEAN: { icon: CheckCircle2, label: 'Không phát hiện mã độc', variant: 'success' },
-  INFECTED: { icon: ShieldAlert, label: 'Phát hiện mã độc', variant: 'critical' },
-  LEGACY_TRUSTED: { icon: Archive, label: 'Tệp cũ chưa được quét', variant: 'inactive' },
+  INFECTED: { icon: ShieldAlert, label: 'Tệp không thể được sử dụng', variant: 'critical' },
+  LEGACY_TRUSTED: {
+    icon: Archive,
+    label: 'Tệp được tin cậy theo quy trình cũ',
+    variant: 'inactive',
+  },
   QUARANTINED: { icon: ShieldAlert, label: 'Đang cách ly', variant: 'warning' },
   SCANNING: { icon: ShieldAlert, label: 'Đang quét bảo mật', variant: 'progress' },
-  SCAN_FAILED: { icon: XCircle, label: 'Không thể quét tệp', variant: 'danger' },
+  SCAN_FAILED: {
+    icon: XCircle,
+    label: 'Không thể hoàn tất kiểm tra an toàn tệp',
+    variant: 'danger',
+  },
   SCAN_QUEUED: { icon: Clock3, label: 'Đang chờ quét', variant: 'progress' },
 } satisfies Record<FlightLogScanStatus, StatusPresentation>;
 
@@ -71,8 +80,26 @@ export const getFlightLogSourcePresentation = (status: string | null | undefined
   resolveStatusPresentation(flightLogSourcePresentations, status);
 export const getFlightLogProcessingPresentation = (status: string | null | undefined) =>
   resolveStatusPresentation(flightLogProcessingPresentations, status);
-export const getFlightLogScanPresentation = (status: string | null | undefined) =>
-  resolveStatusPresentation(flightLogScanPresentations, status);
+export const getFlightLogScanPresentation = (
+  status: string | null | undefined,
+  assurance?: FlightLogScanAssurance,
+) => {
+  if (status === 'CLEAN' && assurance === 'TEST_SCANNER') {
+    return {
+      icon: CircleAlert,
+      label: 'Đã kiểm tra bằng bộ quét thử nghiệm',
+      variant: 'warning',
+    } satisfies StatusPresentation;
+  }
+  if (status === 'CLEAN' && assurance !== undefined && assurance !== 'LIVE_ANTIVIRUS') {
+    return {
+      icon: CircleAlert,
+      label: 'Không xác định bộ quét đã sử dụng',
+      variant: 'warning',
+    } satisfies StatusPresentation;
+  }
+  return resolveStatusPresentation(flightLogScanPresentations, status);
+};
 export const getFlightLogMetricPresentation = (status: string | null | undefined) =>
   resolveStatusPresentation(flightLogMetricPresentations, status);
 

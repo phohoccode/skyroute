@@ -29,6 +29,7 @@ import {
   getOperationalAlertStatePresentation,
   getProviderHealthPresentation,
   getReadinessHealthPresentation,
+  getScannerHealthPresentation,
 } from '@web/features/admin/status/admin-status-presentations';
 
 function Status({ status }: Readonly<{ status: ProviderComponentStatus }>) {
@@ -113,10 +114,6 @@ export function AdminProviderStatusPage() {
                   <p className="mt-1 text-xs text-muted-foreground">
                     {getReadinessMessage(component.code)}
                   </p>
-                  <details className="mt-2 text-xs text-muted-foreground">
-                    <summary className="cursor-pointer">Chi tiết kỹ thuật</summary>
-                    <p className="mt-1 break-all">Mã kỹ thuật: {component.code}</p>
-                  </details>
                 </div>
               ))}
             </div>
@@ -126,12 +123,23 @@ export function AdminProviderStatusPage() {
               <article className="bg-background p-4" key={component.key}>
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="text-sm font-semibold">
-                    {getOperationsComponentLabel(component.key)}
+                    {component.scannerAssurance === 'TEST_SCANNER'
+                      ? 'Bộ quét kiểm thử'
+                      : getOperationsComponentLabel(component.key)}
                   </h2>
-                  <Status status={component.status} />
+                  <StatusBadge
+                    presentation={getScannerHealthPresentation(
+                      component.scannerAssurance,
+                      component.status,
+                    )}
+                  />
                 </div>
                 <p className="mt-3 text-sm text-muted-foreground">
-                  {getProviderComponentDescription(component.key, component.status)}
+                  {getProviderComponentDescription(
+                    component.key,
+                    component.status,
+                    component.scannerAssurance,
+                  )}
                 </p>
                 <dl className="mt-3 space-y-1 text-xs">
                   <div className="flex justify-between gap-3">
@@ -154,6 +162,18 @@ export function AdminProviderStatusPage() {
                           presentation={getFreshnessStatusPresentation(component.providerFreshness)}
                         />
                       </dd>
+                    </div>
+                  ) : null}
+                  {component.scannerEngineVersion ? (
+                    <div className="flex justify-between gap-3">
+                      <dt>Phiên bản trình quét</dt>
+                      <dd>{component.scannerEngineVersion}</dd>
+                    </div>
+                  ) : null}
+                  {component.scannerSignatureVersion ? (
+                    <div className="flex justify-between gap-3">
+                      <dt>Phiên bản chữ ký</dt>
+                      <dd>{component.scannerSignatureVersion}</dd>
                     </div>
                   ) : null}
                 </dl>

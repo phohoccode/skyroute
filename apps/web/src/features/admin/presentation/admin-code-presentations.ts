@@ -28,8 +28,12 @@ export function getQueueLabel(value: string): string {
 
 export function getReadinessMessage(code: string): string {
   if (code === 'MIGRATIONS_PENDING') return 'Còn thay đổi cơ sở dữ liệu chưa được áp dụng.';
-  if (code === 'SCANNER_READY') return 'Trình quét mã độc đã sẵn sàng.';
-  if (code === 'SCANNER_UNAVAILABLE') return 'Trình quét mã độc chưa sẵn sàng.';
+  if (code === 'CLAMAV_READY') return 'ClamAV đang phản hồi và sẵn sàng quét tệp.';
+  if (code === 'CLAMAV_UNREACHABLE') return 'Không thể kết nối tới dịch vụ quét mã độc.';
+  if (code === 'CLAMAV_NOT_READY') return 'Dịch vụ quét mã độc đang khởi động.';
+  if (code === 'DETERMINISTIC_TEST_ACTIVE')
+    return 'Môi trường đang dùng bộ quét kiểm thử, không phải phần mềm chống mã độc thực tế.';
+  if (code === 'SCANNER_NOT_CONFIGURED') return 'Trình quét mã độc chưa được cấu hình.';
   if (code.endsWith('_READY')) return 'Thành phần này đã sẵn sàng.';
   if (code.endsWith('_DOWN')) return 'Thành phần này hiện không khả dụng.';
   if (code.endsWith('_CHECK_FAILED')) return 'Không thể kiểm tra trạng thái thành phần này.';
@@ -37,7 +41,19 @@ export function getReadinessMessage(code: string): string {
   return 'Chưa xác định được mức sẵn sàng của thành phần này.';
 }
 
-export function getProviderComponentDescription(key: string, status: string): string {
+export function getProviderComponentDescription(
+  key: string,
+  status: string,
+  scannerAssurance?: 'LIVE_ANTIVIRUS' | 'TEST_SCANNER' | 'UNAVAILABLE',
+): string {
+  if (key === 'MALWARE_SCANNER') {
+    if (scannerAssurance === 'LIVE_ANTIVIRUS') return 'ClamAV đang phản hồi và sẵn sàng quét tệp.';
+    if (scannerAssurance === 'TEST_SCANNER')
+      return 'Môi trường hiện không sử dụng phần mềm chống mã độc thực tế.';
+    return status === 'UNKNOWN'
+      ? 'Chưa xác định được trạng thái dịch vụ quét mã độc.'
+      : 'Không thể kết nối tới dịch vụ quét mã độc.';
+  }
   const label = getOperationsComponentLabel(key);
   if (status === 'UP') return `${label} đang hoạt động bình thường.`;
   if (status === 'DEGRADED') return `${label} đang suy giảm. Hãy kiểm tra dữ liệu và độ trễ.`;

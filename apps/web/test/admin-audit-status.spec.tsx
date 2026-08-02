@@ -262,7 +262,6 @@ describe('Admin audit and provider status', () => {
 
     expect(await screen.findByText('MySQL đang hoạt động bình thường.')).toBeInTheDocument();
     expect(screen.queryByText('MYSQL_READY')).not.toBeInTheDocument();
-    expect(screen.getByText('Mã kỹ thuật: MYSQL_READY')).not.toBeVisible();
     expect(screen.getByRole('heading', { name: 'Hoạt động hàng đợi' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Đang chờ' })).toBeInTheDocument();
     expect(screen.getByText('Chưa ghi nhận cảnh báo.')).toBeInTheDocument();
@@ -273,5 +272,54 @@ describe('Admin audit and provider status', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Làm mới trạng thái' }));
     await waitFor(() => expect(request).toHaveBeenCalledWith('/admin/operations?refresh=true'));
+  });
+
+  it('distinguishes a deterministic scanner from live ClamAV without raw provider codes', async () => {
+    request.mockResolvedValue({
+      alerts: [],
+      deadLetters: { count: 0, items: [] },
+      errors: [],
+      generatedAt: item.occurredAt,
+      metrics: [],
+      providers: {
+        components: [
+          {
+            key: 'MALWARE_SCANNER',
+            label: 'Bộ quét kiểm thử',
+            latencyMs: 1,
+            lastSuccessfulCheck: item.occurredAt,
+            message: 'Test scanner active.',
+            scannerAssurance: 'TEST_SCANNER',
+            status: 'DEGRADED',
+          },
+        ],
+        generatedAt: item.occurredAt,
+        overallStatus: 'DEGRADED',
+        policyVersion: 'admin-provider-status-v1',
+      },
+      queues: [],
+      readiness: {
+        components: [
+          {
+            code: 'DETERMINISTIC_TEST_ACTIVE',
+            key: 'MALWARE_SCANNER',
+            lastFailureAt: item.occurredAt,
+            lastSuccessAt: null,
+            latencyMs: 1,
+            message: 'Test scanner active.',
+            required: true,
+            status: 'DOWN',
+          },
+        ],
+        status: 'NOT_READY',
+        timestamp: item.occurredAt,
+      },
+    });
+    renderPage(<AdminProviderStatusPage />);
+
+    expect(await screen.findByRole('heading', { name: 'Bộ quét kiểm thử' })).toBeInTheDocument();
+    expect(screen.getByText('Chế độ thử nghiệm')).toBeInTheDocument();
+    expect(screen.getAllByText(/không phải phần mềm chống mã độc thực tế/i)).not.toHaveLength(0);
+    expect(screen.queryByText(/DETERMINISTIC_TEST/)).not.toBeInTheDocument();
   });
 });

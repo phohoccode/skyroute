@@ -14,7 +14,10 @@ import {
 } from '@api/modules/flight-logs/entities/flight-log.enums';
 import { FlightLog } from '@api/modules/flight-logs/entities/flight-log.entity';
 import { PredictionMetric } from '@api/modules/flight-logs/entities/prediction-metric.entity';
-import { FlightLogsService } from '@api/modules/flight-logs/flight-logs.service';
+import {
+  FlightLogsService,
+  resolveScanAssurance,
+} from '@api/modules/flight-logs/flight-logs.service';
 import { UserRole } from '@api/modules/users/entities/user.enums';
 
 function queryResult<T>(result: T) {
@@ -30,6 +33,15 @@ function queryResult<T>(result: T) {
 }
 
 describe('FlightLogsService analysis linking', () => {
+  it('maps persisted scan provenance to a presentation-neutral assurance', () => {
+    expect(resolveScanAssurance(FlightLogScanStatus.CLEAN, 'CLAMAV')).toBe('LIVE_ANTIVIRUS');
+    expect(resolveScanAssurance(FlightLogScanStatus.CLEAN, 'DETERMINISTIC_TEST')).toBe(
+      'TEST_SCANNER',
+    );
+    expect(resolveScanAssurance(FlightLogScanStatus.LEGACY_TRUSTED, null)).toBe('LEGACY_TRUSTED');
+    expect(resolveScanAssurance(FlightLogScanStatus.SCAN_FAILED, 'CLAMAV')).toBe('UNAVAILABLE');
+  });
+
   it('relinks an incomplete CSV log without replacing actual, scan, or processing data', async () => {
     const plan = Object.assign(new FlightPlan(), {
       id: '7',

@@ -67,6 +67,7 @@ const baseLog: FlightLog = {
     updatedAt: '2026-07-21T12:01:00.000Z',
   },
   securityScan: {
+    assurance: 'LIVE_ANTIVIRUS',
     completedAt: '2026-07-21T12:00:20.000Z',
     parsingStarted: true,
     reasonCode: 'MALWARE_NOT_DETECTED',
@@ -583,6 +584,7 @@ describe('Flight Log pages', () => {
       processing: null,
       readyForConfirmation: false,
       securityScan: {
+        assurance: 'LIVE_ANTIVIRUS',
         completedAt: '2026-07-21T12:00:20.000Z',
         parsingStarted: false,
         reasonCode: 'FLIGHT_LOG_MALWARE_DETECTED',
@@ -594,11 +596,10 @@ describe('Flight Log pages', () => {
     renderPage(<FlightLogDetailPage id="log-1" />);
 
     expect(await screen.findByRole('heading', { name: 'Quét bảo mật' })).toBeInTheDocument();
-    expect(screen.getByText('Phát hiện mã độc').closest('[data-variant]')).toHaveAttribute(
-      'data-variant',
-      'critical',
-    );
-    expect(screen.getByText(/Phát hiện mã độc trong tệp/i)).toBeInTheDocument();
+    expect(
+      screen.getByText('Tệp không thể được sử dụng').closest('[data-variant]'),
+    ).toHaveAttribute('data-variant', 'critical');
+    expect(screen.getByText(/phát hiện nội dung không an toàn trong tệp/i)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /tải xuống|xem trước/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/raw scanner|object key|bucket/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Tải tệp khác lên' })).toHaveAttribute(
@@ -614,6 +615,7 @@ describe('Flight Log pages', () => {
       processing: null,
       readyForConfirmation: false,
       securityScan: {
+        assurance: 'UNAVAILABLE',
         completedAt: null,
         parsingStarted: false,
         reasonCode: null,
@@ -631,6 +633,35 @@ describe('Flight Log pages', () => {
     );
     expect(screen.getByText(/đang được cách ly để chờ quét bảo mật/i)).toBeInTheDocument();
     expect(screen.queryByText(/hoàn thành xử lý/i)).not.toBeInTheDocument();
+  });
+
+  it('distinguishes live antivirus, test-scanner, and legacy scan assurance', async () => {
+    request.mockResolvedValueOnce(detailLog);
+    const { unmount } = renderPage(<FlightLogDetailPage id="log-live" />);
+    expect(await screen.findByText('Không phát hiện mã độc')).toBeInTheDocument();
+    expect(screen.getByText('Tệp đã được kiểm tra và có thể tiếp tục xử lý.')).toBeInTheDocument();
+    unmount();
+
+    request.mockResolvedValueOnce({
+      ...detailLog,
+      securityScan: { ...detailLog.securityScan!, assurance: 'TEST_SCANNER' },
+    });
+    const testScanner = renderPage(<FlightLogDetailPage id="log-test" />);
+    expect(await screen.findByText('Đã kiểm tra bằng bộ quét thử nghiệm')).toBeInTheDocument();
+    expect(screen.getByText(/không phải phần mềm chống mã độc thực tế/i)).toBeInTheDocument();
+    expect(screen.queryByText('DETERMINISTIC_TEST')).not.toBeInTheDocument();
+    testScanner.unmount();
+
+    request.mockResolvedValueOnce({
+      ...detailLog,
+      securityScan: {
+        ...detailLog.securityScan!,
+        assurance: 'LEGACY_TRUSTED',
+        status: 'LEGACY_TRUSTED',
+      },
+    });
+    renderPage(<FlightLogDetailPage id="log-legacy" />);
+    expect(await screen.findByText('Tệp được tin cậy theo quy trình cũ')).toBeInTheDocument();
   });
 
   it('maps processing and CSV issue codes without exposing backend diagnostics', async () => {

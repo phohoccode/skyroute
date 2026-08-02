@@ -113,6 +113,8 @@ const flightLogCsvFileSizeSchema = z.coerce
   .default(1_048_576);
 const flightLogProcessingConcurrencySchema = z.coerce.number().int().min(1).max(4).default(1);
 const flightLogScanDurationSchema = z.coerce.number().int().min(100).max(120_000);
+const flightLogScanConnectionTimeoutSchema = z.coerce.number().int().min(100).max(30_000);
+const flightLogScanHealthCacheSchema = z.coerce.number().int().min(1).max(300);
 const flightLogScanRetentionSchema = z.coerce.number().int().min(3_600).max(7_776_000);
 const providerAttemptSchema = z.coerce.number().int().min(1).max(5).default(3);
 const providerBackoffSchema = z.coerce.number().int().min(10).max(10_000);
@@ -251,7 +253,11 @@ const applicationEnvironmentSchema = z
     FLIGHT_LOG_MALWARE_SCANNER_MODE: z.enum(['CLAMAV', 'DETERMINISTIC_TEST']).optional(),
     FLIGHT_LOG_SCAN_HOST: z.string().trim().min(1).max(255).default('127.0.0.1'),
     FLIGHT_LOG_SCAN_PORT: portSchema.default(3310),
+    FLIGHT_LOG_SCAN_CONNECTION_TIMEOUT_MS: flightLogScanConnectionTimeoutSchema.default(2_000),
     FLIGHT_LOG_SCAN_TIMEOUT_MS: flightLogScanDurationSchema.default(10_000),
+    FLIGHT_LOG_SCAN_HEALTH_TIMEOUT_MS: flightLogScanConnectionTimeoutSchema.default(2_000),
+    FLIGHT_LOG_SCAN_HEALTH_CACHE_TTL_SECONDS: flightLogScanHealthCacheSchema.default(10),
+    FLIGHT_LOG_SCAN_MAX_STREAM_BYTES: flightLogCsvFileSizeSchema.default(5_242_880),
     FLIGHT_LOG_SCAN_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
     FLIGHT_LOG_SCAN_BACKOFF_MS: flightLogScanDurationSchema.default(2_000),
     FLIGHT_LOG_SCAN_WORKER_ENABLED: booleanSchema.optional(),
@@ -306,6 +312,13 @@ const applicationEnvironmentSchema = z
         code: 'custom',
         message: 'must be greater than OPERATIONS_QUEUE_BACKLOG_WARNING',
         path: ['OPERATIONS_QUEUE_BACKLOG_CRITICAL'],
+      });
+    }
+    if (environment.FLIGHT_LOG_SCAN_MAX_STREAM_BYTES < environment.FLIGHT_LOG_CSV_MAX_FILE_BYTES) {
+      context.addIssue({
+        code: 'custom',
+        message: 'must be greater than or equal to FLIGHT_LOG_CSV_MAX_FILE_BYTES',
+        path: ['FLIGHT_LOG_SCAN_MAX_STREAM_BYTES'],
       });
     }
 

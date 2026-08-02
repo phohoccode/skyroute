@@ -104,6 +104,9 @@ export type ProviderStatusResponse = Readonly<{
     message: string;
     providerFreshness?: string;
     queueCounts?: Readonly<{ active: number; delayed: number; failed: number; waiting: number }>;
+    scannerAssurance?: 'LIVE_ANTIVIRUS' | 'TEST_SCANNER' | 'UNAVAILABLE';
+    scannerEngineVersion?: string | null;
+    scannerSignatureVersion?: string | null;
     status: ProviderComponentStatus;
   }>[];
   generatedAt: string;

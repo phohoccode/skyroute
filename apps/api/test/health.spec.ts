@@ -11,6 +11,7 @@ import type { ObjectStorageHealthIndicator } from '@api/modules/health/object-st
 import type { QueueHealthIndicator } from '@api/modules/health/queue-health.indicator';
 import { OperationalAlertService } from '@api/common/operations/operational-alert.service';
 import { OperationalMetricsService } from '@api/common/operations/operational-metrics.service';
+import type { MalwareScannerHealth } from '@api/modules/flight-logs/security/malware-scanner';
 
 const healthConfig = { timeoutMs: 50 };
 
@@ -112,6 +113,16 @@ describe('health checks', () => {
       queue,
       storage,
       {
+        checkHealth: vi.fn().mockResolvedValue({
+          configured: true,
+          engineVersion: '1.4.5',
+          provider: 'CLAMAV',
+          reachable: true,
+          ready: true,
+          realAntivirus: true,
+          reasonCode: 'CLAMAV_READY',
+          signatureVersion: '27880',
+        }),
         scan: vi.fn(),
         status: () => ({
           configured: true,
@@ -134,6 +145,62 @@ describe('health checks', () => {
     expect(alerts.list().find((alert) => alert.code === 'READINESS_MIGRATIONS')).toMatchObject({
       runbookKey: 'migration-failure',
       state: 'ACTIVE',
+    });
+    expect(readiness.components.find((item) => item.key === 'MALWARE_SCANNER')).toMatchObject({
+      code: 'CLAMAV_READY',
+      status: 'UP',
+    });
+  });
+
+  it('fails readiness for an unreachable daemon and deterministic test mode', async () => {
+    const dependency = { check: vi.fn().mockResolvedValue({ status: 'up' as const }) };
+    const optional = { check: vi.fn().mockResolvedValue({ status: 'up' as const }) };
+    const checkHealth = vi.fn<() => Promise<MalwareScannerHealth>>().mockResolvedValue({
+      configured: true,
+      engineVersion: null,
+      provider: 'CLAMAV',
+      reachable: false,
+      ready: false,
+      realAntivirus: true,
+      reasonCode: 'CLAMAV_UNREACHABLE',
+      signatureVersion: null,
+    });
+    const scanner = {
+      checkHealth,
+      scan: vi.fn(),
+      status: vi.fn(),
+    };
+    const service = new HealthService(
+      dependency as unknown as DatabaseHealthIndicator,
+      dependency as unknown as RedisHealthIndicator,
+      optional as unknown as MigrationHealthIndicator,
+      optional as unknown as QueueHealthIndicator,
+      optional as unknown as ObjectStorageHealthIndicator,
+      scanner,
+    );
+
+    const unavailable = await service.readiness();
+    expect(unavailable.status).toBe('NOT_READY');
+    expect(unavailable.components.find((item) => item.key === 'MALWARE_SCANNER')).toMatchObject({
+      code: 'CLAMAV_UNREACHABLE',
+      status: 'DOWN',
+    });
+
+    checkHealth.mockResolvedValueOnce({
+      configured: true,
+      engineVersion: 'deterministic-v1',
+      provider: 'DETERMINISTIC_TEST',
+      reachable: true,
+      ready: true,
+      realAntivirus: false,
+      reasonCode: 'DETERMINISTIC_TEST_ACTIVE',
+      signatureVersion: 'test-signatures',
+    });
+    const deterministic = await service.readiness();
+    expect(deterministic.status).toBe('NOT_READY');
+    expect(deterministic.components.find((item) => item.key === 'MALWARE_SCANNER')).toMatchObject({
+      code: 'DETERMINISTIC_TEST_ACTIVE',
+      status: 'DOWN',
     });
   });
 });

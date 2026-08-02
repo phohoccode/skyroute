@@ -22,6 +22,8 @@ export type FlightLogQualityStatus = (typeof flightLogQualityStatuses)[number];
 export type FlightLogSourceType = (typeof flightLogSourceTypes)[number];
 export type FlightLogProcessingStatus = (typeof flightLogProcessingStatuses)[number];
 export type FlightLogScanStatus = (typeof flightLogScanStatuses)[number];
+export type FlightLogScanAssurance =
+  'LEGACY_TRUSTED' | 'LIVE_ANTIVIRUS' | 'TEST_SCANNER' | 'UNAVAILABLE';
 
 export type FlightLogMetric = Readonly<{
   absoluteError: string | null;
@@ -82,6 +84,7 @@ export type FlightLog = Readonly<{
     updatedAt: string;
   }>;
   securityScan: Readonly<{
+    assurance: FlightLogScanAssurance;
     completedAt: string | null;
     parsingStarted: boolean;
     reasonCode: string | null;

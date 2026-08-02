@@ -65,7 +65,7 @@ Metrics, error groups, and alerts are process-local in the MVP. A multi-instance
 ## Health and alerts
 
 - `GET /health/live` reports only process liveness and does not call dependencies.
-- `GET /health/ready` checks MySQL, pending TypeORM migrations, Redis, BullMQ, object storage, and malware-scanner configuration.
+- `GET /health/ready` checks MySQL, pending TypeORM migrations, Redis, BullMQ, object storage, and a real malware-scanner PING/VERSION response.
 - `GET /health` remains the backward-compatible MySQL and Redis summary.
 
 Readiness probes are read-only. A required `DOWN` or `UNKNOWN` component returns HTTP `503`.
@@ -77,4 +77,3 @@ Queue backlog alerts use `OPERATIONS_QUEUE_BACKLOG_WARNING` and `OPERATIONS_QUEU
 `GET /admin/operations` is protected by the backend `ADMIN` role. It returns readiness, provider status, queue counts, DLQ summaries, bounded metrics, deduplicated runtime error groups, and alerts. `refresh=true` bypasses only the short provider-status cache.
 
 The Admin page polls every 30 seconds while visible and supports an explicit refresh. It does not expose connection strings, provider payloads, credentials, or stack traces.
-

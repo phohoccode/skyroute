@@ -48,6 +48,19 @@ describe('environment validation', () => {
     expect(environment.WEATHER_REQUEST_TIMEOUT_MS).toBe(5000);
     expect(environment.TERRAIN_MIN_CLEARANCE_METERS).toBe(30);
     expect(environment.TERRAIN_MIN_COVERAGE_RATIO).toBe(0.8);
+    expect(environment.FLIGHT_LOG_SCAN_CONNECTION_TIMEOUT_MS).toBe(2000);
+    expect(environment.FLIGHT_LOG_SCAN_HEALTH_CACHE_TTL_SECONDS).toBe(10);
+    expect(environment.FLIGHT_LOG_SCAN_MAX_STREAM_BYTES).toBe(5_242_880);
+  });
+
+  it('rejects a scanner stream limit below the accepted upload size', () => {
+    expect(() =>
+      parseApplicationEnvironment({
+        ...validEnvironment,
+        FLIGHT_LOG_CSV_MAX_FILE_BYTES: '2048',
+        FLIGHT_LOG_SCAN_MAX_STREAM_BYTES: '1024',
+      }),
+    ).toThrow('FLIGHT_LOG_SCAN_MAX_STREAM_BYTES');
   });
 
   it('rejects invalid ports', () => {

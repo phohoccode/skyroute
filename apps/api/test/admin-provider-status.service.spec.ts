@@ -10,6 +10,7 @@ import {
 } from '@api/modules/admin/admin-provider-status.service';
 import type { DatabaseHealthIndicator } from '@api/modules/health/database-health.indicator';
 import type { RedisHealthIndicator } from '@api/modules/health/redis-health.indicator';
+import type { MalwareScanner } from '@api/modules/flight-logs/security/malware-scanner';
 
 function component(key: string): AdminProviderComponent {
   return {
@@ -22,7 +23,11 @@ function component(key: string): AdminProviderComponent {
   };
 }
 
-function createService(databaseStatus: 'down' | 'up' = 'up', workerRegistered = true) {
+function createService(
+  databaseStatus: 'down' | 'up' = 'up',
+  workerRegistered = true,
+  malwareScanner?: MalwareScanner,
+) {
   const databaseCheck = vi.fn().mockResolvedValue({ status: databaseStatus });
   const database = { check: databaseCheck } as unknown as DatabaseHealthIndicator;
   const redis = {
@@ -43,6 +48,7 @@ function createService(databaseStatus: 'down' | 'up' = 'up', workerRegistered = 
     queue,
     {} as ConfigService,
     providers,
+    malwareScanner,
   );
   vi.spyOn(
     service as unknown as { checkObjectStorage(): Promise<AdminProviderComponent> },
@@ -92,4 +98,39 @@ describe('AdminProviderStatusService', () => {
     });
     expect(result.overallStatus).toBe('DOWN');
   });
+
+  it.each([
+    [false, 'DETERMINISTIC_TEST_ACTIVE', 'TEST_SCANNER', 'DEGRADED', 'Bộ quét kiểm thử'],
+    [true, 'CLAMAV_READY', 'LIVE_ANTIVIRUS', 'UP', 'Trình quét mã độc'],
+    [true, 'CLAMAV_UNREACHABLE', 'UNAVAILABLE', 'DOWN', 'Trình quét mã độc'],
+  ] as const)(
+    'reports scanner assurance from a runtime health check',
+    async (realAntivirus, reasonCode, scannerAssurance, status, label) => {
+      const checkHealth = vi.fn().mockResolvedValue({
+        configured: true,
+        engineVersion: realAntivirus ? '1.4.5' : 'deterministic-v1',
+        provider: realAntivirus ? 'CLAMAV' : 'DETERMINISTIC_TEST',
+        reachable: reasonCode !== 'CLAMAV_UNREACHABLE',
+        ready: reasonCode !== 'CLAMAV_UNREACHABLE',
+        realAntivirus,
+        reasonCode,
+        signatureVersion: realAntivirus ? '27880' : 'test-signatures',
+      });
+      const scanner = {
+        checkHealth,
+        scan: vi.fn(),
+        status: vi.fn(),
+      } as unknown as MalwareScanner;
+      const { service } = createService('up', true, scanner);
+
+      const result = await service.get();
+
+      expect(result.components.find((item) => item.key === 'MALWARE_SCANNER')).toMatchObject({
+        label,
+        scannerAssurance,
+        status,
+      });
+      expect(checkHealth).toHaveBeenCalledOnce();
+    },
+  );
 });

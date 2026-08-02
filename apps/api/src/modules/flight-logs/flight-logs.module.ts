@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { FlightAnalysis } from '@api/modules/analyses/entities/flight-analysis.entity';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 import { ObservabilityModule } from '@api/common/observability.module';
+import { StructuredLoggerService } from '@api/common/logging/structured-logger.service';
 import { SecurityRateLimitModule } from '@api/common/rate-limit/security-rate-limit.module';
 
 import { FlightLogsController } from './flight-logs.controller';
@@ -74,12 +75,31 @@ import { flightLogMalwareScanConfig } from '@api/config/flight-log-malware-scan.
     ClamAvMalwareScanner,
     {
       provide: FLIGHT_LOG_MALWARE_SCANNER,
-      inject: [flightLogMalwareScanConfig.KEY, DeterministicMalwareScanner, ClamAvMalwareScanner],
+      inject: [
+        flightLogMalwareScanConfig.KEY,
+        DeterministicMalwareScanner,
+        ClamAvMalwareScanner,
+        StructuredLoggerService,
+      ],
       useFactory: (
         config: Readonly<{ mode: 'CLAMAV' | 'DETERMINISTIC_TEST' }>,
         deterministic: DeterministicMalwareScanner,
         clamAv: ClamAvMalwareScanner,
-      ) => (config.mode === 'CLAMAV' ? clamAv : deterministic),
+        logger: StructuredLoggerService,
+      ) => {
+        if (config.mode === 'CLAMAV') {
+          logger.log('Malware scanner initialized: ClamAV daemon', FlightLogsModule.name);
+          return clamAv;
+        }
+        if (config.mode === 'DETERMINISTIC_TEST') {
+          logger.warn(
+            'Malware scanner initialized: deterministic test scanner; no live antivirus is active',
+            FlightLogsModule.name,
+          );
+          return deterministic;
+        }
+        throw new Error('Unsupported malware scanner mode');
+      },
     },
     FlightLogSourceFileStorageService,
     S3FlightLogObjectStorage,

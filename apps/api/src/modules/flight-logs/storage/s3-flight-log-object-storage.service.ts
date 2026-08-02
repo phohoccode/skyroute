@@ -226,10 +226,35 @@ export class S3FlightLogObjectStorage implements FlightLogObjectStorage {
         (head.checksum !== null && head.checksum !== expected.checksum)
       )
         throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_INTEGRITY_FAILED');
+      const copiedHash = await this.hashObject(destinationKey, expected.sizeBytes);
+      if (copiedHash !== expected.checksum) {
+        await this.deleteUncommittedOriginal(destinationKey);
+        throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_INTEGRITY_FAILED');
+      }
       return destinationKey;
     } catch (error) {
       if (error instanceof FlightLogStorageError) throw error;
       throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_UPLOAD_FAILED', { cause: error });
     }
+  }
+
+  private async hashObject(objectKey: string, expectedSizeBytes: number): Promise<string> {
+    const hash = createHash('sha256');
+    let sizeBytes = 0;
+    for await (const chunk of await this.getOriginalStream(objectKey)) {
+      if (typeof chunk !== 'string' && !(chunk instanceof Uint8Array)) {
+        throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_INTEGRITY_FAILED');
+      }
+      const bytes = Buffer.from(chunk);
+      sizeBytes += bytes.byteLength;
+      if (sizeBytes > expectedSizeBytes) {
+        throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_INTEGRITY_FAILED');
+      }
+      hash.update(bytes);
+    }
+    if (sizeBytes !== expectedSizeBytes) {
+      throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_INTEGRITY_FAILED');
+    }
+    return hash.digest('hex');
   }
 }

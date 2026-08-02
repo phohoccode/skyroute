@@ -34,6 +34,9 @@ export type AdminProviderComponent = Readonly<{
   message: string;
   providerFreshness?: string;
   queueCounts?: Readonly<{ active: number; delayed: number; failed: number; waiting: number }>;
+  scannerAssurance?: 'LIVE_ANTIVIRUS' | 'TEST_SCANNER' | 'UNAVAILABLE';
+  scannerEngineVersion?: string | null;
+  scannerSignatureVersion?: string | null;
   status: AdminProviderStatus;
 }>;
 
@@ -64,11 +67,12 @@ export class AdminProviderStatusService {
   public async get(force = false): Promise<AdminProviderStatusResponse> {
     if (!force && this.cache && this.cache.expiresAt > Date.now()) return this.cache.value;
     const generatedAt = new Date().toISOString();
-    const [database, redis, queue, storage, providers] = await Promise.all([
+    const [database, redis, queue, storage, malwareScanner, providers] = await Promise.all([
       this.checkDependency('MYSQL', 'MySQL', () => this.database.check()),
       this.checkDependency('REDIS', 'Redis', () => this.redis.check()),
       this.checkQueue(),
       this.checkObjectStorage(),
+      this.checkMalwareScanner(),
       this.checkProviders(),
     ]);
     const components = [
@@ -84,7 +88,7 @@ export class AdminProviderStatusService {
       redis,
       queue,
       storage,
-      this.checkMalwareScanner(),
+      malwareScanner,
       ...providers,
     ];
     const overallStatus = components.some((item) => item.status === 'DOWN')
@@ -102,7 +106,7 @@ export class AdminProviderStatusService {
     return value;
   }
 
-  private checkMalwareScanner(): AdminProviderComponent {
+  private async checkMalwareScanner(): Promise<AdminProviderComponent> {
     if (this.malwareScanner === undefined)
       return {
         key: 'MALWARE_SCANNER',
@@ -110,33 +114,51 @@ export class AdminProviderStatusService {
         latencyMs: null,
         lastSuccessfulCheck: null,
         message: 'Không thể xác định trạng thái trình quét mã độc.',
+        scannerAssurance: 'UNAVAILABLE',
         status: 'UNKNOWN',
       };
-    const status = this.malwareScanner.status();
-    const lastSuccess = status.lastSuccessfulScanAt?.toISOString() ?? null;
-    const failedAfterSuccess =
-      status.lastFailureAt !== null &&
-      (status.lastSuccessfulScanAt === null || status.lastFailureAt > status.lastSuccessfulScanAt);
-    return {
-      key: 'MALWARE_SCANNER',
-      label: 'Trình quét mã độc',
-      latencyMs: null,
-      lastSuccessfulCheck: lastSuccess,
-      message: !status.configured
-        ? 'Trình quét mã độc chưa được cấu hình; tệp tải lên vẫn được cách ly.'
-        : failedAfterSuccess
-          ? 'Các lần quét mã độc gần đây thất bại; tệp tải lên tiếp tục bị cách ly.'
-          : lastSuccess === null && status.provider === 'CLAMAV'
-            ? 'Trình quét mã độc đã được cấu hình nhưng chưa hoàn tất lần quét nào.'
-            : 'Trình quét mã độc đã được cấu hình và đang hoạt động.',
-      status: !status.configured
-        ? 'DOWN'
-        : failedAfterSuccess
-          ? 'DEGRADED'
-          : lastSuccess === null && status.provider === 'CLAMAV'
-            ? 'UNKNOWN'
-            : 'UP',
-    };
+    const startedAt = performance.now();
+    try {
+      const health = await this.malwareScanner.checkHealth();
+      if (!health.realAntivirus) {
+        return {
+          key: 'MALWARE_SCANNER',
+          label: 'Bộ quét kiểm thử',
+          latencyMs: Math.round(performance.now() - startedAt),
+          lastSuccessfulCheck: new Date().toISOString(),
+          message: 'Môi trường hiện không sử dụng phần mềm chống mã độc thực tế.',
+          scannerAssurance: 'TEST_SCANNER',
+          scannerEngineVersion: health.engineVersion,
+          scannerSignatureVersion: health.signatureVersion,
+          status: 'DEGRADED',
+        };
+      }
+      return {
+        key: 'MALWARE_SCANNER',
+        label: 'Trình quét mã độc',
+        latencyMs: Math.round(performance.now() - startedAt),
+        lastSuccessfulCheck: health.ready ? new Date().toISOString() : null,
+        message: health.ready
+          ? 'ClamAV đang phản hồi và sẵn sàng quét tệp.'
+          : health.reachable
+            ? 'Dịch vụ quét mã độc chưa sẵn sàng.'
+            : 'Không thể kết nối tới dịch vụ quét mã độc.',
+        scannerAssurance: health.ready ? 'LIVE_ANTIVIRUS' : 'UNAVAILABLE',
+        scannerEngineVersion: health.engineVersion,
+        scannerSignatureVersion: health.signatureVersion,
+        status: health.ready ? 'UP' : 'DOWN',
+      };
+    } catch {
+      return {
+        key: 'MALWARE_SCANNER',
+        label: 'Trình quét mã độc',
+        latencyMs: Math.round(performance.now() - startedAt),
+        lastSuccessfulCheck: null,
+        message: 'Không thể kết nối tới dịch vụ quét mã độc.',
+        scannerAssurance: 'UNAVAILABLE',
+        status: 'DOWN',
+      };
+    }
   }
 
   private async checkDependency(

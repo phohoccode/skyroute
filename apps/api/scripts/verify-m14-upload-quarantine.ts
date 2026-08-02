@@ -52,6 +52,10 @@ type Upload = Readonly<{
   scan: Readonly<{ status: string }>;
   sourceFileId: string;
 }>;
+type Readiness = Readonly<{
+  components: readonly Readonly<{ code: string; key: string; status: string }>[];
+  status: string;
+}>;
 
 function apiPort(address: string | AddressInfo | null): number {
   if (address === null || typeof address === 'string') throw new Error('Expected API TCP address');
@@ -136,7 +140,16 @@ async function deletePrefix(client: S3Client, bucket: string, prefix: string): P
       await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: object.Key }));
 }
 
-async function scenario(runNumber: number): Promise<void> {
+type ScenarioOptions = Readonly<{
+  expectedProvider: 'CLAMAV' | 'DETERMINISTIC_TEST';
+  expectUnavailable?: boolean;
+  infectedContent: Buffer;
+  mode: 'CLAMAV' | 'DETERMINISTIC_TEST';
+  port?: number;
+  verifyTimeout: boolean;
+}>;
+
+async function scenario(runNumber: number, options: ScenarioOptions): Promise<void> {
   const environment = parseApplicationEnvironment(process.env);
   const suffix = `${Date.now()}_${runNumber}_${randomUUID().slice(0, 8)}`;
   const database = `skyroute_m14_quarantine_${suffix.replaceAll('-', '')}`;
@@ -178,8 +191,9 @@ async function scenario(runNumber: number): Promise<void> {
       ANALYSIS_QUEUE_PREFIX: queuePrefix,
       AUTH_RATE_LIMIT_KEY_PREFIX: `${queuePrefix}:auth-rate-limit`,
       DB_DATABASE: database,
-      FLIGHT_LOG_MALWARE_SCANNER_MODE: 'DETERMINISTIC_TEST',
+      FLIGHT_LOG_MALWARE_SCANNER_MODE: options.mode,
       FLIGHT_LOG_PROCESSING_WORKER_ENABLED: 'true',
+      ...(options.port === undefined ? {} : { FLIGHT_LOG_SCAN_PORT: String(options.port) }),
       FLIGHT_LOG_SCAN_WORKER_ENABLED: 'false',
       JWT_ACCESS_SECRET: 'm14-quarantine-verifier-secret-at-least-32-characters',
       SECURITY_RATE_LIMIT_KEY_PREFIX: `${queuePrefix}:security-rate-limit`,
@@ -218,6 +232,17 @@ async function scenario(runNumber: number): Promise<void> {
     await app.listen(0, '127.0.0.1');
     const server = app.getHttpServer() as { address(): string | AddressInfo | null };
     const baseUrl = `http://127.0.0.1:${apiPort(server.address())}`;
+    if (options.mode === 'CLAMAV') {
+      const readinessResponse = await fetch(`${baseUrl}/health/ready`);
+      const readiness = (await readinessResponse.json()) as Readiness;
+      const scannerHealth = readiness.components.find((item) => item.key === 'MALWARE_SCANNER');
+      assert.ok(scannerHealth);
+      assert.equal(
+        scannerHealth.code,
+        options.expectUnavailable === true ? 'CLAMAV_UNREACHABLE' : 'CLAMAV_READY',
+      );
+      assert.equal(scannerHealth.status, options.expectUnavailable === true ? 'DOWN' : 'UP');
+    }
     const owner = await login(baseUrl, ownerEmail, password);
     const other = await login(baseUrl, otherEmail, password);
     const queue = app.get(FlightLogScanQueueService);
@@ -238,21 +263,40 @@ async function scenario(runNumber: number): Promise<void> {
     assert.ok(clean.source.quarantineObjectKey);
     await storage.headOriginal(clean.source.quarantineObjectKey);
     assert.equal(clean.source.trustedObjectKey, null);
+    if (options.expectUnavailable === true) {
+      await assert.rejects(() => worker.process(clean.job));
+      await assert.rejects(() => worker.process(clean.job));
+      await worker.process(clean.job);
+      const unavailable = await dataSource
+        .getRepository(FlightLogSourceFile)
+        .findOneByOrFail({ id: clean.source.id });
+      assert.equal(unavailable.scanStatus, FlightLogScanStatus.SCAN_FAILED);
+      assert.equal(unavailable.scanProvider, 'CLAMAV');
+      assert.equal(unavailable.trustedObjectKey, null);
+      assert.equal(
+        await dataSource
+          .getRepository(FlightLogProcessingRun)
+          .countBy({ flightLogId: accepted.body.flightLogId }),
+        0,
+      );
+      return;
+    }
     await worker.process(clean.job);
     await waitForProcessing(dataSource, accepted.body.flightLogId);
     const promoted = await dataSource
       .getRepository(FlightLogSourceFile)
       .findOneByOrFail({ id: clean.source.id });
     assert.equal(promoted.scanStatus, FlightLogScanStatus.CLEAN);
+    assert.equal(promoted.scanProvider, options.expectedProvider);
+    if (options.expectedProvider === 'CLAMAV') {
+      assert.notEqual(promoted.scanEngineVersion, 'deterministic-v1');
+      assert.ok(promoted.scanEngineVersion);
+      assert.ok(promoted.scanSignatureVersion);
+    }
     assert.ok(promoted.trustedObjectKey);
     await storage.headOriginal(promoted.trustedObjectKey);
 
-    const infected = await upload(
-      baseUrl,
-      owner.accessToken,
-      planId,
-      Buffer.from('EICAR-STANDARD-ANTIVIRUS-TEST-FILE'),
-    );
+    const infected = await upload(baseUrl, owner.accessToken, planId, options.infectedContent);
     assert.equal(infected.status, 202, infected.raw);
     const infectedContext = await sourceJob(dataSource, queue, infected.body.sourceFileId);
     await worker.process(infectedContext.job);
@@ -260,6 +304,7 @@ async function scenario(runNumber: number): Promise<void> {
       .getRepository(FlightLogSourceFile)
       .findOneByOrFail({ id: infected.body.sourceFileId });
     assert.equal(rejected.scanStatus, FlightLogScanStatus.INFECTED);
+    assert.equal(rejected.scanProvider, options.expectedProvider);
     assert.equal(rejected.trustedObjectKey, null);
     assert.ok(rejected.rejectedObjectKey);
     assert.equal(
@@ -279,26 +324,28 @@ async function scenario(runNumber: number): Promise<void> {
     });
     assert.equal(foreign.status, 404);
 
-    const timeout = await upload(
-      baseUrl,
-      owner.accessToken,
-      planId,
-      Buffer.from('M14_SCAN_TIMEOUT'),
-    );
-    const timeoutContext = await sourceJob(dataSource, queue, timeout.body.sourceFileId);
-    await assert.rejects(() => worker.process(timeoutContext.job));
-    await assert.rejects(() => worker.process(timeoutContext.job));
-    await worker.process(timeoutContext.job);
-    const failed = await dataSource
-      .getRepository(FlightLogSourceFile)
-      .findOneByOrFail({ id: timeout.body.sourceFileId });
-    assert.equal(failed.scanStatus, FlightLogScanStatus.SCAN_FAILED);
-    assert.equal(
-      await dataSource
-        .getRepository(FlightLogProcessingRun)
-        .countBy({ flightLogId: timeout.body.flightLogId }),
-      0,
-    );
+    if (options.verifyTimeout) {
+      const timeout = await upload(
+        baseUrl,
+        owner.accessToken,
+        planId,
+        Buffer.from('M14_SCAN_TIMEOUT'),
+      );
+      const timeoutContext = await sourceJob(dataSource, queue, timeout.body.sourceFileId);
+      await assert.rejects(() => worker.process(timeoutContext.job));
+      await assert.rejects(() => worker.process(timeoutContext.job));
+      await worker.process(timeoutContext.job);
+      const failed = await dataSource
+        .getRepository(FlightLogSourceFile)
+        .findOneByOrFail({ id: timeout.body.sourceFileId });
+      assert.equal(failed.scanStatus, FlightLogScanStatus.SCAN_FAILED);
+      assert.equal(
+        await dataSource
+          .getRepository(FlightLogProcessingRun)
+          .countBy({ flightLogId: timeout.body.flightLogId }),
+        0,
+      );
+    }
 
     const events = await dataSource.getRepository(FlightLogSecurityEvent).find();
     assert.ok(
@@ -343,11 +390,37 @@ async function scenario(runNumber: number): Promise<void> {
 }
 
 async function run(): Promise<void> {
-  await scenario(1);
-  await scenario(2);
-  process.stdout.write(
-    'M14.3 quarantine verifier passed twice with real MySQL, Redis/BullMQ, and MinIO.\n',
-  );
+  if (process.env.SKYROUTE_CLAMAV_INTEGRATION_CONFIRM === 'local-test') {
+    const eicar = process.env.SKYROUTE_EICAR_TEST_PAYLOAD;
+    assert.ok(eicar, 'SKYROUTE_EICAR_TEST_PAYLOAD is required for the opt-in local test');
+    await scenario(1, {
+      expectedProvider: 'CLAMAV',
+      infectedContent: Buffer.from(eicar),
+      mode: 'CLAMAV',
+      verifyTimeout: false,
+    });
+    await scenario(2, {
+      expectedProvider: 'CLAMAV',
+      expectUnavailable: true,
+      infectedContent: Buffer.alloc(0),
+      mode: 'CLAMAV',
+      port: 65_534,
+      verifyTimeout: false,
+    });
+    process.stdout.write(
+      'ClamAV integration verifier passed clean, infected, and unavailable scenarios.\n',
+    );
+    return;
+  }
+  const deterministic = {
+    expectedProvider: 'DETERMINISTIC_TEST',
+    infectedContent: Buffer.from('EICAR-STANDARD-ANTIVIRUS-TEST-FILE'),
+    mode: 'DETERMINISTIC_TEST',
+    verifyTimeout: true,
+  } as const;
+  await scenario(1, deterministic);
+  await scenario(2, deterministic);
+  process.stdout.write('M14.3 deterministic quarantine verifier passed twice.\n');
 }
 
 void run().catch((error: unknown) => {

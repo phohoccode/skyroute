@@ -66,6 +66,13 @@ export const getAdminLifecyclePresentation = (status: string | null | undefined)
   resolveStatusPresentation(adminLifecyclePresentations, status);
 export const getProviderHealthPresentation = (status: string | null | undefined) =>
   resolveStatusPresentation(providerHealthPresentations, status);
+export const getScannerHealthPresentation = (
+  assurance: 'LIVE_ANTIVIRUS' | 'TEST_SCANNER' | 'UNAVAILABLE' | undefined,
+  status: string | null | undefined,
+) =>
+  assurance === 'TEST_SCANNER'
+    ? ({ label: 'Chế độ thử nghiệm', variant: 'warning' } satisfies StatusPresentation)
+    : getProviderHealthPresentation(status);
 export const getReadinessHealthPresentation = (status: string | null | undefined) =>
   resolveStatusPresentation(readinessHealthPresentations, status);
 export const getOperationalAlertStatePresentation = (status: string | null | undefined) =>

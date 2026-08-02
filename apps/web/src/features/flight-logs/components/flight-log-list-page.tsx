@@ -124,7 +124,10 @@ function FlightLogRow({ log }: Readonly<{ log: FlightLog }>) {
           {log.securityScan === null ? null : (
             <StatusBadge
               prefix="Bảo mật"
-              presentation={getFlightLogScanPresentation(log.securityScan.status)}
+              presentation={getFlightLogScanPresentation(
+                log.securityScan.status,
+                log.securityScan.assurance,
+              )}
             />
           )}
         </div>
@@ -183,7 +186,7 @@ function FlightLogTableRow({ log }: Readonly<{ log: FlightLog }>) {
           presentation={
             log.securityScan === null
               ? notApplicableStatusPresentation
-              : getFlightLogScanPresentation(log.securityScan.status)
+              : getFlightLogScanPresentation(log.securityScan.status, log.securityScan.assurance)
           }
         />
       </td>

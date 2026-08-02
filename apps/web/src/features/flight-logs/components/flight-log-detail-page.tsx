@@ -185,10 +185,16 @@ function QualitySummary({
 function SecurityScanSummary({ log }: Readonly<{ log: FlightLogDetail }>) {
   const scan = log.securityScan;
   if (scan === null) return null;
+  const cleanDescription =
+    scan.assurance === 'LIVE_ANTIVIRUS'
+      ? 'Tệp đã được kiểm tra và có thể tiếp tục xử lý.'
+      : scan.assurance === 'TEST_SCANNER'
+        ? 'Kết quả này được tạo bởi bộ quét kiểm thử, không phải phần mềm chống mã độc thực tế.'
+        : 'Không xác định được phần mềm đã dùng để kiểm tra tệp này.';
   const descriptions = {
-    CLEAN: 'Không phát hiện mã độc. Tệp có thể được xử lý.',
-    INFECTED: 'Phát hiện mã độc trong tệp. Hãy tải lên một tệp CSV khác.',
-    LEGACY_TRUSTED: 'Tệp được tải lên trước khi tính năng quét bảo mật được áp dụng.',
+    CLEAN: cleanDescription,
+    INFECTED: 'Hệ thống phát hiện nội dung không an toàn trong tệp.',
+    LEGACY_TRUSTED: 'Tệp này được chấp nhận theo quy trình cũ trước khi có bước quét hiện tại.',
     QUARANTINED: 'Tệp đang được cách ly để chờ quét bảo mật.',
     SCANNING: 'Tệp đang được quét bảo mật và chưa được xử lý.',
     SCAN_FAILED: 'Không thể quét tệp. Tệp vẫn được cách ly; hãy tải lại sau.',
@@ -202,7 +208,10 @@ function SecurityScanSummary({ log }: Readonly<{ log: FlightLogDetail }>) {
           <h2 className="text-lg font-semibold" id="security-scan-heading">
             Quét bảo mật
           </h2>
-          <StatusBadge presentation={getFlightLogScanPresentation(scan.status)} size="md" />
+          <StatusBadge
+            presentation={getFlightLogScanPresentation(scan.status, scan.assurance)}
+            size="md"
+          />
           <p className="mt-1 text-sm text-muted-foreground">{descriptions[scan.status]}</p>
           {scan.status === 'INFECTED' || scan.status === 'SCAN_FAILED' ? (
             <Link
@@ -369,7 +378,10 @@ function ProcessingAndSource({ log }: Readonly<{ log: FlightLogDetail }>) {
               label="Phiên bản kiểm tra"
               value={String(validation.validatorVersion ?? 'Không khả dụng')}
             />
-            <Definition label="Số dòng" value={String(validation.rowCount ?? 'Không khả dụng')} />
+            <Definition
+              label="Số dòng kiểm tra ban đầu"
+              value={String(validation.rowCount ?? 'Không khả dụng')}
+            />
             <Definition label="Cảnh báo" value={String(validation.warningCount ?? 0)} />
           </dl>
           {issueCounts === null ? null : (
@@ -402,8 +414,8 @@ function ProcessingAndSource({ log }: Readonly<{ log: FlightLogDetail }>) {
           {log.processing === null ? null : (
             <p className="mt-3 text-sm text-muted-foreground">
               Phiên bản xử lý:{' '}
-              {String(log.processing.summary.processingVersion ?? 'Không khả dụng')} - Số dòng đã
-              chuẩn hóa: {String(log.processing.summary.rowsNormalized ?? 'Không khả dụng')}
+              {String(log.processing.summary.processingVersion ?? 'Không khả dụng')} - Số dòng đã xử
+              lý thành công: {String(log.processing.summary.rowsNormalized ?? 'Không khả dụng')}
             </p>
           )}
         </div>
@@ -694,9 +706,10 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
           Quản trị dữ liệu
         </h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Nhật ký chuyến bay chỉ hỗ trợ đối chiếu dự đoán với thực tế. Nhật ký không tự động thay
-          đổi công thức pin, quy tắc an toàn hoặc bất kỳ mô hình nào. Nhật ký không hợp lệ và chưa
-          hoàn chỉnh bị loại khỏi đánh giá chính thức.
+          Nhật ký chuyến bay dùng để so sánh kết quả dự đoán với dữ liệu bay thực tế. Dữ liệu này
+          chỉ phục vụ việc đối chiếu và đánh giá độ chính xác, không tự động thay đổi công thức tính
+          pin, quy tắc an toàn hoặc mô hình của hệ thống. Những nhật ký chưa được xác nhận hoặc đã
+          bị đánh dấu không hợp lệ sẽ không được sử dụng trong đánh giá chính thức.
         </p>
       </section>
       {invalidDialogOpen ? (

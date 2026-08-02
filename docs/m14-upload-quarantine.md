@@ -33,7 +33,7 @@ The scanner worker locks the source row, verifies the expected key hash and SHA-
 `MalwareScanner` returns only bounded fields: verdict, provider, engine/signature version, safe reason/threat code, duration and a stable result hash.
 
 - `CLAMAV` uses the clamd network `INSTREAM` protocol. Node does not install an antivirus engine.
-- `DETERMINISTIC_TEST` is for development/verifiers only. Normal text is CLEAN; the standard harmless EICAR marker is INFECTED; `M14_SCAN_TIMEOUT` and `M14_SCAN_ERROR` exercise failures.
+- `DETERMINISTIC_TEST` is for tests and controlled verifiers only. Normal text is CLEAN; controlled markers exercise infected, timeout and error branches. It is not live antivirus.
 - Production environment validation requires `CLAMAV`; it cannot silently select the deterministic adapter or a no-op scanner.
 
 Configuration:
@@ -42,7 +42,11 @@ Configuration:
 FLIGHT_LOG_MALWARE_SCANNER_MODE=CLAMAV
 FLIGHT_LOG_SCAN_HOST=127.0.0.1
 FLIGHT_LOG_SCAN_PORT=3310
+FLIGHT_LOG_SCAN_CONNECTION_TIMEOUT_MS=2000
 FLIGHT_LOG_SCAN_TIMEOUT_MS=10000
+FLIGHT_LOG_SCAN_HEALTH_TIMEOUT_MS=2000
+FLIGHT_LOG_SCAN_HEALTH_CACHE_TTL_SECONDS=10
+FLIGHT_LOG_SCAN_MAX_STREAM_BYTES=5242880
 FLIGHT_LOG_SCAN_MAX_ATTEMPTS=3
 FLIGHT_LOG_SCAN_BACKOFF_MS=2000
 FLIGHT_LOG_SCAN_WORKER_ENABLED=true
@@ -53,7 +57,7 @@ FLIGHT_LOG_SCAN_CLEANUP_INTERVAL_SECONDS=3600
 FLIGHT_LOG_SCAN_CLEANUP_BATCH_SIZE=100
 ```
 
-Scanner outage does not stop API liveness. Uploads stay quarantined and the Admin provider-status view reports scanner configuration and recent success/failure without exposing host details.
+Scanner outage does not stop API liveness, but readiness becomes `NOT_READY`. Uploads stay quarantined and the Admin provider-status view reports a real PING/VERSION health result without exposing host details.
 
 ## Retry, idempotency and recovery
 
@@ -70,12 +74,12 @@ MySQL and object storage are not one transaction:
 
 `flight_log_security_events` is append-only security provenance with explicit USER or SYSTEM actor. Events record quarantined upload, clean verdict, promotion, infected verdict and terminal failure. Summaries contain IDs, hashes, bounded metadata and timestamps only. Structured logs use object-key hashes and never include CSV bytes, full object paths, scanner raw output or credentials.
 
-List/detail APIs expose safe scan status, timestamps, reason code, parser-started flag and retry availability. The web polls only while quarantine/queue/scan is active and stops for terminal states. It never describes a `202` response as fully accepted.
+List/detail APIs expose safe scan status, assurance, timestamps, reason code, parser-started flag and retry availability. The web distinguishes live antivirus, test scanner, legacy trust and unavailable states. It polls only while quarantine/queue/scan is active and stops for terminal states.
 
 Migration `1784548000000` preserves historical M11 uploads as `LEGACY_TRUSTED` with reason `LEGACY_M11_TRUSTED`. This explicitly means not scanned by the M14 pipeline; historical rows are not mislabeled CLEAN.
 
 ## Verification and residual risk
 
-`pnpm verify:m14-upload-quarantine` runs twice with fresh MySQL databases and Redis queue prefixes against real BullMQ and MinIO. It verifies pre-scan quarantine, CLEAN promotion and parsing, INFECTED rejection, timeout exhaustion, ownership, mass assignment, safe API status, system provenance, and cleanup in `finally`.
+`pnpm verify:m14-upload-quarantine` keeps the deterministic regression flow. The opt-in `pnpm verify:clamav-integration` flow accepts an EICAR payload only through local environment, then verifies live clean, infected and daemon-unavailable paths with temporary MySQL databases and Redis queue prefixes. See `docs/flight-log-malware-scanning.md`.
 
 Residual risks include antivirus false positives/negatives, signature freshness managed outside this application, and no archive extraction because ZIP uploads are rejected. M14.6 and M14.11 may deepen dead-letter, metrics, readiness and runbook behavior without weakening this fail-closed boundary.

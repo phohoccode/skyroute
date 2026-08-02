@@ -59,25 +59,14 @@ export class HealthService {
   }
 
   public async readiness(): Promise<ReadinessResponse> {
-    const [database, redis, migrations, queue, objectStorage] = await Promise.all([
+    const [database, redis, migrations, queue, objectStorage, scanner] = await Promise.all([
       this.measure('MYSQL', true, () => this.database.check()),
       this.measure('REDIS', true, () => this.redis.check()),
       this.measure('MIGRATIONS', true, () => this.migrations?.check()),
       this.measure('ANALYSIS_QUEUE', true, () => this.queue?.check()),
       this.measure('OBJECT_STORAGE', true, () => this.objectStorage?.check()),
+      this.measureMalwareScanner(),
     ]);
-    const scannerStatus = this.malwareScanner?.status();
-    const scannerUp = scannerStatus?.configured === true;
-    const scanner = this.component(
-      'MALWARE_SCANNER',
-      true,
-      scannerUp ? 'UP' : scannerStatus === undefined ? 'UNKNOWN' : 'DOWN',
-      null,
-      scannerUp
-        ? 'Trình quét mã độc đã được cấu hình.'
-        : 'Trình quét mã độc không khả dụng hoặc chưa được cấu hình.',
-      scannerUp ? 'SCANNER_READY' : 'SCANNER_UNAVAILABLE',
-    );
     const components = [database, redis, migrations, queue, objectStorage, scanner];
     const ready = components.every((component) => !component.required || component.status === 'UP');
     this.metrics?.setGauge('readiness_status', ready ? 1 : 0);
@@ -105,6 +94,55 @@ export class HealthService {
       status: ready ? 'READY' : 'NOT_READY',
       timestamp: new Date().toISOString(),
     };
+  }
+
+  private async measureMalwareScanner(): Promise<OperationalHealthComponent> {
+    const startedAt = performance.now();
+    if (this.malwareScanner === undefined) {
+      return this.component(
+        'MALWARE_SCANNER',
+        true,
+        'UNKNOWN',
+        null,
+        'Chưa có phép kiểm tra trạng thái trình quét mã độc.',
+        'SCANNER_NOT_CONFIGURED',
+      );
+    }
+    try {
+      const health = await this.malwareScanner.checkHealth();
+      const latencyMs = Math.round(performance.now() - startedAt);
+      if (!health.realAntivirus) {
+        return this.component(
+          'MALWARE_SCANNER',
+          true,
+          'DOWN',
+          latencyMs,
+          'Bộ quét kiểm thử đang hoạt động; chưa có phần mềm chống mã độc thực tế.',
+          'DETERMINISTIC_TEST_ACTIVE',
+        );
+      }
+      return this.component(
+        'MALWARE_SCANNER',
+        true,
+        health.ready ? 'UP' : 'DOWN',
+        latencyMs,
+        health.ready
+          ? 'ClamAV đang phản hồi và sẵn sàng quét tệp.'
+          : health.reachable
+            ? 'Dịch vụ quét mã độc đang khởi động hoặc chưa nạp xong chữ ký.'
+            : 'Không thể kết nối tới dịch vụ quét mã độc.',
+        health.reasonCode,
+      );
+    } catch {
+      return this.component(
+        'MALWARE_SCANNER',
+        true,
+        'DOWN',
+        Math.round(performance.now() - startedAt),
+        'Kiểm tra trạng thái trình quét mã độc thất bại.',
+        'CLAMAV_UNREACHABLE',
+      );
+    }
   }
 
   private async measure(
