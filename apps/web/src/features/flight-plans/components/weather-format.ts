@@ -1,7 +1,7 @@
 import type { WeatherAnalysis } from '../api/analysis-api';
 import { formatUiDateTime, getUiTimeZone } from '@web/lib/date-time';
 
-const compass = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+const compass = ['B', 'ĐB', 'Đ', 'ĐN', 'N', 'TN', 'T', 'TB'] as const;
 
 export function compassDirection(degrees: number | null): string | null {
   if (degrees === null || !Number.isFinite(degrees)) return null;
@@ -35,6 +35,20 @@ export function sampleLabel(sample: WeatherAnalysis['samples'][number]): string 
   if (sample.sampleType === 'WAYPOINT') return `Điểm hành trình ${sample.waypointOrder ?? '?'}`;
   if (sample.segmentIndex === null) return 'Mẫu lộ trình';
   return `Chặng lộ trình ${sample.segmentIndex + 1}`;
+}
+
+const weatherConditionLabels: Readonly<Record<string, string>> = {
+  CLEAR: 'Trời quang',
+  CLOUDY: 'Nhiều mây',
+  FOG: 'Có sương mù',
+  RAIN: 'Có mưa',
+  SNOW: 'Có tuyết',
+  THUNDERSTORM: 'Có dông',
+};
+
+export function weatherConditionLabel(condition: string | null): string {
+  if (condition === null) return 'Không có dữ liệu';
+  return weatherConditionLabels[condition] ?? 'Điều kiện thời tiết chưa xác định';
 }
 
 export function confidenceReason(reason: string): string {

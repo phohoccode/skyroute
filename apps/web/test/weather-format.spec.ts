@@ -10,11 +10,11 @@ import {
 describe('weather format helpers', () => {
   it('uses deterministic compass boundaries and preserves Open-Meteo wind semantics', () => {
     expect(compassDirection(null)).toBeNull();
-    expect(compassDirection(0)).toBe('N');
-    expect(compassDirection(22.499)).toBe('N');
-    expect(compassDirection(22.5)).toBe('NE');
-    expect(compassDirection(337.5)).toBe('N');
-    expect(windDirectionText(360)).toBe('360 độ N, gió thổi từ hướng này');
+    expect(compassDirection(0)).toBe('B');
+    expect(compassDirection(22.499)).toBe('B');
+    expect(compassDirection(22.5)).toBe('ĐB');
+    expect(compassDirection(337.5)).toBe('B');
+    expect(windDirectionText(360)).toBe('360 độ B, gió thổi từ hướng này');
   });
 
   it('does not fabricate values for unavailable fields or zero measurements', () => {

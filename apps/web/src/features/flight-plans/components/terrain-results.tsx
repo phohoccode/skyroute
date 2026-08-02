@@ -4,6 +4,10 @@ import { ChartNoAxesCombined, MapPin, RefreshCw } from 'lucide-react';
 
 import type { TerrainAnalysis } from '../api/analysis-api';
 import { getFindingMessage, getFindingRecommendation } from '@web/content/vi/domain-messages';
+import {
+  getAnalysisProviderLabel,
+  getVerticalDatumLabel,
+} from '@web/features/flight-plans/analysis-presentations';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { getSeverityPresentation } from '@web/components/status/severity-presentations';
 import { getTerrainSamplePresentation } from '../status-presentations';
@@ -368,16 +372,16 @@ export function TerrainResults({
       >
         <p className="font-medium text-foreground">Nguồn và giới hạn dữ liệu địa hình</p>
         <p className="mt-2">
-          Dữ liệu địa hình từ {analysis.provider.name ?? 'nguồn hiện tại'} không bao gồm mọi chướng
-          ngại vật, công trình, dây điện, cây hoặc vật thể di chuyển. Đây không phải dữ liệu khảo
-          sát hoặc dữ liệu được chứng nhận hàng không.
+          Dữ liệu địa hình từ {getAnalysisProviderLabel(analysis.provider.name)} không bao gồm mọi
+          chướng ngại vật, công trình, dây điện, cây hoặc vật thể di chuyển. Đây không phải dữ liệu
+          khảo sát hoặc dữ liệu được chứng nhận hàng không.
         </p>
         <p className="mt-2">
           Khoảng hở được ước tính từ độ cao lộ trình, điểm xuất phát và dữ liệu địa hình của nguồn.
           Hãy kiểm tra địa hình cùng điều kiện vận hành tại chỗ trước chuyến bay.
         </p>
         <p className="mt-2">
-          Mốc độ cao: {analysis.provider.verticalDatum ?? 'Không có dữ liệu'}; độ phân giải nguồn:{' '}
+          Mốc độ cao: {getVerticalDatumLabel(analysis.provider.verticalDatum)}; độ phân giải nguồn:{' '}
           {meters(analysis.provider.horizontalResolutionMeters)}.
         </p>
         <p className="mt-2">Bộ dữ liệu: {analysis.provider.sourceDataset ?? 'Không có dữ liệu'}.</p>

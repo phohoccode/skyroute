@@ -24,6 +24,7 @@ import {
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 import { getStatusLabel } from '@web/content/vi/common';
+import { getAuditFieldLabel } from '@web/features/admin/presentation/admin-code-presentations';
 import { useDebouncedSearchValue } from '@web/lib/search';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { getRolePresentation } from '@web/components/status/access-status-presentations';
@@ -426,7 +427,9 @@ export function AdminAuditPage() {
                         <StatusBadge presentation={getAuditResultPresentation(item.result)} />
                       </td>
                       <td className="max-w-64 p-3">
-                        {item.changedFields.length ? item.changedFields.join(', ') : 'Không có'}
+                        {item.changedFields.length
+                          ? item.changedFields.map(getAuditFieldLabel).join(', ')
+                          : 'Không có'}
                       </td>
                       <td className="max-w-52 break-all p-3">
                         {item.requestId ?? 'Không được ghi nhận'}

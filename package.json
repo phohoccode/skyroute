@@ -73,6 +73,7 @@
     "verify:ui-upload-controls": "pnpm --filter @skyroute/web verify:ui-upload-controls",
     "verify:ui-status-badges": "pnpm --filter @skyroute/web verify:ui-status-badges",
     "verify:ui-visual-consistency": "pnpm --filter @skyroute/web verify:ui-visual-consistency",
+    "verify:no-internal-codes": "pnpm --filter @skyroute/web verify:no-internal-codes",
     "verify:restricted-zone-geometry-editor": "pnpm --filter @skyroute/web verify:restricted-zone-geometry-editor",
     "infra:up": "docker compose --env-file .env.docker up -d --wait mysql redis object-storage && docker compose --env-file .env.docker run --rm object-storage-init",
     "infra:down": "docker compose --env-file .env.docker down",

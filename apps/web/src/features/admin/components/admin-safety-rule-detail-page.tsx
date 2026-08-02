@@ -35,6 +35,11 @@ import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
 import { getValidationIssueMessage } from '@web/content/vi/domain-messages';
 import { getStatusLabel } from '@web/content/vi/common';
+import {
+  getSafetyRuleCategoryLabel,
+  getSafetyRuleEvaluatorLabel,
+  getSafetyRuleTypeLabel,
+} from '@web/features/admin/presentation/admin-code-presentations';
 import { StatusBadge as SemanticStatusBadge } from '@web/components/status/status-badge';
 import { getSeverityPresentation } from '@web/components/status/severity-presentations';
 
@@ -375,12 +380,12 @@ function ReadOnlyRules({ value }: Readonly<{ value: AdminSafetyRuleSet }>) {
             <tr className="border-b" key={rule.code}>
               <td className="p-3">{rule.evaluationOrder}</td>
               <td className="p-3 font-medium">{rule.code}</td>
-              <td className="p-3">{rule.category}</td>
-              <td className="p-3">{getStatusLabel(rule.type)}</td>
+              <td className="p-3">{getSafetyRuleCategoryLabel(rule.category)}</td>
+              <td className="p-3">{getSafetyRuleTypeLabel(rule.type)}</td>
               <td className="p-3">
                 <SemanticStatusBadge presentation={getSeverityPresentation(rule.severity)} />
               </td>
-              <td className="p-3">{rule.condition.evaluator}</td>
+              <td className="p-3">{getSafetyRuleEvaluatorLabel(rule.condition.evaluator)}</td>
               <td className="p-3">{rule.enabled ? 'Đã bật' : 'Đã tắt'}</td>
             </tr>
           ))}

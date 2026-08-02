@@ -132,7 +132,7 @@ describe('WeatherResults', () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText(/Gió vượt giới hạn gió hiệu dụng của drone/)).toHaveLength(2);
     expect(screen.getByText('Dữ liệu dự phòng đã cũ')).toBeInTheDocument();
-    expect(screen.getByLabelText('360 độ N, gió thổi từ hướng này')).toBeInTheDocument();
+    expect(screen.getByLabelText('360 độ B, gió thổi từ hướng này')).toBeInTheDocument();
     expect(screen.getAllByText('Dữ liệu mới đến:')).toHaveLength(2);
     expect(
       screen.getByText(/Hướng gió cho biết gió thổi từ đâu theo dữ liệu Open-Meteo/),

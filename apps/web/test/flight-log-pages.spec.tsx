@@ -352,4 +352,28 @@ describe('Flight Log pages', () => {
     expect(screen.getByText(/đang được cách ly để chờ quét bảo mật/i)).toBeInTheDocument();
     expect(screen.queryByText(/hoàn thành xử lý/i)).not.toBeInTheDocument();
   });
+
+  it('maps processing and CSV issue codes without exposing backend diagnostics', async () => {
+    request.mockResolvedValue({
+      ...detailLog,
+      processing: {
+        ...detailLog.processing!,
+        failureCode: 'database_password=secret',
+        status: 'FAILED',
+      },
+      validationSummary: {
+        ...detailLog.validationSummary,
+        issueCounts: { CSV_GPS_JUMP_SUSPECTED: 1 },
+        warningCount: 1,
+      },
+    });
+    renderPage(<FlightLogDetailPage id="log-1" />);
+
+    expect(
+      await screen.findByText('Không thể hoàn tất xử lý tệp. Hãy kiểm tra dữ liệu và thử lại.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Dữ liệu vị trí có thay đổi bất thường/)).toBeInTheDocument();
+    expect(screen.queryByText('database_password=secret')).not.toBeInTheDocument();
+    expect(screen.queryByText('CSV_GPS_JUMP_SUSPECTED')).not.toBeInTheDocument();
+  });
 });

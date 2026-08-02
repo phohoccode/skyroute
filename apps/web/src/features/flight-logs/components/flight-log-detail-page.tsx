@@ -24,15 +24,18 @@ import type { FlightLogDetail, FlightLogMetric } from '../types';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
-import { getStatusLabel } from '@web/content/vi/common';
 import { formatUiDateTime, formatUiNumber } from '@web/lib/date-time';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { notApplicableStatusPresentation } from '@web/components/status/status-presentation';
 import {
+  getFlightLogCsvIssueLabel,
+  getFlightLogMetricLabel,
   getFlightLogMetricPresentation,
+  getFlightLogProcessingFailureMessage,
   getFlightLogProcessingPresentation,
+  getFlightLogQualityReasonLabel,
   getFlightLogQualityPresentation,
   getFlightLogScanPresentation,
 } from '../status-presentations';
@@ -40,13 +43,6 @@ import { buttonStyles } from '@web/components/ui/button';
 
 const secondaryButtonClassName = buttonStyles();
 const primaryButtonClassName = buttonStyles({ variant: 'primary' });
-
-const metricLabels: Record<string, string> = {
-  BATTERY_CONSUMPTION: 'Mức tiêu thụ pin',
-  BATTERY_REMAINING: 'Pin còn lại',
-  DISTANCE: 'Quãng đường',
-  DURATION: 'Thời lượng',
-};
 
 function formatDate(value: string | null): string {
   return formatUiDateTime(value, 'Không khả dụng');
@@ -81,7 +77,7 @@ function QualitySummary({ log }: Readonly<{ log: FlightLogDetail }>) {
               presentation={getFlightLogQualityPresentation(log.quality.status)}
             />
             <p className="mt-1 text-sm text-muted-foreground">
-              Lý do: {getStatusLabel(log.quality.reasonCode)}
+              Lý do: {getFlightLogQualityReasonLabel(log.quality.reasonCode)}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
               Đã cập nhật {formatDate(log.quality.updatedAt)}
@@ -100,9 +96,7 @@ function QualitySummary({ log }: Readonly<{ log: FlightLogDetail }>) {
               }
             />
             <p className="mt-1 text-sm text-muted-foreground">
-              {log.processing?.failureCode === null || log.processing === null
-                ? 'Không ghi nhận lỗi xử lý.'
-                : `Thất bại: ${log.processing.failureCode}`}
+              {getFlightLogProcessingFailureMessage(log.processing?.failureCode ?? null)}
             </p>
             {log.processing?.startedAt === null || log.processing === null ? null : (
               <p className="mt-1 text-sm text-muted-foreground">
@@ -182,7 +176,7 @@ function MetricTable({ metrics }: Readonly<{ metrics: readonly FlightLogMetric[]
           {metrics.map((metric) => (
             <tr className="border-t" key={metric.code}>
               <th className="px-4 py-3 font-medium" scope="row">
-                {metricLabels[metric.code] ?? metric.code}
+                {getFlightLogMetricLabel(metric.code)}
               </th>
               <td className="px-4 py-3">{numberWithUnit(metric.predictedValue, metric.unit)}</td>
               <td className="px-4 py-3">{numberWithUnit(metric.actualValue, metric.unit)}</td>
@@ -304,7 +298,7 @@ function ProcessingAndSource({ log }: Readonly<{ log: FlightLogDetail }>) {
               Vấn đề:{' '}
               {Object.keys(issueCounts).length === 0
                 ? 'Không có'
-                : Object.keys(issueCounts).join(', ')}
+                : Object.keys(issueCounts).map(getFlightLogCsvIssueLabel).join('; ')}
             </p>
           )}
         </div>

@@ -27,13 +27,15 @@ describe('HomePage', () => {
     render(<HomePage />);
 
     expect(
-      screen.getByRole('heading', { name: 'Hỗ trợ lập kế hoạch, không phải phê duyệt chuyến bay' }),
+      screen.getByRole('heading', {
+        name: 'Hỗ trợ lập kế hoạch, không thay thế quyết định của người vận hành',
+      }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/không cung cấp tư vấn pháp lý, phê duyệt của cơ quan hàng không/i),
+      screen.getByText(/không thay thế quy trình vận hành, không phê duyệt chuyến bay/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/không bảo đảm chuyến bay an toàn hoặc hợp pháp/i)).toBeInTheDocument();
-    expect(screen.getByText(/có thể thiếu, trễ hoặc lỗi thời/i)).toBeInTheDocument();
+    expect(screen.getByText(/không đồng nghĩa chuyến bay chắc chắn an toàn/i)).toBeInTheDocument();
+    expect(screen.getByText(/có thể được cập nhật chậm hoặc không đầy đủ/i)).toBeInTheDocument();
   });
 
   it('exports descriptive landing metadata', () => {

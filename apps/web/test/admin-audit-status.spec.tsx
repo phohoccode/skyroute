@@ -260,7 +260,9 @@ describe('Admin audit and provider status', () => {
     request.mockResolvedValue(response);
     renderPage(<AdminProviderStatusPage />);
 
-    expect(await screen.findByText('Có thể kết nối MySQL.')).toBeInTheDocument();
+    expect(await screen.findByText('MySQL đang hoạt động bình thường.')).toBeInTheDocument();
+    expect(screen.queryByText('MYSQL_READY')).not.toBeInTheDocument();
+    expect(screen.getByText('Mã kỹ thuật: MYSQL_READY')).not.toBeVisible();
     expect(screen.getByRole('heading', { name: 'Hoạt động hàng đợi' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Đang chờ' })).toBeInTheDocument();
     expect(screen.getByText('Chưa ghi nhận cảnh báo.')).toBeInTheDocument();

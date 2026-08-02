@@ -387,7 +387,7 @@ export function PreviewPanel({ preview }: Readonly<{ preview: RestrictedZonePrev
       ) : null}
       {[...preview.errors, ...preview.warnings].map((entry) => (
         <p className="mt-2 text-sm" key={`${entry.code}-${entry.path}`}>
-          {entry.code}: {getValidationIssueMessage(entry.code)}
+          {getValidationIssueMessage(entry.code)}
         </p>
       ))}
       {preview.overlaps?.intersections.length ? (

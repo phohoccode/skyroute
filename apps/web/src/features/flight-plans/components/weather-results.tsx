@@ -21,6 +21,7 @@ import {
   getAnalysisProviderPresentation,
   getWeatherSamplePresentation,
 } from '../status-presentations';
+import { getAnalysisProviderLabel } from '../analysis-presentations';
 import {
   compassDirection,
   confidenceReason,
@@ -28,6 +29,7 @@ import {
   formatTimestamp,
   formatVisibility,
   sampleLabel,
+  weatherConditionLabel,
   windDirectionText,
 } from './weather-format';
 
@@ -138,7 +140,7 @@ function SampleCard({
         </div>
         <div>
           <dt className="text-muted-foreground">Điều kiện</dt>
-          <dd>{sample.condition ?? 'Không có dữ liệu'}</dd>
+          <dd>{weatherConditionLabel(sample.condition)}</dd>
         </div>
       </dl>
       <dl className="mt-3 space-y-1 border-t pt-3 text-xs text-muted-foreground">
@@ -343,7 +345,7 @@ export function WeatherResults({
           </div>
           <div>
             <dt className="text-muted-foreground">Nguồn</dt>
-            <dd>{analysis.provider.name ?? 'Không có dữ liệu'}</dd>
+            <dd>{getAnalysisProviderLabel(analysis.provider.name)}</dd>
           </div>
         </dl>
         <details className="text-sm">
@@ -441,7 +443,7 @@ export function WeatherResults({
           Nguồn thời tiết
         </p>
         <p className="mt-2">
-          {analysis.provider.name ?? 'Nhà cung cấp thời tiết'} cung cấp dữ liệu dự báo hỗ trợ lập kế
+          {getAnalysisProviderLabel(analysis.provider.name)} cung cấp dữ liệu dự báo hỗ trợ lập kế
           hoạch và có thể thay đổi. Dữ liệu này không thay thế nguồn hàng không hoặc khí tượng chính
           thức.
         </p>

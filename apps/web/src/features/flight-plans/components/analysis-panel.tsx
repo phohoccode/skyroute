@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 
 import { StatusBadge } from '@web/components/status/status-badge';
 import { getAnalysisStatusPresentation } from '@web/features/flight-plans/status-presentations';
+import { getAnalysisStagePresentation } from '@web/features/flight-plans/analysis-presentations';
 import { ApiClientError } from '@web/features/auth/api/api-client';
 import type { AnalysisState } from '../api/analysis-api';
 import type { AnalysisEligibility } from '../analysis-eligibility';
@@ -26,72 +27,6 @@ type AnalysisPanelProps = Readonly<{
   submissionError: unknown | null;
 }>;
 
-const stagePresentation: Readonly<
-  Record<string, Readonly<{ description: string; title: string }>>
-> = {
-  BATTERY_ESTIMATION: {
-    description: 'Đang ước tính mức tiêu thụ và dự trữ pin theo lộ trình.',
-    title: 'Ước tính pin',
-  },
-  COMPLETED: {
-    description: 'Kết quả mới nhất đã sẵn sàng để xem xét.',
-    title: 'Hoàn tất phân tích',
-  },
-  FINALIZING: {
-    description: 'Đang lưu kết quả và hoàn thiện báo cáo.',
-    title: 'Hoàn thiện kết quả',
-  },
-  HARD_RULE_EVALUATION: {
-    description: 'Đang kiểm tra các quy tắc có thể chặn kế hoạch.',
-    title: 'Kiểm tra quy tắc an toàn',
-  },
-  QUEUED: {
-    description: 'Hệ thống đang tiếp nhận yêu cầu phân tích…',
-    title: 'Đang chờ xử lý',
-  },
-  RESTRICTED_ZONE_ANALYSIS: {
-    description: 'Đang đối chiếu lộ trình với các khu vực hạn chế.',
-    title: 'Kiểm tra khu vực hạn chế',
-  },
-  ROUTE_PREPARATION: {
-    description: 'Đang chuẩn bị các chặng và điểm lấy mẫu trên lộ trình.',
-    title: 'Chuẩn bị lộ trình',
-  },
-  SAFETY_SCORING: {
-    description: 'Đang tổng hợp phát hiện và tính điểm an toàn.',
-    title: 'Tổng hợp đánh giá',
-  },
-  SNAPSHOT_VALIDATION: {
-    description: 'Đang kiểm tra kế hoạch đã lưu.',
-    title: 'Kiểm tra dữ liệu kế hoạch',
-  },
-  TERRAIN_DATA_COLLECTION: {
-    description: 'Đang thu thập cao độ địa hình dọc theo lộ trình.',
-    title: 'Thu thập dữ liệu địa hình',
-  },
-  TERRAIN_EVALUATION: {
-    description: 'Đang đánh giá khoảng cách giữa lộ trình và địa hình.',
-    title: 'Đánh giá địa hình',
-  },
-  WEATHER_DATA_COLLECTION: {
-    description: 'Đang thu thập dự báo tại các điểm trên lộ trình.',
-    title: 'Thu thập dữ liệu thời tiết',
-  },
-  WEATHER_EVALUATION: {
-    description: 'Đang đánh giá gió, mưa và tầm nhìn theo giới hạn của drone.',
-    title: 'Đánh giá thời tiết',
-  },
-};
-
-function getStagePresentation(stage: string) {
-  return (
-    stagePresentation[stage] ?? {
-      description: 'Hệ thống đang tiếp tục xử lý kế hoạch bay.',
-      title: 'Đang phân tích',
-    }
-  );
-}
-
 export function AnalysisPanel({
   analysisId,
   analysisEligibility,
@@ -108,7 +43,7 @@ export function AnalysisPanel({
   submissionError,
 }: AnalysisPanelProps) {
   const actionErrorHeadingRef = useRef<HTMLParagraphElement>(null);
-  const stage = state === null ? null : getStagePresentation(state.progressStage);
+  const stage = state === null ? null : getAnalysisStagePresentation(state.progressStage);
   const queueUnavailable =
     submissionError instanceof ApiClientError &&
     submissionError.options.code === 'ANALYSIS_QUEUE_UNAVAILABLE';
@@ -232,7 +167,7 @@ export function AnalysisPanel({
                   </div>
                   {state.failure?.stage === undefined ? null : (
                     <p className="mt-3 text-sm text-muted-foreground">
-                      Dừng tại: {getStagePresentation(state.failure.stage).title}.
+                      Dừng tại: {getAnalysisStagePresentation(state.failure.stage).title}.
                     </p>
                   )}
                   {failurePresentation?.actionLabel === null ||

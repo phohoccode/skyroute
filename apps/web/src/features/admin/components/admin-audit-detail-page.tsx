@@ -10,6 +10,7 @@ import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 import { getStatusLabel } from '@web/content/vi/common';
+import { getAuditFieldLabel } from '@web/features/admin/presentation/admin-code-presentations';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { getRolePresentation } from '@web/components/status/access-status-presentations';
 import {
@@ -139,7 +140,7 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {item.changedFields.length
-            ? `Trường đã ghi nhận: ${item.changedFields.join(', ')}`
+            ? `Trường đã ghi nhận: ${item.changedFields.map(getAuditFieldLabel).join(', ')}`
             : 'Không ghi nhận trường nào thay đổi.'}
         </p>
         {item.diff.length === 0 ? (
@@ -172,7 +173,7 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
                     </td>
                     <td className="p-3">
                       {getStatusLabel(diff.changeType)}
-                      {diff.redacted ? ' · REDACTED' : ''}
+                      {diff.redacted ? ' · Đã ẩn' : ''}
                     </td>
                   </tr>
                 ))}

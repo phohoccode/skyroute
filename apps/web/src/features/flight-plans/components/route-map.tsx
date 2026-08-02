@@ -26,6 +26,8 @@ import {
   USER_LOCATION_MESSAGES,
   type GeolocationPermissionState,
 } from './user-geolocation';
+import { getFindingMessage, getFindingRecommendation } from '@web/content/vi/domain-messages';
+import { getRestrictedZoneDataQualityLabel } from '@web/features/flight-plans/analysis-presentations';
 import {
   getPointLabel,
   getRouteCoordinates,
@@ -1217,7 +1219,7 @@ export function RouteMap({
                 ? 'thời gian bay đã phân tích'
                 : formatUiDateTime(restrictedZoneScheduledAt)}
               . Lấy lúc {formatUiDateTime(selectedZone.freshness.fetchedAt)}; chất lượng dữ liệu:{' '}
-              {selectedZone.dataQuality.toLowerCase()}.
+              {getRestrictedZoneDataQualityLabel(selectedZone.dataQuality)}.
             </p>
             {selectedZone.source.reference === null ? null : (
               <p className="mt-1 text-muted-foreground">
@@ -1232,7 +1234,7 @@ export function RouteMap({
                       selectedFinding.isBlocker ? 'BLOCKING' : selectedFinding.severity,
                     )}
                   />
-                  <p>{selectedFinding.code}</p>
+                  <p>{getFindingMessage(selectedFinding.code, selectedFinding.code)}</p>
                 </div>
                 <p className="mt-1 text-muted-foreground">
                   {selectedFinding.relationship === 'INTERSECTION'
@@ -1251,7 +1253,9 @@ export function RouteMap({
                       : `Chặng ${selectedFinding.segment.index + 1}`}
                 </p>
                 {selectedFinding.recommendation === null ? null : (
-                  <p className="mt-1">{selectedFinding.recommendation}</p>
+                  <p className="mt-1">
+                    {getFindingRecommendation(selectedFinding.code, selectedFinding.recommendation)}
+                  </p>
                 )}
               </div>
             )}

@@ -10,6 +10,7 @@ import type {
   SafetyRuleInput,
 } from '@web/features/admin/api/admin-api';
 import { getStatusLabel } from '@web/content/vi/common';
+import { getSafetyRuleCategoryLabel } from '@web/features/admin/presentation/admin-code-presentations';
 import {
   buttonClass,
   destructiveButtonClass,
@@ -322,7 +323,7 @@ function RuleEditor({
       <legend className="px-2 text-sm font-semibold">Quy tắc {index + 1}</legend>
       <div className="mb-4 flex justify-end gap-2">
         <button
-          aria-label={`Di chuyển ${rule.code} lên`}
+          aria-label={`Di chuyển quy tắc ${index + 1} lên`}
           className={buttonClass}
           onClick={() => move(index, -1)}
           type="button"
@@ -330,7 +331,7 @@ function RuleEditor({
           <ArrowUp aria-hidden="true" className="size-4" />
         </button>
         <button
-          aria-label={`Di chuyển ${rule.code} xuống`}
+          aria-label={`Di chuyển quy tắc ${index + 1} xuống`}
           className={buttonClass}
           onClick={() => move(index, 1)}
           type="button"
@@ -338,7 +339,7 @@ function RuleEditor({
           <ArrowDown aria-hidden="true" className="size-4" />
         </button>
         <button
-          aria-label={`Xóa ${rule.code}`}
+          aria-label={`Xóa quy tắc ${index + 1}`}
           className={destructiveButtonClass}
           onClick={remove}
           type="button"
@@ -364,7 +365,9 @@ function RuleEditor({
             value={rule.category}
           >
             {categories.map((category) => (
-              <option key={category}>{category}</option>
+              <option key={category} value={category}>
+                {getSafetyRuleCategoryLabel(category)}
+              </option>
             ))}
           </select>
         </Field>

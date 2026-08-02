@@ -16,6 +16,16 @@ import { getFreshnessStatusPresentation } from '@web/components/status/data-stat
 import { StatusBadge } from '@web/components/status/status-badge';
 import { getSeverityPresentation } from '@web/components/status/severity-presentations';
 import {
+  getOperationalAlertDescription,
+  getOperationalAlertTitle,
+  getOperationsComponentLabel,
+  getProviderComponentDescription,
+  getQueueLabel,
+  getReadinessMessage,
+  getRunbookLabel,
+  getRuntimeErrorTitle,
+} from '@web/features/admin/presentation/admin-code-presentations';
+import {
   getOperationalAlertStatePresentation,
   getProviderHealthPresentation,
   getReadinessHealthPresentation,
@@ -95,11 +105,18 @@ export function AdminProviderStatusPage() {
               {status.data.readiness.components.map((component) => (
                 <div className="border-l-2 pl-3" key={component.key}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium">{component.key}</span>
+                    <span className="text-sm font-medium">
+                      {getOperationsComponentLabel(component.key)}
+                    </span>
                     <Status status={component.status} />
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">{component.message}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{component.code}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {getReadinessMessage(component.code)}
+                  </p>
+                  <details className="mt-2 text-xs text-muted-foreground">
+                    <summary className="cursor-pointer">Chi tiết kỹ thuật</summary>
+                    <p className="mt-1 break-all">Mã kỹ thuật: {component.code}</p>
+                  </details>
                 </div>
               ))}
             </div>
@@ -108,10 +125,14 @@ export function AdminProviderStatusPage() {
             {status.data.providers.components.map((component) => (
               <article className="bg-background p-4" key={component.key}>
                 <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-sm font-semibold">{component.label}</h2>
+                  <h2 className="text-sm font-semibold">
+                    {getOperationsComponentLabel(component.key)}
+                  </h2>
                   <Status status={component.status} />
                 </div>
-                <p className="mt-3 text-sm text-muted-foreground">{component.message}</p>
+                <p className="mt-3 text-sm text-muted-foreground">
+                  {getProviderComponentDescription(component.key, component.status)}
+                </p>
                 <dl className="mt-3 space-y-1 text-xs">
                   <div className="flex justify-between gap-3">
                     <dt>Độ trễ</dt>
@@ -183,7 +204,7 @@ export function AdminProviderStatusPage() {
                   {status.data.queues.map((queue) => (
                     <tr key={queue.name}>
                       <th className="py-2 pr-3 font-medium" scope="row">
-                        {queue.name}
+                        {getQueueLabel(queue.name)}
                       </th>
                       <td className="px-3 py-2">{queue.counts?.waiting ?? 'Không khả dụng'}</td>
                       <td className="px-3 py-2">{queue.counts?.active ?? 'Không khả dụng'}</td>
@@ -210,7 +231,9 @@ export function AdminProviderStatusPage() {
                   {status.data.alerts.slice(0, 8).map((alert) => (
                     <li className="py-2" key={alert.code}>
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm font-medium">{alert.code}</span>
+                        <span className="text-sm font-medium">
+                          {getOperationalAlertTitle(alert.code)}
+                        </span>
                         <span className="flex flex-wrap justify-end gap-2">
                           <StatusBadge presentation={getSeverityPresentation(alert.severity)} />
                           <StatusBadge
@@ -218,10 +241,16 @@ export function AdminProviderStatusPage() {
                           />
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-muted-foreground">{alert.summary}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Hướng dẫn xử lý: {alert.runbookKey}
+                        {getOperationalAlertDescription(alert.code)}
                       </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Hướng dẫn xử lý: {getRunbookLabel(alert.runbookKey)}
+                      </p>
+                      <details className="mt-2 text-xs text-muted-foreground">
+                        <summary className="cursor-pointer">Chi tiết kỹ thuật</summary>
+                        <p className="mt-1 break-all">Mã kỹ thuật: {alert.code}</p>
+                      </details>
                     </li>
                   ))}
                 </ul>
@@ -238,13 +267,21 @@ export function AdminProviderStatusPage() {
                   {status.data.errors.slice(0, 8).map((error) => (
                     <li className="py-2" key={error.fingerprint}>
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm font-medium">{error.errorCode}</span>
+                        <span className="text-sm font-medium">
+                          {getRuntimeErrorTitle(error.errorCode)}
+                        </span>
                         <span className="flex items-center gap-2">
                           <StatusBadge presentation={getSeverityPresentation(error.severity)} />
                           <span className="text-xs">{error.count} lần</span>
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-muted-foreground">{error.component}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Thành phần: {getOperationsComponentLabel(error.component)}
+                      </p>
+                      <details className="mt-2 text-xs text-muted-foreground">
+                        <summary className="cursor-pointer">Chi tiết kỹ thuật</summary>
+                        <p className="mt-1 break-all">Mã kỹ thuật: {error.errorCode}</p>
+                      </details>
                     </li>
                   ))}
                 </ul>

@@ -21,6 +21,11 @@ import { StatusBadge } from '@web/components/status/status-badge';
 import { getFreshnessStatusPresentation } from '@web/components/status/data-status-presentations';
 import { getSeverityPresentation } from '@web/components/status/severity-presentations';
 import {
+  getAnalysisProviderLabel,
+  getReadyEligibilityReasonMessage,
+  getReportDisclaimerMessage,
+} from '@web/features/flight-plans/analysis-presentations';
+import {
   getReportApplicabilityPresentation,
   getSafetyStatusPresentation,
 } from '@web/features/flight-plans/status-presentations';
@@ -158,12 +163,17 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
           </div>
         )}
         {!canMarkReady ? (
-          <p className="mt-4 text-sm" role="status">
-            Không thể đánh dấu sẵn sàng:{' '}
-            {report.readyEligibility.reasons.join(', ') ||
-              'cần có phân tích hiện hành đủ điều kiện'}
-            .
-          </p>
+          <div className="mt-4 text-sm" role="status">
+            <p>Kế hoạch chưa thể đánh dấu sẵn sàng vì:</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {(report.readyEligibility.reasons.length === 0
+                ? ['ANALYSIS_NOT_COMPLETED']
+                : report.readyEligibility.reasons
+              ).map((reason) => (
+                <li key={reason}>{getReadyEligibilityReasonMessage(reason)}</li>
+              ))}
+            </ul>
+          </div>
         ) : null}
       </section>
       <section aria-labelledby="findings" className="border p-5">
@@ -187,7 +197,7 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
                           finding.isBlocker ? 'BLOCKING' : finding.severity,
                         )}
                       />
-                      <strong>{finding.code}</strong>
+                      <strong>{getFindingMessage(finding.code, finding.message)}</strong>
                     </div>
                     {href === null ? null : (
                       <Link
@@ -199,7 +209,6 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
                       </Link>
                     )}
                   </div>
-                  <p className="mt-2 text-sm">{getFindingMessage(finding.code, finding.message)}</p>
                   {finding.recommendation === null ? null : (
                     <p className="mt-2 text-sm text-muted-foreground">
                       Bước tiếp theo:{' '}
@@ -207,7 +216,9 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
                     </p>
                   )}
                   {finding.source === null ? null : (
-                    <p className="mt-2 text-xs text-muted-foreground">Nguồn: {finding.source}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Nguồn: {getAnalysisProviderLabel(finding.source)}
+                    </p>
                   )}
                 </li>
               );
@@ -222,7 +233,7 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
         <dl className="mt-4 space-y-3 md:hidden">
           {report.providers.map((provider) => (
             <div className="border p-4" key={`${provider.type}-${provider.name}-mobile`}>
-              <dt className="font-semibold">{provider.name}</dt>
+              <dt className="font-semibold">{getAnalysisProviderLabel(provider.name)}</dt>
               <dd className="mt-2 grid gap-2 text-sm">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-muted-foreground">Độ mới:</span>
@@ -255,7 +266,7 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
             <tbody>
               {report.providers.map((provider) => (
                 <tr className="border-b" key={`${provider.type}-${provider.name}`}>
-                  <td className="p-2">{provider.name}</td>
+                  <td className="p-2">{getAnalysisProviderLabel(provider.name)}</td>
                   <td className="p-2">
                     <StatusBadge
                       presentation={getFreshnessStatusPresentation(provider.freshnessStatus)}
@@ -271,7 +282,7 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
       </section>
       <footer className="space-y-1 border-t pt-4 text-xs text-muted-foreground">
         {report.disclaimers.map((disclaimer) => (
-          <p key={disclaimer}>{disclaimer}</p>
+          <p key={disclaimer}>{getReportDisclaimerMessage(disclaimer)}</p>
         ))}
       </footer>
     </main>

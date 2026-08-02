@@ -318,11 +318,15 @@ const dashboardActionLabels: Readonly<Record<string, string>> = {
 };
 
 export function getFindingMessage(code: string, fallback: string): string {
-  return findingCopy[code]?.message ?? fallback;
+  void fallback;
+  return findingCopy[code]?.message ?? 'Phát hiện này cần được kiểm tra.';
 }
 
 export function getFindingRecommendation(code: string, fallback: string | null): string | null {
-  return findingCopy[code]?.recommendation ?? fallback;
+  void fallback;
+  return (
+    findingCopy[code]?.recommendation ?? 'Xem lại dữ liệu liên quan và chạy phân tích mới nếu cần.'
+  );
 }
 
 export function getAnalysisFailureMessage(code: string): string {
@@ -337,7 +341,7 @@ export function getBatteryAssumption(value: string): string {
 }
 
 export function getBatteryFactorLabel(value: string): string {
-  return batteryFactorLabels[value] ?? value;
+  return batteryFactorLabels[value] ?? 'Yếu tố ước tính khác';
 }
 
 export function getRouteDiagnosticMessage(code: string): string {

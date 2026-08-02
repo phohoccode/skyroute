@@ -38,6 +38,7 @@ const statusLabels: Readonly<Record<string, string>> = {
   DENIED: 'Bị từ chối',
   DOWN: 'Không khả dụng',
   DRONE_MODEL: 'Mẫu drone',
+  DRONE_MODELS: 'Mẫu drone',
   DRONE_MODEL_ARCHIVED: 'Đã lưu trữ mẫu drone',
   DRONE_MODEL_CREATED: 'Đã tạo mẫu drone',
   DRONE_MODEL_DRAFT_CREATED: 'Đã tạo bản nháp mẫu drone',
@@ -75,6 +76,7 @@ const statusLabels: Readonly<Record<string, string>> = {
   REJECTED: 'Bị từ chối',
   REMOVED: 'Đã xóa',
   RESTRICTED_ZONE: 'Khu vực hạn chế',
+  RESTRICTED_ZONES: 'Khu vực hạn chế',
   RESTRICTED_ZONE_ANALYSIS: 'Phân tích khu vực hạn chế',
   RESTRICTED_ZONE_ARCHIVED: 'Đã lưu trữ khu vực hạn chế',
   RESTRICTED_ZONE_CREATED: 'Đã tạo khu vực hạn chế',
@@ -89,6 +91,7 @@ const statusLabels: Readonly<Record<string, string>> = {
   SCAN_QUEUED: 'Đang chờ quét',
   SCANNING: 'Đang quét',
   SAFETY_RULE: 'Quy tắc an toàn',
+  SAFETY_RULES: 'Quy tắc an toàn',
   SAFETY_RULE_ARCHIVED: 'Đã lưu trữ quy tắc an toàn',
   SAFETY_RULE_DRAFT_CREATED: 'Đã tạo bản nháp quy tắc an toàn',
   SAFETY_RULE_DRAFT_UPDATED: 'Đã cập nhật bản nháp quy tắc an toàn',
@@ -108,6 +111,7 @@ const statusLabels: Readonly<Record<string, string>> = {
   UNDEFINED_PERCENTAGE: 'Không xác định được tỷ lệ',
   UP: 'Hoạt động',
   USER: 'Người dùng',
+  USERS: 'Người dùng',
   USER_CONFIRMATION_REQUIRED: 'Cần người dùng xác nhận',
   USER_REPORTED_INACCURATE: 'Người dùng báo dữ liệu không chính xác',
   USER_ARCHIVED: 'Đã lưu trữ người dùng',
@@ -121,5 +125,5 @@ const statusLabels: Readonly<Record<string, string>> = {
 };
 
 export function getStatusLabel(status: string): string {
-  return statusLabels[status] ?? status;
+  return statusLabels[status] ?? 'Trạng thái chưa xác định';
 }
