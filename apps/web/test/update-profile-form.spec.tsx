@@ -119,7 +119,7 @@ describe('UpdateProfileForm', () => {
   });
 
   it.each([
-    ['   ', 'Vui lòng nhập tên hiển thị.'],
+    ['   ', 'Nhập tên hiển thị.'],
     ['a'.repeat(121), 'Tên hiển thị không được dài quá 120 ký tự.'],
   ])('blocks an invalid display name', async (displayName, message) => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response(user));
@@ -185,7 +185,7 @@ describe('UpdateProfileForm', () => {
     fireEvent.click(submitButton);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'SkyRoute tạm thời không khả dụng. Vui lòng thử lại sau ít phút.',
+      'SkyRoute tạm thời không khả dụng. Hãy thử lại sau ít phút.',
     );
     expect(screen.queryByText('Sensitive backend detail')).not.toBeInTheDocument();
     expect(authTokenStorage.read()).not.toBeNull();

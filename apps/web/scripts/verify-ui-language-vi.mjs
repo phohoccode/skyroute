@@ -41,7 +41,23 @@ const forbiddenPhrases = [
   'wind from this direction',
 ];
 
-const sourceOnlyForbiddenPhrases = ['Route segment', '} vertices'];
+const sourceOnlyForbiddenPhrases = [
+  'active batter',
+  'Có snapshot dự đoán',
+  'có thể truy vết',
+  'Dữ liệu cache đã cũ',
+  'Điểm cuối API chưa được cấu hình',
+  'Kết quả READY',
+  'Không thể xếp hàng',
+  'MVP này',
+  'READY không bao giờ',
+  'Route segment',
+  'Snapshot đã làm sạch',
+  'Tệp an toàn',
+  'Trạng thái nhà cung cấp',
+  'Vui lòng',
+  '} vertices',
+];
 
 const requiredVietnameseSmokeText = [
   { area: 'landing', text: 'Lập kế hoạch bay drone' },

@@ -243,7 +243,7 @@ export function TerrainResults({
       </div>
       {analysis.outdated ? (
         <p className="text-sm text-warning">
-          Đã lỗi thời: kết quả địa hình này thuộc phiên bản lộ trình {analysis.routeVersion}.
+          Kết quả này thuộc lộ trình cũ. Hãy lưu thay đổi và phân tích lại.
         </p>
       ) : null}
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
@@ -368,14 +368,13 @@ export function TerrainResults({
       >
         <p className="font-medium text-foreground">Nguồn và giới hạn dữ liệu địa hình</p>
         <p className="mt-2">
-          {analysis.provider.name ?? 'Nhà cung cấp địa hình'} Dữ liệu DEM không bao gồm mọi chướng
+          Dữ liệu địa hình từ {analysis.provider.name ?? 'nguồn hiện tại'} không bao gồm mọi chướng
           ngại vật, công trình, dây điện, cây hoặc vật thể di chuyển. Đây không phải dữ liệu khảo
           sát hoặc dữ liệu được chứng nhận hàng không.
         </p>
         <p className="mt-2">
-          Khoảng hở ước tính dùng quy ước độ cao MVP hiện tại so với điểm xuất phát và mốc dữ liệu
-          chung của nhà cung cấp. Hãy kiểm tra địa hình cùng điều kiện vận hành tại chỗ trước chuyến
-          bay.
+          Khoảng hở được ước tính từ độ cao lộ trình, điểm xuất phát và dữ liệu địa hình của nguồn.
+          Hãy kiểm tra địa hình cùng điều kiện vận hành tại chỗ trước chuyến bay.
         </p>
         <p className="mt-2">
           Mốc độ cao: {analysis.provider.verticalDatum ?? 'Không có dữ liệu'}; độ phân giải nguồn:{' '}

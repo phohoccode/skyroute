@@ -89,7 +89,7 @@ describe('AdminRestrictedZoneForm submission boundary', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất hình học' }));
     expect(submit).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Xem trước và xác thực' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem trước và kiểm tra' }));
     await waitFor(() => expect(preview).toHaveBeenCalledTimes(1));
     const save = await screen.findByRole('button', { name: 'Tạo bản nháp' });
     await waitFor(() => expect(save).toBeEnabled());
@@ -100,7 +100,7 @@ describe('AdminRestrictedZoneForm submission boundary', () => {
 
   it('disables all submit actions while a save is pending', () => {
     renderForm(<AdminRestrictedZoneForm pending preview={preview} submit={submit} />);
-    expect(screen.getByRole('button', { name: 'Xem trước và xác thực' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Xem trước và kiểm tra' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Đang lưu...' })).toBeDisabled();
   });
 });

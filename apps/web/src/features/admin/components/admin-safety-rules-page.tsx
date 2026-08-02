@@ -276,7 +276,7 @@ export function AdminSafetyRulesPage() {
           close={() => {
             if (!create.isPending) setCreating(false);
           }}
-          description="Phân tích không dùng bản nháp cho đến khi bản nháp vượt qua xác thực xem trước và được phát hành."
+          description="Phân tích không dùng bản nháp cho đến khi bản nháp được kiểm tra và phát hành."
           pending={create.isPending}
           size="lg"
           title="Tạo bản nháp quy tắc an toàn"

@@ -82,7 +82,7 @@ export function RouteCalculationPanel({
           Tổng quan lộ trình
         </h4>
         <p className="rounded-md border border-warning p-4 text-sm" role="status">
-          Kết quả tính lộ trình đã lỗi thời cho đến khi lưu thay đổi cục bộ.
+          Lộ trình đã thay đổi. Hãy lưu để cập nhật các chỉ số.
         </p>
       </section>
     );
@@ -150,7 +150,7 @@ export function RouteCalculationPanel({
           Tổng quan lộ trình
         </h4>
         <p className="mt-1 text-sm text-muted-foreground">
-          Các chỉ số được tính từ lộ trình đã lưu và phiên bản hiện tại của kế hoạch.
+          Các chỉ số dưới đây dùng lộ trình bạn đã lưu gần nhất.
         </p>
       </div>
       <dl aria-label="Chỉ số lộ trình" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -213,16 +213,15 @@ export function RouteCalculationPanel({
         </ol>
       </section>
       <aside
-        aria-label="Thông tin phép tính"
+        aria-label="Giả định tính toán"
         className="flex items-start gap-3 rounded-md bg-muted/50 p-4 text-sm"
       >
         <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
         <div className="min-w-0">
-          <h5 className="font-medium">Thông tin phép tính</h5>
+          <h5 className="font-medium">Giả định tính toán</h5>
           <p className="mt-1 text-muted-foreground">
-            Phiên bản {calculation.calculationVersion}. Tốc độ quay về:{' '}
-            {calculation.kpis.returnSpeedMps} m/s từ điểm hành trình cuối. Thời gian dự phòng chưa
-            được áp dụng trong phép tính MVP hiện tại.
+            Tốc độ quay về: {calculation.kpis.returnSpeedMps} m/s từ điểm hành trình cuối. Thời gian
+            dự phòng chưa được tính vào tổng thời gian.
           </p>
         </div>
       </aside>

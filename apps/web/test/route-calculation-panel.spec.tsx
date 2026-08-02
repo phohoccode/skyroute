@@ -102,7 +102,8 @@ describe('RouteCalculationPanel', () => {
     expect(screen.getByLabelText('Chẩn đoán lộ trình')).toHaveTextContent(
       'Chặng lộ trình có tọa độ đầu và cuối giống nhau.',
     );
-    expect(screen.getByLabelText('Thông tin phép tính')).toHaveTextContent('Phiên bản mvp-v1');
+    expect(screen.getByLabelText('Giả định tính toán')).toHaveTextContent('Tốc độ quay về: 10 m/s');
+    expect(screen.queryByText(/mvp-v1/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Safety score/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Weather impact/i)).not.toBeInTheDocument();
   });
@@ -119,7 +120,7 @@ describe('RouteCalculationPanel', () => {
     );
 
     expect(
-      screen.getByText('Kết quả tính lộ trình đã lỗi thời cho đến khi lưu thay đổi cục bộ.'),
+      screen.getByText('Lộ trình đã thay đổi. Hãy lưu để cập nhật các chỉ số.'),
     ).toBeInTheDocument();
     expect(screen.queryByText('Tổng quãng đường')).not.toBeInTheDocument();
   });

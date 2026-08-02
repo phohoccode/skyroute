@@ -55,7 +55,7 @@ export function getApiBaseUrl(): string {
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/$/, '');
 
   if (baseUrl === undefined || baseUrl.length === 0) {
-    throw new ApiClientError('Điểm cuối API chưa được cấu hình', {
+    throw new ApiClientError('SkyRoute chưa được cấu hình đầy đủ', {
       code: 'API_NOT_CONFIGURED',
       correlationId: null,
       status: 0,
@@ -100,7 +100,7 @@ export async function requestJson<T>(
       });
     }
 
-    throw new ApiClientError('Không thể hoàn tất yêu cầu API', {
+    throw new ApiClientError('Không thể hoàn tất yêu cầu', {
       code: 'API_REQUEST_FAILED',
       correlationId,
       ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),

@@ -17,13 +17,13 @@ describe('auth error messages', () => {
     });
 
     expect(getAuthErrorMessage(validationError, 'register')).toBe(
-      'Không thể hoàn tất yêu cầu. Vui lòng thử lại.',
+      'Không thể hoàn tất yêu cầu. Hãy thử lại.',
     );
     expect(getAuthErrorMessage(unavailable, 'login')).toBe(
-      'Hiện không thể kết nối với SkyRoute. Vui lòng thử lại.',
+      'Hiện không thể kết nối với SkyRoute. Hãy thử lại.',
     );
     expect(getAuthErrorMessage(new Error('network failure'), 'login')).toBe(
-      'Hiện không thể kết nối với SkyRoute. Vui lòng thử lại.',
+      'Hiện không thể kết nối với SkyRoute. Hãy thử lại.',
     );
   });
 

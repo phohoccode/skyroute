@@ -60,8 +60,7 @@ export function DashboardPage() {
         <AlertCircle aria-hidden="true" className="mx-auto size-6 text-destructive" />
         <h1 className="mt-4 text-xl font-semibold">Không thể tải tổng quan</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          SkyRoute không thể tải thông tin tổng hợp của bạn. Hệ thống không hiển thị dữ liệu thay
-          thế.
+          SkyRoute không thể tải thông tin tổng hợp của bạn. Hãy thử lại để xem dữ liệu mới nhất.
         </p>
         <button
           className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -181,9 +180,7 @@ export function DashboardPage() {
           <CircleCheck aria-hidden="true" className="size-5 text-success" />
           <div>
             <h2 className="text-sm font-semibold">Không có cảnh báo tổng quan</h2>
-            <p className="text-sm text-muted-foreground">
-              Dữ liệu hiện tại trong không gian làm việc không cần xử lý.
-            </p>
+            <p className="text-sm text-muted-foreground">Bạn chưa có cảnh báo nào cần xử lý.</p>
           </div>
         </section>
       )}
@@ -348,8 +345,7 @@ export function DashboardPage() {
                   <StatusBadge presentation={getDroneSourcePresentation(drone.source)} />
                 </div>
                 <p className="mt-3 text-sm text-muted-foreground">
-                  {drone.activeBatteryCount} active batter
-                  {drone.activeBatteryCount === 1 ? 'y' : 'ies'}
+                  {drone.activeBatteryCount} pin đang hoạt động
                 </p>
               </article>
             ))}

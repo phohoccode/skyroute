@@ -146,7 +146,7 @@ describe('Admin restricted zone management', () => {
       return Promise.reject(new Error(`Unexpected ${path}`));
     });
     renderPage(<AdminRestrictedZoneDetailPage zoneId="41" />);
-    expect(await screen.findByText(/bất biến/i)).toBeInTheDocument();
+    expect(await screen.findByText(/không thể chỉnh sửa/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lưu bản nháp' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ' }));
     expect(request.mock.calls.some(([path]) => String(path).endsWith('/actions/archive'))).toBe(

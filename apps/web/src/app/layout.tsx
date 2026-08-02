@@ -9,7 +9,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   description:
-    'Hỗ trợ lập kế hoạch bay drone và đánh giá rủi ro với dữ liệu lộ trình, pin, nhà cung cấp và quy tắc an toàn có thể truy vết.',
+    'Hỗ trợ lập kế hoạch bay drone và xem xét lộ trình, pin, thời tiết, địa hình, khu vực hạn chế cùng quy tắc an toàn.',
   title: {
     default: 'SkyRoute | Lập kế hoạch bay drone',
     template: '%s | SkyRoute',

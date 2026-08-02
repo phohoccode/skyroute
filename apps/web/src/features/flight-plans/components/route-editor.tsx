@@ -897,7 +897,6 @@ export function RouteEditor({
         onOpenChange={onAnalysisOpenChange}
         onStart={startAnalysis}
         planName={planName}
-        routeVersion={routeVersion}
       >
         <div className="min-w-0 space-y-8">
           <AnalysisPanel

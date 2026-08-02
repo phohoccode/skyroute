@@ -62,7 +62,7 @@ export function AdminProviderStatusPage() {
       {status.isPending ? (
         <div className="grid min-h-48 place-items-center" role="status">
           <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-          <span className="sr-only">Đang tải trạng thái nhà cung cấp</span>
+          <span className="sr-only">Đang tải dữ liệu kết nối</span>
         </div>
       ) : null}
       {status.isError ? (

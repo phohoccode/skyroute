@@ -103,7 +103,7 @@ export function GenericErrorState({
       ]}
       code="500"
       compact={compact}
-      description="SkyRoute không thể hoàn tất trang này. Vui lòng thử lại hoặc quay về trang quen thuộc."
+      description="SkyRoute không thể hoàn tất trang này. Hãy thử lại hoặc quay về trang trước."
       fallbackHref={authenticated ? '/dashboard' : '/'}
       referenceId={referenceId}
       title="Đã xảy ra lỗi"

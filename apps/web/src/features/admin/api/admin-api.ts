@@ -751,7 +751,7 @@ export function createAdminSafetyRuleVersion(
 
 const adminErrorMessages: Readonly<Record<string, string>> = {
   AUDIT_LOG_NOT_FOUND: 'Sự kiện kiểm toán này không còn tồn tại.',
-  AUDIT_DATE_RANGE_INVALID: 'Vui lòng chọn khoảng ngày kiểm toán hợp lệ.',
+  AUDIT_DATE_RANGE_INVALID: 'Chọn khoảng ngày kiểm toán hợp lệ.',
   AUDIT_FILTER_INVALID: 'Một hoặc nhiều bộ lọc kiểm toán không hợp lệ.',
   ADMIN_LAST_ACTIVE_ADMIN_REQUIRED: 'Phải duy trì ít nhất một quản trị viên đang hoạt động.',
   ADMIN_USER_SELF_STATUS_CHANGE_FORBIDDEN: 'Bạn không thể khóa hoặc lưu trữ tài khoản của mình.',
@@ -768,11 +768,11 @@ const adminErrorMessages: Readonly<Record<string, string>> = {
     'Khu vực hạn chế này đã thay đổi kể từ khi tải trang. Hãy làm mới và thử lại.',
   RESTRICTED_ZONE_DRAFT_REQUIRED: 'Chỉ có thể chỉnh sửa hoặc xuất bản khu vực hạn chế nháp.',
   RESTRICTED_ZONE_GEOMETRY_INVALID:
-    'Hình học không hợp lệ. Hãy xem chi tiết validation trên bản đồ.',
-  RESTRICTED_ZONE_GEOMETRY_TOO_COMPLEX: 'Hình học vượt quá giới hạn được MVP hỗ trợ.',
+    'Hình học không hợp lệ. Hãy xem các lỗi được chỉ ra trên bản đồ.',
+  RESTRICTED_ZONE_GEOMETRY_TOO_COMPLEX: 'Hình học vượt quá giới hạn được hỗ trợ.',
   RESTRICTED_ZONE_IMPORT_CONFLICT:
     'Tệp đã thay đổi sau khi xem trước. Hãy xem trước lại trước khi nhập.',
-  RESTRICTED_ZONE_IMPORT_INVALID: 'GeoJSON chứa lỗi validation chặn thao tác.',
+  RESTRICTED_ZONE_IMPORT_INVALID: 'Tệp GeoJSON có lỗi cần sửa trước khi nhập.',
   SAFETY_RULE_SET_NOT_FOUND: 'Bộ quy tắc an toàn này không còn tồn tại.',
   SAFETY_RULE_DRAFT_REQUIRED: 'Chỉ có thể chỉnh sửa bộ quy tắc an toàn nháp.',
   SAFETY_RULE_PUBLISHED_IMMUTABLE:
@@ -781,7 +781,7 @@ const adminErrorMessages: Readonly<Record<string, string>> = {
   SAFETY_RULE_VERSION_ALREADY_EXISTS: 'Phiên bản quy tắc an toàn này đã tồn tại.',
   SAFETY_RULE_VERSION_CONFLICT:
     'Bản nháp quy tắc an toàn đã thay đổi kể từ khi tải trang. Hãy làm mới và thử lại.',
-  SAFETY_RULE_VALIDATION_FAILED: 'Hãy xem lỗi validation của quy tắc an toàn và thử lại.',
+  SAFETY_RULE_VALIDATION_FAILED: 'Hãy sửa các lỗi trong quy tắc an toàn rồi thử lại.',
   SAFETY_RULE_PREVIEW_STALE:
     'Bản nháp đã thay đổi sau khi xem trước. Hãy xem trước lại trước khi xuất bản.',
   SAFETY_RULE_EFFECTIVE_WINDOW_INVALID: 'Khoảng thời gian hiệu lực không hợp lệ.',

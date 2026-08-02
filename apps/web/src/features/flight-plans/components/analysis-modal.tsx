@@ -46,7 +46,7 @@ class AnalysisContentBoundary extends Component<
           <div>
             <h3 className="font-semibold">Không thể hiển thị bảng phân tích</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Đóng bảng này rồi mở lại để tải trạng thái mới nhất. Tác vụ đang chạy không bị hủy.
+              Đóng bảng rồi mở lại để tải kết quả mới nhất. Quá trình phân tích vẫn tiếp tục.
             </p>
             <button
               className={buttonStyles({ className: 'mt-4 px-4' })}
@@ -75,7 +75,6 @@ type AnalysisModalProps = Readonly<{
   onOpenChange(open: boolean): void;
   onStart(): void;
   planName: string;
-  routeVersion: number | undefined;
 }>;
 
 const primaryButtonClassName = buttonStyles({ className: 'px-4', variant: 'primary' });
@@ -112,7 +111,6 @@ export function AnalysisModal({
   onOpenChange,
   onStart,
   planName,
-  routeVersion,
 }: AnalysisModalProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const hasAnalysis = analysisId !== null;
@@ -130,7 +128,7 @@ export function AnalysisModal({
             <p className="mt-1 text-sm text-muted-foreground">
               {analysisState === null
                 ? 'Kiểm tra lộ trình đã lưu với dữ liệu pin, thời tiết, địa hình và quy tắc an toàn.'
-                : `Trạng thái mới nhất: ${getAnalysisStatusPresentation(analysisState.status).label}.`}
+                : `Trạng thái: ${getAnalysisStatusPresentation(analysisState.status).label}.`}
             </p>
           </div>
           <div className="flex w-full shrink-0 items-center gap-3 sm:w-auto">
@@ -168,8 +166,8 @@ export function AnalysisModal({
             Phân tích chuyến bay
           </DialogTitle>
           <DialogDescription>
-            {planName.trim().length === 0 ? 'Kế hoạch bay chưa đặt tên' : planName} · Phiên bản lộ
-            trình {routeVersion ?? 'chưa lưu'}
+            {planName.trim().length === 0 ? 'Kế hoạch bay chưa đặt tên' : planName} · Lộ trình đã
+            lưu
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="py-5">

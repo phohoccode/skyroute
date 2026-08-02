@@ -37,7 +37,7 @@ export function ProtectedRoute({ children, returnTo }: ProtectedRouteProps) {
       const message =
         state.reason === 'API_UNAVAILABLE'
           ? 'SkyRoute tạm thời không khả dụng. Phiên của bạn chưa bị xóa.'
-          : 'Không thể khôi phục phiên. Vui lòng kiểm tra kết nối và thử lại.';
+          : 'Không thể khôi phục phiên. Hãy kiểm tra kết nối rồi thử lại.';
 
       return (
         <main className="grid min-h-screen place-items-center bg-background p-6">

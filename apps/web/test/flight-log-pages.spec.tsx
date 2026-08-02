@@ -136,10 +136,9 @@ describe('Flight Log pages', () => {
       'data-variant',
       'success',
     );
-    expect(screen.getByText('Bảo mật: Tệp an toàn').closest('[data-variant]')).toHaveAttribute(
-      'data-variant',
-      'success',
-    );
+    expect(
+      screen.getByText('Bảo mật: Không phát hiện mã độc').closest('[data-variant]'),
+    ).toHaveAttribute('data-variant', 'success');
     const detailLink = screen.getByRole('link', { name: 'Xem chi tiết' });
     expect(detailLink.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.change(screen.getByLabelText('Tìm nhật ký chuyến bay'), {
@@ -195,7 +194,7 @@ describe('Flight Log pages', () => {
     fireEvent.change(screen.getByLabelText('Kế hoạch bay'), { target: { value: 'plan-1' } });
     const invalid = new File(['not csv'], 'flight.txt', { type: 'text/plain' });
     fireEvent.change(screen.getByLabelText('Chọn tệp CSV'), { target: { files: [invalid] } });
-    expect(screen.getByRole('alert')).toHaveTextContent('Vui lòng chọn tệp .csv.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Chọn tệp .csv.');
 
     const csv = new File(['timestamp,latitude\n0,10.7'], 'flight.csv', { type: 'text/csv' });
     fireEvent.change(screen.getByLabelText('Chọn tệp CSV'), { target: { files: [csv] } });
@@ -204,7 +203,7 @@ describe('Flight Log pages', () => {
 
     fireEvent.change(screen.getByLabelText('Thay tệp'), { target: { files: [invalid] } });
     expect(screen.getByRole('region', { name: 'Tệp đã chọn' })).toHaveTextContent('flight.csv');
-    expect(screen.getByRole('alert')).toHaveTextContent('Vui lòng chọn tệp .csv.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Chọn tệp .csv.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Tải tệp CSV lên' }));
     expect(await screen.findByRole('button', { name: 'Đang tải tệp CSV lên...' })).toBeDisabled();
@@ -315,10 +314,11 @@ describe('Flight Log pages', () => {
     renderPage(<FlightLogDetailPage id="log-1" />);
 
     expect(await screen.findByRole('heading', { name: 'Quét bảo mật' })).toBeInTheDocument();
-    expect(
-      screen.getByText('Phát hiện tệp không an toàn').closest('[data-variant]'),
-    ).toHaveAttribute('data-variant', 'critical');
-    expect(screen.getByText(/bị quét bảo mật từ chối và chưa được xử lý/i)).toBeInTheDocument();
+    expect(screen.getByText('Phát hiện mã độc').closest('[data-variant]')).toHaveAttribute(
+      'data-variant',
+      'critical',
+    );
+    expect(screen.getByText(/Phát hiện mã độc trong tệp/i)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /tải xuống|xem trước/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/raw scanner|object key|bucket/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Tải tệp khác lên' })).toHaveAttribute(
@@ -349,7 +349,7 @@ describe('Flight Log pages', () => {
       'data-variant',
       'warning',
     );
-    expect(screen.getByText(/đang được cách ly và chờ đưa vào hàng đợi/i)).toBeInTheDocument();
+    expect(screen.getByText(/đang được cách ly để chờ quét bảo mật/i)).toBeInTheDocument();
     expect(screen.queryByText(/hoàn thành xử lý/i)).not.toBeInTheDocument();
   });
 });

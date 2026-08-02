@@ -35,7 +35,7 @@ const reasonLabels: Readonly<Record<string, string>> = {
     'Ước tính mức cao tiêu thụ nhiều hơn dung lượng pin khả dụng.',
   BATTERY_RETURN_RESERVE_NOT_MET: 'Ước tính quay về không đạt mức dự phòng đã cấu hình.',
   CLIMB_DATA_UNAVAILABLE: 'Dữ liệu leo cao của lộ trình chưa đầy đủ.',
-  FACTOR_CAP_APPLIED: 'Một hoặc nhiều hệ số mô hình đã đạt giới hạn MVP.',
+  FACTOR_CAP_APPLIED: 'Một hoặc nhiều hệ số ước tính đã đạt giới hạn cho phép.',
   PAYLOAD_UNKNOWN: 'Không có dữ liệu tải trọng và hệ thống không tự giả định.',
   TEMPERATURE_DATA_PARTIAL: 'Dữ liệu nhiệt độ chỉ bao phủ một phần.',
   WEATHER_DATA_PARTIAL: 'Dữ liệu thời tiết chỉ bao phủ một phần.',
@@ -466,8 +466,7 @@ export function BatteryResults({
       ) : null}
       {isRouteDirty || visibleAnalysis.outdated ? (
         <p className="border border-warning p-3 text-sm" role="status">
-          Đã lỗi thời: ước tính pin này thuộc phiên bản lộ trình {visibleAnalysis.routeVersion}. Hãy
-          lưu và phân tích lộ trình mới trước khi sử dụng.
+          Ước tính pin này thuộc lộ trình cũ. Hãy lưu và phân tích lại trước khi sử dụng.
         </p>
       ) : null}
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -521,17 +520,14 @@ export function BatteryResults({
             : `${estimate.confidence.score}/100`}
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
-          Mức tin cậy mô tả chất lượng đầu vào ước tính, không phải xác suất chuyến bay an toàn. Ước
-          tính có mức tin cậy cao vẫn có thể cho thấy pin không đủ.
+          Mức tin cậy mô tả chất lượng dữ liệu dùng để ước tính, không phải xác suất chuyến bay an
+          toàn. Ước tính có mức tin cậy cao vẫn có thể cho thấy pin không đủ.
         </p>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
           {estimate.confidence.reasons.map((reason) => (
             <li key={reason}>{findingLabel(reason)}</li>
           ))}
         </ul>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Phiên bản mức tin cậy: {estimate.confidence.version}.
-        </p>
       </section>
       <TimelineChart
         analysis={visibleAnalysis}
@@ -657,7 +653,7 @@ export function BatteryResults({
       </section>
       <FactorDetails estimate={estimate} />
       <p className="border p-3 text-xs text-muted-foreground">
-        Ước tính pin chỉ hỗ trợ lập kế hoạch dựa trên lộ trình đã lưu và đầu vào hiện có. Kết quả
+        Ước tính pin chỉ hỗ trợ lập kế hoạch dựa trên lộ trình đã lưu và dữ liệu hiện có. Kết quả
         không bảo đảm vận hành an toàn, mức dự phòng hoặc hiệu năng drone.
       </p>
     </section>

@@ -69,13 +69,13 @@ const manualSchema = z.object({
   actualDistanceMeters: z.string(),
   analysisId: z.string(),
   endedAt: z.string(),
-  flightPlanId: z.string().min(1, 'Vui lòng chọn kế hoạch bay.'),
+  flightPlanId: z.string().min(1, 'Chọn kế hoạch bay.'),
   notes: z.string().max(4_000, 'Ghi chú không được dài quá 4.000 ký tự.'),
-  startedAt: z.string().min(1, 'Vui lòng nhập thời gian bắt đầu chuyến bay thực tế.'),
+  startedAt: z.string().min(1, 'Nhập thời gian bắt đầu chuyến bay thực tế.'),
   title: z
     .string()
     .trim()
-    .min(1, 'Vui lòng nhập tiêu đề.')
+    .min(1, 'Nhập tiêu đề.')
     .max(160, 'Tiêu đề không được dài quá 160 ký tự.'),
 });
 type ManualFormValues = z.infer<typeof manualSchema>;
@@ -141,7 +141,7 @@ function FlightLogRow({ log }: Readonly<{ log: FlightLog }>) {
         </dl>
       </div>
       <div className="text-sm text-muted-foreground sm:text-right">
-        <p>{log.predictionAvailable ? 'Có snapshot dự đoán' : 'Không có dự đoán'}</p>
+        <p>{log.predictionAvailable ? 'Có dữ liệu dự đoán' : 'Không có dự đoán'}</p>
         <p className="mt-1">Đã cập nhật {formatDate(log.updatedAt)}</p>
       </div>
     </article>
@@ -397,9 +397,8 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
     setLocalError(null);
     if (selected === null) return setFile(null);
     const maxFileBytes = schemaQuery.data?.maxFileBytes;
-    if (!selected.name.toLowerCase().endsWith('.csv'))
-      return setLocalError('Vui lòng chọn tệp .csv.');
-    if (selected.size === 0) return setLocalError('Vui lòng chọn tệp CSV không rỗng.');
+    if (!selected.name.toLowerCase().endsWith('.csv')) return setLocalError('Chọn tệp .csv.');
+    if (selected.size === 0) return setLocalError('Chọn tệp CSV có dữ liệu.');
     if (maxFileBytes !== undefined && selected.size > maxFileBytes)
       return setLocalError(`Tệp CSV không được lớn hơn ${formatFileSize(maxFileBytes)}.`);
     setFile(selected);
@@ -431,7 +430,7 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
         onSubmit={(event) => {
           event.preventDefault();
           setLocalError(null);
-          if (flightPlanId.length === 0) return setLocalError('Vui lòng chọn kế hoạch bay.');
+          if (flightPlanId.length === 0) return setLocalError('Chọn kế hoạch bay.');
           mutation.mutate();
         }}
       >
@@ -508,8 +507,8 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
           />
         </Field>
         <div className="md:col-span-2 text-sm text-muted-foreground">
-          <p>Schema: {schemaQuery.data?.version ?? 'Đang tải...'}</p>
-          <p>Header bắt buộc: {schemaQuery.data?.requiredHeaders.join(', ') ?? 'Đang tải...'}</p>
+          <p>Phiên bản mẫu: {schemaQuery.data?.version ?? 'Đang tải...'}</p>
+          <p>Cột bắt buộc: {schemaQuery.data?.requiredHeaders.join(', ') ?? 'Đang tải...'}</p>
           <p>
             Kích thước tệp tối đa:{' '}
             {schemaQuery.data === undefined
@@ -637,7 +636,7 @@ export function FlightLogListPage({
             Nhật ký chuyến bay
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Đối chiếu chuyến bay thực tế với snapshot dự đoán bất biến.
+            So sánh chuyến bay thực tế với kết quả dự đoán đã lưu.
           </p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">

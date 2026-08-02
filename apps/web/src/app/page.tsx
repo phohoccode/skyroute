@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     'Lập kế hoạch bay drone có cấu trúc và xem xét lộ trình, pin, khu vực hạn chế, thời tiết, địa hình cùng quy tắc an toàn trước chuyến bay.',
   openGraph: {
     description:
-      'Không gian lập kế hoạch và hỗ trợ quyết định cho lộ trình drone có cấu trúc, các phát hiện vận hành và báo cáo có thể truy vết.',
+      'Lập kế hoạch bay drone và xem các yếu tố ảnh hưởng từ lộ trình, pin, thời tiết, địa hình và khu vực hạn chế.',
     title: 'SkyRoute | Lập kế hoạch bay drone và đánh giá rủi ro',
     type: 'website',
   },
@@ -41,8 +41,7 @@ const values = [
     title: 'Hiểu rõ từng phát hiện',
   },
   {
-    description:
-      'Lưu phiên bản lộ trình, snapshot nhà cung cấp, phiên bản quy tắc, nguồn gốc đầu vào và báo cáo lịch sử để xem lại.',
+    description: 'Lưu dữ liệu và kết quả của từng lần phân tích để xem lại khi cần.',
     Icon: FileClock,
     title: 'Lưu lịch sử quyết định',
   },
@@ -62,11 +61,11 @@ const workflow = [
   ],
   [
     'Chạy phân tích',
-    'Tạo snapshot có phiên bản và đánh giá dữ liệu lộ trình, nhà cung cấp, pin cùng đầu vào an toàn hiện có.',
+    'Dùng lộ trình đã lưu để đánh giá pin, thời tiết, địa hình và khu vực hạn chế.',
   ],
   [
     'Xem báo cáo',
-    'Kiểm tra vấn đề chặn, cảnh báo, mức tin cậy, nguồn gốc và mức sẵn sàng có điều kiện trước khi quyết định.',
+    'Kiểm tra vấn đề chặn, cảnh báo, mức tin cậy, nguồn dữ liệu và các điều kiện cần xem xét trước khi quyết định.',
   ],
   [
     'Ghi nhận chuyến bay',
@@ -144,12 +143,12 @@ export default function HomePage() {
           <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
               <p className="text-sm font-semibold text-primary">
-                Bối cảnh vận hành trong một hồ sơ
+                Thông tin cần thiết trước chuyến bay
               </p>
-              <h2 className="mt-2 text-3xl font-semibold">Xem cơ sở của kế hoạch</h2>
+              <h2 className="mt-2 text-3xl font-semibold">Hiểu rõ kế hoạch trước khi bay</h2>
               <p className="mt-3 leading-7 text-muted-foreground">
-                SkyRoute kết nối thiết kế lộ trình, dữ liệu drone, snapshot nhà cung cấp bên ngoài
-                và các phát hiện dựa trên quy tắc mà không coi ước tính là điều chắc chắn.
+                SkyRoute kết hợp lộ trình, thông tin drone, dữ liệu bên ngoài và các cảnh báo dựa
+                trên quy tắc. Mọi kết quả đều là thông tin hỗ trợ, không phải điều chắc chắn.
               </p>
             </div>
             <div className="mt-10 grid border-y sm:grid-cols-2 lg:grid-cols-4">
@@ -168,15 +167,15 @@ export default function HomePage() {
           <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
             <div className="grid gap-10 lg:grid-cols-[18rem_minmax(0,1fr)]">
               <div>
-                <p className="text-sm font-semibold text-primary">Quy trình có thể truy vết</p>
+                <p className="text-sm font-semibold text-primary">Quy trình lập kế hoạch</p>
                 <h2 className="mt-2 text-3xl font-semibold">
                   Từ thiết lập drone đến chuyến bay thực tế
                 </h2>
                 <div className="mt-5 flex gap-3 text-muted-foreground">
                   <MapPinned aria-hidden="true" className="size-5 shrink-0" />
                   <p className="text-sm leading-6">
-                    Phân tích có thể kết thúc với vấn đề chặn hoặc yêu cầu xem xét lại. Trạng thái
-                    READY không bao giờ được mặc định.
+                    Phân tích có thể kết thúc với vấn đề chặn hoặc yêu cầu xem xét lại. SkyRoute
+                    không tự đánh dấu kế hoạch là Sẵn sàng.
                   </p>
                 </div>
               </div>
@@ -205,9 +204,9 @@ export default function HomePage() {
               <BatteryCharging aria-hidden="true" className="size-5 text-primary" />
               <h2 className="mt-4 text-xl font-semibold">Ước tính vẫn chỉ là ước tính</h2>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Kết quả về pin, thời gian, quãng đường, thời tiết và địa hình phụ thuộc vào dữ liệu
-                đầu vào cùng dữ liệu nhà cung cấp hiện có. Điều kiện và hiệu năng drone trong chuyến
-                bay thực tế có thể khác.
+                Kết quả về pin, thời gian, quãng đường, thời tiết và địa hình phụ thuộc vào thông
+                tin bạn cung cấp cùng dữ liệu hiện có. Điều kiện và hiệu năng drone trong chuyến bay
+                thực tế có thể khác.
               </p>
               <ClipboardCheck aria-hidden="true" className="mt-6 size-5 text-primary" />
               <h3 className="mt-3 font-semibold">Người vận hành vẫn phải kiểm tra</h3>
@@ -222,10 +221,10 @@ export default function HomePage() {
         <section className="bg-slate-950 text-white">
           <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-14 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
             <div className="max-w-2xl">
-              <h2 className="text-2xl font-semibold">Lập kế hoạch. Xem xét dữ liệu.</h2>
+              <h2 className="text-2xl font-semibold">Bắt đầu lập kế hoạch bay</h2>
               <p className="mt-2 text-sm leading-6 text-slate-300">
-                Bắt đầu với drone và pin, sau đó lưu mọi quyết định về lộ trình cùng kết quả phân
-                tích để có thể truy vết.
+                Bắt đầu với drone và pin, sau đó lưu lộ trình cùng kết quả phân tích để xem lại khi
+                cần.
               </p>
             </div>
             <LandingActions inverse />

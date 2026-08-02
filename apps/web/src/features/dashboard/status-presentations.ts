@@ -27,10 +27,10 @@ export const dashboardDataStatePresentations = {
   NOT_ANALYZED: { icon: FilePenLine, label: 'Chưa phân tích', variant: 'neutral' },
   OUTDATED_PROVIDER_DATA: {
     icon: CircleAlert,
-    label: 'Dữ liệu nhà cung cấp đã cũ',
+    label: 'Dữ liệu nguồn đã cũ',
     variant: 'warning',
   },
-  STALE_INPUT: { icon: CircleAlert, label: 'Dữ liệu đầu vào đã cũ', variant: 'warning' },
+  STALE_INPUT: { icon: CircleAlert, label: 'Kế hoạch đã thay đổi', variant: 'warning' },
 } satisfies Record<
   'CURRENT' | 'NOT_ANALYZED' | 'OUTDATED_PROVIDER_DATA' | 'STALE_INPUT',
   StatusPresentation

@@ -91,7 +91,7 @@ describe('AnalysisPanel', () => {
         submissionError={null}
       />,
     );
-    expect(screen.getByText(/Đang đồng bộ trạng thái phân tích mới nhất/)).toBeInTheDocument();
+    expect(screen.getByText(/Đang kiểm tra trạng thái phân tích/)).toBeInTheDocument();
   });
 
   it('renders live progress with explicit aria values and treats polling as degraded connectivity', () => {
@@ -102,7 +102,7 @@ describe('AnalysisPanel', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuemin', '0');
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '100');
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '82');
-    expect(screen.getByText(/Đang đồng bộ trạng thái định kỳ/)).toBeInTheDocument();
+    expect(screen.getByText(/SkyRoute đang kiểm tra định kỳ/)).toBeInTheDocument();
     expect(screen.queryByText('Phân tích chưa hoàn tất')).not.toBeInTheDocument();
   });
 

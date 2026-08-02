@@ -204,6 +204,6 @@ describe('BatteryResults', () => {
       />,
     );
     expect(screen.getByText(/Đang hiển thị kết quả pin trước đó/)).toBeInTheDocument();
-    expect(screen.getByText(/Đã lỗi thời: ước tính pin này/)).toBeInTheDocument();
+    expect(screen.getByText(/Ước tính pin này thuộc lộ trình cũ/)).toBeInTheDocument();
   });
 });

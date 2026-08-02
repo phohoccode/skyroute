@@ -294,12 +294,12 @@ export function WeatherResults({
           <p className="text-sm text-warning" role="status">
             {isRouteDirty
               ? 'Kết quả thời tiết phản ánh lộ trình đã lưu, không gồm thay đổi cục bộ chưa lưu.'
-              : `Đã lỗi thời: kết quả này sử dụng phiên bản lộ trình ${analysis.routeVersion}.`}
+              : 'Kết quả này thuộc lộ trình cũ. Hãy phân tích lại sau khi lưu.'}
           </p>
         ) : null}
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-muted-foreground">Trạng thái nhà cung cấp</dt>
+            <dt className="text-muted-foreground">Trạng thái dữ liệu</dt>
             <dd className="mt-1">
               <StatusBadge
                 presentation={getAnalysisProviderPresentation(
@@ -458,8 +458,7 @@ export function WeatherResults({
         ) : null}
         <p className="mt-2 flex items-center gap-2">
           <Thermometer aria-hidden="true" className="size-4" />
-          Nhiệt độ chỉ được hiển thị dưới dạng dự báo; MVP này không đánh giá giới hạn nhiệt độ vận
-          hành của drone.
+          Kết quả này chưa đánh giá giới hạn nhiệt độ vận hành của drone.
         </p>
         <p className="mt-2 flex items-center gap-2">
           <Wind aria-hidden="true" className="size-4" />

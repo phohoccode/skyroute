@@ -411,7 +411,7 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
       close={() => {
         if (!commit.isPending) close();
       }}
-      description="Nhập tệp chỉ tạo bản nháp. Việc chọn tệp chạy xác thực xem trước và không tự động ghi dữ liệu."
+      description="Nhập tệp chỉ tạo bản nháp. Việc chọn tệp sẽ kiểm tra trước và không tự động lưu dữ liệu."
       pending={commit.isPending}
       size="lg"
       title="Nhập GeoJSON"
@@ -449,13 +449,13 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
                 label="Thay tệp"
                 onFileSelect={(file) => void select(file)}
                 pending={preview.isPending}
-                pendingLabel="Đang xác thực tệp..."
+                pendingLabel="Đang kiểm tra tệp..."
                 variant="ghost"
               />
             }
             statusLabel={
               preview.isPending
-                ? 'Đang xác thực cấu trúc và nội dung GeoJSON.'
+                ? 'Đang kiểm tra cấu trúc và nội dung GeoJSON.'
                 : preview.data?.importable === true
                   ? 'Tệp đã vượt qua bước xem trước và sẵn sàng để xác nhận nhập.'
                   : 'Tệp đã chọn cần được xem xét theo kết quả xác thực bên dưới.'
@@ -465,7 +465,7 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
       </div>
       {preview.isPending ? (
         <p className="mt-4 text-sm" role="status">
-          Đang xác thực dữ liệu nhập...
+          Đang kiểm tra dữ liệu nhập...
         </p>
       ) : null}
       {preview.isError ? (

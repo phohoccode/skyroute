@@ -70,7 +70,7 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
       ) : null}
       {item.snapshots.before.isTruncated || item.snapshots.after.isTruncated ? (
         <p className="mt-4 border-l-4 border-amber-500 p-3 text-sm" role="status">
-          Một hoặc nhiều snapshot được lưu ở dạng rút gọn.
+          Một hoặc nhiều bản ghi trước và sau được lưu ở dạng rút gọn.
         </p>
       ) : null}
       <section aria-labelledby="event-summary" className="mt-6 border-y py-5">
@@ -183,7 +183,7 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
       </section>
       <section aria-labelledby="sanitized-snapshots" className="mt-7">
         <h2 className="text-lg font-semibold" id="sanitized-snapshots">
-          Snapshot đã làm sạch
+          Dữ liệu trước và sau đã ẩn thông tin nhạy cảm
         </h2>
         <details className="mt-3 border-y py-3">
           <summary className="cursor-pointer text-sm font-medium">Xem JSON đã làm sạch</summary>

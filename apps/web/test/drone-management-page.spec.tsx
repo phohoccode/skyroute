@@ -288,7 +288,7 @@ describe('DroneManagementPage', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Custom unit' }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText('Do người dùng cung cấp').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Thông số do bạn nhập').length).toBeGreaterThan(0);
     expect(screen.queryByText('User-provided configuration')).not.toBeInTheDocument();
   });
 

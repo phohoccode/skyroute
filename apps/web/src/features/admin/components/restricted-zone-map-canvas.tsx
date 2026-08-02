@@ -595,7 +595,8 @@ export function RestrictedZoneMapCanvas({
         role="application"
       />
       <p className="sr-only" id="restricted-zone-map-help">
-        Dùng toolbar để chọn chế độ. Có thể hoàn thành cùng tác vụ bằng panel tọa độ với bàn phím.
+        Dùng thanh công cụ để chọn chế độ. Bạn cũng có thể chỉnh tọa độ bằng bàn phím trong danh
+        sách.
       </p>
       {mapError ? (
         <div

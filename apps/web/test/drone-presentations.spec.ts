@@ -36,9 +36,9 @@ describe('drone presentation helpers', () => {
     expect(getInventoryLifecycle(true)).toBe('ARCHIVED');
     expect(batterySpecificationSourceLabels.STANDARD_MODEL).toBe('Từ danh mục SkyRoute');
     expect(batterySpecificationSourceLabels.USER_PROVIDED_CONFIGURATION).toBe(
-      'Do người dùng cung cấp',
+      'Thông số do bạn nhập',
     );
-    expect(getDroneConfigurationLabel(customDrone)).toBe('Do người dùng cung cấp');
+    expect(getDroneConfigurationLabel(customDrone)).toBe('Thông số do bạn nhập');
     expect(getDroneConfigurationName(customDrone)).toBe('Drone tùy chỉnh');
   });
 

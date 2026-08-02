@@ -209,7 +209,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
         <p className="mt-1 text-sm text-muted-foreground">
           {draft
             ? 'Xem trước hình học hiện tại trước khi lưu. Bản nháp không ảnh hưởng phân tích.'
-            : 'Phiên bản đang hoạt động và đã lưu trữ là bất biến. Hãy tạo phiên bản để thay đổi.'}
+            : 'Phiên bản đang hoạt động hoặc đã lưu trữ không thể chỉnh sửa. Hãy tạo phiên bản mới để thay đổi.'}
         </p>
         <div className="mt-5">
           {draft ? (
@@ -267,8 +267,8 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
             action === 'publish'
               ? 'Phiên bản này chỉ dùng cho phân tích mới trong khoảng hiệu lực. Báo cáo lịch sử không thay đổi.'
               : action === 'archive'
-                ? 'Lưu trữ không phải xóa. Phân tích mới sẽ không chọn phiên bản này; báo cáo lịch sử vẫn giữ bằng chứng gốc.'
-                : 'Tạo một bản nháp mới từ khu vực hiện tại mà không thay đổi báo cáo lịch sử.'
+                ? 'Lưu trữ không phải xóa. Phân tích mới sẽ không chọn phiên bản này; các báo cáo cũ vẫn giữ dữ liệu gốc.'
+                : 'Tạo một bản nháp mới từ khu vực hiện tại mà không làm thay đổi các báo cáo cũ.'
           }
           intent={action === 'archive' ? 'destructive' : 'default'}
           onConfirm={() => lifecycle.mutate({ selected: action, value })}
@@ -313,7 +313,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
         <AdminDialog
           bodyClassName="overflow-hidden p-0"
           close={requestEditClose}
-          description="Chỉnh sửa chỉ thay đổi bản nháp sau khi bạn xác thực và bấm lưu."
+          description="Chỉnh sửa chỉ thay đổi bản nháp sau khi bạn kiểm tra và bấm lưu."
           pending={update.isPending}
           size="geometry-editor"
           title={`Chỉnh sửa ${value.name}`}

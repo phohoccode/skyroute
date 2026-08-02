@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const emailSchema = z
   .string()
   .trim()
-  .email('Vui lòng nhập địa chỉ email hợp lệ.')
+  .email('Nhập địa chỉ email hợp lệ.')
   .max(320, 'Email không được dài quá 320 ký tự.')
   .transform((value) => value.toLowerCase());
 
@@ -16,15 +16,12 @@ export const passwordSchema = z
 export const displayNameSchema = z
   .string()
   .trim()
-  .min(1, 'Vui lòng nhập tên hiển thị.')
+  .min(1, 'Nhập tên hiển thị.')
   .max(120, 'Tên hiển thị không được dài quá 120 ký tự.');
 
 export const loginSchema = z.object({
   email: emailSchema,
-  password: z
-    .string()
-    .min(1, 'Vui lòng nhập mật khẩu.')
-    .max(128, 'Mật khẩu không được dài quá 128 ký tự.'),
+  password: z.string().min(1, 'Nhập mật khẩu.').max(128, 'Mật khẩu không được dài quá 128 ký tự.'),
 });
 
 export const registerSchema = z
@@ -32,7 +29,7 @@ export const registerSchema = z
     email: emailSchema,
     displayName: displayNameSchema,
     password: passwordSchema,
-    confirmPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu.'),
+    confirmPassword: z.string().min(1, 'Xác nhận mật khẩu.'),
   })
   .refine((value) => value.password === value.confirmPassword, {
     message: 'Mật khẩu xác nhận không khớp.',
@@ -43,10 +40,10 @@ export const changePasswordSchema = z
   .object({
     currentPassword: z
       .string()
-      .min(1, 'Vui lòng nhập mật khẩu hiện tại.')
+      .min(1, 'Nhập mật khẩu hiện tại.')
       .max(128, 'Mật khẩu không được dài quá 128 ký tự.'),
     newPassword: passwordSchema,
-    confirmPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu mới.'),
+    confirmPassword: z.string().min(1, 'Xác nhận mật khẩu mới.'),
   })
   .refine((value) => value.newPassword === value.confirmPassword, {
     message: 'Mật khẩu mới xác nhận không khớp.',

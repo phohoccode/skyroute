@@ -221,7 +221,7 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
         <p className="mt-1 text-sm text-muted-foreground">
           {draft
             ? 'Lưu thay đổi sẽ làm bản xem trước hiện tại mất hiệu lực. Hãy xem trước lại trước khi phát hành.'
-            : 'Phiên bản đã phát hành và lưu trữ là bất biến. Hãy tạo bản nháp mới để thay đổi.'}
+            : 'Phiên bản đã phát hành hoặc lưu trữ không thể chỉnh sửa. Hãy tạo bản nháp mới để thay đổi.'}
         </p>
         <div className="mt-5">
           {draft ? (
@@ -252,7 +252,7 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
           }
           description={
             action === 'publish'
-              ? 'Phiên bản bất biến này chỉ áp dụng cho phân tích mới. Phân tích, lần thử lại và báo cáo hiện có giữ snapshot quy tắc gốc.'
+              ? 'Phiên bản này chỉ áp dụng cho phân tích mới. Các phân tích và báo cáo hiện có vẫn giữ bộ quy tắc đã dùng.'
               : action === 'archive'
                 ? 'Lưu trữ không phải xóa. Phân tích mới sẽ không chọn phiên bản này, còn báo cáo lịch sử và lần thử lại vẫn giữ phiên bản.'
                 : 'Tạo một bản nháp mới mà không thay đổi các phân tích và báo cáo hiện có.'
@@ -309,7 +309,7 @@ function PreviewPanel({ preview }: Readonly<{ preview: SafetyRulePreview }>) {
       <h2 className="text-lg font-semibold">Xem thay đổi</h2>
       <p className="mt-1 text-sm">
         Cơ sở: {preview.baseVersion ?? 'trống'} /{' '}
-        {preview.validation.publishable ? 'Có thể phát hành' : 'Bị xác thực chặn'}
+        {preview.validation.publishable ? 'Có thể phát hành' : 'Cần sửa lỗi trước khi phát hành'}
       </p>
       {preview.validation.errors.length > 0 ? (
         <ul className="mt-3 list-disc pl-5 text-sm text-destructive">

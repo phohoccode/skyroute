@@ -203,7 +203,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
               ? 'Phiên bản sẽ khả dụng cho lựa chọn drone mới. Tham chiếu lịch sử không thay đổi.'
               : action === 'archive'
                 ? 'Phiên bản sẽ không còn được cung cấp cho lựa chọn mới. Drone và kế hoạch bay hiện có vẫn giữ tham chiếu.'
-                : 'Tạo một bản nháp mới từ phiên bản hiện tại mà không thay đổi tham chiếu lịch sử.'
+                : 'Tạo một bản nháp mới từ phiên bản hiện tại mà không làm thay đổi các báo cáo cũ.'
           }
           intent={action === 'archive' ? 'destructive' : 'default'}
           onConfirm={() => lifecycle.mutate({ selected: action, value })}

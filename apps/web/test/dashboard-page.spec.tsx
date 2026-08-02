@@ -124,7 +124,7 @@ describe('DashboardPage', () => {
     expect(allPlansLink.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     const plans = screen.getByRole('table');
     expect(within(plans).getByText('Harbor inspection')).toBeInTheDocument();
-    expect(within(plans).getByText('Dữ liệu đầu vào đã cũ')).toBeInTheDocument();
+    expect(within(plans).getByText('Kế hoạch đã thay đổi')).toBeInTheDocument();
     expect(screen.getAllByText('Survey drone')).toHaveLength(2);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });

@@ -15,7 +15,7 @@ export const inventoryLifecyclePresentations = {
 
 export const batterySpecificationSourceLabels = {
   STANDARD_MODEL: 'Từ danh mục SkyRoute',
-  USER_PROVIDED_CONFIGURATION: 'Do người dùng cung cấp',
+  USER_PROVIDED_CONFIGURATION: 'Thông số do bạn nhập',
 } satisfies Record<BatterySpecificationSource, string>;
 
 export function getInventoryLifecycle(archived: boolean): InventoryLifecycle {
@@ -23,9 +23,7 @@ export function getInventoryLifecycle(archived: boolean): InventoryLifecycle {
 }
 
 export function getDroneConfigurationLabel(drone: UserDrone): string {
-  return drone.configuration.type === 'STANDARD'
-    ? 'Từ danh mục SkyRoute'
-    : 'Do người dùng cung cấp';
+  return drone.configuration.type === 'STANDARD' ? 'Từ danh mục SkyRoute' : 'Thông số do bạn nhập';
 }
 
 export function getDroneConfigurationName(drone: UserDrone): string {

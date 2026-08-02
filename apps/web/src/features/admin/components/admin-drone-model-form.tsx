@@ -11,8 +11,8 @@ import { ValidationSummary } from '@web/components/shared/accessibility';
 
 const positive = z.coerce.number().finite().positive().max(100000);
 const schema = z.object({
-  manufacturer: z.string().trim().min(1, 'Vui lòng nhập nhà sản xuất.').max(120),
-  modelName: z.string().trim().min(1, 'Vui lòng nhập tên mẫu.').max(120),
+  manufacturer: z.string().trim().min(1, 'Nhập nhà sản xuất.').max(120),
+  modelName: z.string().trim().min(1, 'Nhập tên mẫu.').max(120),
   version: z.coerce.number().int().positive(),
   weightKg: positive,
   cruiseSpeedMps: positive,
@@ -125,7 +125,7 @@ export function AdminDroneModelForm({
           />
           {form.formState.errors.version ? (
             <span className="mt-1 block text-xs text-destructive" id="drone-model-version-error">
-              Vui lòng nhập số nguyên dương.
+              Nhập số nguyên dương.
             </span>
           ) : null}
         </div>
@@ -151,7 +151,7 @@ export function AdminDroneModelForm({
               />
               {error ? (
                 <span className="mt-1 block text-xs text-destructive" id={errorId}>
-                  Vui lòng nhập giá trị hợp lệ cho {label.toLowerCase()}.
+                  Nhập giá trị hợp lệ cho {label.toLowerCase()}.
                 </span>
               ) : null}
             </div>

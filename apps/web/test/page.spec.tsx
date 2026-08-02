@@ -12,7 +12,9 @@ describe('HomePage', () => {
     const { container } = render(<HomePage />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'SkyRoute' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Xem cơ sở của kế hoạch' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Hiểu rõ kế hoạch trước khi bay' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Thiết lập lộ trình')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /tạo tài khoản/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /đăng nhập/i }).length).toBeGreaterThan(0);

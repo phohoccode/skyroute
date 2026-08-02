@@ -120,15 +120,13 @@ function SecurityScanSummary({ log }: Readonly<{ log: FlightLogDetail }>) {
   const scan = log.securityScan;
   if (scan === null) return null;
   const descriptions = {
-    CLEAN: 'Đã quét bảo mật thành công. Tệp tin cậy có thể được xử lý.',
-    INFECTED: 'Tệp bị quét bảo mật từ chối và chưa được xử lý. Vui lòng tải lên tệp CSV khác.',
-    LEGACY_TRUSTED:
-      'Tệp này có trước cơ chế quét bảo mật và vẫn giữ trạng thái tin cậy cũ đã được xác định.',
-    QUARANTINED: 'Tệp đang được cách ly và chờ đưa vào hàng đợi quét bảo mật.',
-    SCANNING: 'Tệp cách ly đang được quét và chưa được chuyển tới bộ phân tích CSV.',
-    SCAN_FAILED:
-      'Trình quét bảo mật không khả dụng. Tệp vẫn được cách ly và chưa xử lý. Vui lòng tải lên lại sau.',
-    SCAN_QUEUED: 'Tệp đang được cách ly và đã vào hàng đợi quét bảo mật.',
+    CLEAN: 'Không phát hiện mã độc. Tệp có thể được xử lý.',
+    INFECTED: 'Phát hiện mã độc trong tệp. Hãy tải lên một tệp CSV khác.',
+    LEGACY_TRUSTED: 'Tệp được tải lên trước khi tính năng quét bảo mật được áp dụng.',
+    QUARANTINED: 'Tệp đang được cách ly để chờ quét bảo mật.',
+    SCANNING: 'Tệp đang được quét bảo mật và chưa được xử lý.',
+    SCAN_FAILED: 'Không thể quét tệp. Tệp vẫn được cách ly; hãy tải lại sau.',
+    SCAN_QUEUED: 'Tệp đang chờ quét bảo mật.',
   } as const;
   return (
     <section aria-labelledby="security-scan-heading" className="border-b py-6" role="status">
@@ -255,7 +253,6 @@ function ReferenceSummary({ log }: Readonly<{ log: FlightLogDetail }>) {
         </p>
       ) : (
         <dl className="mt-4 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          <Definition label="Phân tích" value={snapshot.analysisId} />
           <Definition
             label="Hoàn thành phân tích"
             value={formatDate(snapshot.analysisCompletedAt)}
@@ -265,13 +262,12 @@ function ReferenceSummary({ log }: Readonly<{ log: FlightLogDetail }>) {
             label="Công thức pin"
             value={snapshot.batteryFormulaVersion ?? 'Không khả dụng'}
           />
-          <Definition label="Phiên bản snapshot" value={snapshot.version} />
           <Definition label="Phiên bản quy tắc" value={snapshot.ruleVersion} />
         </dl>
       )}
       <p className="mt-4 text-sm text-muted-foreground">
-        So sánh này dùng snapshot dự đoán bất biến được lưu cùng nhật ký chuyến bay, không dùng kế
-        hoạch bay hiện tại.
+        So sánh này dùng kết quả dự đoán đã lưu cùng nhật ký chuyến bay, không dùng kế hoạch bay
+        hiện tại.
       </p>
     </section>
   );
@@ -297,7 +293,7 @@ function ProcessingAndSource({ log }: Readonly<{ log: FlightLogDetail }>) {
               value={String(validation.schemaVersion ?? 'Không khả dụng')}
             />
             <Definition
-              label="Bộ xác thực"
+              label="Phiên bản kiểm tra"
               value={String(validation.validatorVersion ?? 'Không khả dụng')}
             />
             <Definition label="Số dòng" value={String(validation.rowCount ?? 'Không khả dụng')} />

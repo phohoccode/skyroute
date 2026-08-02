@@ -209,9 +209,7 @@ describe('FlightPlanWizard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
 
-    expect(
-      await screen.findByText('Vui lòng kiểm tra các mục sau trước khi tiếp tục:'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Hãy kiểm tra các mục sau:')).toBeInTheDocument();
     expect(screen.getByLabelText('Tên kế hoạch')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('Tên kế hoạch')).toHaveFocus();
     expect(screen.getByText('1. Drone')).toBeInTheDocument();
@@ -506,7 +504,7 @@ describe('FlightPlanWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tải phiên bản mới nhất' }));
     fireEvent.click(screen.getByRole('button', { name: 'Bỏ thay đổi và tải lại' }));
     await waitFor(() => expect(request).toHaveBeenCalledWith('/flight-plans/1'));
-    expect(await screen.findByText('Phiên bản lộ trình 2')).toBeInTheDocument();
+    expect(request.mock.calls.filter(([path]) => path === '/flight-plans')).toHaveLength(1);
   });
 
   it('preserves local values after a route failure and retries the existing draft without a duplicate create', async () => {
@@ -538,7 +536,7 @@ describe('FlightPlanWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tạo kế hoạch bay' }));
 
     expect(
-      await screen.findByText('Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau ít phút.'),
+      await screen.findByText('Dịch vụ tạm thời không khả dụng. Hãy thử lại sau ít phút.'),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Vĩ độ')).toHaveValue(16.4);
     fireEvent.click(screen.getByRole('button', { name: 'Thử lưu lại' }));

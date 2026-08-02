@@ -33,15 +33,15 @@ import { formatUiNumber } from '@web/lib/date-time';
 
 const schema = z
   .object({
-    name: z.string().trim().min(1, 'Vui lòng nhập tên.').max(160),
-    code: z.string().trim().min(1, 'Vui lòng nhập mã.').max(160),
+    name: z.string().trim().min(1, 'Nhập tên.').max(160),
+    code: z.string().trim().min(1, 'Nhập mã.').max(160),
     version: z.coerce.number().int().positive(),
     description: z.string().trim().max(10_000),
     restrictionType: z.enum(['PROHIBITED', 'WARNING']),
     severity: z.enum(['INFO', 'WARNING', 'CRITICAL']),
-    source: z.string().trim().min(1, 'Vui lòng nhập nguồn.').max(160),
+    source: z.string().trim().min(1, 'Nhập nguồn.').max(160),
     sourceReference: z.union([z.literal(''), z.url()]),
-    effectiveFrom: z.string().min(1, 'Vui lòng nhập thời điểm bắt đầu hiệu lực.'),
+    effectiveFrom: z.string().min(1, 'Nhập thời điểm bắt đầu hiệu lực.'),
     effectiveTo: z.string(),
     altitudeFloorM: z.union([z.literal(''), z.coerce.number().finite().min(-1000).max(100000)]),
     altitudeCeilingM: z.union([z.literal(''), z.coerce.number().finite().min(-1000).max(100000)]),
@@ -300,7 +300,7 @@ export function AdminRestrictedZoneForm({
           onClick={() => void resolveInput()}
           type="button"
         >
-          {previewMutation.isPending ? 'Đang xác thực...' : 'Xem trước và xác thực'}
+          {previewMutation.isPending ? 'Đang kiểm tra...' : 'Xem trước và kiểm tra'}
         </button>
         <button
           className={primaryButtonClass}

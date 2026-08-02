@@ -34,7 +34,7 @@ export const flightLogSourcePresentations = {
 
 export const flightLogProcessingPresentations = {
   COMPLETED: { icon: CheckCircle2, label: 'Hoàn thành', variant: 'success' },
-  ENQUEUE_FAILED: { icon: XCircle, label: 'Không thể xếp hàng', variant: 'danger' },
+  ENQUEUE_FAILED: { icon: XCircle, label: 'Chưa thể bắt đầu xử lý', variant: 'danger' },
   FAILED: { icon: XCircle, label: 'Thất bại', variant: 'danger' },
   PROCESSING: { icon: Clock3, label: 'Đang xử lý', variant: 'progress' },
   QUEUED: { icon: Clock3, label: 'Đang chờ', variant: 'progress' },
@@ -42,12 +42,12 @@ export const flightLogProcessingPresentations = {
 } satisfies Record<FlightLogProcessingStatus, StatusPresentation>;
 
 export const flightLogScanPresentations = {
-  CLEAN: { icon: CheckCircle2, label: 'Tệp an toàn', variant: 'success' },
-  INFECTED: { icon: ShieldAlert, label: 'Phát hiện tệp không an toàn', variant: 'critical' },
-  LEGACY_TRUSTED: { icon: Archive, label: 'Đã xác minh theo cơ chế cũ', variant: 'inactive' },
+  CLEAN: { icon: CheckCircle2, label: 'Không phát hiện mã độc', variant: 'success' },
+  INFECTED: { icon: ShieldAlert, label: 'Phát hiện mã độc', variant: 'critical' },
+  LEGACY_TRUSTED: { icon: Archive, label: 'Tệp cũ chưa được quét', variant: 'inactive' },
   QUARANTINED: { icon: ShieldAlert, label: 'Đang cách ly', variant: 'warning' },
   SCANNING: { icon: ShieldAlert, label: 'Đang quét bảo mật', variant: 'progress' },
-  SCAN_FAILED: { icon: XCircle, label: 'Quét bảo mật thất bại', variant: 'danger' },
+  SCAN_FAILED: { icon: XCircle, label: 'Không thể quét tệp', variant: 'danger' },
   SCAN_QUEUED: { icon: Clock3, label: 'Đang chờ quét', variant: 'progress' },
 } satisfies Record<FlightLogScanStatus, StatusPresentation>;
 

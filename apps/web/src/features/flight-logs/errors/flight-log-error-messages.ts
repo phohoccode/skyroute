@@ -7,7 +7,7 @@ export function getFlightLogErrorMessage(error: unknown, action: FlightLogAction
     switch (error.options.code) {
       case 'INVALID_ACCESS_TOKEN':
       case 'UNAUTHORIZED':
-        return 'Phiên đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.';
+        return 'Phiên đã hết hạn. Hãy đăng nhập lại để tiếp tục.';
       case 'FLIGHT_LOG_NOT_FOUND':
         return 'Nhật ký chuyến bay này không khả dụng.';
       case 'FLIGHT_LOG_CONFIRMATION_INCOMPLETE':
@@ -15,17 +15,17 @@ export function getFlightLogErrorMessage(error: unknown, action: FlightLogAction
       case 'FLIGHT_LOG_STATUS_TRANSITION_INVALID':
         return 'Thao tác chất lượng này không áp dụng cho trạng thái hiện tại của nhật ký chuyến bay.';
       case 'FLIGHT_LOG_CSV_VALIDATION_FAILED':
-        return 'Không thể xác thực tệp CSV. Vui lòng xem các yêu cầu được liệt kê và thử lại.';
+        return 'Tệp CSV chưa đúng định dạng. Hãy xem các yêu cầu được liệt kê rồi thử lại.';
       case 'FLIGHT_LOG_PROCESSING_ENQUEUE_FAILED':
-        return 'Tệp CSV đã được nhận nhưng xử lý tạm thời không khả dụng. Vui lòng thử lại sau.';
+        return 'Tệp CSV đã được nhận nhưng chưa thể xử lý. Hãy thử lại sau.';
       case 'FLIGHT_LOG_SOURCE_STORAGE_FAILED':
       case 'FLIGHT_LOG_SOURCE_INTEGRITY_FAILED':
-        return 'Không thể lưu tệp CSV an toàn. Vui lòng tải lên lại.';
+        return 'Không thể lưu tệp CSV. Hãy tải tệp lên lại.';
       default:
         if (error.options.status === 0)
-          return 'Mạng không khả dụng. Vui lòng kiểm tra kết nối và thử lại.';
+          return 'Không có kết nối mạng. Hãy kiểm tra kết nối rồi thử lại.';
         if (error.options.status >= 500)
-          return 'SkyRoute tạm thời không khả dụng. Vui lòng thử lại sau ít phút.';
+          return 'SkyRoute tạm thời không khả dụng. Hãy thử lại sau ít phút.';
     }
   }
   const labels: Record<FlightLogAction, string> = {
@@ -35,5 +35,5 @@ export function getFlightLogErrorMessage(error: unknown, action: FlightLogAction
     'mark-invalid': 'đánh dấu nhật ký chuyến bay này không hợp lệ',
     upload: 'tải tệp CSV lên',
   };
-  return `Không thể ${labels[action]}. Vui lòng thử lại.`;
+  return `Không thể ${labels[action]}. Hãy thử lại.`;
 }

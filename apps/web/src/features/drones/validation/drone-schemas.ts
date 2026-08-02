@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const decimalNumber = (minimum: number, maximum: number, label: string) =>
   z
-    .number({ error: `Vui lòng nhập ${label.toLocaleLowerCase('vi-VN')}.` })
+    .number({ error: `Nhập ${label.toLocaleLowerCase('vi-VN')}.` })
     .finite(`${label} phải là một số.`)
     .min(minimum, `${label} phải ít nhất là ${minimum}.`)
     .max(maximum, `${label} không được lớn hơn ${maximum}.`);
@@ -10,7 +10,7 @@ const decimalNumber = (minimum: number, maximum: number, label: string) =>
 const requiredName = z
   .string()
   .trim()
-  .min(1, 'Vui lòng nhập tên.')
+  .min(1, 'Nhập tên.')
   .max(120, 'Tên không được dài quá 120 ký tự.');
 
 export const droneFormSchema = z
@@ -28,7 +28,7 @@ export const droneFormSchema = z
     if (value.mode === 'STANDARD' && !/^[1-9]\d*$/.test(value.droneModelId)) {
       context.addIssue({
         code: 'custom',
-        message: 'Vui lòng chọn mẫu drone đang hoạt động.',
+        message: 'Chọn mẫu drone đang hoạt động.',
         path: ['droneModelId'],
       });
     }
@@ -43,7 +43,7 @@ export const droneFormSchema = z
   });
 
 export const batteryFormSchema = z.object({
-  userDroneId: z.string().regex(/^[1-9]\d*$/, 'Vui lòng chọn drone đang hoạt động.'),
+  userDroneId: z.string().regex(/^[1-9]\d*$/, 'Chọn drone đang hoạt động.'),
   name: requiredName,
   capacityMilliampHours: decimalNumber(0.001, 10_000_000, 'Dung lượng danh định').refine(
     (value) => Number.isInteger(value * 1_000),

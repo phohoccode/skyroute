@@ -31,8 +31,7 @@ export default function GlobalError({
               Không thể khởi động SkyRoute
             </h1>
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
-              Một sự cố không mong muốn đã làm gián đoạn ứng dụng. Vui lòng thử lại hoặc về trang
-              chủ.
+              Một sự cố không mong muốn đã làm gián đoạn ứng dụng. Hãy thử lại hoặc về trang chủ.
             </p>
             {referenceId ? (
               <p className="mt-4 break-all text-xs text-muted-foreground">

@@ -91,8 +91,8 @@ describe('LoginForm', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
-    expect(await screen.findByText('Vui lòng nhập địa chỉ email hợp lệ.')).toBeInTheDocument();
-    expect(screen.getByText('Vui lòng nhập mật khẩu.')).toBeInTheDocument();
+    expect(await screen.findByText('Nhập địa chỉ email hợp lệ.')).toBeInTheDocument();
+    expect(screen.getByText('Nhập mật khẩu.')).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toHaveAttribute('aria-describedby', 'email-error');
     expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('Mật khẩu')).toHaveAttribute('type', 'password');

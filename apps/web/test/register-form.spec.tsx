@@ -91,22 +91,16 @@ describe('RegisterForm', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
 
-    expect(await screen.findByText('Vui lòng nhập tên hiển thị.')).toHaveAttribute(
+    expect(await screen.findByText('Nhập tên hiển thị.')).toHaveAttribute(
       'id',
       'display-name-error',
     );
-    expect(screen.getByText('Vui lòng nhập địa chỉ email hợp lệ.')).toHaveAttribute(
-      'id',
-      'email-error',
-    );
+    expect(screen.getByText('Nhập địa chỉ email hợp lệ.')).toHaveAttribute('id', 'email-error');
     expect(screen.getByText('Mật khẩu phải có ít nhất 12 ký tự.')).toHaveAttribute(
       'id',
       'password-feedback',
     );
-    expect(screen.getByText('Vui lòng xác nhận mật khẩu.')).toHaveAttribute(
-      'id',
-      'confirm-password-error',
-    );
+    expect(screen.getByText('Xác nhận mật khẩu.')).toHaveAttribute('id', 'confirm-password-error');
     expect(screen.queryByText(/Dùng từ 12 đến 128 ký tự/)).not.toBeInTheDocument();
 
     expect(displayName).toHaveAttribute('aria-invalid', 'true');

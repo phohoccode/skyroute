@@ -608,11 +608,6 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {activePlan === null ? null : (
-              <p className="border px-3 py-2 text-sm text-muted-foreground">
-                Phiên bản lộ trình {activePlan.routeVersion}
-              </p>
-            )}
             <button
               className={secondaryButtonClassName}
               disabled={isSaving}
@@ -899,7 +894,6 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 register={form.register}
                 remove={waypoints.remove}
                 selectedClientId={selectedClientId}
-                routeVersion={activePlan?.routeVersion}
                 setValue={form.setValue}
                 speedSource={speedSpecification?.source}
               />

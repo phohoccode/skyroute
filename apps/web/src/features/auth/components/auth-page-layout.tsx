@@ -26,7 +26,7 @@ const productHighlights = [
   {
     description: 'Ghi rõ cảnh báo, giả định và cơ sở của kết quả phân tích.',
     icon: ShieldCheck,
-    title: 'Đánh giá có thể truy vết',
+    title: 'Kết quả có giải thích rõ',
   },
 ] as const;
 
@@ -107,8 +107,8 @@ export function AuthPageLayout({
           <div className="mb-8 lg:hidden">
             <BrandMark />
             <p className="mt-4 max-w-md text-sm leading-6 text-muted-foreground">
-              Lập kế hoạch lộ trình với dữ liệu pin, thời tiết, địa hình và cảnh báo có thể truy
-              vết.
+              Lập kế hoạch lộ trình với dữ liệu pin, thời tiết, địa hình và cảnh báo có giải thích
+              rõ.
             </p>
           </div>
           <section

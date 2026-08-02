@@ -186,6 +186,8 @@ describe('Admin safety rule management', () => {
       ),
     );
     expect(await screen.findByText('Đã phát hành')).toBeInTheDocument();
-    expect(screen.getByText(/Phiên bản đã phát hành và lưu trữ là bất biến/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Phiên bản đã phát hành hoặc lưu trữ không thể chỉnh sửa/),
+    ).toBeInTheDocument();
   });
 });

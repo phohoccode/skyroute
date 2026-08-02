@@ -28,7 +28,7 @@ describe('flight plan error messages', () => {
       'đăng nhập lại',
     );
     expect(getFlightPlanErrorMessage(error('API_REQUEST_FAILED', 0), 'load')).toContain(
-      'Mạng không khả dụng',
+      'Không có kết nối mạng',
     );
     expect(getFlightPlanErrorMessage(error('INTERNAL_SERVER_ERROR', 500), 'save')).toContain(
       'tạm thời không khả dụng',

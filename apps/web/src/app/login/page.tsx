@@ -7,7 +7,7 @@ export default function LoginPage() {
   return (
     <AuthPageLayout
       description="Tiếp tục lập kế hoạch bằng tài khoản SkyRoute."
-      heading="Đăng nhập vào không gian làm việc"
+      heading="Đăng nhập SkyRoute"
     >
       <Suspense
         fallback={<p className="text-sm text-muted-foreground">Đang chuẩn bị đăng nhập...</p>}

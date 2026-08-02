@@ -10,7 +10,7 @@ export const freshnessStatusPresentations = {
   FRESH: { icon: CheckCircle2, label: 'Mới', variant: 'success' },
   OUTDATED_PROVIDER_DATA: {
     icon: CircleAlert,
-    label: 'Dữ liệu nhà cung cấp đã cũ',
+    label: 'Dữ liệu nguồn đã cũ',
     variant: 'warning',
   },
   STALE: { icon: CircleAlert, label: 'Đã cũ', variant: 'warning' },

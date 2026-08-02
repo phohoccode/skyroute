@@ -10,7 +10,7 @@ describe('Vietnamese UI presentation', () => {
     expect(apiValues).toEqual(['ACTIVE', 'SCAN_FAILED', 'READY']);
     expect(apiValues.map(getStatusLabel)).toEqual([
       'Đang hoạt động',
-      'Quét bảo mật thất bại',
+      'Không thể quét tệp',
       'Sẵn sàng',
     ]);
   });

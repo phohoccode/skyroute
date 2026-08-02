@@ -59,7 +59,7 @@ const stagePresentation: Readonly<
     title: 'Tổng hợp đánh giá',
   },
   SNAPSHOT_VALIDATION: {
-    description: 'Đang kiểm tra dữ liệu đầu vào đã lưu của kế hoạch.',
+    description: 'Đang kiểm tra kế hoạch đã lưu.',
     title: 'Kiểm tra dữ liệu kế hoạch',
   },
   TERRAIN_DATA_COLLECTION: {
@@ -133,7 +133,8 @@ export function AnalysisPanel({
           Trạng thái phân tích
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Phân tích sử dụng lộ trình đã lưu mới nhất. Đóng bảng này không hủy tác vụ đang chạy.
+          Phân tích dùng lộ trình bạn đã lưu gần nhất. Bạn có thể đóng bảng; quá trình phân tích vẫn
+          tiếp tục.
         </p>
       </div>
 
@@ -158,7 +159,7 @@ export function AnalysisPanel({
           <div>
             <p className="font-medium">Đang gửi yêu cầu phân tích</p>
             <p className="text-sm text-muted-foreground">
-              Vui lòng giữ nguyên lộ trình trong giây lát.
+              Không chỉnh sửa lộ trình trong giây lát.
             </p>
           </div>
         </div>
@@ -173,8 +174,8 @@ export function AnalysisPanel({
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             {queueUnavailable
-              ? 'Kế hoạch của bạn vẫn được giữ nguyên. Vui lòng thử lại sau ít phút.'
-              : 'Vui lòng kiểm tra kết nối và thử lại sau ít phút.'}
+              ? 'Kế hoạch của bạn vẫn được giữ nguyên. Hãy thử lại sau ít phút.'
+              : 'Hãy kiểm tra kết nối và thử lại sau ít phút.'}
           </p>
           {submissionError === null ? null : (
             <button
@@ -197,7 +198,7 @@ export function AnalysisPanel({
           role="status"
         >
           <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-          <p className="text-sm">Đang đồng bộ trạng thái phân tích mới nhất…</p>
+          <p className="text-sm">Đang kiểm tra trạng thái phân tích…</p>
         </div>
       ) : null}
 
@@ -207,7 +208,7 @@ export function AnalysisPanel({
             <StatusBadge presentation={getAnalysisStatusPresentation(state.status)} size="md" />
             {connection === 'POLLING' ? (
               <p className="text-sm text-muted-foreground" role="status">
-                Mất kết nối cập nhật trực tiếp. Đang đồng bộ trạng thái định kỳ…
+                Không nhận được cập nhật trực tiếp. SkyRoute đang kiểm tra định kỳ…
               </p>
             ) : null}
           </div>
@@ -303,7 +304,7 @@ export function AnalysisPanel({
           )}
           {state.outdated ? (
             <p className="text-sm text-warning">
-              Đã lỗi thời: kết quả này dùng phiên bản lộ trình {state.routeVersion}.
+              Kết quả này thuộc lộ trình cũ. Hãy lưu thay đổi và phân tích lại.
             </p>
           ) : null}
         </div>

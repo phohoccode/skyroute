@@ -143,9 +143,10 @@ const findingCopy: Readonly<Record<string, FindingCopy>> = {
 
 const analysisFailureMessages: Readonly<Record<string, string>> = {
   ANALYSIS_BATTERY_ESTIMATION_FAILED: 'Không thể hoàn tất ước tính pin cho phân tích này.',
-  ANALYSIS_ENQUEUE_FAILED: 'Không thể đưa phân tích vào hàng đợi. Vui lòng thử lại sau.',
-  ANALYSIS_JOB_INVALID: 'Dữ liệu đầu vào của tác vụ phân tích không còn hợp lệ.',
-  ANALYSIS_PROCESSING_FAILED: 'Không thể hoàn tất xử lý phân tích. Vui lòng thử lại sau.',
+  ANALYSIS_ENQUEUE_FAILED: 'Dịch vụ phân tích chưa tiếp nhận yêu cầu. Hãy thử lại sau.',
+  ANALYSIS_JOB_INVALID:
+    'Kế hoạch đã thay đổi hoặc thiếu dữ liệu cần thiết. Hãy kiểm tra và phân tích lại.',
+  ANALYSIS_PROCESSING_FAILED: 'Phân tích bị gián đoạn. Hãy thử lại sau.',
   ANALYSIS_RESTRICTED_ZONE_FAILED: 'Không thể hoàn tất phân tích khu vực hạn chế.',
   ANALYSIS_SAFETY_EVALUATION_FAILED: 'Không thể hoàn tất đánh giá quy tắc an toàn.',
   ANALYSIS_STATE_CONFLICT: 'Phân tích không còn ở trạng thái có thể xử lý.',
@@ -153,10 +154,9 @@ const analysisFailureMessages: Readonly<Record<string, string>> = {
   BATTERY_ESTIMATION_UNAVAILABLE: 'Không đủ dữ liệu pin để hoàn tất ước tính cho kế hoạch bay này.',
   ELEVATION_DATA_UNAVAILABLE: 'Không đủ dữ liệu địa hình để hoàn tất phân tích tại thời điểm này.',
   ELEVATION_PROVIDER_RATE_LIMITED:
-    'Dịch vụ địa hình đang giới hạn yêu cầu. Vui lòng thử lại sau ít phút.',
-  ELEVATION_PROVIDER_TIMEOUT: 'Dịch vụ địa hình phản hồi quá chậm. Vui lòng thử lại sau ít phút.',
-  ELEVATION_PROVIDER_UNAVAILABLE:
-    'Dịch vụ địa hình hiện không khả dụng. Vui lòng thử lại sau ít phút.',
+    'Dịch vụ địa hình đang giới hạn yêu cầu. Hãy thử lại sau ít phút.',
+  ELEVATION_PROVIDER_TIMEOUT: 'Dịch vụ địa hình phản hồi quá chậm. Hãy thử lại sau ít phút.',
+  ELEVATION_PROVIDER_UNAVAILABLE: 'Dịch vụ địa hình hiện không khả dụng. Hãy thử lại sau ít phút.',
   RESTRICTED_ZONE_ANALYSIS_FAILED:
     'Không thể hoàn tất phân tích khu vực hạn chế tại thời điểm này.',
   RESTRICTED_ZONE_DATA_UNAVAILABLE: 'Dữ liệu khu vực hạn chế cần thiết hiện không khả dụng.',
@@ -166,14 +166,12 @@ const analysisFailureMessages: Readonly<Record<string, string>> = {
   WEATHER_MINIMUM_COVERAGE_NOT_MET:
     'Dữ liệu dự báo chưa bao phủ đủ lộ trình để hoàn tất phân tích.',
   WEATHER_PROVIDER_RATE_LIMITED:
-    'Dịch vụ thời tiết đang giới hạn yêu cầu. Vui lòng thử lại sau ít phút.',
-  WEATHER_PROVIDER_TIMEOUT: 'Dịch vụ thời tiết phản hồi quá chậm. Vui lòng thử lại sau ít phút.',
-  WEATHER_PROVIDER_UNAVAILABLE:
-    'Dịch vụ thời tiết hiện không khả dụng. Vui lòng thử lại sau ít phút.',
+    'Dịch vụ thời tiết đang giới hạn yêu cầu. Hãy thử lại sau ít phút.',
+  WEATHER_PROVIDER_TIMEOUT: 'Dịch vụ thời tiết phản hồi quá chậm. Hãy thử lại sau ít phút.',
+  WEATHER_PROVIDER_UNAVAILABLE: 'Dịch vụ thời tiết hiện không khả dụng. Hãy thử lại sau ít phút.',
   WEATHER_SAMPLE_SELECTION_FAILED:
     'Không thể xác định các điểm lấy mẫu thời tiết cho lộ trình này.',
-  WEATHER_SNAPSHOT_PERSISTENCE_FAILED:
-    'Không thể lưu kết quả thời tiết. Vui lòng thử phân tích lại.',
+  WEATHER_SNAPSHOT_PERSISTENCE_FAILED: 'Không thể lưu kết quả thời tiết. Hãy thử phân tích lại.',
 };
 
 const batteryAssumptions: Readonly<Record<string, string>> = {
@@ -182,17 +180,17 @@ const batteryAssumptions: Readonly<Record<string, string>> = {
   'Payload is unknown and is not replaced with an invented payload value.':
     'Không có dữ liệu tải trọng và hệ thống không tự tạo giá trị thay thế.',
   'Payload uses a bounded linear ratio against an immutable reference payload.':
-    'Tải trọng dùng tỷ lệ tuyến tính có giới hạn so với tải trọng tham chiếu bất biến.',
+    'Tải trọng được so với mức tham chiếu trong phạm vi giới hạn.',
   'Temperature is a versioned battery-efficiency heuristic and not a manufacturer operating-range assessment.':
-    'Nhiệt độ dùng quy tắc ước tính hiệu suất pin có phiên bản, không phải đánh giá dải vận hành của nhà sản xuất.',
+    'Nhiệt độ được dùng để điều chỉnh ước tính hiệu suất pin; đây không phải đánh giá dải vận hành của nhà sản xuất.',
   'Temperature uses a versioned MVP battery-efficiency heuristic, not a manufacturer chemistry or operating-range model.':
-    'Nhiệt độ dùng quy tắc ước tính hiệu suất pin MVP có phiên bản, không phải mô hình hóa học hoặc dải vận hành của nhà sản xuất.',
+    'Nhiệt độ được dùng để ước tính hiệu suất pin, không phải để đánh giá hóa học pin hoặc dải vận hành của nhà sản xuất.',
   'Temperature was unavailable; expected efficiency is neutral and the upper band is widened.':
     'Không có dữ liệu nhiệt độ; hiệu suất kỳ vọng được giữ trung tính và biên trên được mở rộng.',
   'The battery estimate needs a positive nominal flight-time basis.':
     'Ước tính pin cần thời gian bay danh định lớn hơn không làm cơ sở.',
   'This MVP model estimates consumption from nominal flight time, not an electrochemical model.':
-    'Mô hình MVP này ước tính mức tiêu thụ từ thời gian bay danh định, không phải mô hình điện hóa.',
+    'Mức tiêu thụ được ước tính từ thời gian bay danh định, không phải từ mô hình điện hóa.',
   'Upper consumption is conservative but is not a guaranteed worst case.':
     'Mức tiêu thụ cao được tính thận trọng nhưng không bảo đảm là trường hợp xấu nhất.',
   'Weather was unavailable; expected wind is neutral and the upper band is widened.':
@@ -268,7 +266,7 @@ const dashboardAlertCopy: Readonly<
   HISTORICAL_POLICY_VERSION: {
     cta: 'Xem báo cáo',
     description:
-      'Báo cáo lịch sử vẫn hợp lệ; phân tích mới có thể dùng phiên bản chính sách mới hơn.',
+      'Các báo cáo cũ vẫn giữ nguyên. Lần phân tích tiếp theo có thể dùng bộ quy tắc mới hơn.',
     title: 'Phiên bản chính sách lịch sử',
   },
   LOW_BATTERY_HEALTH: {
@@ -283,12 +281,12 @@ const dashboardAlertCopy: Readonly<
   },
   PROVIDER_DATA_OUTDATED: {
     cta: 'Xem báo cáo',
-    description: 'Kế hoạch dùng dữ liệu nhà cung cấp không còn mới cho lần đánh giá tiếp theo.',
-    title: 'Dữ liệu nhà cung cấp đã cũ',
+    description: 'Dữ liệu dùng trong báo cáo đã cũ. Hãy phân tích lại trước chuyến bay.',
+    title: 'Dữ liệu báo cáo đã cũ',
   },
   UPCOMING_PLAN_NOT_READY: {
     cta: 'Xem kế hoạch',
-    description: 'Kế hoạch sắp đến giờ nhưng chưa READY. Đây chỉ là lời nhắc vận hành.',
+    description: 'Kế hoạch sắp đến giờ nhưng chưa ở trạng thái Sẵn sàng.',
     title: 'Kế hoạch sắp tới chưa sẵn sàng',
   },
 };
@@ -325,12 +323,12 @@ export function getFindingRecommendation(code: string, fallback: string | null):
 export function getAnalysisFailureMessage(code: string): string {
   return (
     analysisFailureMessages[code] ??
-    'Không thể hoàn tất phân tích. Vui lòng xem kế hoạch và thử lại.'
+    'Không thể hoàn tất phân tích. Hãy kiểm tra kế hoạch rồi thử lại.'
   );
 }
 
 export function getBatteryAssumption(value: string): string {
-  return batteryAssumptions[value] ?? 'Giả định mô hình pin có phiên bản cần được xem xét.';
+  return batteryAssumptions[value] ?? 'Giả định dùng để ước tính pin này cần được xem xét.';
 }
 
 export function getBatteryFactorLabel(value: string): string {

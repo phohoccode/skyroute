@@ -37,9 +37,9 @@ export const safetyStatusPresentations = {
   BLOCKED: { icon: ShieldAlert, label: 'Bị chặn', variant: 'critical' },
   NOT_ANALYZED: { label: 'Chưa phân tích', variant: 'neutral' },
   READY: { icon: CheckCircle2, label: 'Sẵn sàng', variant: 'success' },
-  READY_CANDIDATE: { icon: Info, label: 'Có thể sẵn sàng', variant: 'info' },
+  READY_CANDIDATE: { icon: Info, label: 'Có thể đánh dấu Sẵn sàng', variant: 'info' },
   STALE: { icon: CircleAlert, label: 'Đã cũ', variant: 'warning' },
-  STALE_INPUT: { icon: CircleAlert, label: 'Dữ liệu đầu vào đã cũ', variant: 'warning' },
+  STALE_INPUT: { icon: CircleAlert, label: 'Kế hoạch đã thay đổi', variant: 'warning' },
   WARNING: { icon: CircleAlert, label: 'Cảnh báo', variant: 'warning' },
 } satisfies Record<
   'BLOCKED' | 'NOT_ANALYZED' | 'READY' | 'READY_CANDIDATE' | 'STALE' | 'STALE_INPUT' | 'WARNING',
@@ -72,7 +72,7 @@ export const analysisProviderPresentations = {
 export const weatherSamplePresentations = {
   FAILED: { icon: XCircle, label: 'Mẫu không khả dụng', variant: 'danger' },
   MISSING_FIELDS: { icon: CircleAlert, label: 'Thiếu một số trường', variant: 'warning' },
-  STALE_FALLBACK: { icon: CircleAlert, label: 'Dữ liệu cache đã cũ', variant: 'warning' },
+  STALE_FALLBACK: { icon: CircleAlert, label: 'Dữ liệu dự phòng đã cũ', variant: 'warning' },
   SUCCESS: { icon: CheckCircle2, label: 'Dữ liệu dự báo mới', variant: 'success' },
   UNSUPPORTED: { icon: Archive, label: 'Không có thời điểm dự báo', variant: 'inactive' },
 } satisfies Record<

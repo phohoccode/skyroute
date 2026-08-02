@@ -169,7 +169,7 @@ describe('ChangePasswordForm', () => {
     ['PASSWORD_REUSE_NOT_ALLOWED', 'Mật khẩu mới phải khác mật khẩu hiện tại.'],
     ['ACCOUNT_LOCKED', 'Tài khoản này đã bị khóa.'],
     ['ACCOUNT_ARCHIVED', 'Tài khoản này đã được lưu trữ.'],
-    ['INVALID_ACCESS_TOKEN', 'Phiên đã hết hạn. Vui lòng đăng nhập lại.'],
+    ['INVALID_ACCESS_TOKEN', 'Phiên đã hết hạn. Hãy đăng nhập lại.'],
   ])('maps %s to a safe message', async (code, message) => {
     const fetcher = vi
       .fn<typeof fetch>()

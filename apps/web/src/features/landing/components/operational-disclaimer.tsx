@@ -17,17 +17,17 @@ export function OperationalDisclaimer({ compact = false }: Readonly<{ compact?: 
           </h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             SkyRoute là công cụ hỗ trợ quyết định. Hệ thống không cung cấp tư vấn pháp lý, phê duyệt
-            của cơ quan hàng không hoặc thay thế quy trình vận hành được chứng nhận. Kết quả READY
-            chỉ là bối cảnh lập kế hoạch có điều kiện, không bảo đảm chuyến bay an toàn hoặc hợp
-            pháp.
+            của cơ quan hàng không hoặc thay thế quy trình vận hành được chứng nhận. Trạng thái Sẵn
+            sàng chỉ cho biết kế hoạch đã đáp ứng các điều kiện hiện có trong SkyRoute; trạng thái
+            này không bảo đảm chuyến bay an toàn hoặc hợp pháp.
           </p>
           {!compact ? (
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
               Người vận hành vẫn chịu trách nhiệm kiểm tra quy định hiện hành, nguồn thông tin không
               phận và NOTAM, thời tiết, điều kiện địa điểm, tình trạng drone và pin cùng hướng dẫn
-              của nhà sản xuất trước mỗi chuyến bay. Dữ liệu nhà cung cấp, quy tắc và khu vực hạn
-              chế có thể thiếu, trễ hoặc lỗi thời. Mức dùng pin, thời lượng và điều kiện thực tế có
-              thể khác ước tính.
+              của nhà sản xuất trước mỗi chuyến bay. Dữ liệu từ các nguồn bên ngoài, quy tắc và khu
+              vực hạn chế có thể thiếu, trễ hoặc lỗi thời. Mức dùng pin, thời lượng và điều kiện
+              thực tế có thể khác ước tính.
             </p>
           ) : null}
         </div>

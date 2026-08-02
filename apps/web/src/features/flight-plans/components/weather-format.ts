@@ -47,7 +47,7 @@ export function confidenceReason(reason: string): string {
     LONG_FORECAST_LEAD: 'Dự báo còn quá xa thời điểm nhiệm vụ.',
     NO_USABLE_SAMPLES: 'Không có mẫu thời tiết sử dụng được.',
     PARTIAL_SAMPLE_COVERAGE: 'Một số mẫu lộ trình không khả dụng.',
-    STALE_FALLBACK_USED: 'Dữ liệu cache cũ được dùng sau khi không thể làm mới từ nhà cung cấp.',
+    STALE_FALLBACK_USED: 'Đã dùng dữ liệu dự phòng cũ vì chưa thể lấy dữ liệu mới.',
     WEATHER_FIELDS_MISSING: 'Một số trường thời tiết không khả dụng.',
   };
   return messages[reason] ?? 'Chất lượng dữ liệu thời tiết có giới hạn do nhà cung cấp báo cáo.';

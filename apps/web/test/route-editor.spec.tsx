@@ -693,9 +693,7 @@ describe('RouteEditor', () => {
       status: 'COMPLETED',
     });
     view.rerender(<RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />);
-    expect(
-      await screen.findByText(/Đã lỗi thời: kết quả này dùng phiên bản lộ trình 1/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Kết quả này thuộc lộ trình cũ/)).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Phân tích chuyến bay' })).toBeInTheDocument();
     expect(submitAnalysis).toHaveBeenCalledOnce();
   });
