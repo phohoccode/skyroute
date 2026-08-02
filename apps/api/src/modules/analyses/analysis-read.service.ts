@@ -2,11 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
 import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-principal';
+import type { AnalysisEventPayload } from '@api/common/analysis-events/analysis-event.contract';
 import { FlightPlanNotFoundException } from '@api/modules/flight-plans/flight-plan.exceptions';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
+import { classifyWeatherCoverageFailure } from '@api/modules/weather/weather-analysis-failure';
 
-import type { AnalysisEventPayload } from '@api/common/analysis-events/analysis-event.contract';
-
+import { WeatherSampleStatus } from './entities/analysis-weather-snapshot.entity';
 import { FlightAnalysisStatus } from './entities/analysis.enums';
 import { FlightAnalysis } from './entities/flight-analysis.entity';
 
@@ -58,6 +59,7 @@ export class AnalysisReadService {
     const analysis = await this.repository()
       .createQueryBuilder('analysis')
       .innerJoinAndSelect('analysis.flightPlan', 'flightPlan')
+      .leftJoinAndSelect('analysis.weatherSnapshots', 'weatherSnapshots')
       .where('analysis.id = :analysisId', { analysisId })
       .getOne();
     return analysis === null ? null : this.toEventPayload(analysis);
@@ -92,6 +94,7 @@ export class AnalysisReadService {
     return this.repository()
       .createQueryBuilder('analysis')
       .innerJoinAndSelect('analysis.flightPlan', 'flightPlan')
+      .leftJoinAndSelect('analysis.weatherSnapshots', 'weatherSnapshots')
       .where('analysis.flight_plan_id = :flightPlanId', { flightPlanId })
       .andWhere('flightPlan.owner_id = :ownerId', { ownerId })
       .orderBy('analysis.created_at', 'DESC')
@@ -119,6 +122,7 @@ export class AnalysisReadService {
     const analysis = await this.repository()
       .createQueryBuilder('analysis')
       .innerJoinAndSelect('analysis.flightPlan', 'flightPlan')
+      .leftJoinAndSelect('analysis.weatherSnapshots', 'weatherSnapshots')
       .where('analysis.id = :analysisId', { analysisId })
       .andWhere('flightPlan.owner_id = :ownerId', { ownerId })
       .getOne();
@@ -138,23 +142,24 @@ export class AnalysisReadService {
       retryable:
         analysis.status === FlightAnalysisStatus.FAILED &&
         !event.outdated &&
-        analysis.failureRetryable === true,
+        event.failure?.retryable === true,
     };
   }
 
   private toEventPayload(analysis: FlightAnalysis): AnalysisEventPayload {
     const outdated = analysis.routeVersion !== analysis.flightPlan.routeVersion;
+    const failure = this.normalizedFailure(analysis);
     return {
       analysisId: analysis.id,
       completedAt: analysis.completedAt?.toISOString() ?? null,
       createdAt: analysis.createdAt.toISOString(),
       failure:
-        analysis.failureCode === null || analysis.failureMessage === null
+        failure === null || analysis.failureMessage === null
           ? null
           : {
-              code: analysis.failureCode,
+              code: failure.code,
               message: analysis.failureMessage,
-              retryable: analysis.failureRetryable === true,
+              retryable: failure.retryable,
               stage: analysis.failedStage ?? analysis.progressStage,
             },
       flightPlanId: analysis.flightPlanId,
@@ -167,5 +172,25 @@ export class AnalysisReadService {
       status: analysis.status,
       updatedAt: analysis.updatedAt.toISOString(),
     };
+  }
+
+  private normalizedFailure(
+    analysis: FlightAnalysis,
+  ): Readonly<{ code: string; retryable: boolean }> | null {
+    if (analysis.failureCode === null) return null;
+    if (analysis.failureCode !== 'WEATHER_MINIMUM_COVERAGE_NOT_MET') {
+      return { code: analysis.failureCode, retryable: analysis.failureRetryable === true };
+    }
+
+    const failedSamples = (analysis.weatherSnapshots ?? []).filter(
+      (sample) =>
+        sample.status === WeatherSampleStatus.FAILED ||
+        sample.status === WeatherSampleStatus.MISSING_FIELDS ||
+        sample.status === WeatherSampleStatus.UNSUPPORTED,
+    );
+    if (failedSamples.length === 0) {
+      return { code: analysis.failureCode, retryable: analysis.failureRetryable === true };
+    }
+    return classifyWeatherCoverageFailure(failedSamples.map((sample) => sample.failureCode));
   }
 }

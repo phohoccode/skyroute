@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { StrictMode, useState } from 'react';
+import { StrictMode, useState, type ReactNode } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import type * as AnalysisApiModule from '@web/features/flight-plans/api/analysis
 import {
   getLatestAnalyses,
   getRestrictedZones,
+  retryAnalysis,
   submitAnalysis,
 } from '@web/features/flight-plans/api/analysis-api';
 import type { RouteCalculation } from '@web/features/flight-plans/types';
@@ -21,19 +22,30 @@ vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
     onMapClick,
     onPointDragEnd,
     onSelectPoint,
+    onUserLocationResolved,
     points,
+    toolbarActions,
   }: Readonly<{
     onMapClick(longitude: number, latitude: number): void;
     onPointDragEnd(clientId: string, longitude: number, latitude: number): void;
     onSelectPoint(clientId: string): void;
+    onUserLocationResolved(longitude: number, latitude: number, source: 'AUTO' | 'USER'): string;
     points: readonly FlightPlanFormValues['waypoints'][number][];
+    toolbarActions?: ReactNode;
   }>) => (
     <div data-testid="mock-route-map">
+      <div data-testid="mock-route-toolbar">{toolbarActions}</div>
       <button onClick={() => onMapClick(108.2, 16.1)} type="button">
         Click map
       </button>
       <button onClick={() => onPointDragEnd('home', 108.3, 16.2)} type="button">
         Drag home marker
+      </button>
+      <button onClick={() => onUserLocationResolved(106.7, 10.77, 'USER')} type="button">
+        Resolve user location
+      </button>
+      <button onClick={() => onUserLocationResolved(106.8, 10.78, 'AUTO')} type="button">
+        Resolve automatic location
       </button>
       {points.map((point) => (
         <button key={point.clientId} onClick={() => onSelectPoint(point.clientId)} type="button">
@@ -189,13 +201,17 @@ function RouteEditorHarness({
   flightPlanId,
   initialWaypoints,
   isRouteDirty = false,
+  onEditAnalysisInput,
   onParentSubmit,
+  onSaveForAnalysis,
 }: Readonly<{
   calculation?: RouteCalculation;
   flightPlanId?: string;
   initialWaypoints?: FlightPlanFormValues['waypoints'];
   isRouteDirty?: boolean;
+  onEditAnalysisInput?(section: 'battery' | 'route' | 'time'): void;
   onParentSubmit?(): void;
+  onSaveForAnalysis?(): Promise<Readonly<{ flightPlanId: string; routeVersion: number }> | null>;
 }> = {}) {
   const [queryClient] = useState(
     () =>
@@ -239,18 +255,24 @@ function RouteEditorHarness({
           isCalculationLoading={false}
           isCalculationOutdated={false}
           isRouteDirty={isRouteDirty}
+          routeComplete={flightPlanId !== undefined}
           isSaving={false}
           isWaypointPanelOpen={waypointPanelOpen}
           maximumSpeedMps={5}
           flightPlanId={flightPlanId}
           move={waypoints.move}
           onAnalysisOpenChange={setAnalysisOpen}
-          onCreatePoint={(type, longitude = 0, latitude = 0) => ({
+          onCreatePoint={(type, longitude, latitude) => ({
             ...point(`new-${waypoints.fields.length}`, type),
             latitude,
             longitude,
           })}
+          onEditAnalysisInput={onEditAnalysisInput ?? (() => undefined)}
           onRetryCalculation={() => undefined}
+          onSaveForAnalysis={
+            onSaveForAnalysis ??
+            (async () => (flightPlanId === undefined ? null : { flightPlanId, routeVersion: 1 }))
+          }
           onSelectedClientIdChange={setSelectedClientId}
           onWaypointPanelOpenChange={setWaypointPanelOpen}
           prepend={waypoints.prepend}
@@ -259,7 +281,6 @@ function RouteEditorHarness({
           routeVersion={flightPlanId === undefined ? undefined : 1}
           selectedClientId={selectedClientId}
           setValue={form.setValue}
-          speedSource="Test configuration"
         />
         <output data-testid="route-dirty">{String(form.formState.isDirty)}</output>
         <button
@@ -285,6 +306,8 @@ describe('RouteEditor', () => {
     progressHarness.trackedAnalysisId = null;
     vi.mocked(submitAnalysis).mockClear();
     vi.mocked(submitAnalysis).mockResolvedValue({ id: 'analysis-1', status: 'QUEUED' });
+    vi.mocked(retryAnalysis).mockClear();
+    vi.mocked(retryAnalysis).mockResolvedValue({ id: 'analysis-retry', status: 'QUEUED' });
     vi.mocked(getRestrictedZones).mockReset();
     vi.mocked(getLatestAnalyses).mockReset();
     vi.mocked(getLatestAnalyses).mockResolvedValue({
@@ -342,8 +365,13 @@ describe('RouteEditor', () => {
   it('opens and selects the explicit point for HOME, map add, manual add, drag, and marker actions', () => {
     render(<RouteEditorHarness />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Đặt điểm xuất phát' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select home' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn lại trên bản đồ' }));
     fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
+    expect(
+      screen.getByRole('alertdialog', { name: 'Thay đổi điểm xuất phát?' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Thay điểm xuất phát' }));
     expect(screen.getByRole('group', { name: 'Chi tiết Điểm xuất phát' })).toBeInTheDocument();
     expect(screen.getByLabelText('Vĩ độ')).toHaveValue(16.1);
 
@@ -352,14 +380,16 @@ describe('RouteEditor', () => {
     expect(screen.getByRole('group', { name: 'Chi tiết Điểm hành trình 1' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng điểm hành trình' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Chọn điểm trên bản đồ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm hành trình trên bản đồ' }));
     fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
     expect(screen.getByRole('group', { name: 'Chi tiết Điểm hành trình 2' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng điểm hành trình' }));
     fireEvent.click(screen.getByRole('button', { name: 'Nhập tọa độ thủ công' }));
+    fireEvent.change(screen.getByLabelText('Vĩ độ'), { target: { value: '16.3' } });
+    fireEvent.change(screen.getByLabelText('Kinh độ'), { target: { value: '108.3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm' }));
     expect(screen.getByRole('group', { name: 'Chi tiết Điểm hành trình 3' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Vĩ độ')).toHaveFocus();
 
     fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng điểm hành trình' }));
     fireEvent.click(screen.getByRole('button', { name: 'Drag home marker' }));
@@ -369,13 +399,102 @@ describe('RouteEditor', () => {
   it('creates and selects HOME when an incomplete persisted draft has no route points', () => {
     render(<RouteEditorHarness initialWaypoints={[]} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Đặt điểm xuất phát' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn điểm xuất phát trên bản đồ' }));
     fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
 
     expect(screen.getByRole('group', { name: 'Chi tiết Điểm xuất phát' })).toBeInTheDocument();
     expect(screen.getByLabelText('Vĩ độ')).toHaveValue(16.1);
     expect(screen.getByRole('button', { name: 'Select new-0' })).toBeInTheDocument();
     expect(screen.getByText('Đã đặt điểm xuất phát.')).toBeInTheDocument();
+  });
+
+  it('uses a resolved user location as a dirty local HOME without submitting the parent form', () => {
+    const onParentSubmit = vi.fn();
+    render(<RouteEditorHarness initialWaypoints={[]} onParentSubmit={onParentSubmit} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resolve user location' }));
+
+    expect(screen.getByRole('group', { name: 'Chi tiết Điểm xuất phát' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Vĩ độ')).toHaveValue(10.77);
+    expect(screen.getByLabelText('Kinh độ')).toHaveValue(106.7);
+    expect(screen.getByTestId('route-dirty')).toHaveTextContent('true');
+    expect(screen.getByText('Đã dùng vị trí hiện tại làm điểm xuất phát.')).toBeInTheDocument();
+    expect(onParentSubmit).not.toHaveBeenCalled();
+  });
+
+  it('requires confirmation before replacing an existing HOME with the user location', () => {
+    render(<RouteEditorHarness />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resolve user location' }));
+    expect(
+      screen.getByRole('alertdialog', { name: 'Thay đổi điểm xuất phát?' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select home' }));
+    expect(screen.getByLabelText('Vĩ độ')).toHaveValue(16);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resolve user location' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thay điểm xuất phát' }));
+    expect(screen.getByLabelText('Vĩ độ')).toHaveValue(10.77);
+    expect(screen.getByLabelText('Kinh độ')).toHaveValue(106.7);
+  });
+
+  it('preserves a HOME placed while an automatic location request is pending', () => {
+    render(<RouteEditorHarness initialWaypoints={[]} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn điểm xuất phát trên bản đồ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resolve automatic location' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByLabelText('Vĩ độ')).toHaveValue(16.1);
+    expect(screen.getByLabelText('Kinh độ')).toHaveValue(108.2);
+  });
+
+  it('keeps a blank manual HOME outside route state until valid coordinates are confirmed', () => {
+    render(<RouteEditorHarness initialWaypoints={[]} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập tọa độ thủ công' }));
+
+    expect(screen.getByRole('group', { name: 'Nhập điểm xuất phát' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Vĩ độ')).toHaveValue(null);
+    expect(screen.getByLabelText('Kinh độ')).toHaveValue(null);
+    expect(screen.getByLabelText('Vĩ độ')).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Select new-0' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('route-dirty')).toHaveTextContent('false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm' }));
+    expect(screen.getByText('Nhập vĩ độ.')).toBeInTheDocument();
+    expect(screen.getByText('Nhập kinh độ.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Select new-0' })).not.toBeInTheDocument();
+  });
+
+  it('cancels a manual waypoint draft without changing the route or dirty state', () => {
+    render(<RouteEditorHarness />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nhập tọa độ thủ công' }));
+    fireEvent.change(screen.getByLabelText('Vĩ độ'), { target: { value: '16.2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+
+    expect(screen.queryByRole('group', { name: 'Nhập điểm hành trình' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Select new-2' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('route-dirty')).toHaveTextContent('false');
+  });
+
+  it('opens the shared route guide dialog and returns focus without changing the draft', async () => {
+    render(<RouteEditorHarness />);
+    const guideTrigger = screen.getByRole('button', { name: 'Hướng dẫn' });
+
+    fireEvent.click(guideTrigger);
+    const dialog = screen.getByRole('dialog', { name: 'Hướng dẫn tạo lộ trình' });
+    expect(within(dialog).getByText('1. Chọn điểm xuất phát')).toBeInTheDocument();
+    expect(within(dialog).getByText('5. Lưu kế hoạch')).toBeInTheDocument();
+    expect(screen.getByTestId('route-dirty')).toHaveTextContent('false');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Đã hiểu' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(guideTrigger).toHaveFocus();
+    expect(screen.getByTestId('route-dirty')).toHaveTextContent('false');
   });
 
   it('renders compact summaries, preserves unmounted field values, and clears stale selection', () => {
@@ -434,8 +553,13 @@ describe('RouteEditor', () => {
   it('adds, moves, removes, and synchronizes route points through the form state', async () => {
     render(<RouteEditorHarness />);
 
-    expect(screen.getByRole('button', { name: 'Chọn điểm trên bản đồ' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Thêm điểm hành trình trên bản đồ' }),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Nhập tọa độ thủ công' }));
+    fireEvent.change(screen.getByLabelText('Vĩ độ'), { target: { value: '16.3' } });
+    fireEvent.change(screen.getByLabelText('Kinh độ'), { target: { value: '108.3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm' }));
     expect(
       screen.getByRole('button', { name: 'Di chuyển điểm hành trình 2 lên' }),
     ).toBeInTheDocument();
@@ -443,8 +567,10 @@ describe('RouteEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Điểm hành trình 2/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Xóa điểm hành trình 2' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Đặt điểm xuất phát' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select home' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn lại trên bản đồ' }));
     fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thay điểm xuất phát' }));
     expect(screen.getByLabelText('Vĩ độ')).toHaveValue(16.1);
     expect(screen.getByLabelText('Kinh độ')).toHaveValue(108.2);
 
@@ -479,7 +605,7 @@ describe('RouteEditor', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Phân tích chuyến bay' });
     expect(dialog).toHaveClass('h-[100dvh]', 'w-screen', 'sm:h-[calc(100dvh-2rem)]');
-    expect(screen.getByText(/Lộ trình có thay đổi chưa lưu/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Lộ trình có thay đổi chưa lưu');
     expect(submitAnalysis).not.toHaveBeenCalled();
     await waitFor(() => expect(document.body).toHaveAttribute('data-scroll-locked', '1'));
     fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng phân tích' }));
@@ -581,6 +707,158 @@ describe('RouteEditor', () => {
     fireEvent.click(trigger);
 
     await waitFor(() => expect(submitAnalysis).toHaveBeenCalledOnce());
+  });
+
+  it('creates one new retry attempt and switches progress to its analysis id', async () => {
+    const failed = analysisState({
+      analysisId: 'analysis-failed',
+      failure: {
+        code: 'WEATHER_PROVIDER_TEMPORARY_UNAVAILABLE',
+        message: 'internal detail',
+        retryable: true,
+        stage: 'WEATHER_DATA_COLLECTION',
+      },
+      progressPercent: 100,
+      progressStage: 'FAILED',
+      retryable: true,
+      status: 'FAILED',
+    });
+    vi.mocked(getLatestAnalyses).mockResolvedValue({
+      currentCompleted: null,
+      latestAttempt: failed,
+      latestCompleted: null,
+    });
+    progressHarness.state = failed;
+    render(<RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem kết quả' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Phân tích chuyến bay' });
+    const retryButtons = within(dialog).getAllByRole('button', { name: 'Phân tích lại' });
+    fireEvent.click(retryButtons[0]);
+    fireEvent.click(retryButtons[1]);
+
+    await waitFor(() => expect(retryAnalysis).toHaveBeenCalledOnce());
+    expect(retryAnalysis).toHaveBeenCalledWith(expect.any(Function), 'analysis-failed');
+    await waitFor(() => expect(progressHarness.trackedAnalysisId).toBe('analysis-retry'));
+    expect(screen.getByRole('dialog', { name: 'Phân tích chuyến bay' })).toBeInTheDocument();
+  });
+
+  it('closes the modal and routes a coverage failure to the route editor', async () => {
+    const onEditAnalysisInput = vi.fn();
+    const failed = analysisState({
+      analysisId: 'analysis-route-failed',
+      failure: {
+        code: 'WEATHER_ROUTE_COVERAGE_INCOMPLETE',
+        message: 'internal detail',
+        retryable: false,
+        stage: 'WEATHER_DATA_COLLECTION',
+      },
+      progressPercent: 100,
+      progressStage: 'FAILED',
+      status: 'FAILED',
+    });
+    vi.mocked(getLatestAnalyses).mockResolvedValue({
+      currentCompleted: null,
+      latestAttempt: failed,
+      latestCompleted: null,
+    });
+    progressHarness.state = failed;
+    render(
+      <RouteEditorHarness
+        calculation={routeCalculation}
+        flightPlanId="plan-1"
+        onEditAnalysisInput={onEditAnalysisInput}
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem kết quả' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Chỉnh sửa lộ trình' }))[0]);
+
+    expect(onEditAnalysisInput).toHaveBeenCalledWith('route');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(retryAnalysis).not.toHaveBeenCalled();
+  });
+
+  it('awaits a dirty-plan save before submitting the canonical route version', async () => {
+    const calls: string[] = [];
+    const failed = analysisState({
+      analysisId: 'analysis-old',
+      failure: {
+        code: 'WEATHER_ROUTE_COVERAGE_INCOMPLETE',
+        message: 'internal detail',
+        retryable: false,
+        stage: 'WEATHER_DATA_COLLECTION',
+      },
+      progressPercent: 100,
+      progressStage: 'FAILED',
+      status: 'FAILED',
+    });
+    vi.mocked(getLatestAnalyses).mockResolvedValue({
+      currentCompleted: null,
+      latestAttempt: failed,
+      latestCompleted: null,
+    });
+    progressHarness.state = failed;
+    vi.mocked(submitAnalysis).mockImplementation(async (_request, _planId, routeVersion) => {
+      calls.push(`analyze:${routeVersion}`);
+      return { id: 'analysis-new', status: 'QUEUED' };
+    });
+    render(
+      <RouteEditorHarness
+        calculation={routeCalculation}
+        flightPlanId="plan-1"
+        isRouteDirty
+        onSaveForAnalysis={async () => {
+          calls.push('save');
+          return { flightPlanId: 'plan-1', routeVersion: 2 };
+        }}
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem kết quả' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Lưu và phân tích lại' }))[0]);
+
+    await waitFor(() => expect(calls).toEqual(['save', 'analyze:2']));
+    expect(retryAnalysis).not.toHaveBeenCalled();
+    expect(progressHarness.trackedAnalysisId).toBe('analysis-new');
+  });
+
+  it('does not submit a new analysis when saving dirty input fails', async () => {
+    const failed = analysisState({
+      analysisId: 'analysis-old',
+      failure: {
+        code: 'WEATHER_ROUTE_COVERAGE_INCOMPLETE',
+        message: 'internal detail',
+        retryable: false,
+        stage: 'WEATHER_DATA_COLLECTION',
+      },
+      progressPercent: 100,
+      progressStage: 'FAILED',
+      status: 'FAILED',
+    });
+    vi.mocked(getLatestAnalyses).mockResolvedValue({
+      currentCompleted: null,
+      latestAttempt: failed,
+      latestCompleted: null,
+    });
+    progressHarness.state = failed;
+    render(
+      <RouteEditorHarness
+        calculation={routeCalculation}
+        flightPlanId="plan-1"
+        isRouteDirty
+        onSaveForAnalysis={async () => {
+          throw new Error('save failed');
+        }}
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem kết quả' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Lưu và phân tích lại' }))[0]);
+
+    expect(await screen.findByText('Không thể bắt đầu phân tích')).toBeInTheDocument();
+    expect(submitAnalysis).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Phân tích chuyến bay' })).toBeInTheDocument();
   });
 
   it('renders completed analysis details and the full report action', async () => {
@@ -693,7 +971,9 @@ describe('RouteEditor', () => {
       status: 'COMPLETED',
     });
     view.rerender(<RouteEditorHarness calculation={routeCalculation} flightPlanId="plan-1" />);
-    expect(await screen.findByText(/Kết quả này thuộc lộ trình cũ/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Kết quả này được tạo từ phiên bản lộ trình/),
+    ).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Phân tích chuyến bay' })).toBeInTheDocument();
     expect(submitAnalysis).toHaveBeenCalledOnce();
   });
@@ -745,6 +1025,9 @@ describe('RouteEditor', () => {
   it('announces reordering and keeps focus on an available action for the moved waypoint', async () => {
     render(<RouteEditorHarness />);
     fireEvent.click(screen.getByRole('button', { name: 'Nhập tọa độ thủ công' }));
+    fireEvent.change(screen.getByLabelText('Vĩ độ'), { target: { value: '16.3' } });
+    fireEvent.change(screen.getByLabelText('Kinh độ'), { target: { value: '108.3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm' }));
     fireEvent.click(screen.getByRole('button', { name: 'Di chuyển điểm hành trình 2 lên' }));
 
     expect(await screen.findByText('Đã di chuyển điểm hành trình 2 lên.')).toBeInTheDocument();

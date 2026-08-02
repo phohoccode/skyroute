@@ -210,6 +210,17 @@
   transition-timing-function: var(--motion-ease-standard);
 }
 
+.route-map-canvas-frame[data-interaction-active='true'] .maplibregl-canvas-container {
+  cursor: crosshair;
+}
+
+.route-map-canvas-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
 .route-map-marker {
   display: grid;
   width: 2.75rem;

@@ -61,6 +61,7 @@ import {
   createAnalysisJobId,
   createAnalysisRetryIdempotencyKey,
 } from './analysis-job.contract';
+import { isAnalysisFailureRetryable } from './analysis-retry.policy';
 import { sha256CanonicalJson } from './canonical-json';
 
 type AnalysisDependencies = Readonly<{
@@ -320,16 +321,13 @@ export class AnalysisSnapshotService {
         .getRepository(FlightAnalysis)
         .createQueryBuilder('analysis')
         .innerJoin('analysis.flightPlan', 'flightPlan')
+        .leftJoinAndSelect('analysis.weatherSnapshots', 'weatherSnapshots')
         .where('analysis.id = :analysisId', { analysisId })
         .andWhere('flightPlan.owner_id = :ownerId', { ownerId: principal.userId })
         .setLock('pessimistic_write')
         .getOne();
       if (failed === null) throw new FlightPlanNotFoundException();
-      if (
-        failed.status !== FlightAnalysisStatus.FAILED ||
-        (failed.failureCode !== 'ANALYSIS_ENQUEUE_FAILED' &&
-          failed.failureCode !== 'ANALYSIS_PROCESSING_FAILED')
-      ) {
+      if (!isAnalysisFailureRetryable(failed)) {
         throw new AnalysisRetryNotAllowedException();
       }
       const flightPlan = await this.loadOwnedActivePlan(

@@ -1,22 +1,25 @@
 'use client';
 
 import { CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 
-import { getAnalysisFailureMessage } from '@web/content/vi/domain-messages';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { getAnalysisStatusPresentation } from '@web/features/flight-plans/status-presentations';
 import { ApiClientError } from '@web/features/auth/api/api-client';
 import type { AnalysisState } from '../api/analysis-api';
+import type { AnalysisEligibility } from '../analysis-eligibility';
+import type { AnalysisFailurePresentation } from '../analysis-failure-presentation';
 
 type AnalysisPanelProps = Readonly<{
   analysisId: string | null;
+  analysisEligibility: AnalysisEligibility;
   connection: 'POLLING' | 'STREAMING' | null;
+  failurePresentation: AnalysisFailurePresentation | null;
+  isFailureActionPending: boolean;
   isLongQueued: boolean;
-  isRetrying: boolean;
-  isRouteDirty: boolean;
   isSubmitting: boolean;
+  onFailureAction(): void;
   onRefresh(): void;
-  onRetry(): void;
   onSubmit(): void;
   retryError: unknown | null;
   state: AnalysisState | null;
@@ -89,45 +92,37 @@ function getStagePresentation(stage: string) {
   );
 }
 
-function failureAction(state: AnalysisState): string {
-  if (state.outdated) return 'Lưu lộ trình hiện tại và chạy một phân tích mới.';
-  if (state.failure?.retryable === true || state.retryable === true) {
-    return 'Bạn có thể thử phân tích lại. Kết quả cũ, nếu có, vẫn được giữ nguyên.';
-  }
-  if (state.failure?.code === 'WEATHER_FORECAST_TIME_UNSUPPORTED') {
-    return 'Chọn thời gian bay nằm trong khoảng dự báo được hỗ trợ, lưu kế hoạch rồi phân tích lại.';
-  }
-  if (state.failure?.code === 'WEATHER_MINIMUM_COVERAGE_NOT_MET') {
-    return 'Kiểm tra thời gian bay và lộ trình, sau đó chạy một phân tích mới.';
-  }
-  return 'Kiểm tra dữ liệu kế hoạch đã lưu trước khi chạy một phân tích mới.';
-}
-
 export function AnalysisPanel({
   analysisId,
+  analysisEligibility,
   connection,
+  failurePresentation,
+  isFailureActionPending,
   isLongQueued,
-  isRetrying,
-  isRouteDirty,
   isSubmitting,
+  onFailureAction,
   onRefresh,
-  onRetry,
   onSubmit,
   retryError,
   state,
   submissionError,
 }: AnalysisPanelProps) {
-  const canRetry =
-    state?.status === 'FAILED' &&
-    (state.retryable === true || state.failure?.retryable === true) &&
-    !state.outdated;
+  const actionErrorHeadingRef = useRef<HTMLParagraphElement>(null);
   const stage = state === null ? null : getStagePresentation(state.progressStage);
   const queueUnavailable =
     submissionError instanceof ApiClientError &&
     submissionError.options.code === 'ANALYSIS_QUEUE_UNAVAILABLE';
 
+  useEffect(() => {
+    if (retryError !== null) actionErrorHeadingRef.current?.focus({ preventScroll: true });
+  }, [retryError]);
+
   return (
-    <section aria-labelledby="analysis-status-heading" className="min-w-0 space-y-5">
+    <section
+      aria-busy={isFailureActionPending || isSubmitting}
+      aria-labelledby="analysis-status-heading"
+      className="min-w-0 space-y-5"
+    >
       <div>
         <h3 className="text-base font-semibold" id="analysis-status-heading">
           Trạng thái phân tích
@@ -138,14 +133,12 @@ export function AnalysisPanel({
         </p>
       </div>
 
-      {isRouteDirty || analysisId === null ? (
+      {!analysisEligibility.eligible && state?.status !== 'FAILED' ? (
         <p
           className="rounded-md border border-warning/40 bg-warning/5 p-4 text-sm text-warning"
           role="status"
         >
-          {isRouteDirty
-            ? 'Lộ trình có thay đổi chưa lưu. Hãy đóng bảng, lưu kế hoạch rồi bắt đầu phân tích.'
-            : 'Hãy lưu kế hoạch bay hoàn chỉnh trước khi bắt đầu phân tích.'}
+          {analysisEligibility.message}
         </p>
       ) : null}
 
@@ -167,7 +160,7 @@ export function AnalysisPanel({
 
       {submissionError !== null || retryError !== null ? (
         <div className="rounded-md border border-destructive/40 bg-destructive/5 p-4" role="alert">
-          <p className="font-medium">
+          <p className="font-medium" ref={actionErrorHeadingRef} tabIndex={-1}>
             {queueUnavailable
               ? 'Dịch vụ phân tích hiện chưa sẵn sàng'
               : 'Không thể bắt đầu phân tích'}
@@ -223,36 +216,44 @@ export function AnalysisPanel({
                   className="mt-0.5 size-5 shrink-0 text-destructive"
                 />
                 <div className="min-w-0">
-                  <h4 className="text-lg font-semibold">Phân tích chưa hoàn tất</h4>
+                  <h4 className="text-lg font-semibold">
+                    {failurePresentation?.title ?? 'Phân tích chưa hoàn tất'}
+                  </h4>
                   <p className="mt-2 text-sm">
-                    {state.failure === null
-                      ? 'Không thể hoàn tất phân tích tại thời điểm này.'
-                      : getAnalysisFailureMessage(state.failure.code)}
+                    {failurePresentation?.description ??
+                      'Không thể hoàn tất phân tích tại thời điểm này.'}
                   </p>
                   <div className="mt-4 rounded-md border bg-background/70 p-3 text-sm">
-                    <p className="font-medium">Bước tiếp theo</p>
-                    <p className="mt-1 text-muted-foreground">{failureAction(state)}</p>
+                    <p className="font-medium">Bạn có thể làm gì tiếp theo?</p>
+                    <p className="mt-1 text-muted-foreground">
+                      {failurePresentation?.nextAction ??
+                        'Kiểm tra lại kế hoạch trước khi phân tích lại.'}
+                    </p>
                   </div>
                   {state.failure?.stage === undefined ? null : (
                     <p className="mt-3 text-sm text-muted-foreground">
                       Dừng tại: {getStagePresentation(state.failure.stage).title}.
                     </p>
                   )}
-                  {canRetry ? (
+                  {failurePresentation?.actionLabel === null ||
+                  failurePresentation === null ? null : (
                     <button
                       className="motion-action mt-4 inline-flex min-h-11 items-center gap-2 rounded-md border bg-background px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 max-sm:w-full max-sm:justify-center"
-                      disabled={isRetrying}
-                      onClick={onRetry}
+                      disabled={isFailureActionPending}
+                      onClick={onFailureAction}
                       type="button"
                     >
-                      {isRetrying ? (
+                      {isFailureActionPending ? (
                         <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-                      ) : (
+                      ) : failurePresentation.retryMode === 'retry-now' ||
+                        failurePresentation.retryMode === 'save-and-retry' ? (
                         <RefreshCw aria-hidden="true" className="size-4" />
-                      )}
-                      Thử phân tích lại
+                      ) : null}
+                      {isFailureActionPending
+                        ? 'Đang bắt đầu phân tích…'
+                        : failurePresentation.actionLabel}
                     </button>
-                  ) : null}
+                  )}
                 </div>
               </div>
             </div>
@@ -304,7 +305,8 @@ export function AnalysisPanel({
           )}
           {state.outdated ? (
             <p className="text-sm text-warning">
-              Kết quả này thuộc lộ trình cũ. Hãy lưu thay đổi và phân tích lại.
+              Kết quả này được tạo từ phiên bản lộ trình {state.routeVersion}; kế hoạch đã lưu hiện
+              dùng phiên bản khác.
             </p>
           ) : null}
         </div>

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiClientError } from '@web/features/auth/api/api-client';
@@ -21,7 +22,20 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@web/features/flight-plans/components/route-map', () => ({
-  RouteMap: () => <div aria-label="Bản đồ lộ trình" />,
+  RouteMap: ({
+    onMapClick,
+    toolbarActions,
+  }: Readonly<{
+    onMapClick(longitude: number, latitude: number): void;
+    toolbarActions?: ReactNode;
+  }>) => (
+    <div aria-label="Bản đồ lộ trình">
+      {toolbarActions}
+      <button onClick={() => onMapClick(108, 16)} type="button">
+        Click map
+      </button>
+    </div>
+  ),
 }));
 
 const drones = [
@@ -139,6 +153,23 @@ function plan(routeVersion = 0): FlightPlan {
   };
 }
 
+function completePlan(routeVersion = 1, waypointCount = 2): FlightPlan {
+  return {
+    ...plan(routeVersion),
+    routeComplete: true,
+    waypoints: Array.from({ length: waypointCount }, (_, index) => ({
+      altitudeMeters: '0.000',
+      hoverSeconds: '0.00',
+      id: String(index + 1),
+      latitude: 16 + index * 0.1,
+      longitude: 108 + index * 0.1,
+      order: index,
+      speedMps: '1.000',
+      type: index === 0 ? ('HOME' as const) : ('WAYPOINT' as const),
+    })),
+  };
+}
+
 function renderWizard(planId?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return {
@@ -179,6 +210,10 @@ async function selectRouteInputs(): Promise<void> {
   });
   fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
   await screen.findByText('Các điểm lộ trình');
+  fireEvent.click(screen.getByRole('button', { name: 'Chọn điểm xuất phát trên bản đồ' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm hành trình trên bản đồ' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
 }
 
 function selectRoutePoint(name: RegExp): void {
@@ -216,7 +251,7 @@ describe('FlightPlanWizard', () => {
     expect(flightPlanMutationCalls()).toHaveLength(0);
   });
 
-  it('shows standard and custom labels, resets the battery when the drone changes, and exposes speed source', async () => {
+  it('shows standard and custom labels, resets the battery when the drone changes, and exposes the speed limit', async () => {
     renderWizard();
     const droneSelect = await screen.findByLabelText('Drone đang hoạt động');
     expect(
@@ -243,9 +278,7 @@ describe('FlightPlanWizard', () => {
       target: { value: '21' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
-    expect(await screen.findByText(/Tốc độ tối đa: 7 m\/s/)).toHaveTextContent(
-      'Cấu hình do bạn cung cấp',
-    );
+    expect(await screen.findByText('Tốc độ tối đa của drone: 7 m/s')).toBeInTheDocument();
   });
 
   it('keeps a new plan local until final route submission', async () => {
@@ -273,6 +306,10 @@ describe('FlightPlanWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
 
     await screen.findByText('Các điểm lộ trình');
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn điểm xuất phát trên bản đồ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm hành trình trên bản đồ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
     selectRoutePoint(/^Điểm hành trình 1/);
     fireEvent.change(screen.getByLabelText('Vĩ độ'), { target: { value: '16.4' } });
     await waitFor(() => {
@@ -422,7 +459,7 @@ describe('FlightPlanWizard', () => {
       if (path === '/flight-plans' && init?.method === 'POST') return Promise.resolve(plan());
       if (path === '/flight-plans/1' && init?.method === 'PATCH') return Promise.resolve(plan());
       if (path === '/flight-plans/1/waypoints' && init?.method === 'PUT') {
-        return Promise.resolve({ ...plan(1), routeComplete: true });
+        return Promise.resolve(completePlan(1, 3));
       }
       return Promise.resolve([]);
     });
@@ -431,6 +468,9 @@ describe('FlightPlanWizard', () => {
     expect(flightPlanMutationCalls()).toHaveLength(0);
     expect(replace).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Nhập tọa độ thủ công' }));
+    fireEvent.change(screen.getByLabelText('Vĩ độ'), { target: { value: '16.2' } });
+    fireEvent.change(screen.getByLabelText('Kinh độ'), { target: { value: '108.2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm' }));
     expect(
       screen.getByRole('button', { name: 'Di chuyển điểm hành trình 2 lên' }),
     ).toBeInTheDocument();
@@ -458,6 +498,12 @@ describe('FlightPlanWizard', () => {
     expect(routePayload.waypoints.map((item) => item.order)).toEqual([0, 1, 2]);
     expect(routePayload.waypoints.every((item) => item.clientId === undefined)).toBe(true);
     expect(replace).toHaveBeenCalledWith('/flight-plans/1');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Bắt đầu phân tích' })).toHaveAttribute(
+        'data-analysis-eligibility',
+        'ELIGIBLE',
+      ),
+    );
   });
 
   it('blocks a route speed above the selected drone limit before saving', async () => {
@@ -525,7 +571,7 @@ describe('FlightPlanWizard', () => {
             }),
           );
         }
-        return Promise.resolve({ ...plan(1), routeComplete: true });
+        return Promise.resolve(completePlan());
       }
       return Promise.resolve([]);
     });
@@ -567,7 +613,7 @@ describe('FlightPlanWizard', () => {
     expect(screen.getByRole('button', { name: 'Đang lưu lộ trình...' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Nhập tọa độ thủ công' })).toBeDisabled();
     expect(completeRoute).toBeDefined();
-    completeRoute?.({ ...plan(1), routeComplete: true });
+    completeRoute?.(completePlan());
     expect(await screen.findByText('Đã lưu thay đổi')).toBeInTheDocument();
   });
 

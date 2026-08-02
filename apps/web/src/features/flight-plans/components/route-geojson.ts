@@ -1,3 +1,5 @@
+import { isValidRouteCoordinate } from '../validation/route-coordinate';
+
 export type EditableRoutePoint = Readonly<{
   clientId: string;
   latitude: number;
@@ -17,19 +19,8 @@ export type GeoJsonLineString = Readonly<{
 export const routeSourceId = 'flight-plan-route';
 export const routeLayerId = 'flight-plan-route-line';
 
-function isValidCoordinate(point: EditableRoutePoint): boolean {
-  return (
-    Number.isFinite(point.latitude) &&
-    Number.isFinite(point.longitude) &&
-    point.latitude >= -90 &&
-    point.latitude <= 90 &&
-    point.longitude >= -180 &&
-    point.longitude <= 180
-  );
-}
-
 export function getRouteCoordinates(points: readonly EditableRoutePoint[]): [number, number][] {
-  return points.filter(isValidCoordinate).map((point) => [point.longitude, point.latitude]);
+  return points.filter(isValidRouteCoordinate).map((point) => [point.longitude, point.latitude]);
 }
 
 export function getRouteLineGeoJson(points: readonly EditableRoutePoint[]): GeoJsonLineString {

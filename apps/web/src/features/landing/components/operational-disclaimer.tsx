@@ -13,21 +13,24 @@ export function OperationalDisclaimer({ compact = false }: Readonly<{ compact?: 
             className={compact ? 'text-base font-semibold' : 'text-xl font-semibold'}
             id="operational-responsibility-heading"
           >
-            Hỗ trợ lập kế hoạch, không phải phê duyệt chuyến bay
+            Hỗ trợ lập kế hoạch, không thay thế quyết định của người vận hành
           </h2>
+
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            SkyRoute là công cụ hỗ trợ quyết định. Hệ thống không cung cấp tư vấn pháp lý, phê duyệt
-            của cơ quan hàng không hoặc thay thế quy trình vận hành được chứng nhận. Trạng thái Sẵn
-            sàng chỉ cho biết kế hoạch đã đáp ứng các điều kiện hiện có trong SkyRoute; trạng thái
-            này không bảo đảm chuyến bay an toàn hoặc hợp pháp.
+            SkyRoute giúp bạn lập kế hoạch và cung cấp thông tin hỗ trợ trước chuyến bay. Hệ thống
+            không thay thế quy trình vận hành, không phê duyệt chuyến bay và không cung cấp tư vấn
+            pháp lý. Trạng thái <strong>Sẵn sàng</strong> chỉ phản ánh rằng kế hoạch đáp ứng các
+            điều kiện được kiểm tra trong SkyRoute, không đồng nghĩa chuyến bay chắc chắn an toàn
+            hoặc tuân thủ mọi quy định.
           </p>
+
           {!compact ? (
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Người vận hành vẫn chịu trách nhiệm kiểm tra quy định hiện hành, nguồn thông tin không
-              phận và NOTAM, thời tiết, điều kiện địa điểm, tình trạng drone và pin cùng hướng dẫn
-              của nhà sản xuất trước mỗi chuyến bay. Dữ liệu từ các nguồn bên ngoài, quy tắc và khu
-              vực hạn chế có thể thiếu, trễ hoặc lỗi thời. Mức dùng pin, thời lượng và điều kiện
-              thực tế có thể khác ước tính.
+              Trước mỗi chuyến bay, người vận hành cần xác minh quy định hiện hành, khu vực hạn chế
+              bay, NOTAM, thời tiết, điều kiện thực tế tại địa điểm, tình trạng drone, pin và hướng
+              dẫn của nhà sản xuất. Dữ liệu từ các nguồn bên ngoài có thể được cập nhật chậm hoặc
+              không đầy đủ; các kết quả ước tính về pin, thời gian bay và quãng đường chỉ mang tính
+              tham khảo.
             </p>
           ) : null}
         </div>

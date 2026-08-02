@@ -35,7 +35,7 @@ import {
   localDateTimeToIso,
   type FlightPlanFormValues,
 } from '../validation/flight-plan-schemas';
-import { RouteEditor } from './route-editor';
+import { RouteEditor, type AnalysisInputSection, type SavedAnalysisTarget } from './route-editor';
 import { getBatteries, getDrones, droneQueryKeys } from '@web/features/drones/api/drone-api';
 import type { UserDrone } from '@web/features/drones/types';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
@@ -65,7 +65,7 @@ type FlightPlanWizardProps =
 const submittingForms = new WeakSet<HTMLFormElement>();
 let nextRouteClientId = 0;
 
-function routePoint(type: WaypointType, longitude = 0, latitude = 0): RoutePointValues {
+function routePoint(type: WaypointType, longitude: number, latitude: number): RoutePointValues {
   nextRouteClientId += 1;
   return {
     altitudeMeters: 0,
@@ -85,7 +85,7 @@ function emptyFormValues(): FlightPlanFormValues {
     batteryId: '',
     scheduledAt: formatDateTimeForInput(new Date().toISOString()),
     reservePercent: 20,
-    waypoints: [routePoint('HOME'), routePoint('WAYPOINT')],
+    waypoints: [],
   };
 }
 
@@ -107,18 +107,16 @@ function valuesFromPlan(plan: FlightPlan): FlightPlanFormValues {
 
 function getSpeedSpecification(
   drone: UserDrone | undefined,
-): Readonly<{ maximumSpeedMps: number; source: string }> | undefined {
+): Readonly<{ maximumSpeedMps: number }> | undefined {
   if (drone === undefined) return undefined;
   if (drone.configuration.type === 'STANDARD') {
     return {
       maximumSpeedMps: Number(drone.configuration.droneModel.maxSpeedMps),
-      source: 'Mẫu tiêu chuẩn trong danh mục',
     };
   }
 
   return {
     maximumSpeedMps: drone.configuration.specs.maxSpeedMps,
-    source: 'Cấu hình do bạn cung cấp',
   };
 }
 
@@ -356,9 +354,14 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       });
     },
     onSuccess: async (plan, input) => {
+      const selectedIndex = input.waypoints.findIndex(
+        (waypoint) => waypoint.clientId === selectedClientId,
+      );
+      const canonicalValues = valuesFromPlan(plan);
       form.clearErrors('root');
-      form.reset(input);
+      form.reset(canonicalValues);
       setPersistedPlan(plan);
+      setSelectedClientId(canonicalValues.waypoints[selectedIndex]?.clientId ?? null);
       setSaveConfirmation(true);
       await queryClient.invalidateQueries({ queryKey: flightPlanQueryKeys.all });
       await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
@@ -437,11 +440,11 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
     });
   };
 
-  const saveFinalRoute = async (input: FlightPlanFormValues): Promise<void> => {
+  const saveFinalRoute = async (input: FlightPlanFormValues): Promise<FlightPlan | null> => {
     if (batteryReferenceError !== undefined) {
       form.setError('batteryId', { message: batteryReferenceError, type: 'battery-reference' });
       setStep(2);
-      return;
+      return null;
     }
     const maximumSpeedMps = speedSpecification?.maximumSpeedMps;
     const invalidSpeedIndex =
@@ -453,9 +456,34 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
         message: `Tốc độ không được vượt quá ${maximumSpeedMps} m/s.`,
       });
       setStep(3);
-      return;
+      return null;
     }
-    await saveMutation.mutateAsync(input);
+    return saveMutation.mutateAsync(input);
+  };
+
+  const saveForAnalysis = async (): Promise<SavedAnalysisTarget | null> => {
+    const valid = await form.trigger(undefined, { shouldFocus: false });
+    if (!valid) {
+      handleInvalidFinalSave();
+      return null;
+    }
+    const saved = await saveFinalRoute(form.getValues());
+    return saved === null ? null : { flightPlanId: saved.id, routeVersion: saved.routeVersion };
+  };
+
+  const editAnalysisInput = (section: AnalysisInputSection): void => {
+    const nextStep: WizardStep = section === 'route' ? 3 : 2;
+    setStep(nextStep);
+    if (section === 'route') setWaypointPanelOpen(true);
+    requestAnimationFrame(() => {
+      const targetId =
+        section === 'battery'
+          ? 'flight-plan-battery'
+          : section === 'time'
+            ? 'flight-plan-scheduled-at'
+            : 'flight-plan-route-editor';
+      document.getElementById(targetId)?.focus({ preventScroll: false });
+    });
   };
 
   const createFlightPlanFromFinalAction = async (input: FlightPlanFormValues): Promise<void> => {
@@ -879,6 +907,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 isCalculationLoading={calculationQuery.isLoading}
                 isCalculationOutdated={isCalculationOutdated}
                 isRouteDirty={isDirty}
+                routeComplete={activePlan?.routeComplete ?? false}
                 isSaving={isSaving}
                 isWaypointPanelOpen={waypointPanelOpen}
                 maximumSpeedMps={speedSpecification?.maximumSpeedMps}
@@ -887,15 +916,17 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 move={waypoints.move}
                 onAnalysisOpenChange={setAnalysisDrawerOpen}
                 onCreatePoint={routePoint}
+                onEditAnalysisInput={editAnalysisInput}
                 onRetryCalculation={() => void calculationQuery.refetch()}
+                onSaveForAnalysis={saveForAnalysis}
                 onSelectedClientIdChange={setSelectedClientId}
                 onWaypointPanelOpenChange={setWaypointPanelOpen}
                 prepend={waypoints.prepend}
                 register={form.register}
                 remove={waypoints.remove}
+                routeVersion={activePlan?.routeVersion}
                 selectedClientId={selectedClientId}
                 setValue={form.setValue}
-                speedSource={speedSpecification?.source}
               />
               <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
                 <button

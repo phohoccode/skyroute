@@ -124,13 +124,13 @@ export default function HomePage() {
               </p>
               <h1 className="mt-3 text-4xl font-semibold sm:text-5xl lg:text-6xl">SkyRoute</h1>
               <p className="mt-5 max-w-2xl text-lg leading-8 text-slate-100 sm:text-xl">
-                Lập kế hoạch bay drone với bối cảnh rõ ràng hơn về lộ trình, pin, khu vực hạn chế,
-                thời tiết, địa hình và quy tắc an toàn.
+                Lập kế hoạch bay drone với đầy đủ thông tin về lộ trình, thời lượng pin, khu vực hạn
+                chế, thời tiết, địa hình và các quy tắc an toàn.
               </p>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-200 sm:text-base">
-                Thiết lập lộ trình có cấu trúc, xem các phát hiện có giải thích và lưu dữ liệu làm
-                cơ sở cho từng quyết định trước chuyến bay. SkyRoute hỗ trợ người vận hành, không
-                phê duyệt hoặc điều khiển chuyến bay.
+                Thiết lập lộ trình trực quan, xem thông tin cần thiết trước chuyến bay và lưu kế
+                hoạch để quản lý, chỉnh sửa hoặc sử dụng lại khi cần. SkyRoute là công cụ hỗ trợ lập
+                kế hoạch và quản lý chuyến bay, không tự động phê duyệt hoặc điều khiển drone.
               </p>
               <div className="mt-7">
                 <LandingActions inverse />
@@ -202,17 +202,21 @@ export default function HomePage() {
             <OperationalDisclaimer />
             <div className="border-y py-5">
               <BatteryCharging aria-hidden="true" className="size-5 text-primary" />
-              <h2 className="mt-4 text-xl font-semibold">Ước tính vẫn chỉ là ước tính</h2>
+              <h2 className="mt-4 text-xl font-semibold">Kết quả chỉ mang tính tham khảo</h2>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Kết quả về pin, thời gian, quãng đường, thời tiết và địa hình phụ thuộc vào thông
-                tin bạn cung cấp cùng dữ liệu hiện có. Điều kiện và hiệu năng drone trong chuyến bay
-                thực tế có thể khác.
+                Các thông tin như mức tiêu thụ pin, thời gian bay, quãng đường, điều kiện thời tiết
+                và địa hình được ước tính dựa trên dữ liệu hiện có và thông tin bạn cung cấp. Kết
+                quả thực tế có thể thay đổi tùy theo điều kiện môi trường, thiết bị và quá trình vận
+                hành.
               </p>
+
               <ClipboardCheck aria-hidden="true" className="mt-6 size-5 text-primary" />
-              <h3 className="mt-3 font-semibold">Người vận hành vẫn phải kiểm tra</h3>
+              <h3 className="mt-3 font-semibold">Người vận hành chịu trách nhiệm cuối cùng</h3>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Kiểm tra quy định, giấy phép, thông báo không phận, hạn chế địa phương, nguy cơ tại
-                địa điểm và quy trình của nhà sản xuất bằng các nguồn có thẩm quyền phù hợp.
+                Trước mỗi chuyến bay, hãy kiểm tra các quy định hiện hành, giấy phép cần thiết, khu
+                vực hạn chế bay, điều kiện thời tiết và hướng dẫn từ nhà sản xuất. SkyRoute chỉ hỗ
+                trợ lập kế hoạch và cung cấp thông tin, không thay thế quyết định của người vận
+                hành.
               </p>
             </div>
           </div>

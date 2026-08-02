@@ -5,13 +5,11 @@ import {
   LoaderCircle,
   LocateFixed,
   MapPin,
-  MousePointer2,
   RefreshCw,
-  Route,
   ShieldBan,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   GeoJSONSource,
   LayerSpecification,
@@ -26,6 +24,7 @@ import {
   readGeolocationPermissionState,
   reportGeolocationDiagnostic,
   USER_LOCATION_MESSAGES,
+  type GeolocationPermissionState,
 } from './user-geolocation';
 import {
   getPointLabel,
@@ -36,6 +35,7 @@ import {
   routeSourceId,
   type EditableRoutePoint,
 } from './route-geojson';
+import type { UserLocationRequestSource, UserLocationResolution } from './route-map.types';
 import {
   getEmptyRestrictedZoneGeoJson,
   getRestrictedZoneGeoJson,
@@ -58,6 +58,7 @@ import { mapMotionDuration } from '@web/lib/motion';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { getRestrictedZoneTypePresentation } from '@web/components/status/airspace-status-presentations';
 import { getSeverityPresentation } from '@web/components/status/severity-presentations';
+import { isValidRouteCoordinate } from '../validation/route-coordinate';
 import {
   DEFAULT_VIETNAM_MAP_CENTER,
   DEFAULT_VIETNAM_MAP_ZOOM,
@@ -77,14 +78,19 @@ type BatteryFocusLocation = Readonly<{
   segmentType: 'OUTBOUND' | 'RETURN_HOME' | null;
   timelineKey: string;
 }>;
-
 export type RouteMapProps = Readonly<{
+  autoLocateUser?: boolean;
   fitInitialRoute: boolean;
   isEditable: boolean;
   interactionMode: MapInteractionMode;
   layoutVersion: number;
   onMapClick(longitude: number, latitude: number): void;
   onPointDragEnd(clientId: string, longitude: number, latitude: number): void;
+  onUserLocationResolved?(
+    longitude: number,
+    latitude: number,
+    source: UserLocationRequestSource,
+  ): UserLocationResolution;
   onClearRestrictedZoneSelection?(): void;
   onSelectPoint(clientId: string): void;
   onSelectRestrictedZone?(zoneId: string, findingKey: string | null): void;
@@ -99,6 +105,7 @@ export type RouteMapProps = Readonly<{
   selectedWeatherSampleKey?: string | null;
   selectedTerrainLocation?: TerrainFocusLocation | null;
   selectedBatteryLocation?: BatteryFocusLocation | null;
+  toolbarActions?: ReactNode;
   weatherSamples?: readonly WeatherMapSample[];
 }>;
 
@@ -111,6 +118,7 @@ type WeatherMarkerRecord = Readonly<{
   marker: MapLibreMarker;
 }>;
 type BasemapErrorKind = 'IMPORT' | 'NETWORK' | 'RESOURCE' | 'STYLE' | 'WEBGL';
+type MapRenderState = 'ERROR' | 'LOADING' | 'READY';
 type GeolocationState = Readonly<{
   message: string | null;
   status: 'ERROR' | 'IDLE' | 'LOCATING' | 'SUCCESS';
@@ -122,6 +130,7 @@ const noopClearRestrictedZoneSelection = (): void => undefined;
 const noopSelectRestrictedZone = (): void => undefined;
 const noopSelectWeatherSample = (): void => undefined;
 const noopSelectBatteryTimeline = (): void => undefined;
+const preserveUserLocation = (): UserLocationResolution => 'HOME_PRESERVED';
 const geolocationOptions: PositionOptions = {
   enableHighAccuracy: true,
   maximumAge: 30_000,
@@ -156,15 +165,35 @@ function reportBasemapError(kind: BasemapErrorKind): void {
   console.error('[SKYROUTE_BASEMAP_ERROR]', { kind });
 }
 
-function isCoordinate(point: EditableRoutePoint): boolean {
-  return (
-    Number.isFinite(point.latitude) &&
-    Number.isFinite(point.longitude) &&
-    point.latitude >= -90 &&
-    point.latitude <= 90 &&
-    point.longitude >= -180 &&
-    point.longitude <= 180
-  );
+function reportMapDiagnostic(
+  event: string,
+  map: MapLibreMap | null,
+  container: HTMLDivElement | null,
+): void {
+  if (
+    process.env.NODE_ENV !== 'development' ||
+    process.env.NEXT_PUBLIC_DEBUG_FLIGHT_PLAN_WIZARD !== 'true'
+  ) {
+    return;
+  }
+
+  const canvas = map?.getCanvas();
+  const containerBounds = container?.getBoundingClientRect();
+  const canvasBounds = canvas?.getBoundingClientRect();
+  console.info('[FP_ROUTE_MAP]', {
+    canvas:
+      canvasBounds === undefined
+        ? null
+        : { height: canvasBounds.height, width: canvasBounds.width },
+    container:
+      containerBounds === undefined
+        ? null
+        : { height: containerBounds.height, width: containerBounds.width },
+    event,
+    loaded: map?.loaded() ?? false,
+    styleLoaded: map?.isStyleLoaded() ?? false,
+    timestamp: new Date().toISOString(),
+  });
 }
 
 function createMarkerElement(): HTMLButtonElement {
@@ -421,12 +450,14 @@ function ensureRestrictedZoneSelectionLayers(map: MapLibreMap): void {
 }
 
 export function RouteMap({
+  autoLocateUser = false,
   fitInitialRoute,
   isEditable,
   interactionMode,
   layoutVersion,
   onMapClick,
   onPointDragEnd,
+  onUserLocationResolved = preserveUserLocation,
   onClearRestrictedZoneSelection = noopClearRestrictedZoneSelection,
   onSelectPoint,
   onSelectRestrictedZone = noopSelectRestrictedZone,
@@ -441,6 +472,7 @@ export function RouteMap({
   selectedWeatherSampleKey = null,
   selectedTerrainLocation = null,
   selectedBatteryLocation = null,
+  toolbarActions,
   weatherSamples = [],
 }: RouteMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -452,6 +484,7 @@ export function RouteMap({
   const userLocationMarkerRef = useRef<MapLibreMarker | null>(null);
   const geolocationRequestRef = useRef(0);
   const geolocationPendingRef = useRef(false);
+  const autoLocationAttemptedRef = useRef(false);
   const loadedRef = useRef(false);
   const routeWasFittedRef = useRef(false);
   const lastRouteSignatureRef = useRef<string | null>(null);
@@ -461,6 +494,7 @@ export function RouteMap({
     interactionMode,
     onMapClick,
     onPointDragEnd,
+    onUserLocationResolved,
     onSelectPoint,
     onSelectRestrictedZone,
     onSelectBatteryTimeline,
@@ -469,6 +503,7 @@ export function RouteMap({
   const [retryVersion, setRetryVersion] = useState(0);
   const [renderVersion, setRenderVersion] = useState(0);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [mapRenderState, setMapRenderState] = useState<MapRenderState>('LOADING');
   const [geolocation, setGeolocation] = useState<GeolocationState>({
     message: null,
     status: 'IDLE',
@@ -481,6 +516,7 @@ export function RouteMap({
       interactionMode,
       onMapClick,
       onPointDragEnd,
+      onUserLocationResolved,
       onSelectPoint,
       onSelectRestrictedZone,
       onSelectBatteryTimeline,
@@ -490,6 +526,7 @@ export function RouteMap({
     interactionMode,
     onMapClick,
     onPointDragEnd,
+    onUserLocationResolved,
     onSelectPoint,
     onSelectRestrictedZone,
     onSelectBatteryTimeline,
@@ -514,7 +551,9 @@ export function RouteMap({
     const showMapError = (kind: BasemapErrorKind): void => {
       if (!active) return;
       reportBasemapError(kind);
+      reportMapDiagnostic(`error:${kind.toLowerCase()}`, map, container);
       setMapError(basemapErrorMessage(kind));
+      setMapRenderState('ERROR');
     };
 
     const initializeMap = async (): Promise<void> => {
@@ -537,33 +576,41 @@ export function RouteMap({
         });
         mapRef.current = map;
         const mapInstance = map;
+        reportMapDiagnostic('initialized', mapInstance, container);
 
         onStyleLoad = (): void => {
           if (!active) return;
-          ensureRestrictedZoneLayers(mapInstance);
-          if (mapInstance.getSource(routeSourceId) === undefined) {
-            mapInstance.addSource(routeSourceId, {
-              data: getRouteLineGeoJson([]),
-              type: 'geojson',
-            });
+          try {
+            ensureRestrictedZoneLayers(mapInstance);
+            if (mapInstance.getSource(routeSourceId) === undefined) {
+              mapInstance.addSource(routeSourceId, {
+                data: getRouteLineGeoJson([]),
+                type: 'geojson',
+              });
+            }
+            if (mapInstance.getLayer(routeLayerId) === undefined) {
+              addLayerBeforeBasemapLabels(
+                mapInstance,
+                {
+                  id: routeLayerId,
+                  layout: { 'line-cap': 'round', 'line-join': 'round' },
+                  paint: { 'line-color': '#2563eb', 'line-width': 4 },
+                  source: routeSourceId,
+                  type: 'line',
+                },
+                getFirstBasemapSymbolLayerId(mapInstance),
+              );
+            }
+            ensureRestrictedZoneSelectionLayers(mapInstance);
+          } catch {
+            showMapError('STYLE');
+            return;
           }
-          if (mapInstance.getLayer(routeLayerId) === undefined) {
-            addLayerBeforeBasemapLabels(
-              mapInstance,
-              {
-                id: routeLayerId,
-                layout: { 'line-cap': 'round', 'line-join': 'round' },
-                paint: { 'line-color': '#2563eb', 'line-width': 4 },
-                source: routeSourceId,
-                type: 'line',
-              },
-              getFirstBasemapSymbolLayerId(mapInstance),
-            );
-          }
-          ensureRestrictedZoneSelectionLayers(mapInstance);
           loadedRef.current = true;
           setMapError(null);
+          setMapRenderState('READY');
           setRenderVersion((version) => version + 1);
+          reportMapDiagnostic('style-ready', mapInstance, container);
         };
         onError = (): void => {
           showMapError(
@@ -604,7 +651,10 @@ export function RouteMap({
         mapInstance.addControl(new mapLibre.NavigationControl(), 'top-right');
 
         if (typeof ResizeObserver !== 'undefined') {
-          resizeObserver = new ResizeObserver(() => mapInstance.resize());
+          resizeObserver = new ResizeObserver(() => {
+            mapInstance.resize();
+            reportMapDiagnostic('resized', mapInstance, container);
+          });
           resizeObserver.observe(container);
         }
 
@@ -618,6 +668,7 @@ export function RouteMap({
 
     return () => {
       active = false;
+      reportMapDiagnostic('cleanup', map, container);
       resizeObserver?.disconnect();
       for (const { marker } of markers.values()) marker.remove();
       markers.clear();
@@ -653,7 +704,7 @@ export function RouteMap({
     const mapLibre = mapLibreRef.current;
     if (map === null || mapLibre === null || !loadedRef.current) return;
 
-    const validPoints = points.filter(isCoordinate);
+    const validPoints = points.filter(isValidRouteCoordinate);
     const activeMarkerIds = new Set(validPoints.map((point) => point.clientId));
     for (const [clientId, record] of markersRef.current) {
       if (!activeMarkerIds.has(clientId)) {
@@ -717,7 +768,7 @@ export function RouteMap({
     const map = mapRef.current;
     if (map === null || selectedClientId === null) return;
     const point = points.find((candidate) => candidate.clientId === selectedClientId);
-    if (point === undefined) return;
+    if (point === undefined || !isValidRouteCoordinate(point)) return;
     map.easeTo({
       center: [point.longitude, point.latitude],
       duration: mapMotionDuration(),
@@ -865,136 +916,189 @@ export function RouteMap({
     lastSelectedZoneIdRef.current = selectedZone.id;
   }, [points, renderVersion, restrictedZones, selectedFinding, selectedZone]);
 
-  const locateUser = (): void => {
-    if (geolocationPendingRef.current) return;
-    if (typeof navigator === 'undefined' || navigator.geolocation === undefined) {
-      setGeolocation({
-        message: USER_LOCATION_MESSAGES.unsupported,
-        status: 'ERROR',
-      });
-      return;
-    }
-    if (globalThis.isSecureContext === false) {
-      setGeolocation({
-        message: USER_LOCATION_MESSAGES['insecure-context'],
-        status: 'ERROR',
-      });
-      reportGeolocationDiagnostic('error', {
-        permissionState: 'unavailable',
-        secureContext: false,
-      });
-      return;
-    }
-    const map = mapRef.current;
-    if (map === null || !loadedRef.current) {
-      setGeolocation({
-        message: 'Bản đồ chưa sẵn sàng. Hãy đợi bản đồ tải xong rồi thử lại.',
-        status: 'ERROR',
-      });
-      return;
-    }
+  const locateUser = useCallback(
+    (
+      source: UserLocationRequestSource,
+      knownPermissionState?: GeolocationPermissionState,
+    ): void => {
+      if (geolocationPendingRef.current) return;
+      if (typeof navigator === 'undefined' || navigator.geolocation === undefined) {
+        setGeolocation({
+          message: USER_LOCATION_MESSAGES.unsupported,
+          status: 'ERROR',
+        });
+        return;
+      }
+      if (globalThis.isSecureContext === false) {
+        setGeolocation({
+          message: USER_LOCATION_MESSAGES['insecure-context'],
+          status: 'ERROR',
+        });
+        reportGeolocationDiagnostic('error', {
+          permissionState: 'unavailable',
+          secureContext: false,
+        });
+        return;
+      }
+      const map = mapRef.current;
+      if (map === null || !loadedRef.current) {
+        setGeolocation({
+          message: 'Bản đồ chưa sẵn sàng. Hãy đợi bản đồ tải xong rồi thử lại.',
+          status: 'ERROR',
+        });
+        return;
+      }
 
-    const requestId = geolocationRequestRef.current + 1;
-    geolocationRequestRef.current = requestId;
-    geolocationPendingRef.current = true;
-    setGeolocation({ message: 'Đang xác định vị trí của bạn…', status: 'LOCATING' });
-    const permissionState = readGeolocationPermissionState();
-    void permissionState.then((state) =>
-      reportGeolocationDiagnostic('request', { permissionState: state, secureContext: true }),
-    );
-    try {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          if (geolocationRequestRef.current !== requestId) return;
+      const requestId = geolocationRequestRef.current + 1;
+      geolocationRequestRef.current = requestId;
+      geolocationPendingRef.current = true;
+      setGeolocation({ message: 'Đang xác định vị trí của bạn…', status: 'LOCATING' });
+      void (async () => {
+        const permissionState = knownPermissionState ?? (await readGeolocationPermissionState());
+        if (geolocationRequestRef.current !== requestId) return;
+        if (permissionState === 'denied') {
           geolocationPendingRef.current = false;
-          const activeMap = mapRef.current;
-          const mapLibre = mapLibreRef.current;
-          if (activeMap === null || mapLibre === null || !loadedRef.current) {
-            setGeolocation({
-              message: USER_LOCATION_MESSAGES['map-unavailable'],
-              status: 'ERROR',
-            });
-            return;
-          }
-          const coordinates = getValidPositionCoordinates(position);
-          if (coordinates === null) {
-            setGeolocation({ message: USER_LOCATION_MESSAGES.unknown, status: 'ERROR' });
-            return;
-          }
-          try {
-            if (userLocationMarkerRef.current === null) {
-              userLocationMarkerRef.current = new mapLibre.Marker({
-                element: createUserLocationElement(),
-              })
-                .setLngLat(coordinates)
-                .addTo(activeMap);
-            } else {
-              userLocationMarkerRef.current.setLngLat(coordinates);
-            }
-            activeMap.easeTo({
-              center: coordinates,
-              duration: mapMotionDuration(),
-              zoom: Math.max(activeMap.getZoom(), 15),
-            });
-          } catch {
-            setGeolocation({
-              message: USER_LOCATION_MESSAGES['map-unavailable'],
-              status: 'ERROR',
-            });
-            return;
-          }
-          void permissionState.then((state) =>
-            reportGeolocationDiagnostic('success', {
-              permissionState: state,
-              secureContext: true,
-            }),
-          );
           setGeolocation({
-            message: 'Đã hiển thị vị trí hiện tại. Vị trí này chưa được thêm vào lộ trình.',
-            status: 'SUCCESS',
+            message: USER_LOCATION_MESSAGES['permission-denied'],
+            status: 'ERROR',
           });
-        },
-        (error) => {
-          if (geolocationRequestRef.current !== requestId) return;
-          geolocationPendingRef.current = false;
-          const mappedError = mapGeolocationError(error);
-          void permissionState.then((state) =>
-            reportGeolocationDiagnostic('error', {
-              browserMessage: error.message,
-              errorCode: error.code,
-              permissionState: state,
-              secureContext: true,
-            }),
+          reportGeolocationDiagnostic('error', {
+            errorCode: 1,
+            permissionState,
+            secureContext: true,
+          });
+          return;
+        }
+        reportGeolocationDiagnostic('request', { permissionState, secureContext: true });
+        try {
+          navigator.geolocation.getCurrentPosition(
+            (position) => {
+              if (geolocationRequestRef.current !== requestId) return;
+              geolocationPendingRef.current = false;
+              const activeMap = mapRef.current;
+              const mapLibre = mapLibreRef.current;
+              if (activeMap === null || mapLibre === null || !loadedRef.current) {
+                setGeolocation({
+                  message: USER_LOCATION_MESSAGES['map-unavailable'],
+                  status: 'ERROR',
+                });
+                return;
+              }
+              const coordinates = getValidPositionCoordinates(position);
+              if (coordinates === null) {
+                setGeolocation({ message: USER_LOCATION_MESSAGES.unknown, status: 'ERROR' });
+                return;
+              }
+              try {
+                if (userLocationMarkerRef.current === null) {
+                  userLocationMarkerRef.current = new mapLibre.Marker({
+                    element: createUserLocationElement(),
+                  })
+                    .setLngLat(coordinates)
+                    .addTo(activeMap);
+                } else {
+                  userLocationMarkerRef.current.setLngLat(coordinates);
+                }
+                activeMap.easeTo({
+                  center: coordinates,
+                  duration: mapMotionDuration(),
+                  zoom: Math.max(activeMap.getZoom(), 15),
+                });
+              } catch {
+                setGeolocation({
+                  message: USER_LOCATION_MESSAGES['map-unavailable'],
+                  status: 'ERROR',
+                });
+                return;
+              }
+              reportGeolocationDiagnostic('success', {
+                permissionState,
+                secureContext: true,
+              });
+              const resolution = latestPropsRef.current.onUserLocationResolved(
+                coordinates[0],
+                coordinates[1],
+                source,
+              );
+              setGeolocation({
+                message:
+                  resolution === 'HOME_CREATED'
+                    ? 'Đã dùng vị trí hiện tại làm điểm xuất phát.'
+                    : resolution === 'HOME_REPLACEMENT_PENDING'
+                      ? 'Đã xác định vị trí. Hãy xác nhận trước khi thay điểm xuất phát.'
+                      : 'Đã xác định vị trí. Điểm xuất phát hiện tại được giữ nguyên.',
+                status: 'SUCCESS',
+              });
+            },
+            (error) => {
+              if (geolocationRequestRef.current !== requestId) return;
+              geolocationPendingRef.current = false;
+              const mappedError = mapGeolocationError(error);
+              reportGeolocationDiagnostic('error', {
+                browserMessage: error.message,
+                errorCode: error.code,
+                permissionState,
+                secureContext: true,
+              });
+              setGeolocation({ message: mappedError.message, status: 'ERROR' });
+            },
+            geolocationOptions,
           );
-          setGeolocation({ message: mappedError.message, status: 'ERROR' });
-        },
-        geolocationOptions,
-      );
-    } catch {
-      geolocationPendingRef.current = false;
-      setGeolocation({ message: USER_LOCATION_MESSAGES.unknown, status: 'ERROR' });
-    }
-  };
+        } catch {
+          geolocationPendingRef.current = false;
+          setGeolocation({ message: USER_LOCATION_MESSAGES.unknown, status: 'ERROR' });
+        }
+      })();
+    },
+    [],
+  );
 
-  const cursorClassName = interactionMode === null ? '' : 'cursor-crosshair';
+  useEffect(() => {
+    if (
+      !autoLocateUser ||
+      autoLocationAttemptedRef.current ||
+      mapRef.current === null ||
+      !loadedRef.current
+    ) {
+      return;
+    }
+    autoLocationAttemptedRef.current = true;
+    const requestGeneration = geolocationRequestRef.current;
+    void readGeolocationPermissionState().then((permissionState) => {
+      if (geolocationRequestRef.current !== requestGeneration) return;
+      if (permissionState === 'granted' || permissionState === 'prompt') {
+        locateUser('AUTO', permissionState);
+        return;
+      }
+      if (permissionState === 'denied') {
+        setGeolocation({
+          message: USER_LOCATION_MESSAGES['permission-denied'],
+          status: 'ERROR',
+        });
+      }
+    });
+  }, [autoLocateUser, locateUser, renderVersion]);
+
   const modeMessage =
     interactionMode === 'SET_HOME'
       ? 'Nhấp bản đồ để đặt điểm xuất phát.'
       : interactionMode === 'ADD_WAYPOINT'
         ? 'Nhấp bản đồ để thêm điểm hành trình.'
-        : 'Chọn, kéo hoặc dùng các nút điều khiển điểm lộ trình.';
+        : null;
+  const hasHome = points.some((point) => point.type === 'HOME');
+  const locationActionLabel = hasHome
+    ? 'Dùng vị trí hiện tại thay điểm xuất phát'
+    : 'Dùng vị trí của tôi làm điểm xuất phát';
 
   return (
     <section aria-label="Bản đồ lộ trình" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-        <p className="flex items-center gap-2">
-          {interactionMode === null ? (
-            <MousePointer2 aria-hidden="true" className="size-4" />
-          ) : (
+      <div className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground">
+        {modeMessage === null ? null : (
+          <p className="mr-auto flex items-center gap-2" role="status">
             <MapPin aria-hidden="true" className="size-4" />
-          )}
-          {modeMessage}
-        </p>
+            {modeMessage}
+          </p>
+        )}
         <div
           className="flex flex-wrap items-center justify-end gap-2"
           data-testid="route-map-toolbar"
@@ -1002,12 +1106,12 @@ export function RouteMap({
           <button
             aria-busy={geolocation.status === 'LOCATING'}
             aria-label={
-              geolocation.status === 'LOCATING' ? 'Đang xác định vị trí' : 'Xác định vị trí của tôi'
+              geolocation.status === 'LOCATING' ? 'Đang xác định vị trí' : locationActionLabel
             }
             className="motion-action inline-flex min-h-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
             disabled={geolocation.status === 'LOCATING' || mapError !== null}
-            onClick={locateUser}
-            title="Vị trí của tôi"
+            onClick={() => locateUser('USER')}
+            title={locationActionLabel}
             type="button"
           >
             {geolocation.status === 'LOCATING' ? (
@@ -1015,20 +1119,23 @@ export function RouteMap({
             ) : (
               <LocateFixed aria-hidden="true" className="size-4" />
             )}
-            {geolocation.status === 'LOCATING' ? 'Đang xác định vị trí' : 'Vị trí của tôi'}
+            {geolocation.status === 'LOCATING' ? 'Đang xác định vị trí' : locationActionLabel}
           </button>
-          <p className="flex items-center gap-2 text-xs">
-            <Route aria-hidden="true" className="size-4" />
-            Nguồn dữ liệu và giấy phép được hiển thị trong phần ghi công của bản đồ.
-          </p>
+          {toolbarActions}
         </div>
       </div>
       <div
         aria-describedby="route-map-keyboard-help"
-        className="relative h-[clamp(20rem,55vh,36rem)] min-h-80 overflow-hidden border bg-muted"
+        className="route-map-canvas-frame relative h-[clamp(20rem,55vh,36rem)] min-h-80 overflow-hidden border bg-muted"
+        data-interaction-active={interactionMode === null ? undefined : true}
+        data-map-state={mapRenderState}
         role="application"
       >
-        <div className={`absolute inset-0 ${cursorClassName}`} ref={containerRef} />
+        <div
+          className="route-map-canvas-host"
+          data-testid="route-map-canvas-host"
+          ref={containerRef}
+        />
         <details
           className="absolute left-3 top-3 z-10 max-w-64 border bg-background/95 p-2 text-xs"
           open
@@ -1150,6 +1257,17 @@ export function RouteMap({
             )}
           </aside>
         )}
+        {mapRenderState === 'LOADING' ? (
+          <div
+            className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-background/80 p-5"
+            role="status"
+          >
+            <p className="flex items-center gap-2 text-sm font-medium">
+              <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+              Đang tải bản đồ...
+            </p>
+          </div>
+        ) : null}
         {mapError === null ? null : (
           <div className="absolute inset-0 z-10 grid place-items-center bg-background/95 p-5">
             <div className="max-w-md space-y-3 text-center">
@@ -1161,6 +1279,7 @@ export function RouteMap({
                 onClick={() => {
                   routeWasFittedRef.current = false;
                   setMapError(null);
+                  setMapRenderState('LOADING');
                   setRetryVersion((version) => version + 1);
                 }}
                 type="button"
@@ -1183,7 +1302,7 @@ export function RouteMap({
           </p>
           <button
             className="motion-action inline-flex min-h-11 shrink-0 items-center justify-center gap-2 border bg-background px-3 font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={locateUser}
+            onClick={() => locateUser('USER')}
             type="button"
           >
             <RefreshCw aria-hidden="true" className="size-4" />
@@ -1195,12 +1314,9 @@ export function RouteMap({
           {geolocation.message}
         </p>
       )}
-      <p
-        className="flex items-center gap-2 text-xs text-muted-foreground"
-        id="route-map-keyboard-help"
-      >
-        <LocateFixed aria-hidden="true" className="size-3" />
-        Vị trí bản đồ chỉ được dùng khi bạn đặt, thêm hoặc kéo điểm lộ trình.
+      <p className="sr-only" id="route-map-keyboard-help">
+        Dùng các nút phía trên để chọn điểm trên bản đồ. Bạn cũng có thể nhập tọa độ thủ công trong
+        bảng điểm hành trình.
       </p>
     </section>
   );

@@ -19,6 +19,8 @@ import { StatusBadge } from '@web/components/status/status-badge';
 import { getAnalysisStatusPresentation } from '../status-presentations';
 import type { AnalysisState } from '../api/analysis-api';
 import { buttonStyles } from '@web/components/ui/button';
+import { analysisEligibilityMessage, type AnalysisEligibility } from '../analysis-eligibility';
+import type { AnalysisFailurePresentation } from '../analysis-failure-presentation';
 
 type AnalysisContentBoundaryProps = Readonly<{ children: ReactNode }>;
 type AnalysisContentBoundaryState = Readonly<{ failed: boolean }>;
@@ -65,16 +67,19 @@ class AnalysisContentBoundary extends Component<
 
 type AnalysisModalProps = Readonly<{
   analysisId: string | null;
+  analysisEligibility: AnalysisEligibility;
   analysisState: AnalysisState | null;
-  canAnalyze: boolean;
   children: ReactNode;
+  failurePresentation: AnalysisFailurePresentation | null;
   flightPlanId: string | undefined;
+  isFailureActionPending: boolean;
   isOpen: boolean;
-  isRouteDirty: boolean;
   isSubmitting: boolean;
+  onFailureAction(): void;
   onOpenChange(open: boolean): void;
   onStart(): void;
   planName: string;
+  routeVersion: number | undefined;
 }>;
 
 const primaryButtonClassName = buttonStyles({ className: 'px-4', variant: 'primary' });
@@ -101,16 +106,19 @@ function triggerLabel(
 
 export function AnalysisModal({
   analysisId,
+  analysisEligibility,
   analysisState,
-  canAnalyze,
   children,
+  failurePresentation,
   flightPlanId,
+  isFailureActionPending,
   isOpen,
-  isRouteDirty,
   isSubmitting,
+  onFailureAction,
   onOpenChange,
   onStart,
   planName,
+  routeVersion,
 }: AnalysisModalProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const hasAnalysis = analysisId !== null;
@@ -127,7 +135,7 @@ export function AnalysisModal({
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
               {analysisState === null
-                ? 'Kiểm tra lộ trình đã lưu với dữ liệu pin, thời tiết, địa hình và quy tắc an toàn.'
+                ? analysisEligibilityMessage(analysisEligibility)
                 : `Trạng thái: ${getAnalysisStatusPresentation(analysisState.status).label}.`}
             </p>
           </div>
@@ -137,7 +145,11 @@ export function AnalysisModal({
             )}
             <DialogTrigger asChild>
               <button
+                aria-disabled={!hasAnalysis && !analysisEligibility.eligible ? true : undefined}
                 className={primaryButtonClassName}
+                data-analysis-eligibility={
+                  analysisEligibility.eligible ? 'ELIGIBLE' : analysisEligibility.reason
+                }
                 onClick={() => {
                   if (!hasAnalysis && !isSubmitting) onStart();
                 }}
@@ -166,8 +178,8 @@ export function AnalysisModal({
             Phân tích chuyến bay
           </DialogTitle>
           <DialogDescription>
-            {planName.trim().length === 0 ? 'Kế hoạch bay chưa đặt tên' : planName} · Lộ trình đã
-            lưu
+            {planName.trim().length === 0 ? 'Kế hoạch bay chưa đặt tên' : planName} · Phiên bản lộ
+            trình {analysisState?.routeVersion ?? routeVersion ?? 'chưa xác định'}
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="py-5">
@@ -191,7 +203,7 @@ export function AnalysisModal({
           {completed ? (
             <button
               className={primaryButtonClassName}
-              disabled={!canAnalyze || isSubmitting || isRouteDirty}
+              disabled={!analysisEligibility.eligible || isSubmitting}
               onClick={onStart}
               type="button"
             >
@@ -199,6 +211,21 @@ export function AnalysisModal({
                 <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
               ) : null}
               Phân tích lại
+            </button>
+          ) : null}
+          {analysisState?.status === 'FAILED' && failurePresentation?.actionLabel !== null ? (
+            <button
+              className={primaryButtonClassName}
+              disabled={isFailureActionPending}
+              onClick={onFailureAction}
+              type="button"
+            >
+              {isFailureActionPending ? (
+                <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+              ) : null}
+              {isFailureActionPending
+                ? 'Đang bắt đầu phân tích…'
+                : failurePresentation?.actionLabel}
             </button>
           ) : null}
         </DialogFooter>

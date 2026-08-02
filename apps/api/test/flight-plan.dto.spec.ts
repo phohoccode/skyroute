@@ -128,6 +128,22 @@ describe('flight plan DTOs', () => {
         waypoints: [{ ...waypoint, latitude: '10.762622' }],
       }).success,
     ).toBe(false);
+    const withoutLatitude: Partial<typeof waypoint> = { ...waypoint };
+    const withoutLongitude: Partial<typeof waypoint> = { ...waypoint };
+    Reflect.deleteProperty(withoutLatitude, 'latitude');
+    Reflect.deleteProperty(withoutLongitude, 'longitude');
+    expect(
+      replaceWaypointsSchema.safeParse({
+        expectedRouteVersion: 0,
+        waypoints: [withoutLatitude],
+      }).success,
+    ).toBe(false);
+    expect(
+      replaceWaypointsSchema.safeParse({
+        expectedRouteVersion: 0,
+        waypoints: [withoutLongitude],
+      }).success,
+    ).toBe(false);
     expect(
       replaceWaypointsSchema.safeParse({
         expectedRouteVersion: 0,

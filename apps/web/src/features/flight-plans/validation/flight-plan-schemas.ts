@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { ROUTE_COORDINATE_LIMITS } from './route-coordinate';
+
 const numericId = z.string().regex(/^[1-9]\d*$/, 'Chọn một tùy chọn đang hoạt động.');
 const finiteNumber = (message: string) => z.number({ error: message }).finite(message);
 const hasAtMostDecimalPlaces =
@@ -37,8 +39,12 @@ export const flightPlanFormSchema = z.object({
           .refine(hasAtMostDecimalPlaces(2), {
             message: 'Chỉ được dùng tối đa 2 chữ số thập phân.',
           }),
-        latitude: finiteNumber('Nhập vĩ độ.').min(-90).max(90),
-        longitude: finiteNumber('Nhập kinh độ.').min(-180).max(180),
+        latitude: finiteNumber('Nhập vĩ độ.')
+          .min(ROUTE_COORDINATE_LIMITS.latitude.minimum)
+          .max(ROUTE_COORDINATE_LIMITS.latitude.maximum),
+        longitude: finiteNumber('Nhập kinh độ.')
+          .min(ROUTE_COORDINATE_LIMITS.longitude.minimum)
+          .max(ROUTE_COORDINATE_LIMITS.longitude.maximum),
         speedMps: finiteNumber('Nhập tốc độ.')
           .positive()
           .max(200)

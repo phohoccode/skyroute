@@ -6,6 +6,7 @@ import {
   FlightAnalysisStatus,
 } from '@api/modules/analyses/entities/analysis.enums';
 import { FlightAnalysis } from '@api/modules/analyses/entities/flight-analysis.entity';
+import { WeatherSampleStatus } from '@api/modules/analyses/entities/analysis-weather-snapshot.entity';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 import { FlightPlanNotFoundException } from '@api/modules/flight-plans/flight-plan.exceptions';
 import { UserRole } from '@api/modules/users/entities/user.enums';
@@ -57,6 +58,7 @@ function chain<T>(one: T | null, many: readonly FlightAnalysis[] = []) {
     getMany: () => Promise.resolve([...many]),
     getOne: () => Promise.resolve(one),
     innerJoinAndSelect: () => builder,
+    leftJoinAndSelect: () => builder,
     orderBy: () => builder,
     where: () => builder,
   };
@@ -146,6 +148,33 @@ describe('AnalysisReadService', () => {
       isLatestAttempt: false,
       isLatestCompleted: false,
       outdated: true,
+    });
+  });
+
+  it('derives the precise safe reason for legacy weather coverage failures', async () => {
+    const legacy = analysis('4', FlightAnalysisStatus.FAILED, 2);
+    legacy.failureCode = 'WEATHER_MINIMUM_COVERAGE_NOT_MET';
+    legacy.failureRetryable = false;
+    legacy.weatherSnapshots = [
+      {
+        failureCode: 'WEATHER_FORECAST_TIME_UNSUPPORTED',
+        status: WeatherSampleStatus.UNSUPPORTED,
+      },
+      {
+        failureCode: 'WEATHER_FORECAST_TIME_UNSUPPORTED',
+        status: WeatherSampleStatus.UNSUPPORTED,
+      },
+    ] as never;
+    const service = new AnalysisReadService(
+      dataSource({ id: 'plan-1', ownerId: owner.userId } as FlightPlan, [legacy]) as never,
+    );
+
+    await expect(service.getOwned(owner, legacy.id)).resolves.toMatchObject({
+      failure: {
+        code: 'WEATHER_FORECAST_WINDOW_UNAVAILABLE',
+        retryable: false,
+        stage: 'WEATHER_EVALUATION',
+      },
     });
   });
 });

@@ -11,17 +11,18 @@ export type GeolocationPermissionState = PermissionState | 'unavailable' | 'unsu
 
 export const USER_LOCATION_MESSAGES: Readonly<Record<UserLocationErrorCode, string>> = {
   'insecure-context':
-    'Không thể dùng vị trí trên kết nối không bảo mật. Hãy mở SkyRoute bằng HTTPS hoặc dùng localhost.',
+    'Trình duyệt chỉ cho phép dùng vị trí trên kết nối bảo mật. Hãy chọn điểm xuất phát trên bản đồ hoặc nhập tọa độ.',
   'map-unavailable':
     'Đã lấy được vị trí nhưng bản đồ chưa sẵn sàng. Hãy đợi bản đồ tải xong rồi thử lại.',
   'permission-denied':
-    'Trình duyệt chưa cho phép truy cập vị trí. Hãy kiểm tra quyền vị trí của trang rồi thử lại.',
+    'Trình duyệt chưa cho phép truy cập vị trí. Bạn có thể chọn điểm xuất phát trên bản đồ hoặc nhập tọa độ.',
   'position-unavailable':
-    'Không thể xác định vị trí hiện tại. Hãy kiểm tra dịch vụ vị trí của thiết bị hoặc nhập tọa độ thủ công.',
-  timeout: 'Quá trình xác định vị trí mất quá nhiều thời gian. Hãy thử lại.',
+    'Không thể xác định vị trí hiện tại. Hãy kiểm tra dịch vụ vị trí của thiết bị hoặc chọn điểm trên bản đồ.',
+  timeout:
+    'Quá trình xác định vị trí mất quá nhiều thời gian. Hãy thử lại hoặc chọn điểm xuất phát thủ công.',
   unknown: 'Không thể xác định vị trí hiện tại. Hãy thử lại sau.',
   unsupported:
-    'Trình duyệt này không hỗ trợ xác định vị trí. Bạn vẫn có thể chọn điểm trên bản đồ hoặc nhập tọa độ.',
+    'Trình duyệt này không hỗ trợ xác định vị trí. Hãy chọn điểm xuất phát trên bản đồ hoặc nhập tọa độ.',
 };
 
 export function mapGeolocationError(error: Pick<GeolocationPositionError, 'code'>): Readonly<{

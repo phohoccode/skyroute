@@ -21,6 +21,7 @@ import { WeatherProviderError } from './weather-provider.error';
 import { type NormalizedWeatherSnapshot, type WeatherProvider } from './weather-provider.contract';
 import { ACTIVE_WEATHER_PROVIDER } from './weather-provider.registry';
 import { WeatherSamplingService, type WeatherSamplePoint } from './weather-sampling.service';
+import { classifyWeatherCoverageFailure } from './weather-analysis-failure';
 
 const WEATHER_DATA_VERSION = 'weather-normalized-mvp-v2';
 
@@ -163,7 +164,10 @@ export class WeatherAnalysisService {
       usableSampleCount: usable.length,
     };
     if (!homeUsable || coverageRatio < this.config.minSampleCoverageRatio) {
-      throw new WeatherAnalysisError('WEATHER_MINIMUM_COVERAGE_NOT_MET', false);
+      const failure = classifyWeatherCoverageFailure(
+        results.filter((result) => !isUsable(result.status)).map((result) => result.errorCode),
+      );
+      throw new WeatherAnalysisError(failure.code, failure.retryable);
     }
     return summary;
   }

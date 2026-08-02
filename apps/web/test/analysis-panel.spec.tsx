@@ -5,6 +5,15 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AnalysisState } from '@web/features/flight-plans/api/analysis-api';
 import { AnalysisPanel } from '@web/features/flight-plans/components/analysis-panel';
 import { ApiClientError } from '@web/features/auth/api/api-client';
+import type { AnalysisEligibility } from '@web/features/flight-plans/analysis-eligibility';
+import { getAnalysisFailurePresentation } from '@web/features/flight-plans/analysis-failure-presentation';
+
+const eligible: AnalysisEligibility = {
+  eligible: true,
+  flightPlanId: 'plan-1',
+  routeVersion: 1,
+  status: 'ELIGIBLE',
+};
 
 function analysisState(overrides: Partial<AnalysisState> = {}): AnalysisState {
   return {
@@ -27,30 +36,45 @@ function analysisState(overrides: Partial<AnalysisState> = {}): AnalysisState {
 function renderPanel(
   props: Partial<ComponentProps<typeof AnalysisPanel>> = {},
 ): ReturnType<typeof vi.fn> {
-  const onRetry = vi.fn();
+  const onFailureAction = vi.fn();
+  const state = props.state ?? null;
+  const analysisEligibility = props.analysisEligibility ?? eligible;
   render(
     <AnalysisPanel
       analysisId="analysis-1"
+      analysisEligibility={analysisEligibility}
       connection={null}
+      failurePresentation={
+        state?.status === 'FAILED'
+          ? getAnalysisFailurePresentation(state, analysisEligibility)
+          : null
+      }
+      isFailureActionPending={false}
       isLongQueued={false}
-      isRetrying={false}
-      isRouteDirty={false}
       isSubmitting={false}
+      onFailureAction={onFailureAction}
       onRefresh={vi.fn()}
-      onRetry={onRetry}
       onSubmit={vi.fn()}
       retryError={null}
-      state={null}
+      state={state}
       submissionError={null}
       {...props}
     />,
   );
-  return onRetry;
+  return onFailureAction;
 }
 
 describe('AnalysisPanel', () => {
   it('guides an unsaved route without exposing an action that could submit it', () => {
-    renderPanel({ analysisId: null, isRouteDirty: true });
+    renderPanel({
+      analysisId: null,
+      analysisEligibility: {
+        eligible: false,
+        message: 'Lộ trình có thay đổi chưa lưu. Hãy lưu kế hoạch rồi bắt đầu phân tích.',
+        reason: 'UNSAVED_CHANGES',
+        status: 'INELIGIBLE',
+      },
+    });
 
     expect(screen.getByRole('status')).toHaveTextContent('Lộ trình có thay đổi chưa lưu');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
@@ -60,13 +84,14 @@ describe('AnalysisPanel', () => {
     const view = render(
       <AnalysisPanel
         analysisId={null}
+        analysisEligibility={eligible}
         connection={null}
+        failurePresentation={null}
+        isFailureActionPending={false}
         isLongQueued={false}
-        isRetrying={false}
-        isRouteDirty={false}
         isSubmitting
+        onFailureAction={vi.fn()}
         onRefresh={vi.fn()}
-        onRetry={vi.fn()}
         onSubmit={vi.fn()}
         retryError={null}
         state={null}
@@ -78,13 +103,14 @@ describe('AnalysisPanel', () => {
     view.rerender(
       <AnalysisPanel
         analysisId="analysis-1"
+        analysisEligibility={eligible}
         connection={null}
+        failurePresentation={null}
+        isFailureActionPending={false}
         isLongQueued={false}
-        isRetrying={false}
-        isRouteDirty={false}
         isSubmitting={false}
+        onFailureAction={vi.fn()}
         onRefresh={vi.fn()}
-        onRetry={vi.fn()}
         onSubmit={vi.fn()}
         retryError={null}
         state={null}
@@ -142,11 +168,11 @@ describe('AnalysisPanel', () => {
     expect(onSubmit).toHaveBeenCalledOnce();
   });
 
-  it('shows a safe failure reason and retry action without a success progress bar', () => {
-    const onRetry = renderPanel({
+  it('shows a safe temporary failure and analysis action without a success progress bar', () => {
+    const onFailureAction = renderPanel({
       state: analysisState({
         failure: {
-          code: 'WEATHER_MINIMUM_COVERAGE_NOT_MET',
+          code: 'WEATHER_PROVIDER_TEMPORARY_UNAVAILABLE',
           message: 'internal detail must not render',
           retryable: true,
           stage: 'WEATHER_DATA_COLLECTION',
@@ -157,14 +183,14 @@ describe('AnalysisPanel', () => {
       }),
     });
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Dữ liệu dự báo chưa bao phủ đủ lộ trình');
+    expect(screen.getByRole('alert')).toHaveTextContent('Dịch vụ dữ liệu tạm thời gián đoạn');
     expect(screen.getByRole('alert')).not.toHaveTextContent('internal detail must not render');
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Thử phân tích lại' }));
-    expect(onRetry).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Phân tích lại' }));
+    expect(onFailureAction).toHaveBeenCalledOnce();
   });
 
-  it('does not offer retry for a non-retryable failure', () => {
+  it('routes a forecast-window failure to the time field', () => {
     renderPanel({
       state: analysisState({
         failure: {
@@ -179,10 +205,8 @@ describe('AnalysisPanel', () => {
       }),
     });
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Chọn thời gian bay nằm trong khoảng dự báo',
-    );
-    expect(screen.queryByRole('button', { name: 'Thử phân tích lại' })).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Thời gian nằm ngoài khoảng dự báo');
+    expect(screen.getByRole('button', { name: 'Chọn lại thời gian' })).toBeInTheDocument();
   });
 
   it('presents completion without retaining a progress bar', () => {

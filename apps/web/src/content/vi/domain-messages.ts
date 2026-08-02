@@ -161,6 +161,7 @@ const analysisFailureMessages: Readonly<Record<string, string>> = {
     'Không thể hoàn tất phân tích khu vực hạn chế tại thời điểm này.',
   RESTRICTED_ZONE_DATA_UNAVAILABLE: 'Dữ liệu khu vực hạn chế cần thiết hiện không khả dụng.',
   WEATHER_FORECAST_FETCH_FAILED: 'Không thể lấy đủ dữ liệu dự báo thời tiết cho lộ trình này.',
+  WEATHER_FORECAST_WINDOW_UNAVAILABLE: 'Chưa có dữ liệu dự báo phù hợp cho thời gian bay đã chọn.',
   WEATHER_FORECAST_TIME_UNSUPPORTED:
     'Thời gian dự kiến nằm ngoài khoảng dự báo thời tiết được hỗ trợ.',
   WEATHER_MINIMUM_COVERAGE_NOT_MET:
@@ -169,6 +170,10 @@ const analysisFailureMessages: Readonly<Record<string, string>> = {
     'Dịch vụ thời tiết đang giới hạn yêu cầu. Hãy thử lại sau ít phút.',
   WEATHER_PROVIDER_TIMEOUT: 'Dịch vụ thời tiết phản hồi quá chậm. Hãy thử lại sau ít phút.',
   WEATHER_PROVIDER_UNAVAILABLE: 'Dịch vụ thời tiết hiện không khả dụng. Hãy thử lại sau ít phút.',
+  WEATHER_PROVIDER_TEMPORARY_UNAVAILABLE:
+    'Dịch vụ thời tiết tạm thời chưa phản hồi đầy đủ. Hãy thử phân tích lại.',
+  WEATHER_RESPONSE_INVALID: 'Dữ liệu thời tiết nhận được không thể được xác minh an toàn.',
+  WEATHER_ROUTE_COVERAGE_INCOMPLETE: 'Dữ liệu thời tiết chưa bao phủ một phần lộ trình đã lưu.',
   WEATHER_SAMPLE_SELECTION_FAILED:
     'Không thể xác định các điểm lấy mẫu thời tiết cho lộ trình này.',
   WEATHER_SNAPSHOT_PERSISTENCE_FAILED: 'Không thể lưu kết quả thời tiết. Hãy thử phân tích lại.',
