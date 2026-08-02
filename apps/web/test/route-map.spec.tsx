@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -18,7 +19,15 @@ const mapHarness = vi.hoisted(() => {
   }
 
   class FakeMap {
-    readonly addControl = vi.fn();
+    readonly controls: Array<{ onRemove?(): void }> = [];
+    readonly controlContainer = document.createElement('div');
+    readonly addControl = vi.fn(
+      (control: { onAdd?(map: FakeMap): HTMLElement; onRemove?(): void }, position?: string) => {
+        this.controls.push(control);
+        if (position !== 'top-right' || control.onAdd === undefined) return;
+        this.controlContainer.append(control.onAdd(this));
+      },
+    );
     readonly addLayer = vi.fn((layer: Readonly<{ id: string }>, beforeId?: string) => {
       void beforeId;
       this.layers.add(layer.id);
@@ -34,12 +43,17 @@ const mapHarness = vi.hoisted(() => {
     });
     readonly options: Record<string, unknown>;
     readonly queryRenderedFeatures = vi.fn(() => []);
-    readonly remove = vi.fn();
+    readonly remove = vi.fn(() => {
+      this.controls.forEach((control) => control.onRemove?.());
+    });
     readonly resize = vi.fn();
     readonly sources = new Map<string, FakeSource>();
 
     constructor(options: Record<string, unknown>) {
       this.options = options;
+      this.controlContainer.className = 'maplibregl-ctrl-top-right';
+      const container = options.container;
+      if (container instanceof HTMLElement) container.append(this.controlContainer);
       maps.push(this);
     }
 
@@ -101,7 +115,26 @@ const mapHarness = vi.hoisted(() => {
     }
   }
 
-  class FakeNavigationControl {}
+  class FakeNavigationControl {
+    readonly element = document.createElement('div');
+
+    constructor() {
+      this.element.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+      ['Phóng to', 'Thu nhỏ', 'Đặt lại hướng Bắc'].forEach((label) => {
+        const button = document.createElement('button');
+        button.setAttribute('aria-label', label);
+        this.element.append(button);
+      });
+    }
+
+    onAdd(): HTMLElement {
+      return this.element;
+    }
+
+    onRemove(): void {
+      this.element.remove();
+    }
+  }
 
   class FakeLngLatBounds {
     constructor() {}
@@ -128,6 +161,23 @@ vi.mock('@web/features/flight-plans/components/maplibre-loader', () => ({
   loadMapLibre: vi.fn(async () => mapHarness.mapLibre),
 }));
 
+function createPosition(latitude = 10.7769, longitude = 106.7009): GeolocationPosition {
+  return {
+    coords: {
+      accuracy: 5,
+      altitude: null,
+      altitudeAccuracy: null,
+      heading: null,
+      latitude,
+      longitude,
+      speed: null,
+      toJSON: () => ({}),
+    },
+    timestamp: Date.now(),
+    toJSON: () => ({}),
+  };
+}
+
 describe('RouteMap', () => {
   beforeEach(() => {
     mapHarness.maps.splice(0);
@@ -137,12 +187,13 @@ describe('RouteMap', () => {
 
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'geolocation');
+    Reflect.deleteProperty(navigator, 'permissions');
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it('moves map-local controls outside the desktop inspector without recreating the map', async () => {
+  it('places location action in the toolbar outside every MapLibre overlay', async () => {
     const props = {
       fitInitialRoute: false,
       isEditable: true,
@@ -154,18 +205,20 @@ describe('RouteMap', () => {
       points: [],
       selectedClientId: null,
     } as const;
-    const { rerender } = render(<RouteMap {...props} inspectorOpen />);
+    render(<RouteMap {...props} />);
 
     await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
     const map = mapHarness.maps[0];
-    expect(screen.getByRole('button', { name: 'Xác định vị trí của tôi' })).toHaveClass(
-      'lg:right-[calc(clamp(22.5rem,34vw,27.5rem)+0.75rem)]',
-    );
-
-    rerender(<RouteMap {...props} inspectorOpen={false} />);
-    expect(screen.getByRole('button', { name: 'Xác định vị trí của tôi' })).not.toHaveClass(
-      'lg:right-[calc(clamp(22.5rem,34vw,27.5rem)+0.75rem)]',
-    );
+    const locateButton = await screen.findByRole('button', {
+      name: 'Xác định vị trí của tôi',
+    });
+    expect(screen.getByTestId('route-map-toolbar')).toContainElement(locateButton);
+    expect(locateButton.closest('.maplibregl-ctrl-top-right')).toBeNull();
+    expect(locateButton.closest('[role="application"]')).toBeNull();
+    expect(locateButton).not.toHaveClass('absolute', 'top-26', 'right-3');
+    expect(map?.addControl.mock.calls[0]?.[1]).toBe('top-right');
+    expect(map?.addControl).toHaveBeenCalledOnce();
+    expect(map?.controlContainer.children).toHaveLength(1);
     expect(mapHarness.maps).toHaveLength(1);
     expect(map?.remove).not.toHaveBeenCalled();
   });
@@ -173,6 +226,7 @@ describe('RouteMap', () => {
   it('requests geolocation only on demand and displays it without changing the route', async () => {
     const onMapClick = vi.fn();
     const onPointDragEnd = vi.fn();
+    const onSelectPoint = vi.fn();
     const getCurrentPosition = vi.fn(
       (success: PositionCallback, _error: PositionErrorCallback, _options?: PositionOptions) => {
         void _error;
@@ -205,7 +259,7 @@ describe('RouteMap', () => {
         layoutVersion={0}
         onMapClick={onMapClick}
         onPointDragEnd={onPointDragEnd}
-        onSelectPoint={vi.fn()}
+        onSelectPoint={onSelectPoint}
         points={[]}
         selectedClientId={null}
       />,
@@ -239,6 +293,7 @@ describe('RouteMap', () => {
     ).toBe(true);
     expect(onMapClick).not.toHaveBeenCalled();
     expect(onPointDragEnd).not.toHaveBeenCalled();
+    expect(onSelectPoint).not.toHaveBeenCalled();
   });
 
   it('reports denied and unsupported geolocation without exposing coordinates', async () => {
@@ -272,7 +327,7 @@ describe('RouteMap', () => {
     mapHarness.maps[0]?.emit('style.load');
     fireEvent.click(screen.getByRole('button', { name: 'Xác định vị trí của tôi' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Quyền truy cập vị trí đã bị từ chối.',
+      'Trình duyệt chưa cho phép truy cập vị trí.',
     );
     expect(screen.getByRole('alert')).not.toHaveTextContent('browser detail');
 
@@ -297,6 +352,130 @@ describe('RouteMap', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xác định vị trí của tôi' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Trình duyệt này không hỗ trợ xác định vị trí.',
+    );
+  });
+
+  it.each(['granted', 'prompt', 'denied'] as const)(
+    'calls geolocation after the user click when permission state is %s',
+    async (permissionState) => {
+      const query = vi.fn().mockResolvedValue({ state: permissionState });
+      const getCurrentPosition = vi.fn();
+      Object.defineProperty(navigator, 'permissions', {
+        configurable: true,
+        value: { query },
+      });
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: { getCurrentPosition },
+      });
+      render(
+        <RouteMap
+          fitInitialRoute={false}
+          isEditable
+          interactionMode={null}
+          layoutVersion={0}
+          onMapClick={vi.fn()}
+          onPointDragEnd={vi.fn()}
+          onSelectPoint={vi.fn()}
+          points={[]}
+          selectedClientId={null}
+        />,
+      );
+      await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+      mapHarness.maps[0]?.emit('style.load');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Xác định vị trí của tôi' }));
+
+      expect(getCurrentPosition).toHaveBeenCalledOnce();
+      await waitFor(() => expect(query).toHaveBeenCalledWith({ name: 'geolocation' }));
+    },
+  );
+
+  it('continues when Permissions API query rejects', async () => {
+    const getCurrentPosition = vi.fn();
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: vi.fn().mockRejectedValue(new Error('query unavailable')) },
+    });
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedClientId={null}
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    mapHarness.maps[0]?.emit('style.load');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xác định vị trí của tôi' }));
+
+    expect(getCurrentPosition).toHaveBeenCalledOnce();
+  });
+
+  it('does not request a location during Strict Mode mount', async () => {
+    const getCurrentPosition = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    render(
+      <StrictMode>
+        <RouteMap
+          fitInitialRoute={false}
+          isEditable
+          interactionMode={null}
+          layoutVersion={0}
+          onMapClick={vi.fn()}
+          onPointDragEnd={vi.fn()}
+          onSelectPoint={vi.fn()}
+          points={[]}
+          selectedClientId={null}
+        />
+      </StrictMode>,
+    );
+
+    await waitFor(() => expect(mapHarness.maps.length).toBeGreaterThan(0));
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+  });
+
+  it('does not call geolocation in an insecure context', async () => {
+    const getCurrentPosition = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    vi.stubGlobal('isSecureContext', false);
+    render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedClientId={null}
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    mapHarness.maps[0]?.emit('style.load');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xác định vị trí của tôi' }));
+
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Không thể dùng vị trí trên kết nối không bảo mật.',
     );
   });
 
@@ -335,11 +514,15 @@ describe('RouteMap', () => {
     await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
     const map = mapHarness.maps[0]!;
     map.emit('style.load');
-    const locateButton = screen.getByRole('button', { name: 'Xác định vị trí của tôi' });
+    const locateButton = await screen.findByRole('button', {
+      name: 'Xác định vị trí của tôi',
+    });
     fireEvent.click(locateButton);
     fireEvent.click(locateButton);
     expect(getCurrentPosition).toHaveBeenCalledOnce();
     expect(locateButton).toBeDisabled();
+    expect(locateButton).toHaveAttribute('aria-busy', 'true');
+    expect(locateButton).toHaveTextContent('Đang xác định vị trí');
 
     resolvePosition?.({
       coords: {
@@ -362,6 +545,76 @@ describe('RouteMap', () => {
         zoom: 15,
       }),
     );
+  });
+
+  it('keeps map-processing failures separate from browser permission failures', async () => {
+    const getCurrentPosition = vi.fn((success: PositionCallback) => success(createPosition()));
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedClientId={null}
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    const map = mapHarness.maps[0]!;
+    map.emit('style.load');
+    map.easeTo.mockImplementationOnce(() => {
+      throw new Error('camera unavailable');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xác định vị trí của tôi' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Đã lấy được vị trí nhưng bản đồ chưa sẵn sàng.',
+    );
+    expect(screen.getByRole('alert')).not.toHaveTextContent('quyền');
+  });
+
+  it('ignores a geolocation callback after the map unmounts', async () => {
+    let resolvePosition: PositionCallback | undefined;
+    const getCurrentPosition = vi.fn((success: PositionCallback) => {
+      resolvePosition = success;
+    });
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+    const { unmount } = render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedClientId={null}
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    mapHarness.maps[0]?.emit('style.load');
+    fireEvent.click(screen.getByRole('button', { name: 'Xác định vị trí của tôi' }));
+    unmount();
+
+    resolvePosition?.(createPosition());
+
+    expect(
+      mapHarness.markers.some(
+        (marker) => marker.element?.getAttribute('aria-label') === 'Vị trí hiện tại của bạn',
+      ),
+    ).toBe(false);
   });
 
   it('distinguishes geolocation timeout from an unavailable device position', async () => {
@@ -396,15 +649,17 @@ describe('RouteMap', () => {
     );
     await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
     mapHarness.maps[0]?.emit('style.load');
-    const locateButton = screen.getByRole('button', { name: 'Xác định vị trí của tôi' });
+    const locateButton = await screen.findByRole('button', {
+      name: 'Xác định vị trí của tôi',
+    });
 
     fireEvent.click(locateButton);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Việc xác định vị trí mất quá nhiều thời gian.',
+      'Quá trình xác định vị trí mất quá nhiều thời gian.',
     );
     fireEvent.click(locateButton);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Không thể xác định vị trí hiện tại. Hãy kiểm tra dịch vụ định vị',
+      'Không thể xác định vị trí hiện tại. Hãy kiểm tra dịch vụ vị trí',
     );
   });
 

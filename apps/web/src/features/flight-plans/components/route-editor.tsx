@@ -583,7 +583,6 @@ export function RouteEditor({
         <section className="min-w-0" data-testid="route-map-surface">
           <LazyRouteMap
             fitInitialRoute={fitInitialRoute}
-            inspectorOpen={isWaypointPanelOpen}
             interactionMode={isSaving ? null : interactionMode}
             isEditable={!isSaving}
             layoutVersion={0}

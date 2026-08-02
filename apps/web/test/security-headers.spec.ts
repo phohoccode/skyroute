@@ -27,6 +27,8 @@ describe('web security headers', () => {
     expect(policy).not.toContain("'unsafe-eval'");
     expect(policy).not.toMatch(/(?:^|\s)\*(?:\s|;|$)/);
     expect(headers['X-Content-Type-Options']).toBe('nosniff');
+    expect(headers['Permissions-Policy']).toBe('camera=(), microphone=(), geolocation=(self)');
+    expect(headers['Permissions-Policy']).not.toContain('geolocation=*');
     expect(headers['Strict-Transport-Security']).toBeUndefined();
   });
 
