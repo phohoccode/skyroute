@@ -2,6 +2,7 @@ import type { RequestWithSession } from '@web/features/drones/types';
 
 import type {
   CsvSchema,
+  FlightLogAnalysisOptions,
   FlightLog,
   FlightLogDetail,
   FlightLogListFilter,
@@ -13,6 +14,8 @@ import type {
 export const flightLogQueryKeys = {
   all: ['flight-logs'] as const,
   detail: (id: string) => ['flight-logs', 'detail', id] as const,
+  analysisOptions: (flightPlanId: string) =>
+    ['flight-logs', 'analysis-options', flightPlanId] as const,
   list: (filter: FlightLogListFilter) => ['flight-logs', 'list', filter] as const,
   schema: ['flight-logs', 'csv-schema'] as const,
 };
@@ -58,6 +61,29 @@ export function createManualFlightLog(
     body: JSON.stringify(input),
     headers: jsonHeaders,
     method: 'POST',
+  });
+}
+
+export function getFlightLogAnalysisOptions(
+  request: RequestWithSession,
+  flightPlanId: string,
+  signal?: AbortSignal,
+): Promise<FlightLogAnalysisOptions> {
+  return request<FlightLogAnalysisOptions>(
+    `/flight-plans/${flightPlanId}/analyses/options`,
+    signal === undefined ? undefined : { signal },
+  );
+}
+
+export function updateFlightLogMapping(
+  request: RequestWithSession,
+  id: string,
+  input: Readonly<{ analysisId: string | null; flightPlanId: string }>,
+): Promise<FlightLog> {
+  return request<FlightLog>(`/flight-logs/${id}`, {
+    body: JSON.stringify(input),
+    headers: jsonHeaders,
+    method: 'PATCH',
   });
 }
 

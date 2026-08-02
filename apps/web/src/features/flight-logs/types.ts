@@ -96,6 +96,11 @@ export type FlightLog = Readonly<{
 
 export type FlightLogDetail = FlightLog &
   Readonly<{
+    confirmationEligibility: Readonly<{
+      primaryReason: FlightLogConfirmationReasonCode | null;
+      reasons: readonly FlightLogConfirmationReasonCode[];
+      status: 'BLOCKED' | 'ELIGIBLE' | 'PROCESSING';
+    }>;
     metrics: readonly FlightLogMetric[];
     readyForConfirmation: boolean;
     sampleCount: number;
@@ -108,6 +113,37 @@ export type FlightLogDetail = FlightLog &
     }> | null;
     validationSummary: Readonly<Record<string, unknown>>;
   }>;
+
+export type FlightLogConfirmationReasonCode =
+  | 'ACTUAL_BATTERY_MISSING'
+  | 'ACTUAL_DISTANCE_MISSING'
+  | 'ACTUAL_DURATION_MISSING'
+  | 'ANALYSIS_ROUTE_VERSION_MISMATCH'
+  | 'CSV_PROCESSING_INCOMPLETE'
+  | 'CSV_SECURITY_SCAN_INCOMPLETE'
+  | 'GPS_ANOMALY_REVIEW_REQUIRED'
+  | 'MISSING_ANALYSIS'
+  | 'MISSING_PREDICTED_DATA';
+
+export type FlightLogAnalysisOptionReason =
+  'ANALYSIS_NOT_COMPLETED' | 'ANALYSIS_ROUTE_VERSION_MISMATCH' | 'MISSING_PREDICTED_DATA';
+
+export type FlightLogAnalysisOption = Readonly<{
+  analysisId: string;
+  completedAt: string | null;
+  createdAt: string;
+  predictedMetricsAvailable: boolean;
+  reasonCodes: readonly FlightLogAnalysisOptionReason[];
+  recommended: boolean;
+  routeVersion: number;
+  selectable: boolean;
+  status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+}>;
+
+export type FlightLogAnalysisOptions = Readonly<{
+  flightPlan: Readonly<{ id: string; name: string; routeVersion: number }>;
+  items: readonly FlightLogAnalysisOption[];
+}>;
 
 export type FlightLogListFilter = Readonly<{
   flightPlanId?: string;
@@ -132,7 +168,7 @@ export type ManualFlightLogInput = Readonly<{
   actualBatteryEndPercent?: number;
   actualBatteryStartPercent?: number;
   actualDistanceMeters?: number;
-  analysisId?: string;
+  analysisId?: string | null;
   endedAt?: string;
   flightPlanId: string;
   notes?: string;

@@ -50,7 +50,7 @@ export function StatusBadge({
       data-variant={presentation.variant}
     >
       {Icon === undefined ? null : <Icon aria-hidden="true" className="size-3.5 shrink-0" />}
-      <span className="min-w-0 break-words">
+      <span className="min-w-0 whitespace-nowrap">
         {prefix === undefined ? null : <>{prefix}: </>}
         {presentation.label}
       </span>

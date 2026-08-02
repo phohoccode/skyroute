@@ -21,6 +21,11 @@ function analysis(
 ): FlightAnalysis {
   const createdAt = new Date(`2030-01-01T00:00:0${id}.000Z`);
   return {
+    batteryEstimate: {
+      expectedConsumptionFraction: '0.25',
+      expectedFinalRemainingFraction: '0.75',
+      formulaVersion: 'battery-formula-mvp-v1',
+    },
     completedAt: status === FlightAnalysisStatus.COMPLETED ? createdAt : null,
     createdAt,
     executionCapabilities: null,
@@ -36,6 +41,9 @@ function analysis(
     flightPlanId: 'plan-1',
     id,
     inputHash: 'a'.repeat(64),
+    inputSnapshot: {
+      calculation: { kpis: { totalDistanceMeters: 1_200, totalMissionSeconds: 300 } },
+    },
     lifecycleVersion: 2,
     progressPercent: status === FlightAnalysisStatus.RUNNING ? 50 : 100,
     progressStage:
@@ -46,6 +54,7 @@ function analysis(
           : AnalysisProgressStage.WEATHER_EVALUATION,
     retryOfAnalysisId: null,
     routeVersion,
+    ruleVersion: 'safety-rule-mvp-v1',
     status,
     updatedAt: createdAt,
   } as FlightAnalysis;
@@ -129,6 +138,45 @@ describe('AnalysisReadService', () => {
     await expect(service.getLatestOwned(owner, 'plan-1')).rejects.toBeInstanceOf(
       FlightPlanNotFoundException,
     );
+  });
+
+  it('returns owned Flight Log options with route and comparable-metric eligibility', async () => {
+    const current = analysis('3', FlightAnalysisStatus.COMPLETED, 2);
+    const outdated = analysis('2', FlightAnalysisStatus.COMPLETED, 1);
+    const running = analysis('1', FlightAnalysisStatus.RUNNING, 2);
+    const plan = {
+      id: 'plan-1',
+      name: 'Harbor survey',
+      ownerId: owner.userId,
+      readyAnalysisId: '3',
+      routeVersion: 2,
+    } as FlightPlan;
+    const service = new AnalysisReadService(
+      dataSource(plan, [current, outdated, running]) as never,
+    );
+
+    await expect(service.getFlightLogOptionsOwned(owner, plan.id)).resolves.toEqual({
+      flightPlan: { id: plan.id, name: plan.name, routeVersion: 2 },
+      items: [
+        expect.objectContaining({
+          analysisId: '3',
+          predictedMetricsAvailable: true,
+          reasonCodes: [],
+          recommended: true,
+          selectable: true,
+        }),
+        expect.objectContaining({
+          analysisId: '2',
+          reasonCodes: ['ANALYSIS_ROUTE_VERSION_MISMATCH'],
+          selectable: false,
+        }),
+        expect.objectContaining({
+          analysisId: '1',
+          reasonCodes: ['ANALYSIS_NOT_COMPLETED'],
+          selectable: false,
+        }),
+      ],
+    });
   });
 
   it('returns accurate latest flags when an older analysis is read directly', async () => {

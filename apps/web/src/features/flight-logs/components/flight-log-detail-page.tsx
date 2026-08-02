@@ -18,9 +18,10 @@ import {
   flightLogQueryKeys,
   getFlightLog,
   markFlightLogInvalid,
+  updateFlightLogMapping,
 } from '../api/flight-log-api';
 import { getFlightLogErrorMessage } from '../errors/flight-log-error-messages';
-import type { FlightLogDetail, FlightLogMetric } from '../types';
+import type { FlightLogConfirmationReasonCode, FlightLogDetail } from '../types';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
@@ -40,6 +41,9 @@ import {
   getFlightLogScanPresentation,
 } from '../status-presentations';
 import { buttonStyles } from '@web/components/ui/button';
+import { getFlightPlans } from '@web/features/flight-plans/api/flight-plan-api';
+import { fieldControlStyles } from '@web/components/ui/form-controls';
+import { FlightLogAnalysisSelector } from './flight-log-analysis-selector';
 
 const secondaryButtonClassName = buttonStyles();
 const primaryButtonClassName = buttonStyles({ variant: 'primary' });
@@ -56,7 +60,52 @@ function numberWithUnit(value: string | null, unit: string): string {
   return `${value} ${unit}`;
 }
 
-function QualitySummary({ log }: Readonly<{ log: FlightLogDetail }>) {
+const confirmationMessages: Record<
+  FlightLogConfirmationReasonCode,
+  Readonly<{ message: string; title: string }>
+> = {
+  ACTUAL_BATTERY_MISSING: {
+    message: 'Bổ sung phần trăm pin lúc bắt đầu và kết thúc trước khi xác nhận.',
+    title: 'Thiếu dữ liệu pin thực tế',
+  },
+  ACTUAL_DISTANCE_MISSING: {
+    message: 'Nhật ký chưa có quãng đường thực tế để so sánh.',
+    title: 'Thiếu quãng đường thực tế',
+  },
+  ACTUAL_DURATION_MISSING: {
+    message: 'Nhật ký chưa có thời lượng thực tế để so sánh.',
+    title: 'Thiếu thời lượng thực tế',
+  },
+  ANALYSIS_ROUTE_VERSION_MISMATCH: {
+    message: 'Kết quả phân tích đã chọn thuộc phiên bản lộ trình khác.',
+    title: 'Phiên bản lộ trình không khớp',
+  },
+  CSV_PROCESSING_INCOMPLETE: {
+    message: 'Dữ liệu chuyến bay đang được xử lý. Bạn có thể xác nhận sau khi hoàn tất.',
+    title: 'Đang xử lý dữ liệu thực tế',
+  },
+  CSV_SECURITY_SCAN_INCOMPLETE: {
+    message: 'Tệp nguồn phải hoàn tất quét bảo mật trước khi nhật ký có thể được xác nhận.',
+    title: 'Đang kiểm tra tệp nguồn',
+  },
+  GPS_ANOMALY_REVIEW_REQUIRED: {
+    message: 'Dữ liệu GPS có cảnh báo nhảy vị trí và cần được xem xét trước khi xác nhận.',
+    title: 'Cần xem xét dữ liệu GPS',
+  },
+  MISSING_ANALYSIS: {
+    message: 'Hãy liên kết nhật ký với một kết quả phân tích đã hoàn thành.',
+    title: 'Chưa có kết quả dự đoán để so sánh',
+  },
+  MISSING_PREDICTED_DATA: {
+    message: 'Kết quả phân tích đã chọn không có đủ dữ liệu dự đoán để so sánh.',
+    title: 'Thiếu dữ liệu dự đoán',
+  },
+};
+
+function QualitySummary({
+  log,
+  onEditMapping,
+}: Readonly<{ log: FlightLogDetail; onEditMapping(): void }>) {
   const Icon =
     log.quality.status === 'CONFIRMED'
       ? CheckCircle2
@@ -106,6 +155,29 @@ function QualitySummary({ log }: Readonly<{ log: FlightLogDetail }>) {
           </div>
         </div>
       </div>
+      {log.quality.status === 'INCOMPLETE' && log.confirmationEligibility.primaryReason !== null ? (
+        <div className="mt-5 border-l-4 border-warning bg-warning/10 p-4" role="status">
+          <p className="font-medium">
+            {confirmationMessages[log.confirmationEligibility.primaryReason].title}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {confirmationMessages[log.confirmationEligibility.primaryReason].message}
+          </p>
+          {[
+            'MISSING_ANALYSIS',
+            'ANALYSIS_ROUTE_VERSION_MISMATCH',
+            'MISSING_PREDICTED_DATA',
+          ].includes(log.confirmationEligibility.primaryReason) ? (
+            <button
+              className={`${secondaryButtonClassName} mt-3`}
+              onClick={onEditMapping}
+              type="button"
+            >
+              Chọn kết quả phân tích
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -152,7 +224,8 @@ function SecurityScanSummary({ log }: Readonly<{ log: FlightLogDetail }>) {
   );
 }
 
-function MetricTable({ metrics }: Readonly<{ metrics: readonly FlightLogMetric[] }>) {
+function MetricTable({ log }: Readonly<{ log: FlightLogDetail }>) {
+  const metrics = log.metrics;
   if (metrics.length === 0)
     return (
       <p className="mt-3 text-sm text-muted-foreground">
@@ -178,7 +251,13 @@ function MetricTable({ metrics }: Readonly<{ metrics: readonly FlightLogMetric[]
               <th className="px-4 py-3 font-medium" scope="row">
                 {getFlightLogMetricLabel(metric.code)}
               </th>
-              <td className="px-4 py-3">{numberWithUnit(metric.predictedValue, metric.unit)}</td>
+              <td className="px-4 py-3">
+                {metric.predictedValue === null
+                  ? log.analysisId === null
+                    ? 'Chưa chọn kết quả phân tích'
+                    : 'Kết quả đã chọn thiếu dữ liệu'
+                  : numberWithUnit(metric.predictedValue, metric.unit)}
+              </td>
               <td className="px-4 py-3">{numberWithUnit(metric.actualValue, metric.unit)}</td>
               <td className="px-4 py-3">{numberWithUnit(metric.absoluteError, metric.unit)}</td>
               <td className="px-4 py-3">
@@ -405,10 +484,86 @@ function MarkInvalidDialog({
   );
 }
 
+function FlightLogMappingDialog({
+  log,
+  onCancel,
+  onSaved,
+}: Readonly<{ log: FlightLogDetail; onCancel(): void; onSaved(): Promise<void> }>) {
+  const { request } = useAuth();
+  const [flightPlanId, setFlightPlanId] = useState(log.flightPlanId);
+  const [analysisId, setAnalysisId] = useState(log.analysisId ?? '');
+  const plansQuery = useQuery({
+    queryFn: () => getFlightPlans(request, { page: 1, pageSize: 100 }),
+    queryKey: ['flight-logs', 'mapping-plans'],
+  });
+  const mutation = useMutation({
+    mutationFn: () =>
+      updateFlightLogMapping(request, log.id, {
+        analysisId: analysisId.length === 0 ? null : analysisId,
+        flightPlanId,
+      }),
+    onSuccess: onSaved,
+  });
+
+  return (
+    <ConfirmationDialog
+      actionDisabled={flightPlanId.length === 0 || analysisId.length === 0}
+      actionLabel="Lưu liên kết"
+      description="Thay đổi liên kết sẽ tính lại phần so sánh nhưng giữ nguyên dữ liệu thực tế, tệp nguồn và kết quả quét."
+      onConfirm={() => mutation.mutate()}
+      onOpenChange={(open) => !open && onCancel()}
+      open
+      pending={mutation.isPending}
+      pendingLabel="Đang lưu..."
+      size="lg"
+      title="Liên kết kết quả phân tích"
+    >
+      <div className="space-y-5 py-1">
+        <div className="space-y-2">
+          <label className="text-sm font-medium" htmlFor="flight-log-mapping-plan">
+            Kế hoạch bay
+          </label>
+          <select
+            className={fieldControlStyles()}
+            disabled={plansQuery.isLoading || mutation.isPending}
+            id="flight-log-mapping-plan"
+            onChange={(event) => {
+              setFlightPlanId(event.target.value);
+              setAnalysisId('');
+              mutation.reset();
+            }}
+            value={flightPlanId}
+          >
+            <option value="">Chọn kế hoạch bay</option>
+            {(plansQuery.data?.items ?? []).map((plan) => (
+              <option key={plan.id} value={plan.id}>
+                {plan.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <FlightLogAnalysisSelector
+          disabled={mutation.isPending}
+          flightPlanId={flightPlanId}
+          onChange={(value) => {
+            setAnalysisId(value);
+            mutation.reset();
+          }}
+          value={analysisId}
+        />
+        {mutation.isError ? (
+          <FormError message={getFlightLogErrorMessage(mutation.error, 'link')} />
+        ) : null}
+      </div>
+    </ConfirmationDialog>
+  );
+}
+
 export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
   const { request, state } = useAuth();
   const queryClient = useQueryClient();
   const [invalidDialogOpen, setInvalidDialogOpen] = useState(false);
+  const [mappingDialogOpen, setMappingDialogOpen] = useState(false);
   const detailQuery = useQuery({
     queryKey: flightLogQueryKeys.detail(id),
     queryFn: () => getFlightLog(request, id),
@@ -481,6 +636,15 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {log.quality.status === 'INCOMPLETE' ? (
+            <button
+              className={secondaryButtonClassName}
+              onClick={() => setMappingDialogOpen(true)}
+              type="button"
+            >
+              Thay đổi liên kết
+            </button>
+          ) : null}
           <button
             className={primaryButtonClassName}
             disabled={!canConfirm || confirmMutation.isPending}
@@ -512,7 +676,7 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
         <FormError message={getFlightLogErrorMessage(invalidMutation.error, 'mark-invalid')} />
       ) : null}
       <SecurityScanSummary log={log} />
-      <QualitySummary log={log} />
+      <QualitySummary log={log} onEditMapping={() => setMappingDialogOpen(true)} />
       <section aria-labelledby="metrics-heading" className="border-b py-6">
         <h2 className="text-lg font-semibold" id="metrics-heading">
           Dự đoán và thực tế
@@ -520,7 +684,7 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
         <p className="mt-1 text-sm text-muted-foreground">
           Sai số phần trăm không được xác định khi giá trị thực tế bằng 0.
         </p>
-        <MetricTable metrics={log.metrics} />
+        <MetricTable log={log} />
       </section>
       <ActualSummary log={log} />
       <ReferenceSummary log={log} />
@@ -545,6 +709,17 @@ export function FlightLogDetailPage({ id }: Readonly<{ id: string }>) {
           isPending={invalidMutation.isPending}
           onCancel={() => setInvalidDialogOpen(false)}
           onConfirm={(input) => invalidMutation.mutate(input)}
+        />
+      ) : null}
+      {mappingDialogOpen ? (
+        <FlightLogMappingDialog
+          log={log}
+          onCancel={() => setMappingDialogOpen(false)}
+          onSaved={async () => {
+            setMappingDialogOpen(false);
+            await invalidate();
+            focusMainHeadingAfterDialogClose();
+          }}
         />
       ) : null}
     </section>

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FlightLogDetailPage } from '@web/features/flight-logs/components/flight-log-detail-page';
+import { FlightLogAnalysisSelector } from '@web/features/flight-logs/components/flight-log-analysis-selector';
 import { FlightLogListPage } from '@web/features/flight-logs/components/flight-log-list-page';
 import type { FlightLog, FlightLogDetail } from '@web/features/flight-logs/types';
 import { ApiClientError } from '@web/features/auth/api/api-client';
@@ -80,6 +81,7 @@ const baseLog: FlightLog = {
 
 const detailLog: FlightLogDetail = {
   ...baseLog,
+  confirmationEligibility: { primaryReason: null, reasons: [], status: 'ELIGIBLE' },
   metrics: [
     {
       absoluteError: '10.000',
@@ -124,6 +126,76 @@ describe('Flight Log pages', () => {
     request.mockReset();
   });
 
+  it('keeps the analysis selector disabled until a Flight Plan is selected', () => {
+    renderPage(<FlightLogAnalysisSelector flightPlanId="" onChange={vi.fn()} value="" />);
+
+    expect(screen.getByLabelText('Kết quả phân tích để so sánh')).toBeDisabled();
+    expect(
+      screen.getByText('Chọn kế hoạch bay trước để xem các kết quả phân tích có thể sử dụng.'),
+    ).toBeVisible();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('shows an inline analysis-options error and retries the same plan safely', async () => {
+    request.mockRejectedValue(new Error('provider unavailable'));
+    renderPage(<FlightLogAnalysisSelector flightPlanId="plan-1" onChange={vi.fn()} value="" />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Không thể tải kết quả phân tích. Hãy thử lại.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  });
+
+  it('requires an explicit choice when multiple valid analyses are available', async () => {
+    const onChange = vi.fn();
+    request.mockResolvedValue({
+      flightPlan: { id: 'plan-1', name: 'Harbor survey', routeVersion: 3 },
+      items: [
+        {
+          analysisId: '42',
+          completedAt: '2026-07-20T11:00:00.000Z',
+          createdAt: '2026-07-20T10:00:00.000Z',
+          predictedMetricsAvailable: true,
+          reasonCodes: [],
+          recommended: true,
+          routeVersion: 3,
+          selectable: true,
+          status: 'COMPLETED',
+        },
+        {
+          analysisId: '41',
+          completedAt: '2026-07-19T11:00:00.000Z',
+          createdAt: '2026-07-19T10:00:00.000Z',
+          predictedMetricsAvailable: true,
+          reasonCodes: [],
+          recommended: false,
+          routeVersion: 3,
+          selectable: true,
+          status: 'COMPLETED',
+        },
+        {
+          analysisId: '40',
+          completedAt: '2026-07-18T11:00:00.000Z',
+          createdAt: '2026-07-18T10:00:00.000Z',
+          predictedMetricsAvailable: true,
+          reasonCodes: ['ANALYSIS_ROUTE_VERSION_MISMATCH'],
+          recommended: false,
+          routeVersion: 2,
+          selectable: false,
+          status: 'COMPLETED',
+        },
+      ],
+    });
+    renderPage(<FlightLogAnalysisSelector flightPlanId="plan-1" onChange={onChange} value="" />);
+
+    const selector = await screen.findByLabelText('Kết quả phân tích để so sánh');
+    await waitFor(() => expect(selector).toBeEnabled());
+    expect(selector).toHaveValue('');
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('renders server-driven list filters and explicit quality and processing states', async () => {
     request.mockResolvedValue({ items: [baseLog], page: 1, pageSize: 20, total: 1 });
     renderPage(<FlightLogListPage />);
@@ -153,6 +225,120 @@ describe('Flight Log pages', () => {
     );
   });
 
+  it('loads analysis options from the selected plan and never asks for a raw analysis ID', async () => {
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/flight-logs?page=1&pageSize=20')
+        return Promise.resolve({ items: [], page: 1, pageSize: 20, total: 0 });
+      if (path === '/flight-plans?page=1&pageSize=100')
+        return Promise.resolve({
+          items: [{ id: 'plan-1', name: 'Harbor survey' }],
+          page: 1,
+          pageSize: 100,
+          total: 1,
+          totalPages: 1,
+        });
+      if (path === '/flight-plans/plan-1/analyses/options')
+        return Promise.resolve({
+          flightPlan: { id: 'plan-1', name: 'Harbor survey', routeVersion: 3 },
+          items: [
+            {
+              analysisId: '42',
+              completedAt: '2026-07-20T11:00:00.000Z',
+              createdAt: '2026-07-20T10:00:00.000Z',
+              predictedMetricsAvailable: true,
+              reasonCodes: [],
+              recommended: true,
+              routeVersion: 3,
+              selectable: true,
+              status: 'COMPLETED',
+            },
+          ],
+        });
+      if (path === '/flight-logs' && init?.method === 'POST') return Promise.resolve(baseLog);
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<FlightLogListPage initialEditor="manual" />);
+
+    const planSelect = await screen.findByLabelText('Kế hoạch bay');
+    await screen.findByRole('option', { name: 'Harbor survey' });
+    fireEvent.change(planSelect, {
+      target: { value: 'plan-1' },
+    });
+    const selector = await screen.findByLabelText('Kết quả phân tích để so sánh');
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        '/flight-plans/plan-1/analyses/options',
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      ),
+    );
+    await waitFor(() => expect(selector).toHaveValue('42'));
+    expect(screen.queryByText(/Tham chiếu phân tích/i)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Tiêu đề'), { target: { value: 'Morning log' } });
+    fireEvent.change(screen.getByLabelText('Bắt đầu lúc'), {
+      target: { value: '2026-07-21T11:00' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo nhật ký thủ công' }));
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        '/flight-logs',
+        expect.objectContaining({
+          body: expect.stringContaining('"analysisId":"42"'),
+          method: 'POST',
+        }),
+      ),
+    );
+  });
+
+  it('clears stale analysis selection when the Flight Plan changes', async () => {
+    request.mockImplementation((path: string) => {
+      if (path === '/flight-logs?page=1&pageSize=20')
+        return Promise.resolve({ items: [], page: 1, pageSize: 20, total: 0 });
+      if (path === '/flight-plans?page=1&pageSize=100')
+        return Promise.resolve({
+          items: [
+            { id: 'plan-1', name: 'Harbor survey' },
+            { id: 'plan-2', name: 'River survey' },
+          ],
+          page: 1,
+          pageSize: 100,
+          total: 2,
+          totalPages: 1,
+        });
+      const planId = path.includes('plan-1') ? 'plan-1' : 'plan-2';
+      if (path === `/flight-plans/${planId}/analyses/options`)
+        return Promise.resolve({
+          flightPlan: { id: planId, name: 'Plan', routeVersion: 1 },
+          items: [
+            {
+              analysisId: planId === 'plan-1' ? '11' : '22',
+              completedAt: '2026-07-20T11:00:00.000Z',
+              createdAt: '2026-07-20T10:00:00.000Z',
+              predictedMetricsAvailable: true,
+              reasonCodes: [],
+              recommended: false,
+              routeVersion: 1,
+              selectable: true,
+              status: 'COMPLETED',
+            },
+          ],
+        });
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<FlightLogListPage initialEditor="manual" />);
+    const plan = await screen.findByLabelText('Kế hoạch bay');
+    const selector = screen.getByLabelText('Kết quả phân tích để so sánh');
+    await screen.findByRole('option', { name: 'Harbor survey' });
+    await screen.findByRole('option', { name: 'River survey' });
+
+    fireEvent.change(plan, { target: { value: 'plan-1' } });
+    await waitFor(() => expect(selector).toHaveValue('11'));
+    fireEvent.change(plan, { target: { value: 'plan-2' } });
+    expect(selector).toHaveValue('');
+    await waitFor(() => expect(selector).toHaveValue('22'));
+    expect(screen.queryByRole('option', { name: /11/ })).not.toBeInTheDocument();
+  });
+
   it('validates, replaces, and uploads a CSV only after explicit submission', async () => {
     let resolveUpload:
       | ((value: {
@@ -179,6 +365,11 @@ describe('Flight Log pages', () => {
           maxFileBytes: 1_048_576,
           requiredHeaders: ['timestamp', 'latitude'],
           version: 'flight-log-csv-mvp-v1',
+        });
+      if (path === '/flight-plans/plan-1/analyses/options')
+        return Promise.resolve({
+          flightPlan: { id: 'plan-1', name: 'Harbor survey', routeVersion: 3 },
+          items: [],
         });
       if (path === '/flight-logs/upload' && init?.method === 'POST')
         return new Promise((resolve) => {
@@ -215,7 +406,12 @@ describe('Flight Log pages', () => {
       'Tệp này không đúng định dạng. Hãy chọn tệp CSV.',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tải tệp CSV lên' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem lại thông tin nhập' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Kiểm tra trước khi tạo nhật ký' }),
+    ).toBeVisible();
+    expect(request).not.toHaveBeenCalledWith('/flight-logs/upload', expect.anything());
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo nhật ký và bắt đầu xử lý' }));
     expect(await screen.findByRole('button', { name: 'Đang tải tệp CSV lên...' })).toBeDisabled();
     const uploadCall = request.mock.calls.find(([path]) => path === '/flight-logs/upload');
     expect(uploadCall?.[1]?.body).toBeInstanceOf(FormData);
@@ -249,6 +445,11 @@ describe('Flight Log pages', () => {
           requiredHeaders: ['timestamp'],
           version: 'flight-log-csv-mvp-v1',
         });
+      if (path === '/flight-plans/plan-1/analyses/options')
+        return Promise.resolve({
+          flightPlan: { id: 'plan-1', name: 'Harbor survey', routeVersion: 3 },
+          items: [],
+        });
       if (path === '/flight-logs/upload' && init?.method === 'POST')
         return Promise.reject(
           new ApiClientError('raw upstream payload', {
@@ -264,11 +465,12 @@ describe('Flight Log pages', () => {
     fireEvent.change(screen.getByLabelText('Kế hoạch bay'), { target: { value: 'plan-1' } });
     const csv = new File(['timestamp\n0'], 'retry.csv', { type: 'text/csv' });
     fireEvent.change(screen.getByLabelText('Chọn tệp CSV'), { target: { files: [csv] } });
-    fireEvent.click(screen.getByRole('button', { name: 'Tải tệp CSV lên' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem lại thông tin nhập' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo nhật ký và bắt đầu xử lý' }));
 
     expect(await screen.findByRole('alert')).not.toHaveTextContent('raw upstream payload');
     expect(screen.getByRole('region', { name: 'Tệp đã chọn' })).toHaveTextContent('retry.csv');
-    expect(screen.getByRole('button', { name: 'Tải tệp CSV lên' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Tạo nhật ký và bắt đầu xử lý' })).toBeEnabled();
   });
 
   it('renders server-calculated metrics, safe source metadata, and confirmation without client recalculation', async () => {
@@ -289,6 +491,74 @@ describe('Flight Log pages', () => {
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/flight-logs/log-1/confirm', { method: 'POST' }),
     );
+  });
+
+  it('explains a missing analysis and relinks an existing log without re-uploading actual data', async () => {
+    const unlinked: FlightLogDetail = {
+      ...detailLog,
+      analysisId: null,
+      confirmationEligibility: {
+        primaryReason: 'MISSING_ANALYSIS',
+        reasons: ['MISSING_ANALYSIS'],
+        status: 'BLOCKED',
+      },
+      metrics: [],
+      predictionAvailable: false,
+      predictionSelectionSource: 'NONE',
+      predictionSnapshot: null,
+      readyForConfirmation: false,
+    };
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/flight-logs/log-1' && init?.method === 'PATCH')
+        return Promise.resolve(baseLog);
+      if (path === '/flight-logs/log-1') return Promise.resolve(unlinked);
+      if (path === '/flight-plans?page=1&pageSize=100')
+        return Promise.resolve({
+          items: [{ id: 'plan-1', name: 'Harbor survey' }],
+          page: 1,
+          pageSize: 100,
+          total: 1,
+          totalPages: 1,
+        });
+      if (path === '/flight-plans/plan-1/analyses/options')
+        return Promise.resolve({
+          flightPlan: { id: 'plan-1', name: 'Harbor survey', routeVersion: 3 },
+          items: [
+            {
+              analysisId: '42',
+              completedAt: '2026-07-20T11:00:00.000Z',
+              createdAt: '2026-07-20T10:00:00.000Z',
+              predictedMetricsAvailable: true,
+              reasonCodes: [],
+              recommended: true,
+              routeVersion: 3,
+              selectable: true,
+              status: 'COMPLETED',
+            },
+          ],
+        });
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<FlightLogDetailPage id="log-1" />);
+
+    expect(await screen.findByText('Chưa có kết quả dự đoán để so sánh')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Thay đổi liên kết' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Kết quả phân tích để so sánh')).toHaveValue('42'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu liên kết' }));
+
+    await waitFor(() => {
+      const call = request.mock.calls.find(
+        ([path, init]) => path === '/flight-logs/log-1' && init?.method === 'PATCH',
+      );
+      expect(call).toBeDefined();
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+        analysisId: '42',
+        flightPlanId: 'plan-1',
+      });
+    });
+    expect(request).not.toHaveBeenCalledWith('/flight-logs/upload', expect.anything());
   });
 
   it('keeps an ownership-hidden Flight Log response as a non-retryable 404', async () => {

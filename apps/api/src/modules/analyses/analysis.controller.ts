@@ -27,6 +27,7 @@ import { AnalysisEventsService } from './analysis-events.service';
 import {
   AnalysisReadService,
   type AnalysisDetailResponse,
+  type FlightLogAnalysisOptionsResponse,
   type LatestAnalysesResponse,
 } from './analysis-read.service';
 import {
@@ -58,6 +59,14 @@ export class AnalysisController {
     private readonly submissions: AnalysisSubmissionService,
     private readonly reads: AnalysisReadService,
   ) {}
+
+  @Get(':id/analyses/options')
+  public flightLogOptions(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanIdSchema)) id: FlightPlanId,
+  ): Promise<FlightLogAnalysisOptionsResponse> {
+    return this.reads.getFlightLogOptionsOwned(principal, id);
+  }
 
   @Get(':id/analyses/latest')
   public latest(

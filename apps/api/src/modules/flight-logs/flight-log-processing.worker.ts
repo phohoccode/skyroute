@@ -36,12 +36,11 @@ import {
   FlightLogQualityStatus,
   FlightLogScanStatus,
   FlightLogSourceFileStorageStatus,
-  PredictionMetricCode,
-  PredictionMetricStatus,
 } from './entities/flight-log.enums';
 import { FlightLog } from './entities/flight-log.entity';
 import { FlightLogSourceFile } from './entities/flight-log-source-file.entity';
 import { PredictionMetric } from './entities/prediction-metric.entity';
+import { buildPredictionMetricRows } from './flight-log-prediction-metrics';
 import {
   FLIGHT_LOG_OBJECT_STORAGE,
   type FlightLogObjectStorage,
@@ -314,13 +313,13 @@ export class FlightLogProcessingWorker implements OnModuleInit, OnApplicationShu
           },
         },
       });
-      const metrics = buildPredictionMetricRows(
-        log,
-        distance,
+      log.actualDistanceMeters = String(distance);
+      log.actualDurationSeconds = String(
         (last.timestamp.getTime() - first.timestamp.getTime()) / 1000,
-        consumed,
-        Number(last.batteryPercent),
       );
+      log.actualBatteryConsumedPercent = String(consumed);
+      log.actualBatteryEndPercent = last.batteryPercent;
+      const metrics = buildPredictionMetricRows(log);
       await manager
         .getRepository(PredictionMetric)
         .upsert(metrics, ['flightLogId', 'metricCode', 'calculationVersion']);
@@ -375,73 +374,4 @@ export function haversineMeters(
       Math.cos(Number(right.latitude) * r) *
       Math.sin(((Number(right.longitude) - Number(left.longitude)) * r) / 2) ** 2;
   return 6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-export function buildPredictionMetricRows(
-  log: FlightLog,
-  distance: number,
-  duration: number,
-  consumed: number,
-  remaining: number,
-) {
-  const predicted = log.predictionSnapshot;
-  const definitions: readonly Readonly<{
-    actualValue: number;
-    code: PredictionMetricCode;
-    predictedValue: string | null | undefined;
-    unit: string;
-  }>[] = [
-    {
-      actualValue: distance,
-      code: PredictionMetricCode.DISTANCE,
-      predictedValue: predicted?.predictedDistanceMeters,
-      unit: 'meters',
-    },
-    {
-      actualValue: duration,
-      code: PredictionMetricCode.DURATION,
-      predictedValue: predicted?.predictedDurationSeconds,
-      unit: 'seconds',
-    },
-    {
-      actualValue: consumed,
-      code: PredictionMetricCode.BATTERY_CONSUMPTION,
-      predictedValue: predicted?.predictedBatteryConsumptionPercent,
-      unit: 'percentage_points',
-    },
-    {
-      actualValue: remaining,
-      code: PredictionMetricCode.BATTERY_REMAINING,
-      predictedValue: predicted?.predictedBatteryRemainingPercent,
-      unit: 'percentage_points',
-    },
-  ];
-  return definitions.map((definition) => {
-    const predictedValue =
-      definition.predictedValue === null || definition.predictedValue === undefined
-        ? null
-        : Number(definition.predictedValue);
-    const available = predictedValue !== null && Number.isFinite(predictedValue);
-    const percentage =
-      available && definition.actualValue !== 0
-        ? (Math.abs(predictedValue - definition.actualValue) / Math.abs(definition.actualValue)) *
-          100
-        : null;
-    return {
-      flightLogId: log.id,
-      analysisId: log.analysisId,
-      metricCode: definition.code,
-      predictedValue: available ? String(predictedValue) : null,
-      actualValue: String(definition.actualValue),
-      absoluteError: available ? String(Math.abs(predictedValue - definition.actualValue)) : null,
-      percentageError: percentage === null ? null : String(percentage),
-      unit: definition.unit,
-      metricStatus: !available
-        ? PredictionMetricStatus.UNAVAILABLE
-        : percentage === null
-          ? PredictionMetricStatus.UNDEFINED_PERCENTAGE
-          : PredictionMetricStatus.CALCULATED,
-      calculationVersion: FLIGHT_LOG_PROCESSING_VERSION,
-      qualityEligible: false,
-    };
-  });
 }

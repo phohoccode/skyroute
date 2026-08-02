@@ -26,10 +26,13 @@ import {
 } from './entities/flight-log.enums';
 import {
   FlightLogAnalysisNotFoundException,
+  FlightLogAnalysisNotCompletedException,
   FlightLogAnalysisPlanMismatchException,
+  FlightLogAnalysisRouteVersionMismatchException,
   FlightLogCsvSchemaUnsupportedException,
   FlightLogCsvValidationException,
   FlightLogPlanNotFoundException,
+  FlightLogPredictionDataIncompleteException,
   FlightLogSourceIntegrityFailedException,
   FlightLogSourceStorageFailedException,
   FlightLogUploadCleanupFailedException,
@@ -39,6 +42,10 @@ import {
   FlightLogUploadPersistenceFailedException,
   FlightLogUploadTooLargeException,
 } from './flight-log.exceptions';
+import {
+  createPredictionReferenceSnapshot,
+  hasComparablePrediction,
+} from './flight-log-prediction-reference';
 import {
   FlightLogContentSniffError,
   sniffFlightLogCsvContent,
@@ -327,55 +334,27 @@ export class FlightLogCsvUploadService {
     ownerId: string,
     requestedId: string | undefined,
   ): Promise<PredictionReference> {
-    const analysisId = requestedId ?? plan.readyAnalysisId;
-    if (analysisId === null || analysisId === undefined)
+    if (requestedId === undefined)
       return { analysis: null, snapshot: null, source: PredictionSelectionSource.NONE };
     const analysis = await manager
       .getRepository(FlightAnalysis)
       .createQueryBuilder('analysis')
       .innerJoin('analysis.flightPlan', 'plan')
-      .where('analysis.id = :analysisId', { analysisId })
+      .where('analysis.id = :analysisId', { analysisId: requestedId })
       .andWhere('plan.owner_id = :ownerId', { ownerId })
       .getOne();
     if (analysis === null) throw new FlightLogAnalysisNotFoundException();
     if (analysis.flightPlanId !== plan.id) throw new FlightLogAnalysisPlanMismatchException();
     if (analysis.status !== FlightAnalysisStatus.COMPLETED)
-      throw new FlightLogAnalysisNotFoundException();
+      throw new FlightLogAnalysisNotCompletedException();
+    if (analysis.routeVersion !== plan.routeVersion)
+      throw new FlightLogAnalysisRouteVersionMismatchException();
     const batteryEstimate = await manager.getRepository(AnalysisBatteryEstimate).findOne({
       where: { flightAnalysisId: analysis.id },
     });
-    return {
-      analysis,
-      snapshot: {
-        analysisCompletedAt: analysis.completedAt?.toISOString() ?? null,
-        analysisId: analysis.id,
-        batteryFormulaVersion: batteryEstimate?.formulaVersion ?? null,
-        inputHash: analysis.inputHash,
-        predictedBatteryConsumptionPercent:
-          batteryEstimate?.expectedConsumptionFraction === null ||
-          batteryEstimate?.expectedConsumptionFraction === undefined
-            ? null
-            : String(Number(batteryEstimate.expectedConsumptionFraction) * 100),
-        predictedBatteryRemainingPercent:
-          batteryEstimate?.expectedFinalRemainingFraction === null ||
-          batteryEstimate?.expectedFinalRemainingFraction === undefined
-            ? null
-            : String(Number(batteryEstimate.expectedFinalRemainingFraction) * 100),
-        predictedDistanceMeters: String(
-          analysis.inputSnapshot.calculation.kpis.totalDistanceMeters,
-        ),
-        predictedDurationSeconds: String(
-          analysis.inputSnapshot.calculation.kpis.totalMissionSeconds,
-        ),
-        routeVersion: analysis.routeVersion,
-        ruleVersion: analysis.ruleVersion,
-        version: 'flight-log-prediction-mvp-v1',
-      },
-      source:
-        requestedId === undefined
-          ? PredictionSelectionSource.READY_PROVENANCE
-          : PredictionSelectionSource.EXPLICIT,
-    };
+    const snapshot = createPredictionReferenceSnapshot(analysis, batteryEstimate);
+    if (!hasComparablePrediction(snapshot)) throw new FlightLogPredictionDataIncompleteException();
+    return { analysis, snapshot, source: PredictionSelectionSource.EXPLICIT };
   }
 
   private throwMappedStorageError(error: unknown): never {

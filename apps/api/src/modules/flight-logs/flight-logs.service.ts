@@ -4,6 +4,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-principal';
 import { FlightAnalysisStatus } from '@api/modules/analyses/entities/analysis.enums';
 import { FlightAnalysis } from '@api/modules/analyses/entities/flight-analysis.entity';
+import { AnalysisBatteryEstimate } from '@api/modules/battery-estimation/entities/analysis-battery-estimate.entity';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 
 import type {
@@ -27,14 +28,22 @@ import { FlightLogSample } from './entities/flight-log-sample.entity';
 import { PredictionMetric } from './entities/prediction-metric.entity';
 import {
   FlightLogAnalysisNotFoundException,
+  FlightLogAnalysisNotCompletedException,
   FlightLogAnalysisPlanMismatchException,
+  FlightLogAnalysisRouteVersionMismatchException,
   FlightLogConfirmationIncompleteException,
   FlightLogInvalidBatteryRangeException,
   FlightLogInvalidTimestampRangeException,
   FlightLogNotFoundException,
   FlightLogPlanNotFoundException,
+  FlightLogPredictionDataIncompleteException,
   FlightLogStatusTransitionInvalidException,
 } from './flight-log.exceptions';
+import { buildPredictionMetricRows } from './flight-log-prediction-metrics';
+import {
+  createPredictionReferenceSnapshot,
+  hasComparablePrediction,
+} from './flight-log-prediction-reference';
 
 const SCHEMA_VERSION = 'flight-log-schema-mvp-v1';
 
@@ -87,6 +96,7 @@ export type FlightLogResponse = Readonly<{
 
 export type FlightLogDetailResponse = FlightLogResponse &
   Readonly<{
+    confirmationEligibility: FlightLogConfirmationEligibility;
     metrics: readonly Readonly<{
       absoluteError: string | null;
       actualValue: string | null;
@@ -109,6 +119,23 @@ export type FlightLogDetailResponse = FlightLogResponse &
     }> | null;
     validationSummary: FlightLog['validationSummary'];
   }>;
+
+export type FlightLogConfirmationReasonCode =
+  | 'ACTUAL_BATTERY_MISSING'
+  | 'ACTUAL_DISTANCE_MISSING'
+  | 'ACTUAL_DURATION_MISSING'
+  | 'ANALYSIS_ROUTE_VERSION_MISMATCH'
+  | 'CSV_PROCESSING_INCOMPLETE'
+  | 'CSV_SECURITY_SCAN_INCOMPLETE'
+  | 'GPS_ANOMALY_REVIEW_REQUIRED'
+  | 'MISSING_ANALYSIS'
+  | 'MISSING_PREDICTED_DATA';
+
+export type FlightLogConfirmationEligibility = Readonly<{
+  primaryReason: FlightLogConfirmationReasonCode | null;
+  reasons: readonly FlightLogConfirmationReasonCode[];
+  status: 'BLOCKED' | 'ELIGIBLE' | 'PROCESSING';
+}>;
 
 @Injectable()
 export class FlightLogsService {
@@ -135,6 +162,7 @@ export class FlightLogsService {
         analysisId: reference.analysis?.id ?? null,
         archivedAt: null,
         endedAt: input.endedAt === undefined ? null : new Date(input.endedAt),
+        flightPlan: plan,
         flightPlanId: plan.id,
         notes: input.notes ?? null,
         originalFileReference: null,
@@ -154,7 +182,9 @@ export class FlightLogsService {
       });
       this.normalize(log);
       this.setIncomplete(log, 'USER_CONFIRMATION_REQUIRED');
-      return this.toResponse(await manager.getRepository(FlightLog).save(log));
+      const saved = await manager.getRepository(FlightLog).save(log);
+      await this.syncPredictionMetrics(manager, saved);
+      return this.toResponse(saved);
     });
   }
 
@@ -221,15 +251,30 @@ export class FlightLogsService {
   ): Promise<FlightLogResponse> {
     return this.dataSource.transaction(async (manager) => {
       const log = await this.loadOwnedLog(manager, id, principal.userId, true);
-      if (log.sourceType !== FlightLogSourceType.MANUAL)
+      if (log.qualityStatus !== FlightLogQualityStatus.INCOMPLETE)
         throw new FlightLogStatusTransitionInvalidException();
-      if (input.analysisId !== undefined) {
-        const plan = await this.loadOwnedPlan(manager, log.flightPlanId, principal.userId);
+      const mappingFields = new Set(['analysisId', 'flightPlanId']);
+      if (
+        log.sourceType !== FlightLogSourceType.MANUAL &&
+        Object.keys(input).some((field) => !mappingFields.has(field))
+      )
+        throw new FlightLogStatusTransitionInvalidException();
+      const previousMapping = { analysisId: log.analysisId, flightPlanId: log.flightPlanId };
+      let plan = log.flightPlan;
+      if (input.flightPlanId !== undefined && input.flightPlanId !== log.flightPlanId) {
+        plan = await this.loadOwnedPlan(manager, input.flightPlanId, principal.userId);
+        log.flightPlanId = plan.id;
+        log.flightPlan = plan;
+      }
+      const mappingChanged =
+        input.analysisId !== undefined ||
+        (input.flightPlanId !== undefined && input.flightPlanId !== previousMapping.flightPlanId);
+      if (mappingChanged) {
         const reference = await this.resolveReference(
           manager,
           plan,
           principal.userId,
-          input.analysisId ?? undefined,
+          input.analysisId ?? null,
         );
         log.analysisId = reference.analysis?.id ?? null;
         log.predictionSelectionSource = reference.source;
@@ -259,12 +304,30 @@ export class FlightLogsService {
             ? null
             : input.actualBatteryConsumedPercent.toFixed(2);
       if (input.notes !== undefined) log.notes = input.notes;
-      this.normalize(log);
+      if (log.sourceType === FlightLogSourceType.MANUAL) this.normalize(log);
+      if (
+        previousMapping.analysisId !== log.analysisId ||
+        previousMapping.flightPlanId !== log.flightPlanId
+      ) {
+        const mappingHistory: unknown = log.validationSummary.mappingHistory;
+        const history: readonly unknown[] = Array.isArray(mappingHistory) ? mappingHistory : [];
+        log.validationSummary = {
+          ...log.validationSummary,
+          mappingHistory: [
+            ...history,
+            {
+              actorUserId: principal.userId,
+              at: new Date().toISOString(),
+              from: previousMapping,
+              to: { analysisId: log.analysisId, flightPlanId: log.flightPlanId },
+            },
+          ],
+        };
+      }
       this.setIncomplete(log, 'USER_CONFIRMATION_REQUIRED');
-      await manager
-        .getRepository(PredictionMetric)
-        .update({ flightLogId: log.id }, { qualityEligible: false });
-      return this.toResponse(await manager.getRepository(FlightLog).save(log));
+      const saved = await manager.getRepository(FlightLog).save(log);
+      await this.syncPredictionMetrics(manager, saved);
+      return this.toResponse(saved);
     });
   }
 
@@ -278,7 +341,7 @@ export class FlightLogsService {
         throw new FlightLogStatusTransitionInvalidException();
       if (log.qualityStatus === FlightLogQualityStatus.CONFIRMED) return this.toResponse(log);
       this.normalize(log);
-      const reasons = this.confirmationReasons(log);
+      const reasons = this.confirmationEligibility(log).reasons;
       if (reasons.length > 0) {
         this.setIncomplete(log, reasons[0]);
         await manager.getRepository(FlightLog).save(log);
@@ -343,10 +406,15 @@ export class FlightLogsService {
     }
   }
 
-  private confirmationReasons(log: FlightLog): string[] {
-    const reasons: string[] = [];
+  private confirmationReasons(log: FlightLog): FlightLogConfirmationReasonCode[] {
+    const reasons: FlightLogConfirmationReasonCode[] = [];
     if (log.analysisId === null || log.predictionSnapshot === null)
-      reasons.push('PREDICTION_REFERENCE_MISSING');
+      reasons.push('MISSING_ANALYSIS');
+    else {
+      if (log.predictionSnapshot.routeVersion !== log.flightPlan.routeVersion)
+        reasons.push('ANALYSIS_ROUTE_VERSION_MISMATCH');
+      if (!hasComparablePrediction(log.predictionSnapshot)) reasons.push('MISSING_PREDICTED_DATA');
+    }
     const processing = this.latestProcessingRun(log.processingRuns ?? []);
     if (
       log.sourceType === FlightLogSourceType.CSV_UPLOAD &&
@@ -366,6 +434,24 @@ export class FlightLogsService {
     if (log.actualBatteryStartPercent === null || log.actualBatteryEndPercent === null)
       reasons.push('ACTUAL_BATTERY_MISSING');
     return reasons;
+  }
+
+  private confirmationEligibility(log: FlightLog): FlightLogConfirmationEligibility {
+    const reasons = this.confirmationReasons(log);
+    const processingReasons: readonly FlightLogConfirmationReasonCode[] = [
+      'CSV_PROCESSING_INCOMPLETE',
+      'CSV_SECURITY_SCAN_INCOMPLETE',
+    ];
+    return {
+      primaryReason: reasons[0] ?? null,
+      reasons,
+      status:
+        reasons.length === 0
+          ? 'ELIGIBLE'
+          : reasons.some((reason) => processingReasons.includes(reason))
+            ? 'PROCESSING'
+            : 'BLOCKED',
+    };
   }
 
   private setIncomplete(log: FlightLog, reason: string): void {
@@ -404,6 +490,7 @@ export class FlightLogsService {
     const query = manager
       .getRepository(FlightLog)
       .createQueryBuilder('log')
+      .leftJoinAndSelect('log.flightPlan', 'flightPlan')
       .leftJoinAndSelect('log.processingRuns', 'processingRun')
       .leftJoinAndSelect('log.sourceFiles', 'sourceFile')
       .where('log.id = :id', { id })
@@ -438,7 +525,7 @@ export class FlightLogsService {
     manager: EntityManager,
     plan: FlightPlan,
     ownerId: string,
-    requestedId?: string,
+    requestedId?: string | null,
   ): Promise<
     Readonly<{
       analysis: FlightAnalysis | null;
@@ -446,39 +533,30 @@ export class FlightLogsService {
       source: PredictionSelectionSource;
     }>
   > {
-    const analysisId = requestedId ?? plan.readyAnalysisId;
-    if (analysisId === null || analysisId === undefined)
+    if (requestedId === null || requestedId === undefined)
       return { analysis: null, snapshot: null, source: PredictionSelectionSource.NONE };
     const analysis = await manager
       .getRepository(FlightAnalysis)
       .createQueryBuilder('analysis')
       .innerJoin('analysis.flightPlan', 'plan')
-      .where('analysis.id = :analysisId', { analysisId })
+      .where('analysis.id = :analysisId', { analysisId: requestedId })
       .andWhere('plan.owner_id = :ownerId', { ownerId })
       .getOne();
     if (analysis === null) throw new FlightLogAnalysisNotFoundException();
     if (analysis.flightPlanId !== plan.id) throw new FlightLogAnalysisPlanMismatchException();
     if (analysis.status !== FlightAnalysisStatus.COMPLETED)
-      throw new FlightLogAnalysisNotFoundException();
+      throw new FlightLogAnalysisNotCompletedException();
+    if (analysis.routeVersion !== plan.routeVersion)
+      throw new FlightLogAnalysisRouteVersionMismatchException();
+    const batteryEstimate = await manager.getRepository(AnalysisBatteryEstimate).findOne({
+      where: { flightAnalysisId: analysis.id },
+    });
+    const snapshot = createPredictionReferenceSnapshot(analysis, batteryEstimate);
+    if (!hasComparablePrediction(snapshot)) throw new FlightLogPredictionDataIncompleteException();
     return {
       analysis,
-      snapshot: {
-        analysisCompletedAt: analysis.completedAt?.toISOString() ?? null,
-        analysisId: analysis.id,
-        batteryFormulaVersion: null,
-        inputHash: analysis.inputHash,
-        predictedBatteryConsumptionPercent: null,
-        predictedBatteryRemainingPercent: null,
-        predictedDistanceMeters: null,
-        predictedDurationSeconds: null,
-        routeVersion: analysis.routeVersion,
-        ruleVersion: analysis.ruleVersion,
-        version: 'flight-log-prediction-mvp-v1',
-      },
-      source:
-        requestedId === undefined
-          ? PredictionSelectionSource.READY_PROVENANCE
-          : PredictionSelectionSource.EXPLICIT,
+      snapshot,
+      source: PredictionSelectionSource.EXPLICIT,
     };
   }
 
@@ -548,6 +626,7 @@ export class FlightLogsService {
     const response = this.toResponse(log);
     return {
       ...response,
+      confirmationEligibility: this.confirmationEligibility(log),
       metrics: (log.predictionMetrics ?? []).map((metric) => ({
         absoluteError: metric.absoluteError,
         actualValue: metric.actualValue,
@@ -561,7 +640,7 @@ export class FlightLogsService {
       })),
       readyForConfirmation:
         response.quality.status === FlightLogQualityStatus.INCOMPLETE &&
-        this.confirmationReasons(log).length === 0,
+        this.confirmationEligibility(log).status === 'ELIGIBLE',
       sampleCount,
       sourceFile:
         source === null
@@ -575,6 +654,12 @@ export class FlightLogsService {
             },
       validationSummary: log.validationSummary,
     };
+  }
+
+  private async syncPredictionMetrics(manager: EntityManager, log: FlightLog): Promise<void> {
+    await manager
+      .getRepository(PredictionMetric)
+      .upsert(buildPredictionMetricRows(log), ['flightLogId', 'metricCode', 'calculationVersion']);
   }
 
   private latestProcessingRun(

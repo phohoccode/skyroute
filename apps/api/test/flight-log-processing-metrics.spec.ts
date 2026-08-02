@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  buildPredictionMetricRows,
-  haversineMeters,
-} from '@api/modules/flight-logs/flight-log-processing.worker';
+import { haversineMeters } from '@api/modules/flight-logs/flight-log-processing.worker';
+import { buildPredictionMetricRows } from '@api/modules/flight-logs/flight-log-prediction-metrics';
 import {
   PredictionMetricCode,
   PredictionMetricStatus,
@@ -34,6 +32,10 @@ describe('Flight Log processing metrics', () => {
 
   it('persists safe calculated, unavailable, and undefined-percentage metric states', () => {
     const log = {
+      actualBatteryConsumedPercent: '20',
+      actualBatteryEndPercent: '80',
+      actualDistanceMeters: '0',
+      actualDurationSeconds: '100',
       analysisId: '9',
       id: '4',
       predictionSnapshot: {
@@ -44,7 +46,7 @@ describe('Flight Log processing metrics', () => {
       },
     } as FlightLog;
 
-    const metrics = buildPredictionMetricRows(log, 0, 100, 20, 80);
+    const metrics = buildPredictionMetricRows(log);
 
     expect(metrics).toEqual([
       expect.objectContaining({

@@ -29,7 +29,7 @@ const notesSchema = z.string().trim().max(4_000);
 export const createFlightLogSchema = z
   .object({
     flightPlanId: numericIdSchema,
-    analysisId: numericIdSchema.optional(),
+    analysisId: numericIdSchema.nullable().optional(),
     title: titleSchema,
     startedAt: timestampSchema,
     endedAt: timestampSchema.optional(),
@@ -45,6 +45,7 @@ export const createFlightLogSchema = z
 export const updateFlightLogSchema = z
   .object({
     analysisId: numericIdSchema.nullable().optional(),
+    flightPlanId: numericIdSchema.optional(),
     title: titleSchema.optional(),
     startedAt: timestampSchema.optional(),
     endedAt: timestampSchema.nullable().optional(),

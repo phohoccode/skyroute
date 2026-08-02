@@ -41,6 +41,30 @@ export class FlightLogAnalysisPlanMismatchException extends BadRequestException 
     });
   }
 }
+export class FlightLogAnalysisNotCompletedException extends BadRequestException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_LOG_ANALYSIS_NOT_COMPLETED,
+      message: 'Analysis must be completed before it can be linked to a Flight Log',
+    });
+  }
+}
+export class FlightLogAnalysisRouteVersionMismatchException extends BadRequestException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_LOG_ANALYSIS_ROUTE_VERSION_MISMATCH,
+      message: 'Analysis route version does not match the selected Flight Plan',
+    });
+  }
+}
+export class FlightLogPredictionDataIncompleteException extends BadRequestException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_LOG_PREDICTION_DATA_INCOMPLETE,
+      message: 'Analysis does not contain all comparable prediction metrics',
+    });
+  }
+}
 export class FlightLogInvalidTimestampRangeException extends BadRequestException {
   public constructor() {
     super({

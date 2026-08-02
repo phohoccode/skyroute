@@ -201,7 +201,7 @@ export function FileDropzone({
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const blocked = disabled || status?.kind === 'uploading' || status?.kind === 'validating';
   const extensions = normalizedExtensions(accept);
-  const helperText = `Chỉ hỗ trợ ${extensions.join(', ')}${maxSizeBytes === undefined ? '' : ` • Tối đa ${formatFileSize(maxSizeBytes)}`}`;
+  const helperText = `Chỉ hỗ trợ file ${extensions.join(', ')}${maxSizeBytes === undefined ? '' : ` - Tối đa ${formatFileSize(maxSizeBytes)}`}`;
   const visibleError = selectionError ?? error ?? null;
   const describedBy = [helperId, visibleError ? errorId : null, status ? statusId : null]
     .filter((value): value is string => value !== null)
@@ -290,7 +290,7 @@ export function FileDropzone({
                 {onRemoveFile === undefined ? null : (
                   <button
                     aria-label={`Xóa ${file.name}`}
-                    className={buttonStyles({ size: 'icon', variant: 'ghost' })}
+                    className={buttonStyles({ size: 'icon', variant: 'outline' })}
                     disabled={blocked}
                     onClick={() => {
                       setSelectionError(null);
@@ -346,7 +346,7 @@ export function FileDropzone({
         </div>
       )}
 
-      <p className="mt-4 text-center text-sm text-muted-foreground" id={helperId}>
+      <p className="mt-4 text-center text-sm text-muted-foreground text-red-400" id={helperId}>
         {helperText}
       </p>
       {status ? (

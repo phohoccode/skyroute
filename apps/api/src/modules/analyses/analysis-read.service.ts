@@ -5,6 +5,10 @@ import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-prin
 import type { AnalysisEventPayload } from '@api/common/analysis-events/analysis-event.contract';
 import { FlightPlanNotFoundException } from '@api/modules/flight-plans/flight-plan.exceptions';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
+import {
+  createPredictionReferenceSnapshot,
+  hasComparablePrediction,
+} from '@api/modules/flight-logs/flight-log-prediction-reference';
 import { classifyWeatherCoverageFailure } from '@api/modules/weather/weather-analysis-failure';
 
 import { WeatherSampleStatus } from './entities/analysis-weather-snapshot.entity';
@@ -25,6 +29,24 @@ export type LatestAnalysesResponse = Readonly<{
   currentCompleted: AnalysisDetailResponse | null;
   latestAttempt: AnalysisDetailResponse | null;
   latestCompleted: AnalysisDetailResponse | null;
+}>;
+
+export type FlightLogAnalysisOptionReason =
+  'ANALYSIS_NOT_COMPLETED' | 'ANALYSIS_ROUTE_VERSION_MISMATCH' | 'MISSING_PREDICTED_DATA';
+
+export type FlightLogAnalysisOptionsResponse = Readonly<{
+  flightPlan: Readonly<{ id: string; name: string; routeVersion: number }>;
+  items: readonly Readonly<{
+    analysisId: string;
+    completedAt: string | null;
+    createdAt: string;
+    predictedMetricsAvailable: boolean;
+    reasonCodes: readonly FlightLogAnalysisOptionReason[];
+    recommended: boolean;
+    routeVersion: number;
+    selectable: boolean;
+    status: FlightAnalysisStatus;
+  }>[];
 }>;
 
 type LatestAnalyses = Readonly<{
@@ -90,10 +112,61 @@ export class AnalysisReadService {
     };
   }
 
+  public async getFlightLogOptionsOwned(
+    principal: AuthenticatedPrincipal,
+    flightPlanId: string,
+  ): Promise<FlightLogAnalysisOptionsResponse> {
+    const plan = await this.dataSource
+      .getRepository(FlightPlan)
+      .createQueryBuilder('flightPlan')
+      .where('flightPlan.id = :flightPlanId', { flightPlanId })
+      .andWhere('flightPlan.owner_id = :ownerId', { ownerId: principal.userId })
+      .andWhere('flightPlan.archived_at IS NULL')
+      .getOne();
+    if (plan === null) throw new FlightPlanNotFoundException();
+
+    const items = (await this.loadAnalysesForPlan(principal.userId, flightPlanId)).map(
+      (analysis) => {
+        const snapshot = createPredictionReferenceSnapshot(
+          analysis,
+          analysis.batteryEstimate ?? null,
+        );
+        const reasonCodes: FlightLogAnalysisOptionReason[] = [];
+        if (analysis.status !== FlightAnalysisStatus.COMPLETED)
+          reasonCodes.push('ANALYSIS_NOT_COMPLETED');
+        if (analysis.routeVersion !== plan.routeVersion)
+          reasonCodes.push('ANALYSIS_ROUTE_VERSION_MISMATCH');
+        if (!hasComparablePrediction(snapshot)) reasonCodes.push('MISSING_PREDICTED_DATA');
+        const selectable = reasonCodes.length === 0;
+        return {
+          analysisId: analysis.id,
+          completedAt: analysis.completedAt?.toISOString() ?? null,
+          createdAt: analysis.createdAt.toISOString(),
+          predictedMetricsAvailable: hasComparablePrediction(snapshot),
+          reasonCodes,
+          recommended: selectable && plan.readyAnalysisId === analysis.id,
+          routeVersion: analysis.routeVersion,
+          selectable,
+          status: analysis.status,
+        };
+      },
+    );
+    items.sort((left, right) => {
+      if (left.recommended !== right.recommended) return left.recommended ? -1 : 1;
+      if (left.selectable !== right.selectable) return left.selectable ? -1 : 1;
+      return right.createdAt.localeCompare(left.createdAt);
+    });
+    return {
+      flightPlan: { id: plan.id, name: plan.name, routeVersion: plan.routeVersion },
+      items,
+    };
+  }
+
   private loadAnalysesForPlan(ownerId: string, flightPlanId: string): Promise<FlightAnalysis[]> {
     return this.repository()
       .createQueryBuilder('analysis')
       .innerJoinAndSelect('analysis.flightPlan', 'flightPlan')
+      .leftJoinAndSelect('analysis.batteryEstimate', 'batteryEstimate')
       .leftJoinAndSelect('analysis.weatherSnapshots', 'weatherSnapshots')
       .where('analysis.flight_plan_id = :flightPlanId', { flightPlanId })
       .andWhere('flightPlan.owner_id = :ownerId', { ownerId })

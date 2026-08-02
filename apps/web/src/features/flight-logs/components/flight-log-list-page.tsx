@@ -17,7 +17,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'nextjs-toploader/app';
 import { cloneElement, isValidElement, useId, useRef, useState, type ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
 import {
@@ -57,6 +57,7 @@ import { notApplicableStatusPresentation } from '@web/components/status/status-p
 import { buttonStyles } from '@web/components/ui/button';
 import { FileDropzone, formatFileSize } from '@web/components/ui/file-dropzone';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
+import { FlightLogAnalysisSelector } from './flight-log-analysis-selector';
 
 const inputClassName = fieldControlStyles();
 const secondaryButtonClassName = buttonStyles();
@@ -188,7 +189,10 @@ function FlightLogTableRow({ log }: Readonly<{ log: FlightLog }>) {
       </td>
       <td className="p-3">{formatDate(log.actual.startedAt)}</td>
       <td className="p-3 text-right">
-        <Link className={secondaryButtonClassName} href={`/flight-logs/${log.id}`}>
+        <Link
+          className={cn(buttonStyles({ variant: 'outline' }), 'whitespace-nowrap')}
+          href={`/flight-logs/${log.id}`}
+        >
           <Eye aria-hidden="true" className="size-4" />
           Xem chi tiết
         </Link>
@@ -228,6 +232,8 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
     resolver: zodResolver(manualSchema),
   });
   const validationSummaryRef = useRef<HTMLDivElement>(null);
+  const selectedPlanId = useWatch({ control: form.control, name: 'flightPlanId' });
+  const selectedAnalysisId = useWatch({ control: form.control, name: 'analysisId' });
   const mutation = useMutation({
     mutationFn: (values: ManualFormValues) =>
       createManualFlightLog(request, {
@@ -250,7 +256,7 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
         ...(optionalNumber(values.actualDistanceMeters, 'distance') === undefined
           ? {}
           : { actualDistanceMeters: optionalNumber(values.actualDistanceMeters, 'distance') }),
-        ...(values.analysisId.trim().length === 0 ? {} : { analysisId: values.analysisId.trim() }),
+        ...(values.analysisId.length === 0 ? {} : { analysisId: values.analysisId }),
         ...(values.endedAt.length === 0 ? {} : { endedAt: new Date(values.endedAt).toISOString() }),
         flightPlanId: values.flightPlanId,
         ...(values.notes.trim().length === 0 ? {} : { notes: values.notes.trim() }),
@@ -294,16 +300,37 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
             />
           </div>
         ) : null}
-        <Field label="Kế hoạch bay" error={form.formState.errors.flightPlanId?.message}>
-          <select className={inputClassName} {...form.register('flightPlanId')}>
-            <option value="">Chọn kế hoạch bay</option>
-            {(plansQuery.data?.items ?? []).map((plan) => (
-              <option key={plan.id} value={plan.id}>
-                {plan.name}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <Controller
+          control={form.control}
+          name="flightPlanId"
+          render={({ field }) => (
+            <Field label="Kế hoạch bay" error={form.formState.errors.flightPlanId?.message}>
+              <select
+                {...field}
+                className={inputClassName}
+                onChange={(event) => {
+                  field.onChange(event.target.value);
+                  form.setValue('analysisId', '', { shouldDirty: true });
+                }}
+              >
+                <option value="">Chọn kế hoạch bay</option>
+                {(plansQuery.data?.items ?? []).map((plan) => (
+                  <option key={plan.id} value={plan.id}>
+                    {plan.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+        />
+        <FlightLogAnalysisSelector
+          disabled={mutation.isPending}
+          flightPlanId={selectedPlanId}
+          onChange={(value) => {
+            form.setValue('analysisId', value, { shouldDirty: true });
+          }}
+          value={selectedAnalysisId}
+        />
         <Field label="Tiêu đề" error={form.formState.errors.title?.message}>
           <input className={inputClassName} {...form.register('title')} />
         </Field>
@@ -333,9 +360,6 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
             inputMode="decimal"
             {...form.register('actualBatteryEndPercent')}
           />
-        </Field>
-        <Field label="Tham chiếu phân tích (không bắt buộc)">
-          <input className={inputClassName} inputMode="numeric" {...form.register('analysisId')} />
         </Field>
         <Field className="md:col-span-2" label="Ghi chú">
           <textarea
@@ -375,6 +399,7 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [analysisId, setAnalysisId] = useState('');
+  const [previewReady, setPreviewReady] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const plansQuery = useQuery({
@@ -429,13 +454,21 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
           setFormError(null);
           if (flightPlanId.length === 0) return setFormError('Chọn kế hoạch bay.');
           if (file === null) return setFileError('Hãy chọn tệp CSV trước khi tải lên.');
+          if (!previewReady) {
+            setPreviewReady(true);
+            return;
+          }
           mutation.mutate();
         }}
       >
         <Field label="Kế hoạch bay">
           <select
             className={inputClassName}
-            onChange={(event) => setFlightPlanId(event.target.value)}
+            onChange={(event) => {
+              setFlightPlanId(event.target.value);
+              setAnalysisId('');
+              setPreviewReady(false);
+            }}
             value={flightPlanId}
           >
             <option value="">Chọn kế hoạch bay</option>
@@ -453,14 +486,15 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             value={title}
           />
         </Field>
-        <Field label="Tham chiếu phân tích (không bắt buộc)">
-          <input
-            className={inputClassName}
-            inputMode="numeric"
-            onChange={(event) => setAnalysisId(event.target.value)}
-            value={analysisId}
-          />
-        </Field>
+        <FlightLogAnalysisSelector
+          disabled={mutation.isPending}
+          flightPlanId={flightPlanId}
+          onChange={(value) => {
+            setAnalysisId(value);
+            setPreviewReady(false);
+          }}
+          value={analysisId}
+        />
         <div className="md:col-span-3">
           <FileDropzone
             accept={csvAcceptedFileTypes}
@@ -474,11 +508,13 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
               if (selected === undefined) return;
               setFileError(null);
               setFile(selected);
+              setPreviewReady(false);
               mutation.reset();
             }}
             onRemoveFile={() => {
               setFile(null);
               setFileError(null);
+              setPreviewReady(false);
               mutation.reset();
             }}
             selectedStatusLabel="Tệp đã vượt qua kiểm tra định dạng, dung lượng và loại tệp ban đầu."
@@ -496,6 +532,43 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             value={notes}
           />
         </Field>
+        {previewReady && file !== null ? (
+          <section
+            aria-labelledby="csv-import-preview-heading"
+            className="space-y-3 border-y py-4 lg:col-span-3"
+          >
+            <h3 className="font-medium" id="csv-import-preview-heading">
+              Kiểm tra trước khi tạo nhật ký
+            </h3>
+            <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <dt className="text-muted-foreground">Tệp</dt>
+                <dd className="font-medium">{file.name}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Kích thước</dt>
+                <dd className="font-medium">{formatFileSize(file.size)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Kế hoạch bay</dt>
+                <dd className="font-medium">
+                  {plansQuery.data?.items.find((plan) => plan.id === flightPlanId)?.name ??
+                    'Không khả dụng'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Kết quả phân tích</dt>
+                <dd className="font-medium">
+                  {analysisId.length === 0 ? 'Chưa liên kết' : 'Đã chọn kết quả phù hợp'}
+                </dd>
+              </div>
+            </dl>
+            <p className="text-sm text-muted-foreground">
+              Sau khi xác nhận, tệp sẽ được lưu trong vùng cách ly, quét bảo mật rồi mới được phân
+              tích và chuẩn hóa. Nhật ký không tự động được xác nhận.
+            </p>
+          </section>
+        ) : null}
         <div className="md:col-span-2 text-sm text-muted-foreground">
           <p>Phiên bản mẫu: {schemaQuery.data?.version ?? 'Đang tải...'}</p>
           <p>Cột bắt buộc: {schemaQuery.data?.requiredHeaders.join(', ') ?? 'Đang tải...'}</p>
@@ -531,7 +604,11 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             ) : (
               <Upload aria-hidden="true" className="size-4" />
             )}
-            {mutation.isPending ? 'Đang tải tệp CSV lên...' : 'Tải tệp CSV lên'}
+            {mutation.isPending
+              ? 'Đang tải tệp CSV lên...'
+              : previewReady
+                ? 'Tạo nhật ký và bắt đầu xử lý'
+                : 'Xem lại thông tin nhập'}
           </button>
         </div>
       </form>
