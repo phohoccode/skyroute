@@ -47,7 +47,7 @@ export function createWebSecurityHeaders(environment: WebSecurityHeaderEnvironme
     { key: 'Content-Security-Policy', value: policy },
     { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
     { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
-    { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+    { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' },
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
     { key: 'X-Content-Type-Options', value: 'nosniff' },
     ...(environment.production && environment.hstsEnabled

@@ -12,6 +12,7 @@ import {
   DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@web/components/ui/dialog';
@@ -89,7 +90,9 @@ export function AdminDialog({
   bodyClassName,
   children,
   close,
+  closeLabel,
   description,
+  footer,
   intent = 'default',
   pending = false,
   size = 'md',
@@ -98,7 +101,9 @@ export function AdminDialog({
   children: ReactNode;
   bodyClassName?: string;
   close(): void;
+  closeLabel?: string;
   description: string;
+  footer?: ReactNode;
   intent?: 'default' | 'destructive';
   pending?: boolean;
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'fullscreen-mobile' | 'geometry-editor';
@@ -106,12 +111,13 @@ export function AdminDialog({
 }>) {
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent closeDisabled={pending} intent={intent} size={size}>
+      <DialogContent closeDisabled={pending} closeLabel={closeLabel} intent={intent} size={size}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <DialogBody className={cn('pb-5', bodyClassName)}>{children}</DialogBody>
+        {footer === undefined ? null : <DialogFooter>{footer}</DialogFooter>}
       </DialogContent>
     </Dialog>
   );

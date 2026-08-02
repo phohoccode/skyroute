@@ -2,16 +2,19 @@
 
 import { Eye, Plus, Search } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   adminKeys,
   createAdminDroneModel,
+  createAdminDroneModelsBulk,
+  getAdminErrorDetails,
   getAdminErrorMessage,
   listAdminDroneModels,
   type DroneModelInput,
 } from '@web/features/admin/api/admin-api';
+import { AdminDroneModelBulkImport } from '@web/features/admin/components/admin-drone-model-bulk-import';
 import { AdminDroneModelForm } from '@web/features/admin/components/admin-drone-model-form';
 import {
   AdminDialog,
@@ -27,6 +30,8 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { Button } from '@web/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@web/components/ui/tabs';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 
 export function AdminDroneModelsPage() {
@@ -44,6 +49,10 @@ export function AdminDroneModelsPage() {
     setPage,
   );
   const [creating, setCreating] = useState(false);
+  const [createMode, setCreateMode] = useState<'bulk' | 'manual'>('manual');
+  const [bulkItems, setBulkItems] = useState<readonly DroneModelInput[] | null>(null);
+  const [bulkSuccessCount, setBulkSuccessCount] = useState<number | null>(null);
+  const bulkSubmitLockedRef = useRef(false);
   const query = new URLSearchParams({
     page: String(queryPage),
     pageSize: '25',
@@ -63,6 +72,25 @@ export function AdminDroneModelsPage() {
       await queryClient.invalidateQueries({ queryKey: adminKeys.models() });
     },
   });
+  const createBulk = useMutation({
+    mutationFn: (items: readonly DroneModelInput[]) => createAdminDroneModelsBulk(request, items),
+    onSuccess: async (result) => {
+      setBulkSuccessCount(result.createdCount);
+      setBulkItems(null);
+      setCreating(false);
+      await queryClient.invalidateQueries({ queryKey: adminKeys.models() });
+    },
+    onSettled: () => {
+      bulkSubmitLockedRef.current = false;
+    },
+  });
+  const createPending = create.isPending || createBulk.isPending;
+
+  function submitBulk(): void {
+    if (bulkItems === null || bulkSubmitLockedRef.current) return;
+    bulkSubmitLockedRef.current = true;
+    createBulk.mutate(bulkItems);
+  }
   if (state.status !== 'authenticated') return null;
   const modelPage = models.data;
   return (
@@ -76,6 +104,9 @@ export function AdminDroneModelsPage() {
           className={primaryButtonClass}
           onClick={() => {
             create.reset();
+            createBulk.reset();
+            setBulkItems(null);
+            setCreateMode('manual');
             setCreating(true);
           }}
         >
@@ -83,6 +114,11 @@ export function AdminDroneModelsPage() {
           Tạo bản nháp
         </button>
       </div>
+      {bulkSuccessCount === null ? null : (
+        <p className="mt-4 border-l-2 border-primary bg-primary/5 px-3 py-2 text-sm" role="status">
+          Đã tạo {bulkSuccessCount} bản nháp mẫu drone.
+        </p>
+      )}
       <div className="mt-5 grid gap-3 md:grid-cols-[minmax(14rem,1fr)_14rem_12rem]">
         <label className="relative">
           <span className="sr-only">Tìm mẫu drone</span>
@@ -237,21 +273,91 @@ export function AdminDroneModelsPage() {
       {creating ? (
         <AdminDialog
           close={() => {
-            if (!create.isPending) setCreating(false);
+            if (!createPending) setCreating(false);
           }}
-          description="Phiên bản nháp không được công khai cho đến khi phát hành."
-          pending={create.isPending}
+          closeLabel="Đóng cửa sổ tạo mẫu drone"
+          description="Nhập một mẫu thủ công hoặc dán danh sách JSON để tạo nhiều mẫu cùng lúc. Các mẫu chỉ hiển thị cho quản trị viên cho đến khi được phát hành."
+          footer={
+            <>
+              <Button disabled={createPending} onClick={() => setCreating(false)} type="button">
+                Hủy
+              </Button>
+              {createMode === 'manual' ? (
+                <Button
+                  form="create-admin-drone-model-form"
+                  pending={create.isPending}
+                  pendingLabel="Đang tạo..."
+                  type="submit"
+                  variant="primary"
+                >
+                  Tạo bản nháp
+                </Button>
+              ) : (
+                <Button
+                  disabled={bulkItems === null}
+                  onClick={submitBulk}
+                  pending={createBulk.isPending}
+                  pendingLabel={`Đang tạo ${bulkItems?.length ?? 0} bản nháp...`}
+                  type="button"
+                  variant="primary"
+                >
+                  {bulkItems === null
+                    ? 'Kiểm tra dữ liệu trước'
+                    : `Tạo ${bulkItems.length} bản nháp`}
+                </Button>
+              )}
+            </>
+          }
+          pending={createPending}
+          size="xl"
           title="Tạo bản nháp mẫu drone"
         >
-          <AdminDroneModelForm
-            pending={create.isPending}
-            submit={(input) => create.mutate(input)}
-          />
-          {create.isError ? (
-            <p className="mt-3 text-sm text-destructive" role="alert">
-              {getAdminErrorMessage(create.error)}
-            </p>
-          ) : null}
+          <Tabs
+            onValueChange={(value) => {
+              if (createPending) return;
+              setCreateMode(value as 'bulk' | 'manual');
+            }}
+            value={createMode}
+          >
+            <TabsList aria-label="Cách tạo bản nháp mẫu drone">
+              <TabsTrigger disabled={createPending} value="manual">
+                Nhập thủ công
+              </TabsTrigger>
+              <TabsTrigger disabled={createPending} value="bulk">
+                Nhập hàng loạt bằng JSON
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="manual">
+              <AdminDroneModelForm
+                formId="create-admin-drone-model-form"
+                pending={create.isPending}
+                showSubmitButton={false}
+                submit={(input) => create.mutate(input)}
+              />
+              {create.isError ? (
+                <p className="mt-3 text-sm text-destructive" role="alert">
+                  {getAdminErrorMessage(create.error)}
+                </p>
+              ) : null}
+            </TabsContent>
+            <TabsContent value="bulk">
+              <AdminDroneModelBulkImport
+                onValidatedItemsChange={(items) => {
+                  createBulk.reset();
+                  setBulkItems(items);
+                }}
+                pending={createBulk.isPending}
+                submissionError={
+                  createBulk.isError
+                    ? {
+                        details: getAdminErrorDetails(createBulk.error),
+                        message: getAdminErrorMessage(createBulk.error),
+                      }
+                    : null
+                }
+              />
+            </TabsContent>
+          </Tabs>
         </AdminDialog>
       ) : null}
     </section>

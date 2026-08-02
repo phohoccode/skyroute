@@ -16,6 +16,7 @@ export class ApiClientError extends Error {
     public readonly options: Readonly<{
       code: string;
       correlationId: string | null;
+      details?: readonly string[];
       retryAfterSeconds?: number;
       status: number;
     }>,
@@ -95,6 +96,7 @@ export async function requestJson<T>(
       throw new ApiClientError(payload.error.message, {
         code: payload.error.code,
         correlationId: payload.error.correlationId ?? correlationId,
+        details: payload.error.details,
         ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
         status: response.status,
       });
@@ -125,6 +127,7 @@ export async function requestStream(
     throw new ApiClientError(payload.error.message, {
       code: payload.error.code,
       correlationId: payload.error.correlationId ?? response.headers.get('x-correlation-id'),
+      details: payload.error.details,
       status: response.status,
     });
   }

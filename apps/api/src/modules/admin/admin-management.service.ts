@@ -1,5 +1,10 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource, type EntityManager, QueryFailedError } from 'typeorm';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { DataSource, type EntityManager, QueryFailedError, type Repository } from 'typeorm';
 
 import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-principal';
 import { API_ERROR_CODES } from '@api/common/http/api-error-response';
@@ -13,6 +18,7 @@ import { UserRole, UserStatus } from '@api/modules/users/entities/user.enums';
 
 import type {
   AdminStatusActionDto,
+  BulkCreateDroneModelDraftsDto,
   CreateDroneModelDto,
   CreateDroneModelVersionDto,
   DroneModelActionDto,
@@ -53,6 +59,24 @@ function modelSnapshot(model: DroneModel): Record<string, unknown> {
 }
 function sameTime(actual: Date, expected: string): boolean {
   return actual.toISOString() === new Date(expected).toISOString();
+}
+
+function normalizeUniquePart(value: string): string {
+  return value.trim().normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('en-US');
+}
+
+function modelUniqueKey(
+  input: Pick<CreateDroneModelDto, 'manufacturer' | 'modelName' | 'version'>,
+) {
+  return `${normalizeUniquePart(input.manufacturer)}\u0000${normalizeUniquePart(input.modelName)}\u0000${input.version}`;
+}
+
+function isDuplicateEntry(error: unknown): boolean {
+  const driverError =
+    error instanceof QueryFailedError && typeof error.driverError === 'object'
+      ? (error.driverError as Readonly<{ code?: unknown }>)
+      : undefined;
+  return driverError?.code === 'ER_DUP_ENTRY';
 }
 
 @Injectable()
@@ -237,32 +261,51 @@ export class AdminManagementService {
             'DRONE_MODEL_VERSION_ALREADY_EXISTS',
             'Drone model version already exists',
           );
-        const model = await repository.save(
-          repository.create({
-            manufacturer: input.manufacturer,
-            modelName: input.modelName,
-            version: input.version,
-            ...this.modelValues(input),
-            status: DroneModelStatus.DRAFT,
-            effectiveAt: null,
-            publishedAt: null,
-            archivedAt: null,
-          }),
-        );
+        const model = await repository.save(this.createDraftModel(repository, input));
         return {
           result: modelSnapshot(model),
-          audit: {
-            action: AuditAction.DRONE_MODEL_DRAFT_CREATED,
-            entityType: AuditEntityType.DRONE_MODEL,
-            entityId: model.id,
-            before: {},
-            after: modelSnapshot(model),
-            changedFields: ['created'],
-          },
+          audit: this.draftCreatedAudit(model),
         };
       });
     } catch (error) {
       this.rethrowDuplicateVersion(error);
+    }
+  }
+
+  public async createDroneModelsBulk(
+    principal: AuthenticatedPrincipal,
+    input: BulkCreateDroneModelDraftsDto,
+  ): Promise<Readonly<{ createdCount: number; items: readonly Record<string, unknown>[] }>> {
+    const duplicateDetails = this.internalDuplicateDetails(input.items);
+    if (duplicateDetails.length > 0) {
+      throw new BadRequestException({
+        code: API_ERROR_CODES.DRONE_MODEL_BULK_VALIDATION_FAILED,
+        details: duplicateDetails,
+        message: 'The bulk drone model request contains duplicate versions',
+      });
+    }
+
+    try {
+      return await this.audit.executeRequiredWithAudits(principal, async (manager) => {
+        const conflicts = await this.findExistingModels(manager, input.items);
+        if (conflicts.length > 0) this.throwBulkConflict(input.items, conflicts);
+
+        const repository = manager.getRepository(DroneModel);
+        const models = await repository.save(
+          input.items.map((item) => this.createDraftModel(repository, item)),
+        );
+        return {
+          result: {
+            createdCount: models.length,
+            items: models.map(modelSnapshot),
+          },
+          audits: models.map((model) => this.draftCreatedAudit(model)),
+        };
+      });
+    } catch (error) {
+      if (!isDuplicateEntry(error)) throw error;
+      const conflicts = await this.findExistingModels(this.dataSource.manager, input.items);
+      this.throwBulkConflict(input.items, conflicts);
     }
   }
   public async updateDroneModel(
@@ -464,12 +507,91 @@ export class AdminManagementService {
     return values;
   }
 
+  private createDraftModel(
+    repository: Repository<DroneModel>,
+    input: CreateDroneModelDto,
+  ): DroneModel {
+    return repository.create({
+      manufacturer: input.manufacturer,
+      modelName: input.modelName,
+      version: input.version,
+      ...this.modelValues(input),
+      status: DroneModelStatus.DRAFT,
+      effectiveAt: null,
+      publishedAt: null,
+      archivedAt: null,
+    });
+  }
+
+  private draftCreatedAudit(model: DroneModel) {
+    return {
+      action: AuditAction.DRONE_MODEL_DRAFT_CREATED,
+      entityType: AuditEntityType.DRONE_MODEL,
+      entityId: model.id,
+      before: {},
+      after: modelSnapshot(model),
+      changedFields: ['created'],
+    } as const;
+  }
+
+  private internalDuplicateDetails(items: readonly CreateDroneModelDto[]): readonly string[] {
+    const firstIndexByKey = new Map<string, number>();
+    const details: string[] = [];
+    items.forEach((item, index) => {
+      const key = modelUniqueKey(item);
+      const firstIndex = firstIndexByKey.get(key);
+      if (firstIndex === undefined) {
+        firstIndexByKey.set(key, index);
+        return;
+      }
+      details.push(
+        `Mẫu số ${index + 1} trùng nhà sản xuất, tên mẫu và phiên bản với mẫu số ${firstIndex + 1}.`,
+      );
+    });
+    return details;
+  }
+
+  private async findExistingModels(
+    manager: EntityManager,
+    items: readonly CreateDroneModelDto[],
+  ): Promise<DroneModel[]> {
+    if (items.length === 0) return [];
+    const parameters: Record<string, string | number> = {};
+    const predicates = items.map((item, index) => {
+      parameters[`manufacturer${index}`] = item.manufacturer;
+      parameters[`modelName${index}`] = item.modelName;
+      parameters[`version${index}`] = item.version;
+      return `(model.manufacturer = :manufacturer${index} AND model.model_name = :modelName${index} AND model.version = :version${index})`;
+    });
+    return manager
+      .getRepository(DroneModel)
+      .createQueryBuilder('model')
+      .where(predicates.join(' OR '), parameters)
+      .getMany();
+  }
+
+  private throwBulkConflict(
+    items: readonly CreateDroneModelDto[],
+    conflicts: readonly DroneModel[],
+  ): never {
+    const conflictingKeys = new Set(conflicts.map(modelUniqueKey));
+    const details = items.flatMap((item, index) =>
+      conflictingKeys.has(modelUniqueKey(item))
+        ? [
+            `Mẫu số ${index + 1}: Phiên bản ${item.version} của ${item.manufacturer} ${item.modelName} đã tồn tại.`,
+          ]
+        : [],
+    );
+    throw new ConflictException({
+      code: API_ERROR_CODES.DRONE_MODEL_BULK_CONFLICT,
+      details:
+        details.length > 0 ? details : ['Một mẫu trong danh sách đã được tạo bởi yêu cầu khác.'],
+      message: 'No drone model drafts were created because at least one version already exists',
+    });
+  }
+
   private rethrowDuplicateVersion(error: unknown): never {
-    const driverError =
-      error instanceof QueryFailedError && typeof error.driverError === 'object'
-        ? (error.driverError as Readonly<{ code?: unknown }>)
-        : undefined;
-    if (driverError?.code === 'ER_DUP_ENTRY')
+    if (isDuplicateEntry(error))
       throw conflict('DRONE_MODEL_VERSION_ALREADY_EXISTS', 'Drone model version already exists');
     throw error;
   }

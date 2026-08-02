@@ -6,11 +6,13 @@ import { resolve } from 'node:path';
 import { config as loadEnvironmentFile } from 'dotenv';
 import { createConnection } from 'mysql2/promise';
 import { DataSource } from 'typeorm';
+import { HttpException } from '@nestjs/common';
 
 import { CorrelationContextService } from '../src/common/context/correlation-context.service';
 import { environmentFilePaths, parseDatabaseEnvironment } from '../src/config/environment';
 import { createDatabaseOptions } from '../src/database/database.config';
 import { AdminManagementService } from '../src/modules/admin/admin-management.service';
+import { bulkCreateDroneModelDraftsSchema } from '../src/modules/admin/admin-management.dto';
 import { AuditLogService } from '../src/modules/audit/audit-log.service';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { AuditAction } from '../src/modules/audit/entities/audit-log.enums';
@@ -36,8 +38,11 @@ type AuditRow = Readonly<{ action: AuditAction; request_id: string | null }>;
 type ModelSnapshot = Readonly<{
   cruiseSpeedMps: string;
   id: string;
+  manufacturer: string;
+  modelName: string;
   status: DroneModelStatus;
   updatedAt: string;
+  version: number;
   weightKg: string;
 }>;
 
@@ -48,6 +53,18 @@ function count(rows: unknown): number {
 
 function principal(user: User) {
   return { role: user.role, sessionId: `verify-session-${user.id}`, userId: user.id } as const;
+}
+
+function hasErrorCode(error: unknown, code: string): boolean {
+  if (!(error instanceof HttpException)) return false;
+  const response = error.getResponse();
+  return (
+    typeof response === 'object' &&
+    response !== null &&
+    'code' in response &&
+    response.code === code &&
+    !JSON.stringify(response).includes('uq_drone_models')
+  );
 }
 
 async function run(): Promise<void> {
@@ -377,6 +394,169 @@ async function run(): Promise<void> {
         ),
       ),
       1,
+    );
+
+    const bulkItems = [1, 2, 3].map((number) => ({
+      ...input,
+      manufacturer: 'Bulk Verifier',
+      modelName: `Surveyor ${number}`,
+      version: 1,
+    }));
+    const bulk = await call('m12-model-bulk', '/admin/drone-models/bulk-drafts', () =>
+      management.createDroneModelsBulk(
+        adminPrincipal,
+        bulkCreateDroneModelDraftsSchema.parse({ items: bulkItems }),
+      ),
+    );
+    assert.equal(bulk.createdCount, 3);
+    assert.deepEqual(
+      bulk.items.map((item) => [item.manufacturer, item.modelName, item.version, item.status]),
+      bulkItems.map((item) => [
+        item.manufacturer,
+        item.modelName,
+        item.version,
+        DroneModelStatus.DRAFT,
+      ]),
+    );
+    assert.equal(
+      count(
+        await dataSource.query(
+          'SELECT COUNT(*) AS count FROM audit_logs WHERE request_id = ? AND action = ?',
+          ['m12-model-bulk', AuditAction.DRONE_MODEL_DRAFT_CREATED],
+        ),
+      ),
+      3,
+    );
+
+    const beforeForbiddenBulk = await dataSource.getRepository(DroneModel).count();
+    await assert.rejects(
+      () =>
+        management.createDroneModelsBulk(
+          principal(pilot),
+          bulkCreateDroneModelDraftsSchema.parse({
+            items: [
+              { ...input, manufacturer: 'Forbidden Bulk Air', modelName: 'Denied', version: 1 },
+            ],
+          }),
+        ),
+      (error) => hasErrorCode(error, 'ADMIN_AUDIT_REQUIRED'),
+    );
+    assert.equal(await dataSource.getRepository(DroneModel).count(), beforeForbiddenBulk);
+
+    const beforeInternalDuplicate = await dataSource.getRepository(DroneModel).count();
+    await assert.rejects(
+      () =>
+        call('m12-model-bulk-duplicate', '/admin/drone-models/bulk-drafts', () =>
+          management.createDroneModelsBulk(
+            adminPrincipal,
+            bulkCreateDroneModelDraftsSchema.parse({
+              items: [
+                { ...input, manufacturer: 'Duplicate Air', modelName: 'Scout', version: 1 },
+                { ...input, manufacturer: ' duplicate air ', modelName: 'SCOUT', version: 1 },
+              ],
+            }),
+          ),
+        ),
+      (error) => hasErrorCode(error, 'DRONE_MODEL_BULK_VALIDATION_FAILED'),
+    );
+    assert.equal(await dataSource.getRepository(DroneModel).count(), beforeInternalDuplicate);
+
+    const beforeDatabaseConflict = await dataSource.getRepository(DroneModel).count();
+    await assert.rejects(
+      () =>
+        call('m12-model-bulk-conflict', '/admin/drone-models/bulk-drafts', () =>
+          management.createDroneModelsBulk(
+            adminPrincipal,
+            bulkCreateDroneModelDraftsSchema.parse({
+              items: [{ ...input, modelName: 'New model that must roll back', version: 50 }, input],
+            }),
+          ),
+        ),
+      (error) => hasErrorCode(error, 'DRONE_MODEL_BULK_CONFLICT'),
+    );
+    assert.equal(await dataSource.getRepository(DroneModel).count(), beforeDatabaseConflict);
+
+    const insertFailureItems = [
+      { ...input, manufacturer: 'Insert Rollback Air', modelName: 'First insert', version: 1 },
+      {
+        ...input,
+        manufacturer: 'Insert Rollback Air',
+        modelName: 'Forced insert failure',
+        version: 1,
+      },
+    ];
+    const beforeInsertFailure = await dataSource.getRepository(DroneModel).count();
+    await dataSource.query(`
+      CREATE TRIGGER m12_force_second_bulk_insert_failure
+      BEFORE INSERT ON drone_models FOR EACH ROW
+      BEGIN
+        IF NEW.model_name = 'Forced insert failure' THEN
+          SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'forced bulk insert failure';
+        END IF;
+      END
+    `);
+    await assert.rejects(() =>
+      call('m12-model-bulk-insert-failure', '/admin/drone-models/bulk-drafts', () =>
+        management.createDroneModelsBulk(
+          adminPrincipal,
+          bulkCreateDroneModelDraftsSchema.parse({ items: insertFailureItems }),
+        ),
+      ),
+    );
+    await dataSource.query('DROP TRIGGER m12_force_second_bulk_insert_failure');
+    assert.equal(await dataSource.getRepository(DroneModel).count(), beforeInsertFailure);
+
+    const auditRollbackItems = [1, 2].map((number) => ({
+      ...input,
+      manufacturer: 'Audit Rollback Air',
+      modelName: `Rollback ${number}`,
+      version: 1,
+    }));
+    const beforeAuditFailure = await dataSource.getRepository(DroneModel).count();
+    await dataSource.query(
+      "CREATE TRIGGER m12_force_bulk_audit_failure BEFORE INSERT ON audit_logs FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'forced bulk verifier failure'",
+    );
+    await assert.rejects(() =>
+      call('m12-model-bulk-audit-failure', '/admin/drone-models/bulk-drafts', () =>
+        management.createDroneModelsBulk(
+          adminPrincipal,
+          bulkCreateDroneModelDraftsSchema.parse({ items: auditRollbackItems }),
+        ),
+      ),
+    );
+    await dataSource.query('DROP TRIGGER m12_force_bulk_audit_failure');
+    assert.equal(await dataSource.getRepository(DroneModel).count(), beforeAuditFailure);
+
+    const concurrentBulkItems = [1, 2].map((number) => ({
+      ...input,
+      manufacturer: 'Concurrent Bulk Air',
+      modelName: `Concurrent ${number}`,
+      version: 1,
+    }));
+    const concurrentBulk = await Promise.allSettled(
+      [0, 1].map((number) =>
+        call(`m12-model-bulk-race-${number}`, '/admin/drone-models/bulk-drafts', () =>
+          management.createDroneModelsBulk(
+            adminPrincipal,
+            bulkCreateDroneModelDraftsSchema.parse({ items: concurrentBulkItems }),
+          ),
+        ),
+      ),
+    );
+    assert.equal(concurrentBulk.filter((result) => result.status === 'fulfilled').length, 1);
+    const rejectedBulk = concurrentBulk.find((result) => result.status === 'rejected');
+    assert.ok(
+      rejectedBulk?.status === 'rejected' &&
+        hasErrorCode(rejectedBulk.reason, 'DRONE_MODEL_BULK_CONFLICT'),
+    );
+    assert.equal(
+      count(
+        await dataSource.query(
+          'SELECT COUNT(*) AS count FROM drone_models WHERE manufacturer = ?',
+          ['Concurrent Bulk Air'],
+        ),
+      ),
+      2,
     );
     const auditRows = (await dataSource.query(
       'SELECT action, request_id FROM audit_logs WHERE request_id LIKE ?',

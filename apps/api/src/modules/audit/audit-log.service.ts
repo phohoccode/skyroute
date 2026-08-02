@@ -40,60 +40,12 @@ export class AuditLogService {
     principal: AuthenticatedPrincipal,
     input: AuditRecordInput,
   ): Promise<void> {
-    const definition = getAuditActionDefinition(input.action);
-    if (definition.entityType !== input.entityType || !definition.requiresSnapshots) {
-      throw new AdminAuditWriteFailedException(API_ERROR_CODES.ADMIN_AUDIT_REQUIRED);
-    }
-
-    let beforeSnapshot;
-    let afterSnapshot;
-    let metadata;
-    try {
-      beforeSnapshot = createAuditSnapshot(input.before);
-      afterSnapshot = createAuditSnapshot(input.after);
-      metadata = input.metadata === undefined ? null : createAuditSnapshot(input.metadata);
-    } catch (error) {
-      if (error instanceof AuditSnapshotTooLargeError) {
-        throw new AdminAuditWriteFailedException(API_ERROR_CODES.ADMIN_AUDIT_SNAPSHOT_TOO_LARGE);
-      }
-      if (error instanceof AuditSnapshotInvalidError) {
-        throw new AdminAuditWriteFailedException(API_ERROR_CODES.ADMIN_AUDIT_SNAPSHOT_INVALID);
-      }
-      throw error;
-    }
-    const actor = await manager.getRepository(User).findOne({
-      where: { id: principal.userId },
-      select: { id: true, email: true, role: true, status: true },
-    });
-    if (actor === null || actor.role !== principal.role) {
-      throw new AdminAuditWriteFailedException();
-    }
-    const request = this.correlationContext.getRequestDetails();
+    const records = await this.createAuditRecords(manager, principal, [input]);
+    const record = records[0];
+    if (record === undefined) throw new AdminAuditWriteFailedException();
 
     try {
-      await manager.getRepository(AuditLog).insert({
-        actorUserId: actor.id,
-        actorRole: actor.role,
-        actorStatus: actor.status,
-        actorIdentifier: actor.email,
-        action: input.action,
-        entityType: input.entityType,
-        entityId: input.entityId,
-        parentEntityType: input.parent?.entityType ?? null,
-        parentEntityId: input.parent?.entityId ?? null,
-        beforeSnapshot,
-        afterSnapshot,
-        changedFields: [...new Set(input.changedFields)].sort(),
-        requestId: this.correlationContext.getCorrelationId() ?? null,
-        requestMethod: request.method ?? null,
-        requestPath: request.path ?? null,
-        userAgent: null,
-        clientIp: null,
-        result: AuditResult.SUCCEEDED,
-        failureCode: null,
-        metadataVersion: 'v1',
-        metadata,
-      });
+      await manager.getRepository(AuditLog).insert(record);
     } catch (error) {
       if (error instanceof AdminAuditWriteFailedException) throw error;
       throw new AdminAuditWriteFailedException();
@@ -127,5 +79,91 @@ export class AuditLogService {
       await this.recordSuccess(manager, principal, outcome.audit);
       return outcome.result;
     });
+  }
+
+  public async executeRequiredWithAudits<T>(
+    principal: AuthenticatedPrincipal,
+    mutation: (
+      manager: EntityManager,
+    ) => Promise<Readonly<{ audits: readonly AuditRecordInput[]; result: T }>>,
+  ): Promise<T> {
+    if (principal.role !== UserRole.ADMIN) {
+      throw new AdminAuditWriteFailedException(API_ERROR_CODES.ADMIN_AUDIT_REQUIRED);
+    }
+    return this.dataSource.transaction(async (manager) => {
+      const outcome = await mutation(manager);
+      if (outcome.audits.length === 0) {
+        throw new AdminAuditWriteFailedException(API_ERROR_CODES.ADMIN_AUDIT_REQUIRED);
+      }
+      const records = await this.createAuditRecords(manager, principal, outcome.audits);
+      try {
+        await manager.getRepository(AuditLog).insert(records);
+      } catch (error) {
+        if (error instanceof AdminAuditWriteFailedException) throw error;
+        throw new AdminAuditWriteFailedException();
+      }
+      return outcome.result;
+    });
+  }
+
+  private async createAuditRecords(
+    manager: EntityManager,
+    principal: AuthenticatedPrincipal,
+    inputs: readonly AuditRecordInput[],
+  ) {
+    const snapshots = inputs.map((input) => {
+      const definition = getAuditActionDefinition(input.action);
+      if (definition.entityType !== input.entityType || !definition.requiresSnapshots) {
+        throw new AdminAuditWriteFailedException(API_ERROR_CODES.ADMIN_AUDIT_REQUIRED);
+      }
+      try {
+        return {
+          input,
+          beforeSnapshot: createAuditSnapshot(input.before),
+          afterSnapshot: createAuditSnapshot(input.after),
+          metadata: input.metadata === undefined ? null : createAuditSnapshot(input.metadata),
+        };
+      } catch (error) {
+        if (error instanceof AuditSnapshotTooLargeError) {
+          throw new AdminAuditWriteFailedException(API_ERROR_CODES.ADMIN_AUDIT_SNAPSHOT_TOO_LARGE);
+        }
+        if (error instanceof AuditSnapshotInvalidError) {
+          throw new AdminAuditWriteFailedException(API_ERROR_CODES.ADMIN_AUDIT_SNAPSHOT_INVALID);
+        }
+        throw error;
+      }
+    });
+    const actor = await manager.getRepository(User).findOne({
+      where: { id: principal.userId },
+      select: { id: true, email: true, role: true, status: true },
+    });
+    if (actor === null || actor.role !== principal.role) {
+      throw new AdminAuditWriteFailedException();
+    }
+    const request = this.correlationContext.getRequestDetails();
+    const requestId = this.correlationContext.getCorrelationId() ?? null;
+    return snapshots.map(({ afterSnapshot, beforeSnapshot, input, metadata }) => ({
+      actorUserId: actor.id,
+      actorRole: actor.role,
+      actorStatus: actor.status,
+      actorIdentifier: actor.email,
+      action: input.action,
+      entityType: input.entityType,
+      entityId: input.entityId,
+      parentEntityType: input.parent?.entityType ?? null,
+      parentEntityId: input.parent?.entityId ?? null,
+      beforeSnapshot,
+      afterSnapshot,
+      changedFields: [...new Set(input.changedFields)].sort(),
+      requestId,
+      requestMethod: request.method ?? null,
+      requestPath: request.path ?? null,
+      userAgent: null,
+      clientIp: null,
+      result: AuditResult.SUCCEEDED,
+      failureCode: null,
+      metadataVersion: 'v1',
+      metadata,
+    }));
   }
 }

@@ -43,7 +43,7 @@ describe('API client', () => {
           error: {
             code: 'INVALID_ACCESS_TOKEN',
             message: 'Access token is invalid',
-            details: [],
+            details: ['Mẫu số 2 bị xung đột.'],
             correlationId: 'envelope-correlation-id',
           },
           timestamp: '2026-07-19T00:00:00.000Z',
@@ -58,6 +58,7 @@ describe('API client', () => {
       options: {
         code: 'INVALID_ACCESS_TOKEN',
         correlationId: 'envelope-correlation-id',
+        details: ['Mẫu số 2 bị xung đột.'],
         status: 401,
       },
     } satisfies Partial<ApiClientError>);

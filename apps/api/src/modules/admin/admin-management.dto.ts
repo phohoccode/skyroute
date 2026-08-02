@@ -27,6 +27,19 @@ export const createDroneModelSchema = z
   })
   .strict();
 export type CreateDroneModelDto = z.output<typeof createDroneModelSchema>;
+export const MAX_BULK_DRONE_MODEL_DRAFTS = 100;
+export const bulkCreateDroneModelDraftsSchema = z
+  .object({
+    items: z
+      .array(createDroneModelSchema)
+      .min(1, 'At least one drone model is required')
+      .max(
+        MAX_BULK_DRONE_MODEL_DRAFTS,
+        `At most ${MAX_BULK_DRONE_MODEL_DRAFTS} drone models can be created at once`,
+      ),
+  })
+  .strict();
+export type BulkCreateDroneModelDraftsDto = z.output<typeof bulkCreateDroneModelDraftsSchema>;
 export const updateDroneModelSchema = createDroneModelSchema
   .omit({ manufacturer: true, modelName: true, version: true })
   .extend({ expectedUpdatedAt })

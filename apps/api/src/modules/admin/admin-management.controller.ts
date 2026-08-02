@@ -14,6 +14,7 @@ import {
   adminListUsersQuerySchema,
   adminStatusActionSchema,
   assertAdminId,
+  bulkCreateDroneModelDraftsSchema,
   createDroneModelSchema,
   createDroneModelVersionSchema,
   droneModelActionSchema,
@@ -21,6 +22,7 @@ import {
   type AdminListDroneModelsQuery,
   type AdminListUsersQuery,
   type AdminStatusActionDto,
+  type BulkCreateDroneModelDraftsDto,
   type CreateDroneModelDto,
   type CreateDroneModelVersionDto,
   type DroneModelActionDto,
@@ -77,6 +79,15 @@ export class AdminManagementController {
     @Body(new ZodValidationPipe(createDroneModelSchema)) body: CreateDroneModelDto,
   ) {
     return this.management.createDroneModel(p, body);
+  }
+  @Post('drone-models/bulk-drafts')
+  @AdminSensitiveAction(AuditAction.DRONE_MODEL_DRAFT_CREATED)
+  public createModelsBulk(
+    @CurrentPrincipal() p: AuthenticatedPrincipal,
+    @Body(new ZodValidationPipe(bulkCreateDroneModelDraftsSchema))
+    body: BulkCreateDroneModelDraftsDto,
+  ) {
+    return this.management.createDroneModelsBulk(p, body);
   }
   @Patch('drone-models/:id')
   @AdminSensitiveAction(AuditAction.DRONE_MODEL_DRAFT_UPDATED)

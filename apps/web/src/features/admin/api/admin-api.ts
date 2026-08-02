@@ -196,6 +196,10 @@ export type DroneModelInput = Readonly<{
   version: number;
   weightKg: number;
 }>;
+export type BulkCreateDroneModelsResult = Readonly<{
+  createdCount: number;
+  items: readonly AdminDroneModel[];
+}>;
 
 export type RestrictedZonePosition = readonly [number, number];
 export type RestrictedZoneGeometry =
@@ -500,6 +504,17 @@ export function createAdminDroneModel(request: RequestWithSession, input: DroneM
   });
 }
 
+export function createAdminDroneModelsBulk(
+  request: RequestWithSession,
+  items: readonly DroneModelInput[],
+) {
+  return request<BulkCreateDroneModelsResult>('/admin/drone-models/bulk-drafts', {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify({ items }),
+  });
+}
+
 export function updateAdminDroneModel(
   request: RequestWithSession,
   model: AdminDroneModel,
@@ -759,6 +774,8 @@ const adminErrorMessages: Readonly<Record<string, string>> = {
     'Người dùng này đã thay đổi kể từ khi tải trang. Hãy làm mới và thử lại.',
   ADMIN_AUDIT_WRITE_FAILED: 'Thay đổi chưa được lưu vì không thể ghi bản ghi kiểm toán.',
   DRONE_MODEL_VERSION_ALREADY_EXISTS: 'Phiên bản mẫu drone này đã tồn tại.',
+  DRONE_MODEL_BULK_CONFLICT: 'Không thể tạo danh sách vì một số phiên bản đã tồn tại.',
+  DRONE_MODEL_BULK_VALIDATION_FAILED: 'Danh sách có mẫu drone bị trùng hoặc chưa hợp lệ.',
   DRONE_MODEL_VERSION_CONFLICT:
     'Mẫu drone này đã thay đổi kể từ khi tải trang. Hãy làm mới và thử lại.',
   DRONE_MODEL_DRAFT_REQUIRED: 'Chỉ có thể chỉnh sửa phiên bản nháp.',
@@ -799,4 +816,8 @@ export function getAdminErrorMessage(error: unknown): string {
     );
   }
   return 'Không thể kết nối với SkyRoute. Hãy kiểm tra kết nối và thử lại.';
+}
+
+export function getAdminErrorDetails(error: unknown): readonly string[] {
+  return error instanceof ApiClientError ? (error.options.details ?? []) : [];
 }

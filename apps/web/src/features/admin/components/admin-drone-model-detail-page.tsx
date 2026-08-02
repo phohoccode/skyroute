@@ -176,7 +176,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
               <Spec label="Tốc độ gió tối đa" unit="m/s" value={value.maxWindSpeedMps} />
               <Spec
                 label="Thời gian bay danh định"
-                unit="minutes"
+                unit="phút"
                 value={value.nominalFlightMinutes}
               />
             </dl>

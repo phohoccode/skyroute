@@ -162,8 +162,8 @@ describe('Admin drone model management', () => {
       expect(request.mock.calls.some(([path]) => String(path).includes('status=DRAFT'))).toBe(true),
     );
     fireEvent.click(screen.getAllByRole('button', { name: 'Tạo bản nháp' }).at(-1)!);
-    fireEvent.change(screen.getByLabelText('Nhà sản xuất'), { target: { value: 'Autel' } });
-    fireEvent.change(screen.getByLabelText('Tên mẫu'), { target: { value: 'Evo' } });
+    fireEvent.change(screen.getByLabelText('Hãng sản xuất'), { target: { value: 'Autel' } });
+    fireEvent.change(screen.getByLabelText('Tên mẫu drone'), { target: { value: 'Evo' } });
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Tạo bản nháp' }),
     );
@@ -175,6 +175,139 @@ describe('Admin drone model management', () => {
         ),
       ).toBe(true),
     );
+    const createCall = request.mock.calls.find(
+      ([path, init]) =>
+        path === '/admin/drone-models' && (init as RequestInit | undefined)?.method === 'POST',
+    );
+    expect(JSON.parse(String((createCall?.[1] as RequestInit | undefined)?.body))).toEqual({
+      cruiseSpeedMps: 1,
+      manufacturer: 'Autel',
+      maxSpeedMps: 1,
+      maxWindSpeedMps: 0,
+      modelName: 'Evo',
+      nominalFlightMinutes: 1,
+      version: 1,
+      weightKg: 1,
+    });
+  });
+
+  it('previews JSON arrays and sends exactly one atomic bulk request after confirmation', async () => {
+    let resolveCreate:
+      | ((value: Readonly<{ createdCount: number; items: readonly (typeof model)[] }>) => void)
+      | undefined;
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (typeof path === 'string' && path.startsWith('/admin/drone-models?'))
+        return Promise.resolve({ items: [model], page: 1, pageSize: 25, total: 1 });
+      if (path === '/admin/drone-models/bulk-drafts' && init?.method === 'POST')
+        return new Promise<Readonly<{ createdCount: number; items: readonly (typeof model)[] }>>(
+          (resolve) => {
+            resolveCreate = resolve;
+          },
+        );
+      if (path === undefined)
+        return Promise.resolve({ items: [model], page: 1, pageSize: 25, total: 1 });
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<AdminDroneModelsPage />);
+    await screen.findByText('Mavic 3');
+    const trigger = screen.getAllByRole('button', { name: 'Tạo bản nháp' }).at(-1)!;
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole('dialog', { name: 'Tạo bản nháp mẫu drone' });
+    expect(dialog).toHaveAccessibleDescription(/dán danh sách JSON để tạo nhiều mẫu/);
+    expect(
+      within(dialog).getByRole('button', { name: 'Đóng cửa sổ tạo mẫu drone' }),
+    ).toBeInTheDocument();
+    const manualTab = within(dialog).getByRole('tab', { name: 'Nhập thủ công' });
+    manualTab.focus();
+    fireEvent.keyDown(manualTab, { key: 'ArrowRight' });
+    expect(within(dialog).getByRole('tab', { name: 'Nhập hàng loạt bằng JSON' })).toHaveFocus();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Dùng JSON mẫu' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kiểm tra dữ liệu' }));
+
+    expect(
+      request.mock.calls.filter(
+        ([path, init]) =>
+          path === '/admin/drone-models/bulk-drafts' &&
+          (init as RequestInit | undefined)?.method === 'POST',
+      ),
+    ).toHaveLength(0);
+    expect(
+      within(dialog).getByRole('heading', { name: 'Đã kiểm tra 2 mẫu drone' }),
+    ).toBeInTheDocument();
+    const submitButton = within(dialog).getByRole('button', { name: 'Tạo 2 bản nháp' });
+    fireEvent.click(submitButton);
+    fireEvent.click(submitButton);
+
+    await waitFor(() =>
+      expect(
+        request.mock.calls.filter(
+          ([path, init]) =>
+            path === '/admin/drone-models/bulk-drafts' &&
+            (init as RequestInit | undefined)?.method === 'POST',
+        ),
+      ).toHaveLength(1),
+    );
+    expect(within(dialog).getByRole('button', { name: 'Đang tạo 2 bản nháp...' })).toBeDisabled();
+    const createCall = request.mock.calls.find(
+      ([path, init]) =>
+        path === '/admin/drone-models/bulk-drafts' &&
+        (init as RequestInit | undefined)?.method === 'POST',
+    );
+    const payload = JSON.parse(String((createCall?.[1] as RequestInit | undefined)?.body)) as {
+      items: readonly unknown[];
+    };
+    expect(payload.items).toHaveLength(2);
+    expect(payload.items[0]).toMatchObject({
+      manufacturer: 'SkyRoute Demo',
+      modelName: 'Survey One',
+      version: 1,
+    });
+
+    resolveCreate?.({ createdCount: 2, items: [model, { ...model, id: '11' }] });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('status')).toHaveTextContent('Đã tạo 2 bản nháp mẫu drone.');
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Tạo bản nháp' }).at(-1)!);
+    const reopened = screen.getByRole('dialog');
+    fireEvent.click(within(reopened).getByRole('tab', { name: 'Nhập hàng loạt bằng JSON' }));
+    expect(within(reopened).getByLabelText('Danh sách mẫu drone dạng JSON')).toHaveValue('');
+    expect(within(reopened).getByRole('button', { name: 'Kiểm tra dữ liệu trước' })).toBeDisabled();
+  });
+
+  it('keeps JSON preview open and maps atomic database conflicts by item', async () => {
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (typeof path === 'string' && path.startsWith('/admin/drone-models?'))
+        return Promise.resolve({ items: [model], page: 1, pageSize: 25, total: 1 });
+      if (path === '/admin/drone-models/bulk-drafts' && init?.method === 'POST')
+        return Promise.reject(
+          new ApiClientError('raw SQL duplicate constraint', {
+            code: 'DRONE_MODEL_BULK_CONFLICT',
+            correlationId: 'bulk-conflict',
+            details: ['Mẫu số 2: Phiên bản 1 của DJI Neo đã tồn tại.'],
+            status: 409,
+          }),
+        );
+      if (path === undefined)
+        return Promise.resolve({ items: [model], page: 1, pageSize: 25, total: 1 });
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<AdminDroneModelsPage />);
+    await screen.findByText('Mavic 3');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Tạo bản nháp' }).at(-1)!);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Nhập hàng loạt bằng JSON' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Dùng JSON mẫu' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kiểm tra dữ liệu' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Tạo 2 bản nháp' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Mẫu số 2: Phiên bản 1 của DJI Neo đã tồn tại.');
+    expect(alert).toHaveTextContent('Không có bản nháp nào được tạo.');
+    expect(alert).not.toHaveTextContent('raw SQL duplicate constraint');
+    expect(
+      within(dialog).getByRole('heading', { name: 'Đã kiểm tra 2 mẫu drone' }),
+    ).toBeInTheDocument();
   });
 
   it('edits drafts and keeps active versions read-only while invalidating public catalog', async () => {

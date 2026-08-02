@@ -8,16 +8,20 @@ import { AuditAction, AuditEntityType } from '../src/modules/audit/entities/audi
 import type { User } from '../src/modules/users/entities/user.entity';
 import { UserRole, UserStatus } from '../src/modules/users/entities/user.enums';
 
-function createManager(insert = vi.fn().mockResolvedValue(undefined)): EntityManager {
+function createManager(
+  insert = vi.fn().mockResolvedValue(undefined),
+  findOne = vi.fn(),
+): EntityManager {
   const actor = {
     id: '42',
     email: 'admin@example.test',
     role: UserRole.ADMIN,
     status: UserStatus.ACTIVE,
   } as User;
+  findOne.mockResolvedValue(actor);
   return {
     getRepository: vi.fn().mockReturnValue({
-      findOne: vi.fn().mockResolvedValue(actor),
+      findOne,
       insert,
     }),
   } as unknown as EntityManager;
@@ -36,7 +40,8 @@ describe('AuditLogService', () => {
   it('persists actor, snapshots and request context through the supplied transaction manager', async () => {
     const context = new CorrelationContextService();
     const insert = vi.fn().mockResolvedValue(undefined);
-    const manager = createManager(insert);
+    const findOne = vi.fn();
+    const manager = createManager(insert, findOne);
     const service = new AuditLogService({} as DataSource, context);
 
     await context.runRequest(
@@ -81,5 +86,36 @@ describe('AuditLogService', () => {
       ),
     ).rejects.toBeInstanceOf(AdminAuditWriteFailedException);
     expect(committed).toBe(false);
+  });
+
+  it('writes multiple required audit rows with one actor lookup and one insert', async () => {
+    const insert = vi.fn().mockResolvedValue(undefined);
+    const findOne = vi.fn();
+    const manager = createManager(insert, findOne);
+    const transaction = vi.fn((callback: (transactionManager: EntityManager) => Promise<string>) =>
+      callback(manager),
+    );
+    const service = new AuditLogService(
+      { transaction } as unknown as DataSource,
+      new CorrelationContextService(),
+    );
+
+    await expect(
+      service.executeRequiredWithAudits(
+        { userId: '42', sessionId: 'session', role: UserRole.ADMIN },
+        () =>
+          Promise.resolve({
+            result: 'bulk mutation',
+            audits: [command, { ...command, entityId: '101' }],
+          }),
+      ),
+    ).resolves.toBe('bulk mutation');
+
+    expect(findOne).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledWith([
+      expect.objectContaining({ entityId: '100' }),
+      expect.objectContaining({ entityId: '101' }),
+    ]);
   });
 });
