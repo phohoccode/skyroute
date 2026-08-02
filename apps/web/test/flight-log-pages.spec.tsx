@@ -194,16 +194,26 @@ describe('Flight Log pages', () => {
     fireEvent.change(screen.getByLabelText('Kế hoạch bay'), { target: { value: 'plan-1' } });
     const invalid = new File(['not csv'], 'flight.txt', { type: 'text/plain' });
     fireEvent.change(screen.getByLabelText('Chọn tệp CSV'), { target: { files: [invalid] } });
-    expect(screen.getByRole('alert')).toHaveTextContent('Chọn tệp .csv.');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Tệp này không đúng định dạng. Hãy chọn tệp CSV.',
+    );
 
     const csv = new File(['timestamp,latitude\n0,10.7'], 'flight.csv', { type: 'text/csv' });
-    fireEvent.change(screen.getByLabelText('Chọn tệp CSV'), { target: { files: [csv] } });
+    fireEvent.drop(screen.getByTestId('file-dropzone'), {
+      dataTransfer: {
+        files: [csv],
+        items: [{ kind: 'file', type: csv.type }],
+        types: ['Files'],
+      },
+    });
     expect(screen.getByRole('region', { name: 'Tệp đã chọn' })).toHaveTextContent('flight.csv');
     expect(request).not.toHaveBeenCalledWith('/flight-logs/upload', expect.anything());
 
     fireEvent.change(screen.getByLabelText('Thay tệp'), { target: { files: [invalid] } });
     expect(screen.getByRole('region', { name: 'Tệp đã chọn' })).toHaveTextContent('flight.csv');
-    expect(screen.getByRole('alert')).toHaveTextContent('Chọn tệp .csv.');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Tệp này không đúng định dạng. Hãy chọn tệp CSV.',
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Tải tệp CSV lên' }));
     expect(await screen.findByRole('button', { name: 'Đang tải tệp CSV lên...' })).toBeDisabled();

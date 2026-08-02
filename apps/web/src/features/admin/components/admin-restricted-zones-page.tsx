@@ -31,15 +31,16 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
-import { FileUploadButton } from '@web/components/shared/file-upload-button';
-import { formatFileSize, SelectedFileSummary } from '@web/components/shared/selected-file-summary';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 import { StatusBadge as SemanticStatusBadge } from '@web/components/status/status-badge';
 import { getSeverityPresentation } from '@web/components/status/severity-presentations';
 import { getRestrictedZoneTypePresentation } from '@web/components/status/airspace-status-presentations';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
-
-const restrictedZoneImportMaxBytes = 2 * 1_024 * 1_024;
+import { FileDropzone } from '@web/components/ui/file-dropzone';
+import {
+  restrictedZoneGeoJsonAcceptedFileTypes,
+  restrictedZoneGeoJsonMaxBytes,
+} from '@web/features/admin/validation/restricted-zone-file';
 
 export function AdminRestrictedZonesPage() {
   const { request, state } = useAuth();
@@ -383,18 +384,6 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
   });
   const select = async (file: File) => {
     setClientError(null);
-    const extension = file.name.toLowerCase();
-    if (
-      (!extension.endsWith('.geojson') && !extension.endsWith('.json')) ||
-      file.size === 0 ||
-      file.size > restrictedZoneImportMaxBytes ||
-      !['application/geo+json', 'application/json', 'text/plain', ''].includes(file.type)
-    ) {
-      setClientError(
-        `Chọn tệp văn bản .geojson hoặc .json không rỗng và không lớn hơn ${formatFileSize(restrictedZoneImportMaxBytes)}.`,
-      );
-      return;
-    }
     try {
       const value = JSON.parse(await file.text()) as unknown;
       preview.reset();
@@ -417,51 +406,35 @@ function RestrictedZoneImportDialog({ close }: Readonly<{ close(): void }>) {
       title="Nhập GeoJSON"
     >
       <div className="mt-4">
-        {selectedFile === null ? (
-          <FileUploadButton
-            accept=".geojson,.json,application/geo+json,application/json,text/plain"
-            action="import"
-            description={`Chấp nhận GeoJSON dạng Polygon hoặc MultiPolygon, tối đa ${formatFileSize(restrictedZoneImportMaxBytes)}.`}
-            error={clientError}
-            label="Chọn tệp GeoJSON"
-            onFileSelect={(file) => void select(file)}
-          />
-        ) : (
-          <SelectedFileSummary
-            file={selectedFile}
-            onRemove={
-              commit.isPending
-                ? undefined
-                : () => {
-                    setSelectedFile(null);
-                    setGeoJson(undefined);
-                    setClientError(null);
-                    preview.reset();
-                    commit.reset();
-                  }
-            }
-            replaceControl={
-              <FileUploadButton
-                accept=".geojson,.json,application/geo+json,application/json,text/plain"
-                action="replace"
-                disabled={commit.isPending}
-                error={clientError}
-                label="Thay tệp"
-                onFileSelect={(file) => void select(file)}
-                pending={preview.isPending}
-                pendingLabel="Đang kiểm tra tệp..."
-                variant="ghost"
-              />
-            }
-            statusLabel={
-              preview.isPending
-                ? 'Đang kiểm tra cấu trúc và nội dung GeoJSON.'
-                : preview.data?.importable === true
-                  ? 'Tệp đã vượt qua bước xem trước và sẵn sàng để xác nhận nhập.'
-                  : 'Tệp đã chọn cần được xem xét theo kết quả xác thực bên dưới.'
-            }
-          />
-        )}
+        <FileDropzone
+          accept={restrictedZoneGeoJsonAcceptedFileTypes}
+          acceptedFileLabel="GeoJSON"
+          disabled={commit.isPending}
+          error={clientError}
+          files={selectedFile === null ? [] : [selectedFile]}
+          maxSizeBytes={restrictedZoneGeoJsonMaxBytes}
+          onFilesSelected={(files) => {
+            const file = files[0];
+            if (file !== undefined) void select(file);
+          }}
+          onRemoveFile={() => {
+            setSelectedFile(null);
+            setGeoJson(undefined);
+            setClientError(null);
+            preview.reset();
+            commit.reset();
+          }}
+          selectedStatusLabel={
+            preview.data?.importable === true
+              ? 'Tệp đã vượt qua bước xem trước và sẵn sàng để xác nhận nhập.'
+              : 'Tệp đã chọn cần được xem xét theo kết quả xác thực bên dưới.'
+          }
+          status={
+            preview.isPending
+              ? { kind: 'validating', label: 'Đang kiểm tra cấu trúc và nội dung GeoJSON...' }
+              : undefined
+          }
+        />
       </div>
       {preview.isPending ? (
         <p className="mt-4 text-sm" role="status">

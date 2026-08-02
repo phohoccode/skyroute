@@ -266,7 +266,9 @@ describe('Admin restricted zone management', () => {
     fireEvent.change(screen.getByLabelText('Thay tệp'), {
       target: { files: [invalidReplacement] },
     });
-    expect(screen.getByRole('alert')).toHaveTextContent(/\.geojson hoặc \.json không rỗng/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Tệp này không đúng định dạng. Hãy chọn tệp GeoJSON.',
+    );
     expect(screen.getByRole('region', { name: 'Tệp đã chọn' })).toHaveTextContent('zone.geojson');
 
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận nhập dưới dạng bản nháp' }));

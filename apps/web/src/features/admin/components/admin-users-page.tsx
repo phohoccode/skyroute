@@ -15,6 +15,7 @@ import {
 import {
   buttonClass,
   cautionButtonClass,
+  destructiveButtonClass,
   EmptyState,
   ErrorState,
   formatDate,
@@ -252,7 +253,7 @@ export function AdminUsersPage() {
                             </Link>
                             {user.status === 'ACTIVE' ? (
                               <button
-                                className={cautionButtonClass}
+                                className={destructiveButtonClass}
                                 disabled={self}
                                 title={self ? 'Bạn không thể khóa tài khoản của mình' : undefined}
                                 onClick={() => openAction(user, 'lock')}
@@ -315,7 +316,7 @@ export function AdminUsersPage() {
               ? 'Người dùng có thể đăng nhập lại, nhưng các phiên đã thu hồi vẫn không được khôi phục.'
               : 'Thao tác này thu hồi ngay các phiên đang hoạt động. Người dùng phải đăng nhập lại sau khi quản trị viên khôi phục quyền truy cập.'
           }
-          intent={pending.action === 'unlock' ? 'default' : 'caution'}
+          intent={pending.action === 'unlock' ? 'default' : 'destructive'}
           onConfirm={() => mutation.mutate(pending)}
           onOpenChange={(open) => !open && setPending(null)}
           open

@@ -305,8 +305,8 @@ describe('DroneManagementPage', () => {
     ).not.toBeInTheDocument();
     fireEvent.click(actionButton('Thêm pin'));
     expect(screen.getByRole('dialog', { name: 'Thêm pin' })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Tên pin'), { target: { value: 'New battery' } });
-    fireEvent.change(screen.getByLabelText('Dung lượng danh định (mAh)'), {
+    fireEvent.change(screen.getByLabelText('Tên/Nhãn pin'), { target: { value: 'New battery' } });
+    fireEvent.change(screen.getByLabelText('Dung lượng pin (mAh)'), {
       target: { value: '5000' },
     });
     fireEvent.click(submitButton('Thêm pin'));
@@ -321,7 +321,7 @@ describe('DroneManagementPage', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Chỉnh sửa Main battery' }));
-    fireEvent.change(screen.getByLabelText('Sức khỏe pin (%)'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('Tình trạng pin (%)'), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu pin' }));
     await waitFor(() => {
       const call = request.mock.calls.find(

@@ -3,7 +3,7 @@
 import { Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
 
-import { FileUploadButton } from '@web/components/shared/file-upload-button';
+import { FileDropzone } from '@web/components/ui/file-dropzone';
 import type { RestrictedZoneGeometry } from '@web/features/admin/api/admin-api';
 import { buttonClass, destructiveButtonClass } from '@web/features/admin/components/admin-ui';
 import { GeometryCoordinateList } from '@web/features/admin/components/geometry-editor/geometry-coordinate-list';
@@ -30,6 +30,10 @@ import type {
 } from '@web/features/admin/components/geometry-editor/geometry.types';
 import { LazyRestrictedZoneMapCanvas } from '@web/features/admin/components/lazy-restricted-zone-map-canvas';
 import type { RestrictedZoneMapController } from '@web/features/admin/components/restricted-zone-map-canvas';
+import {
+  restrictedZoneGeoJsonAcceptedFileTypes,
+  restrictedZoneGeoJsonMaxBytes,
+} from '@web/features/admin/validation/restricted-zone-file';
 import { cn } from '@web/lib/utils';
 
 const instruction: Record<GeometryEditorMode, string> = {
@@ -69,6 +73,7 @@ export function RestrictedZoneMapEditor({
   const [state, dispatch] = useReducer(geometryEditorReducer, geometry, createGeometryEditorState);
   const [controller, setController] = useState<RestrictedZoneMapController | null>(null);
   const [canComplete, setCanComplete] = useState(false);
+  const [importedFile, setImportedFile] = useState<File | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const validation = useMemo(
     () => validateRestrictedZoneGeometry(state.geometry),
@@ -153,20 +158,23 @@ export function RestrictedZoneMapEditor({
     dispatch({ type: 'SET_MODE', mode });
   };
   const importGeometry = async (file: File) => {
-    if (file.size === 0 || file.size > 2 * 1024 * 1024) {
-      setImportError('Tệp GeoJSON phải có nội dung và không lớn hơn 2 MB.');
-      return;
-    }
     try {
       const next = parseEditableGeoJson(JSON.parse(await file.text()) as unknown);
       const result = validateRestrictedZoneGeometry(next);
       if (!result.valid) throw new Error(result.issues[0]?.message ?? 'Hình học không hợp lệ.');
       setImportError(null);
       commit(next);
+      setImportedFile(file);
       dispatch({ type: 'SELECT_POLYGON', polygonIndex: 0 });
       requestAnimationFrame(() => controller?.fitGeometry());
     } catch (error) {
-      setImportError(error instanceof Error ? error.message : 'Không thể đọc tệp GeoJSON.');
+      setImportError(
+        error instanceof SyntaxError
+          ? 'Không thể đọc dữ liệu trong tệp. Hãy kiểm tra cấu trúc GeoJSON rồi thử lại.'
+          : error instanceof Error
+            ? error.message
+            : 'Không thể đọc dữ liệu trong tệp GeoJSON.',
+      );
     }
   };
 
@@ -240,19 +248,29 @@ export function RestrictedZoneMapEditor({
 
       <aside className="min-h-0 overflow-y-auto border-t p-4 lg:border-l lg:border-t-0">
         {detailsPanel ? <div className="mb-5">{detailsPanel}</div> : null}
-        <div className="flex items-center justify-between gap-3">
+        <div>
           <div>
             <h3 className="font-semibold">Hình học</h3>
             <p className="text-xs text-muted-foreground">GeoJSON [kinh độ, vĩ độ] · SRID 4326</p>
           </div>
-          <FileUploadButton
-            accept=".geojson,.json,application/geo+json,application/json"
-            action="import"
-            className="shrink-0"
-            label="Nhập GeoJSON"
-            onFileSelect={(file) => void importGeometry(file)}
-          />
         </div>
+        <FileDropzone
+          accept={restrictedZoneGeoJsonAcceptedFileTypes}
+          acceptedFileLabel="GeoJSON"
+          className="mt-4"
+          error={importError}
+          files={importedFile === null ? [] : [importedFile]}
+          maxSizeBytes={restrictedZoneGeoJsonMaxBytes}
+          onFilesSelected={(files) => {
+            const file = files[0];
+            if (file !== undefined) void importGeometry(file);
+          }}
+          onRemoveFile={() => {
+            setImportedFile(null);
+            setImportError(null);
+          }}
+          selectedStatusLabel="Dữ liệu GeoJSON đã được nạp vào bản nháp hình học."
+        />
         <div aria-live="polite" className="mt-4 border-y py-3 text-sm">
           <p className="font-medium">
             {validation.valid ? 'Hình học hợp lệ' : 'Hình học cần được sửa'}
@@ -262,11 +280,6 @@ export function RestrictedZoneMapEditor({
               {issue.message}
             </p>
           ))}
-          {importError ? (
-            <p className="mt-1 text-destructive" role="alert">
-              {importError}
-            </p>
-          ) : null}
         </div>
         <div className="mt-4 flex flex-wrap gap-2" role="list" aria-label="Danh sách đa giác">
           {polygons.map((polygon, polygonIndex) => (

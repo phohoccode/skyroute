@@ -212,10 +212,26 @@ describe('RestrictedZoneMapEditor interactions', () => {
       type: 'application/geo+json',
     });
 
-    fireEvent.change(screen.getByLabelText('Nhập GeoJSON'), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText('Chọn tệp GeoJSON'), { target: { files: [file] } });
 
     expect(await screen.findByText('Hình học hợp lệ')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Tệp đã chọn' })).toHaveTextContent('zone.geojson');
     expect(screen.getByRole('button', { name: /Hoàn tác/ })).toBeEnabled();
+  });
+
+  it('keeps the existing geometry when a replacement file cannot be parsed', async () => {
+    render(<RestrictedZoneMapEditor geometry={triangle} />);
+    const invalid = new File(['not-json'], 'broken.geojson', { type: 'application/geo+json' });
+
+    fireEvent.change(screen.getByLabelText('Chọn tệp GeoJSON'), {
+      target: { files: [invalid] },
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Không thể đọc dữ liệu trong tệp. Hãy kiểm tra cấu trúc GeoJSON rồi thử lại.',
+    );
+    expect(screen.getByText('Hình học hợp lệ')).toBeInTheDocument();
+    expect(screen.queryByText(/Unexpected token|JSON at position/i)).not.toBeInTheDocument();
   });
 
   it('does not allow deleting below three vertices', () => {

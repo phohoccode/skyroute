@@ -1,106 +1,239 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FileUploadButton } from '@web/components/shared/file-upload-button';
-import { formatFileSize, SelectedFileSummary } from '@web/components/shared/selected-file-summary';
+import {
+  FileDropzone,
+  formatFileSize,
+  validateFileSelection,
+  type AcceptedFileTypes,
+} from '@web/components/ui/file-dropzone';
 
-describe('shared file upload controls', () => {
-  it('keeps a labelled native file input behind a consistent accessible trigger', () => {
-    const onFileSelect = vi.fn();
-    render(
-      <FileUploadButton
-        accept=".csv,text/csv"
-        description="Chấp nhận tệp CSV, tối đa 1 MB."
-        label="Chọn tệp CSV"
-        onFileSelect={onFileSelect}
-      />,
-    );
+const csvAccept = {
+  'application/csv': ['.csv'],
+  'application/vnd.ms-excel': ['.csv'],
+  'text/csv': ['.csv'],
+  'text/plain': ['.csv'],
+} as const satisfies AcceptedFileTypes;
 
+function csvFile(
+  name = 'flight.csv',
+  options: Readonly<{ content?: string; type?: string }> = {},
+): File {
+  return new File([options.content ?? 'time,latitude\n0,10.7'], name, {
+    type: options.type ?? 'text/csv',
+  });
+}
+
+function dataTransfer(files: readonly File[]) {
+  return {
+    dropEffect: 'none',
+    files,
+    items: files.map((file) => ({ kind: 'file', type: file.type })),
+    types: ['Files'],
+  };
+}
+
+function renderDropzone(props: Partial<React.ComponentProps<typeof FileDropzone>> = {}) {
+  const onFilesSelected = vi.fn();
+  const result = render(
+    <FileDropzone
+      accept={csvAccept}
+      acceptedFileLabel="CSV"
+      files={[]}
+      maxSizeBytes={1_048_576}
+      onFilesSelected={onFilesSelected}
+      {...props}
+    />,
+  );
+  return { ...result, onFilesSelected };
+}
+
+describe('FileDropzone', () => {
+  it('renders the shared empty structure, helper copy and one labelled native input', () => {
+    renderDropzone();
+
+    expect(screen.getByText('Kéo và thả tệp CSV vào đây')).toBeInTheDocument();
+    expect(screen.getByText('hoặc')).toBeInTheDocument();
+    expect(screen.getByText('Chỉ hỗ trợ .csv • Tối đa 1 MB')).toBeInTheDocument();
     const input = screen.getByLabelText('Chọn tệp CSV');
-    const trigger = screen.getByText('Chọn tệp CSV').closest('label');
     expect(input).toHaveAttribute('type', 'file');
-    expect(input).toHaveAttribute('accept', '.csv,text/csv');
-    expect(input).toHaveAccessibleDescription('Chấp nhận tệp CSV, tối đa 1 MB.');
-    expect(trigger).toHaveClass('min-h-11', 'w-full', 'sm:w-auto');
-    expect(trigger?.querySelector('.lucide-upload')).not.toBeNull();
+    expect(input).toHaveAttribute('accept', expect.stringContaining('.csv'));
+    expect(input).toHaveAccessibleDescription(/Chỉ hỗ trợ \.csv/);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(input.closest('label')?.querySelector('button')).toBeNull();
+  });
+
+  it('selects with the picker and supports keyboard activation without duplicate inputs', () => {
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
+    const { onFilesSelected } = renderDropzone();
+    const input = screen.getByLabelText('Chọn tệp CSV');
+    const file = csvFile();
 
     input.focus();
-    expect(input).toHaveFocus();
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(input).not.toBeDisabled();
+    expect(click).toHaveBeenCalledOnce();
+    fireEvent.change(input, { target: { files: [file] } });
+
+    expect(onFilesSelected).toHaveBeenCalledWith([file]);
+    expect(document.querySelectorAll('input[type="file"]')).toHaveLength(1);
+    click.mockRestore();
   });
 
-  it('emits every selection and resets the native value so the same file can be selected again', () => {
-    const onFileSelect = vi.fn();
-    render(
-      <FileUploadButton accept=".csv,text/csv" label="Chọn tệp CSV" onFileSelect={onFileSelect} />,
+  it('shows stable drag feedback and accepts a valid dropped file', () => {
+    const { onFilesSelected } = renderDropzone();
+    const dropzone = screen.getByTestId('file-dropzone');
+    const file = csvFile();
+    const transfer = dataTransfer([file]);
+
+    fireEvent.dragEnter(dropzone, { dataTransfer: transfer });
+    expect(dropzone).toHaveAttribute('data-drag-state', 'valid');
+    expect(screen.getByText('Thả tệp tại đây')).toBeInTheDocument();
+    fireEvent.dragLeave(dropzone, { dataTransfer: transfer });
+    expect(dropzone).toHaveAttribute('data-drag-state', 'idle');
+    fireEvent.dragEnter(dropzone, { dataTransfer: transfer });
+    fireEvent.drop(dropzone, { dataTransfer: transfer });
+
+    expect(dropzone).toHaveAttribute('data-drag-state', 'idle');
+    expect(onFilesSelected).toHaveBeenCalledWith([file]);
+  });
+
+  it('rejects invalid dropped files inline without emitting a selection', () => {
+    const { onFilesSelected } = renderDropzone();
+    const dropzone = screen.getByTestId('file-dropzone');
+    const file = new File(['payload'], 'flight.exe', { type: 'application/octet-stream' });
+    const transfer = dataTransfer([file]);
+
+    fireEvent.dragEnter(dropzone, { dataTransfer: transfer });
+    expect(dropzone).toHaveAttribute('data-drag-state', 'invalid');
+    fireEvent.drop(dropzone, { dataTransfer: transfer });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Tệp này không đúng định dạng. Hãy chọn tệp CSV.',
     );
-    const input = screen.getByLabelText('Chọn tệp CSV');
-    const file = new File(['time,latitude\n0,10.7'], 'flight.csv', { type: 'text/csv' });
-
-    fireEvent.change(input, { target: { files: [file] } });
-    fireEvent.change(input, { target: { files: [file] } });
-
-    expect(onFileSelect).toHaveBeenCalledTimes(2);
-    expect(onFileSelect).toHaveBeenNthCalledWith(1, file);
-    expect(input).toHaveValue('');
+    expect(screen.getByLabelText('Chọn tệp CSV')).toHaveAttribute('aria-invalid', 'true');
+    expect(onFilesSelected).not.toHaveBeenCalled();
   });
 
-  it('associates validation errors and exposes a disabled pending state', () => {
+  it('keeps the valid selection visible when a replacement is invalid', () => {
+    const selected = csvFile('selected-flight-log-with-a-very-long-name.csv');
+    const remove = vi.fn();
+    const { onFilesSelected } = renderDropzone({ files: [selected], onRemoveFile: remove });
+
+    expect(screen.getByText(selected.name)).toHaveClass('break-all');
+    expect(screen.getByText(formatFileSize(selected.size))).toBeInTheDocument();
+    const replacement = new File(['bad'], 'replacement.json', { type: 'application/json' });
+    fireEvent.change(screen.getByLabelText('Thay tệp'), {
+      target: { files: [replacement] },
+    });
+
+    expect(screen.getByText(selected.name)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/không đúng định dạng/i);
+    expect(onFilesSelected).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: `Xóa ${selected.name}` }));
+    expect(remove).toHaveBeenCalledWith(0);
+  });
+
+  it('announces external errors and exposes validating, uploading and progress states', () => {
     const { rerender } = render(
-      <FileUploadButton
-        accept=".geojson"
-        error="Tệp GeoJSON không hợp lệ."
-        label="Chọn tệp GeoJSON"
-        onFileSelect={vi.fn()}
+      <FileDropzone
+        accept={csvAccept}
+        acceptedFileLabel="CSV"
+        error="Tệp CSV chưa đúng cấu trúc yêu cầu."
+        files={[]}
+        maxSizeBytes={1_048_576}
+        onFilesSelected={vi.fn()}
       />,
     );
-    const input = screen.getByLabelText('Chọn tệp GeoJSON');
-    expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(input).toHaveAccessibleDescription('Tệp GeoJSON không hợp lệ.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Tệp CSV chưa đúng cấu trúc yêu cầu.');
 
     rerender(
-      <FileUploadButton
-        accept=".geojson"
-        label="Chọn tệp GeoJSON"
-        onFileSelect={vi.fn()}
-        pending
-        pendingLabel="Đang xác thực tệp..."
+      <FileDropzone
+        accept={csvAccept}
+        acceptedFileLabel="CSV"
+        files={[csvFile()]}
+        maxSizeBytes={1_048_576}
+        onFilesSelected={vi.fn()}
+        status={{ kind: 'validating', label: 'Đang kiểm tra dữ liệu...' }}
       />,
     );
-    expect(screen.getByLabelText('Đang xác thực tệp...')).toBeDisabled();
-    expect(screen.getByText('Đang xác thực tệp...').parentElement).toContainElement(
-      document.querySelector('.lucide-loader-circle'),
+    expect(screen.getByRole('status')).toHaveTextContent('Đang kiểm tra dữ liệu...');
+    expect(screen.getByLabelText('Thay tệp')).toBeDisabled();
+
+    rerender(
+      <FileDropzone
+        accept={csvAccept}
+        acceptedFileLabel="CSV"
+        files={[csvFile()]}
+        maxSizeBytes={1_048_576}
+        onFilesSelected={vi.fn()}
+        status={{ kind: 'uploading', label: 'Đang tải lên... 42%', progress: 42 }}
+      />,
     );
+    expect(screen.getByRole('progressbar', { name: 'Đang tải lên... 42%' })).toHaveValue(42);
   });
 
-  it('renders a responsive selected-file summary with replace and remove actions', () => {
-    const remove = vi.fn();
-    const file = new File(['{}'], 'restricted-zone-with-a-long-name.geojson', {
-      type: 'application/geo+json',
+  it('blocks picker and drop interactions while disabled', () => {
+    const { onFilesSelected } = renderDropzone({ disabled: true });
+    const input = screen.getByLabelText('Chọn tệp CSV');
+    const file = csvFile();
+    expect(input).toBeDisabled();
+    fireEvent.drop(screen.getByTestId('file-dropzone'), { dataTransfer: dataTransfer([file]) });
+    expect(onFilesSelected).not.toHaveBeenCalled();
+  });
+
+  it('rejects too many files for a single-file workflow', () => {
+    const { onFilesSelected } = renderDropzone();
+    fireEvent.change(screen.getByLabelText('Chọn tệp CSV'), {
+      target: { files: [csvFile('one.csv'), csvFile('two.csv')] },
     });
-    render(
-      <SelectedFileSummary
-        file={file}
-        onRemove={remove}
-        replaceControl={<button type="button">Thay tệp</button>}
-        statusLabel="Tệp đã vượt qua kiểm tra ban đầu."
-      />,
-    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Mỗi lần chỉ có thể chọn một tệp.');
+    expect(onFilesSelected).not.toHaveBeenCalled();
+  });
+});
 
-    expect(screen.getByRole('region', { name: 'Tệp đã chọn' })).toHaveClass('min-w-0');
-    expect(screen.getByText(file.name)).toHaveClass('break-all');
-    expect(screen.getByText(/application\/geo\+json/)).toBeInTheDocument();
-    expect(screen.getByText('Tệp đã vượt qua kiểm tra ban đầu.')).toBeInTheDocument();
-    const removeButton = screen.getByRole('button', { name: 'Xóa lựa chọn' });
-    expect(removeButton).toHaveClass('min-h-11', 'w-full', 'sm:w-auto');
-    fireEvent.click(removeButton);
-    expect(remove).toHaveBeenCalledOnce();
+describe('file selection validation', () => {
+  const options = {
+    accept: csvAccept,
+    acceptedFileLabel: 'CSV',
+    maxFiles: 1,
+    maxSizeBytes: 100,
+  } as const;
+
+  it('accepts matching extension and MIME, uppercase extension and an empty browser MIME', () => {
+    expect(validateFileSelection([csvFile('flight.CSV')], options)).toEqual({ valid: true });
+    expect(validateFileSelection([csvFile('flight.csv', { type: '' })], options)).toEqual({
+      valid: true,
+    });
   });
 
-  it('formats file sizes without exposing a local path', () => {
-    expect(formatFileSize(512)).toBe('512 B');
-    expect(formatFileSize(1_536)).toBe('1.5 KB');
-    expect(formatFileSize(1_048_576)).toBe('1 MB');
+  it('rejects extension, MIME and double-extension mismatches', () => {
+    expect(validateFileSelection([csvFile('flight.json')], options)).toMatchObject({
+      valid: false,
+      code: 'WRONG_TYPE',
+    });
+    expect(
+      validateFileSelection([csvFile('flight.csv', { type: 'application/json' })], options),
+    ).toMatchObject({ valid: false, code: 'WRONG_TYPE' });
+    expect(validateFileSelection([csvFile('flight.csv.exe')], options)).toMatchObject({
+      valid: false,
+      code: 'WRONG_TYPE',
+    });
+  });
+
+  it('accepts the exact size boundary and rejects one byte over it', () => {
+    const boundaryOptions = { ...options, maxSizeBytes: 10 };
+    expect(
+      validateFileSelection([csvFile('flight.csv', { content: '1234567890' })], boundaryOptions),
+    ).toEqual({ valid: true });
+    expect(
+      validateFileSelection([csvFile('flight.csv', { content: '12345678901' })], boundaryOptions),
+    ).toMatchObject({ valid: false, code: 'TOO_LARGE' });
+  });
+
+  it('rejects a zero-byte file explicitly', () => {
+    expect(validateFileSelection([csvFile('flight.csv', { content: '' })], options)).toMatchObject({
+      valid: false,
+      code: 'EMPTY',
+    });
   });
 });

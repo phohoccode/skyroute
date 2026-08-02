@@ -40,6 +40,7 @@ import { fieldControlStyles } from '@web/components/ui/form-controls';
 const inputClassName = fieldControlStyles({ size: 'sm' });
 const secondaryButtonClassName = buttonStyles();
 const primaryButtonClassName = buttonStyles({ variant: 'primary' });
+const cautionButtonClassName = buttonStyles({ variant: 'caution' });
 const pageSize = 20;
 
 function formatScheduledAt(value: string): string {
@@ -204,7 +205,7 @@ function FlightPlanTableRow({
             {isCloning ? 'Đang sao chép...' : 'Sao chép'}
           </button>
           <button
-            className={secondaryButtonClassName}
+            className={cautionButtonClassName}
             disabled={isCloning || isArchiving}
             onClick={() => onArchive(plan)}
             type="button"

@@ -545,7 +545,8 @@ function BatteryForm({
           <DialogHeader>
             <DialogTitle>{battery === null ? 'Thêm pin' : `Chỉnh sửa ${battery.name}`}</DialogTitle>
             <DialogDescription>
-              Sức khỏe pin mặc định là 100%. Giá trị hiệu dụng chỉ dựa trên cấu hình drone đã chọn.
+              Pin mới mặc định có 100% sức khỏe. Dung lượng sử dụng trong tính toán được xác định từ
+              cấu hình của drone đã chọn.
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-5">
@@ -559,7 +560,7 @@ function BatteryForm({
               <div className="grid gap-5 md:grid-cols-2">
                 <div className="space-y-2 md:col-span-2">
                   <label className="text-sm font-medium" htmlFor="battery-drone">
-                    Drone đang hoạt động
+                    Chọn drone
                   </label>
                   <select
                     className={inputClassName}
@@ -585,23 +586,23 @@ function BatteryForm({
                   ) : null}
                   <FieldError id="battery-drone-error" message={fieldError('userDroneId')} />
                 </div>
-                <BatteryInput form={form} id="name" label="Tên pin" type="text" />
+                <BatteryInput form={form} id="name" label="Tên/Nhãn pin" type="text" />
                 <BatteryInput
                   form={form}
                   id="capacityMilliampHours"
-                  label="Dung lượng danh định (mAh)"
+                  label="Dung lượng pin (mAh)"
                   type="number"
                 />
                 <BatteryInput
                   form={form}
                   id="healthPercent"
-                  label="Sức khỏe pin (%)"
+                  label="Tình trạng pin (%)"
                   type="number"
                 />
                 <BatteryInput
                   form={form}
                   id="cycleCount"
-                  label="Số chu kỳ (không bắt buộc)"
+                  label="Số chu kỳ sạc (không bắt buộc)"
                   type="number"
                 />
               </div>
@@ -962,7 +963,8 @@ function DroneDetail({
           </button>
         </div>
         <p className="mt-3 text-sm text-muted-foreground">
-          Sức khỏe pin phản ánh khả năng giữ dung lượng dài hạn, không phải mức pin hiện tại.
+          Sức khỏe pin cho biết mức độ suy giảm của pin theo thời gian, không phải phần trăm pin còn
+          lại.
         </p>
 
         <div className="mt-5 space-y-4">

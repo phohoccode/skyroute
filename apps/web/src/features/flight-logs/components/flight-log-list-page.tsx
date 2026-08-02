@@ -51,17 +51,22 @@ import { formatUiDateTime } from '@web/lib/date-time';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 import { cn } from '@web/lib/utils';
 import { ValidationSummary } from '@web/components/shared/accessibility';
-import { FileUploadButton } from '@web/components/shared/file-upload-button';
 import { getStatusLabel } from '@web/content/vi/common';
-import { formatFileSize, SelectedFileSummary } from '@web/components/shared/selected-file-summary';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { notApplicableStatusPresentation } from '@web/components/status/status-presentation';
 import { buttonStyles } from '@web/components/ui/button';
+import { FileDropzone, formatFileSize } from '@web/components/ui/file-dropzone';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
 
 const inputClassName = fieldControlStyles();
 const secondaryButtonClassName = buttonStyles();
 const primaryButtonClassName = buttonStyles({ variant: 'primary' });
+const csvAcceptedFileTypes = {
+  'application/csv': ['.csv'],
+  'application/vnd.ms-excel': ['.csv'],
+  'text/csv': ['.csv'],
+  'text/plain': ['.csv'],
+} as const;
 
 const manualSchema = z.object({
   actualBatteryEndPercent: z.string(),
@@ -370,7 +375,8 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [analysisId, setAnalysisId] = useState('');
-  const [localError, setLocalError] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const plansQuery = useQuery({
     queryKey: ['flight-logs', 'form-plans'],
     queryFn: () => getFlightPlans(request, { page: 1, pageSize: 100 }),
@@ -393,16 +399,6 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
     },
     onSuccess: (result) => router.push(`/flight-logs/${result.flightLogId}`),
   });
-  const onFileChange = (selected: File | null) => {
-    setLocalError(null);
-    if (selected === null) return setFile(null);
-    const maxFileBytes = schemaQuery.data?.maxFileBytes;
-    if (!selected.name.toLowerCase().endsWith('.csv')) return setLocalError('Chọn tệp .csv.');
-    if (selected.size === 0) return setLocalError('Chọn tệp CSV có dữ liệu.');
-    if (maxFileBytes !== undefined && selected.size > maxFileBytes)
-      return setLocalError(`Tệp CSV không được lớn hơn ${formatFileSize(maxFileBytes)}.`);
-    setFile(selected);
-  };
   const templateHref = `${process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '') ?? ''}/flight-logs/csv-template`;
 
   return (
@@ -426,11 +422,13 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
         </button>
       </div>
       <form
-        className="mt-5 grid gap-4 md:grid-cols-2"
+        className="mt-5 grid gap-4 lg:grid-cols-3"
         onSubmit={(event) => {
           event.preventDefault();
-          setLocalError(null);
-          if (flightPlanId.length === 0) return setLocalError('Chọn kế hoạch bay.');
+          setFileError(null);
+          setFormError(null);
+          if (flightPlanId.length === 0) return setFormError('Chọn kế hoạch bay.');
+          if (file === null) return setFileError('Hãy chọn tệp CSV trước khi tải lên.');
           mutation.mutate();
         }}
       >
@@ -463,43 +461,35 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             value={analysisId}
           />
         </Field>
-        <div>
-          {file === null ? (
-            <FileUploadButton
-              accept=".csv,text/csv"
-              description={`Chấp nhận tệp CSV${schemaQuery.data === undefined ? '' : `, tối đa ${formatFileSize(schemaQuery.data.maxFileBytes)}`}.`}
-              error={localError}
-              label="Chọn tệp CSV"
-              onFileSelect={onFileChange}
-            />
-          ) : (
-            <SelectedFileSummary
-              file={file}
-              onRemove={
-                mutation.isPending
-                  ? undefined
-                  : () => {
-                      setFile(null);
-                      setLocalError(null);
-                      mutation.reset();
-                    }
-              }
-              replaceControl={
-                <FileUploadButton
-                  accept=".csv,text/csv"
-                  action="replace"
-                  disabled={mutation.isPending}
-                  error={localError}
-                  label="Thay tệp"
-                  onFileSelect={onFileChange}
-                  variant="ghost"
-                />
-              }
-              statusLabel="Tệp đã vượt qua kiểm tra định dạng, kích thước và phần mở rộng ban đầu."
-            />
-          )}
+        <div className="md:col-span-3">
+          <FileDropzone
+            accept={csvAcceptedFileTypes}
+            acceptedFileLabel="CSV"
+            disabled={schemaQuery.data === undefined}
+            error={fileError}
+            files={file === null ? [] : [file]}
+            maxSizeBytes={schemaQuery.data?.maxFileBytes}
+            onFilesSelected={(files) => {
+              const selected = files[0];
+              if (selected === undefined) return;
+              setFileError(null);
+              setFile(selected);
+              mutation.reset();
+            }}
+            onRemoveFile={() => {
+              setFile(null);
+              setFileError(null);
+              mutation.reset();
+            }}
+            selectedStatusLabel="Tệp đã vượt qua kiểm tra định dạng, dung lượng và loại tệp ban đầu."
+            status={
+              mutation.isPending
+                ? { kind: 'uploading', label: 'Đang tải tệp CSV lên...' }
+                : undefined
+            }
+          />
         </div>
-        <Field className="md:col-span-2" label="Ghi chú">
+        <Field className="md:col-span-3" label="Ghi chú">
           <textarea
             className="min-h-24 w-full rounded-md border bg-background p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onChange={(event) => setNotes(event.target.value)}
@@ -523,6 +513,11 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
         {mutation.isError ? (
           <div className="md:col-span-2">
             <FormError message={getFlightLogErrorMessage(mutation.error, 'upload')} />
+          </div>
+        ) : null}
+        {formError ? (
+          <div className="md:col-span-2">
+            <FormError message={formError} />
           </div>
         ) : null}
         <div className="md:col-span-2">

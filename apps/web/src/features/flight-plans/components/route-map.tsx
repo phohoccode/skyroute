@@ -1094,7 +1094,7 @@ export function RouteMap({
 
   return (
     <section aria-label="Bản đồ lộ trình" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground pt-1">
         {modeMessage === null ? null : (
           <p className="mr-auto flex items-center gap-2" role="status">
             <MapPin aria-hidden="true" className="size-4" />

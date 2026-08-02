@@ -141,4 +141,14 @@ Automated coverage:
 - Existing auth, dashboard, wizard, route editor, report, drone/battery, flight-log, admin user/model/zone/rule và dialog tests bảo vệ behavior.
 - `audit-ui-button-colors.mjs`: chặn raw hue trên action, primary/destructive hardcode, archive destructive, thiếu token/variant và map active state thiếu ARIA/accent.
 
-Kết quả validation và manual QA thực tế được cập nhật sau khi chạy full suite/build và kiểm tra trình duyệt. Không tuyên bố viewport hoặc 200% zoom đã pass nếu chưa chạy được browser thực tế.
+Kết quả validation tự động:
+
+- `pnpm format:check`: pass, toàn bộ file được kiểm tra tuân thủ Prettier.
+- `pnpm lint`: pass, không có warning ESLint.
+- `pnpm typecheck`: pass cho API và web.
+- `pnpm --filter @skyroute/web test`: pass 70 file, 400 test.
+- `pnpm --filter @skyroute/web verify:ui-visual-consistency`: pass 12 file, 110 test.
+- `pnpm --filter @skyroute/web verify:ui-button-colors`: pass; đã kiểm tra 167 source file, 211 action, 8 `Button` consumer và 45 lời gọi `buttonStyles`.
+- `pnpm build`: pass cho NestJS API và Next.js web; web tạo thành công 18 route production.
+
+Manual QA trên desktop, mobile, dark mode và 200% zoom chưa thể thực hiện trong phiên này vì không có phiên trình duyệt khả dụng để kết nối. Các viewport này chưa được tuyên bố là pass; cần kiểm tra trực tiếp trước khi đóng hạng mục QA thủ công.
