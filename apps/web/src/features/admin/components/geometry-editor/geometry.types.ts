@@ -5,7 +5,7 @@ export type EditableRing = readonly LngLatCoordinate[];
 export type EditablePolygon = readonly EditableRing[];
 export type EditableGeometry = readonly EditablePolygon[];
 
-export type GeometryEditorMode = 'pan' | 'draw' | 'edit' | 'delete-vertex';
+export type GeometryEditorMode = 'pan' | 'draw' | 'edit';
 
 export type GeometrySelection = Readonly<{
   polygonIndex: number | null;

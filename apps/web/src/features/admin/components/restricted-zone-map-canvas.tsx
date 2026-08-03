@@ -19,12 +19,17 @@ import {
   editableToGeometry,
   geometryFingerprint,
   geometryToEditable,
+  midpointForEdge,
   openRing,
+  polygonIndexesAtCoordinate,
   polygonHasHoles,
+  RESTRICTED_ZONE_COORDINATE_PRECISION,
+  translatePolygon,
 } from '@web/features/admin/components/geometry-editor/geometry-utils';
 import type {
   GeometryEditorChange,
   GeometryEditorMode,
+  LngLatCoordinate,
 } from '@web/features/admin/components/geometry-editor/geometry.types';
 import { loadMapLibre } from '@web/features/flight-plans/components/maplibre-loader';
 import { resolveMapStyleUrl } from '@web/lib/map/map-config';
@@ -33,6 +38,7 @@ const sourceId = 'admin-restricted-zone-static-geometry';
 const fillLayerId = 'admin-restricted-zone-static-fill';
 const lineLayerId = 'admin-restricted-zone-static-outline';
 const featureIndexProperty = 'editorPolygonIndex';
+const terraDrawPointLayerId = 'restricted-zone-editor-point';
 
 type EditorFeature = GeoJSONStoreFeatures & {
   geometry: { type: 'Polygon'; coordinates: number[][][] };
@@ -52,9 +58,8 @@ export type RestrictedZoneMapCanvasProps = Readonly<{
   onChange?(geometry: RestrictedZoneGeometry | null, change: GeometryEditorChange): void;
   onControllerChange?(controller: RestrictedZoneMapController | null): void;
   onModeResolved?(mode: GeometryEditorMode): void;
-  onSelectPolygon?(polygonIndex: number): void;
+  onSelectPolygon?(polygonIndex: number | null): void;
   onSelectVertex?(polygonIndex: number, vertexIndex: number | null): void;
-  onDeleteVertex?(polygonIndex: number, vertexIndex: number): void;
   readOnly: boolean;
   selectedPolygonIndex?: number | null;
 }>;
@@ -79,15 +84,22 @@ function polygonIndex(feature: EditorFeature): number | null {
 function staticGeometry(
   geometry: RestrictedZoneGeometry | null,
   readOnly: boolean,
+  selectedPolygonIndex: number | null,
 ): GeoJSON.FeatureCollection {
   if (geometry === null) return { type: 'FeatureCollection', features: [] };
   const polygons = geometryToEditable(geometry);
-  const coordinates = readOnly ? polygons : polygons.filter((polygon) => polygonHasHoles(polygon));
+  const indexedPolygons = polygons
+    .map((polygon, index) => ({ index, polygon }))
+    .filter(({ polygon }) => readOnly || polygonHasHoles(polygon));
   return {
     type: 'FeatureCollection',
-    features: coordinates.map((polygon, index) => ({
+    features: indexedPolygons.map(({ index, polygon }) => ({
       type: 'Feature',
-      properties: { preservedHoles: polygonHasHoles(polygon), polygonIndex: index },
+      properties: {
+        preservedHoles: polygonHasHoles(polygon),
+        polygonIndex: index,
+        selected: !readOnly && index === selectedPolygonIndex,
+      },
       geometry: { type: 'Polygon', coordinates: polygon as unknown as number[][][] },
     })),
   };
@@ -115,9 +127,79 @@ function setStaticSource(
   map: MapLibreMap,
   geometry: RestrictedZoneGeometry | null,
   readOnly: boolean,
+  selectedPolygonIndex: number | null,
 ) {
   const source = map.getSource(sourceId) as GeoJSONSource | undefined;
-  source?.setData(staticGeometry(geometry, readOnly));
+  source?.setData(staticGeometry(geometry, readOnly, selectedPolygonIndex));
+}
+
+type PolygonDragSession = {
+  currentGeometry: RestrictedZoneGeometry | null;
+  dragPanWasEnabled: boolean;
+  moved: boolean;
+  originGeometry: RestrictedZoneGeometry | null;
+  pointerId: number;
+  polygonIndex: number;
+  start: LngLatCoordinate;
+};
+
+function coordinateFromPointer(map: MapLibreMap, event: PointerEvent): LngLatCoordinate {
+  const bounds = map.getCanvas().getBoundingClientRect();
+  const coordinate = map.unproject([event.clientX - bounds.left, event.clientY - bounds.top]);
+  return [coordinate.lng, coordinate.lat];
+}
+
+function closestEditableHandle(
+  map: MapLibreMap,
+  event: PointerEvent,
+  polygon: ReturnType<typeof geometryToEditable>[number],
+  pointerDistance = 12,
+): Readonly<{ type: 'midpoint' | 'vertex'; vertexIndex: number | null }> | null {
+  if (polygonHasHoles(polygon)) return null;
+  const outer = openRing(polygon[0] ?? []);
+  const bounds = map.getCanvas().getBoundingClientRect();
+  const pointer = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+  let closest: Readonly<{
+    distance: number;
+    type: 'midpoint' | 'vertex';
+    vertexIndex: number | null;
+  }> | null = null;
+  const consider = (
+    coordinate: LngLatCoordinate | null,
+    type: 'midpoint' | 'vertex',
+    vertexIndex: number | null,
+  ) => {
+    if (coordinate === null) return;
+    const projected = map.project([coordinate[0], coordinate[1]]);
+    const distance = Math.hypot(projected.x - pointer.x, projected.y - pointer.y);
+    if (distance <= pointerDistance && (closest === null || distance < closest.distance)) {
+      closest = { distance, type, vertexIndex };
+    }
+  };
+  outer.forEach((coordinate, index) => consider(coordinate, 'vertex', index));
+  outer.forEach((_, index) => consider(midpointForEdge(outer, index), 'midpoint', null));
+  return closest;
+}
+
+function isPointerOnRenderedHandle(
+  map: MapLibreMap,
+  event: PointerEvent,
+  polygon: ReturnType<typeof geometryToEditable>[number],
+): boolean {
+  if (polygonHasHoles(polygon)) return false;
+  const bounds = map.getCanvas().getBoundingClientRect();
+  const point: [number, number] = [event.clientX - bounds.left, event.clientY - bounds.top];
+  if (map.getLayer(terraDrawPointLayerId)) {
+    const renderedHandle = map
+      .queryRenderedFeatures(point, { layers: [terraDrawPointLayerId] })
+      .some(
+        (feature) =>
+          feature.properties?.midPoint === true || feature.properties?.selectionPoint === true,
+      );
+    // Keep exact handles interactive before MapLibre has rendered Terra Draw's next frame.
+    return renderedHandle || closestEditableHandle(map, event, polygon, 8) !== null;
+  }
+  return closestEditableHandle(map, event, polygon) !== null;
 }
 
 function fitMapToGeometry(
@@ -145,7 +227,6 @@ export function RestrictedZoneMapCanvas({
   onCanCompleteChange,
   onChange,
   onControllerChange,
-  onDeleteVertex,
   onModeResolved,
   onSelectPolygon,
   onSelectVertex,
@@ -159,12 +240,13 @@ export function RestrictedZoneMapCanvas({
   const emittedFingerprintRef = useRef<string | null>(null);
   const interactionOriginRef = useRef<RestrictedZoneGeometry | null>(geometry);
   const drawingPolygonIndexRef = useRef<number | null>(null);
+  const polygonDragRef = useRef<PolygonDragSession | null>(null);
   const syncingRef = useRef(false);
+  const selectedPolygonIndexRef = useRef(selectedPolygonIndex);
   const callbacksRef = useRef({
     onCanCompleteChange,
     onChange,
     onControllerChange,
-    onDeleteVertex,
     onModeResolved,
     onSelectPolygon,
     onSelectVertex,
@@ -180,7 +262,6 @@ export function RestrictedZoneMapCanvas({
       onCanCompleteChange,
       onChange,
       onControllerChange,
-      onDeleteVertex,
       onModeResolved,
       onSelectPolygon,
       onSelectVertex,
@@ -190,11 +271,14 @@ export function RestrictedZoneMapCanvas({
     onCanCompleteChange,
     onChange,
     onControllerChange,
-    onDeleteVertex,
     onModeResolved,
     onSelectPolygon,
     onSelectVertex,
   ]);
+
+  useEffect(() => {
+    selectedPolygonIndexRef.current = selectedPolygonIndex;
+  }, [selectedPolygonIndex]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -203,7 +287,12 @@ export function RestrictedZoneMapCanvas({
     let map: MapLibreMap | null = null;
     let resizeObserver: ResizeObserver | null = null;
     let resizeFrame: number | null = null;
-    let pointerHandler: ((event: PointerEvent) => void) | null = null;
+    let pointerDownHandler: ((event: PointerEvent) => void) | null = null;
+    let pointerMoveHandler: ((event: PointerEvent) => void) | null = null;
+    let pointerUpHandler: ((event: PointerEvent) => void) | null = null;
+    let pointerCancelHandler: ((event: PointerEvent) => void) | null = null;
+    let lostPointerCaptureHandler: ((event: PointerEvent) => void) | null = null;
+    let escapeHandler: ((event: KeyboardEvent) => void) | null = null;
     let doubleClickHandler: ((event: MouseEvent) => void) | null = null;
     let loadStaticLayers: (() => void) | null = null;
     let handleMapError: (() => void) | null = null;
@@ -224,7 +313,7 @@ export function RestrictedZoneMapCanvas({
           if (!active) return;
           if (!instance.getSource(sourceId)) {
             instance.addSource(sourceId, {
-              data: staticGeometry(geometryRef.current, readOnly),
+              data: staticGeometry(geometryRef.current, readOnly, selectedPolygonIndexRef.current),
               type: 'geojson',
             });
           }
@@ -233,7 +322,14 @@ export function RestrictedZoneMapCanvas({
               id: fillLayerId,
               paint: {
                 'fill-color': '#dc2626',
-                'fill-opacity': ['case', ['boolean', ['get', 'preservedHoles'], false], 0.18, 0.24],
+                'fill-opacity': [
+                  'case',
+                  ['boolean', ['get', 'selected'], false],
+                  0.32,
+                  ['boolean', ['get', 'preservedHoles'], false],
+                  0.18,
+                  0.24,
+                ],
               },
               source: sourceId,
               type: 'fill',
@@ -243,14 +339,19 @@ export function RestrictedZoneMapCanvas({
             instance.addLayer({
               id: lineLayerId,
               paint: {
-                'line-color': '#991b1b',
+                'line-color': [
+                  'case',
+                  ['boolean', ['get', 'selected'], false],
+                  '#1d4ed8',
+                  '#991b1b',
+                ],
                 'line-dasharray': [
                   'case',
                   ['boolean', ['get', 'preservedHoles'], false],
                   ['literal', [2, 2]],
                   ['literal', [1, 0]],
                 ],
-                'line-width': 3,
+                'line-width': ['case', ['boolean', ['get', 'selected'], false], 5, 3],
               },
               source: sourceId,
               type: 'line',
@@ -287,6 +388,7 @@ export function RestrictedZoneMapCanvas({
         if (!readOnly) {
           const draw = new TerraDraw({
             adapter: new TerraDrawMapLibreGLAdapter<MapLibreMap>({
+              coordinatePrecision: RESTRICTED_ZONE_COORDINATE_PRECISION,
               map: instance,
               prefixId: 'restricted-zone-editor',
             }),
@@ -310,11 +412,20 @@ export function RestrictedZoneMapCanvas({
               }),
               new TerraDrawSelectMode({
                 allowManualDeselection: true,
+                allowManualSelection: true,
+                cursors: {
+                  dragEnd: 'move',
+                  dragStart: 'grabbing',
+                  insertMidpoint: 'copy',
+                  pointerOver: 'default',
+                  pointerOverCoordinate: 'pointer',
+                  pointerOverFeature: 'move',
+                },
                 dragEventThrottle: 2,
                 flags: {
                   polygon: {
                     feature: {
-                      draggable: true,
+                      draggable: false,
                       selfIntersectable: false,
                       coordinates: {
                         deletable: false,
@@ -332,6 +443,7 @@ export function RestrictedZoneMapCanvas({
                   midPointOutlineWidth: 3,
                   midPointWidth: 6,
                   selectedPolygonColor: '#2563eb',
+                  selectedPolygonFillOpacity: 0.32,
                   selectedPolygonOutlineColor: '#1d4ed8',
                   selectedPolygonOutlineWidth: 4,
                   selectionPointColor: '#ffffff',
@@ -350,6 +462,12 @@ export function RestrictedZoneMapCanvas({
           } else {
             draw.setMode(modeRef.current === 'edit' ? 'select' : 'static');
           }
+          instance.getCanvas().style.cursor =
+            modeRef.current === 'pan'
+              ? 'grab'
+              : modeRef.current === 'draw'
+                ? 'crosshair'
+                : 'default';
           syncingRef.current = true;
           try {
             for (const [index, polygon] of geometryToEditable(geometryRef.current).entries()) {
@@ -398,7 +516,7 @@ export function RestrictedZoneMapCanvas({
               callbacksRef.current.onCanCompleteChange?.(count >= 3);
               return;
             }
-            if (modeRef.current === 'edit' && type === 'update') emitSnapshot(false, 'map-edit');
+            if (modeRef.current === 'edit' && type === 'update') return;
           });
           draw.on('finish', (id, context) => {
             if (context.action === 'draw') {
@@ -406,6 +524,8 @@ export function RestrictedZoneMapCanvas({
                 drawingPolygonIndexRef.current ?? geometryToEditable(geometryRef.current).length;
               draw.updateFeatureProperties(id, { [featureIndexProperty]: targetIndex });
               callbacksRef.current.onCanCompleteChange?.(false);
+              selectedPolygonIndexRef.current = targetIndex;
+              callbacksRef.current.onSelectPolygon?.(targetIndex);
             }
             emitSnapshot(true, `terra-draw:${context.action}`);
             if (context.action === 'draw') {
@@ -419,40 +539,186 @@ export function RestrictedZoneMapCanvas({
             const feature = draw.getSnapshotFeature(id);
             if (feature && isEditorFeature(feature)) {
               const index = polygonIndex(feature);
-              if (index !== null) callbacksRef.current.onSelectPolygon?.(index);
+              if (index !== null) {
+                selectedPolygonIndexRef.current = index;
+                callbacksRef.current.onSelectPolygon?.(index);
+              }
             }
           });
+          draw.on('deselect', () => {
+            selectedPolygonIndexRef.current = null;
+            callbacksRef.current.onSelectPolygon?.(null);
+          });
 
-          pointerHandler = (event) => {
-            if (modeRef.current !== 'edit' && modeRef.current !== 'delete-vertex') return;
-            const nearest = draw
-              .getFeaturesAtPointerEvent(event, {
-                addClosestCoordinateInfoToProperties: true,
-                ignoreCurrentlyDrawing: true,
-                ignoreSelectFeatures: true,
-                pointerDistance: 28,
-              })
-              .filter(isEditorFeature)
-              .sort(
-                (left, right) =>
-                  Number(left.properties.closestCoordinatePixelDistanceToEvent ?? Infinity) -
-                  Number(right.properties.closestCoordinatePixelDistanceToEvent ?? Infinity),
-              )[0];
-            if (!nearest) return;
-            const index = polygonIndex(nearest);
-            const vertexIndex = Number(nearest.properties.closestCoordinateIndexToEvent);
-            const distance = Number(nearest.properties.closestCoordinatePixelDistanceToEvent);
-            if (index === null || !Number.isInteger(vertexIndex) || distance > 28) return;
-            callbacksRef.current.onSelectVertex?.(index, vertexIndex);
-            if (modeRef.current === 'delete-vertex' && event.type === 'pointerdown') {
-              event.preventDefault();
-              event.stopImmediatePropagation();
-              callbacksRef.current.onDeleteVertex?.(index, vertexIndex);
-            }
-          };
           draw.getSnapshot();
           const eventElement = instance.getCanvas();
-          eventElement.addEventListener('pointerdown', pointerHandler, true);
+          const featureForPolygon = (polygonIndexValue: number) =>
+            editableFeatures(draw).find(
+              (candidate) => polygonIndex(candidate) === polygonIndexValue,
+            );
+          const selectPolygon = (polygonIndexValue: number) => {
+            selectedPolygonIndexRef.current = polygonIndexValue;
+            callbacksRef.current.onSelectPolygon?.(polygonIndexValue);
+            const feature = featureForPolygon(polygonIndexValue);
+            if (feature?.id !== undefined) draw.selectFeature(feature.id);
+          };
+          const renderDraggedGeometry = (
+            next: RestrictedZoneGeometry | null,
+            polygonIndexValue: number,
+          ) => {
+            const polygon = geometryToEditable(next)[polygonIndexValue];
+            const feature = featureForPolygon(polygonIndexValue);
+            if (polygon && feature?.id !== undefined && !polygonHasHoles(polygon)) {
+              syncingRef.current = true;
+              try {
+                draw.updateFeatureGeometry(feature.id, {
+                  type: 'Polygon',
+                  coordinates: polygon as unknown as number[][][],
+                });
+              } finally {
+                syncingRef.current = false;
+              }
+            }
+            setStaticSource(instance, next, false, polygonIndexValue);
+          };
+          const finishPolygonDrag = (
+            pointerId: number,
+            cancelled: boolean,
+            event?: PointerEvent,
+          ) => {
+            const session = polygonDragRef.current;
+            if (session === null || session.pointerId !== pointerId) return;
+            polygonDragRef.current = null;
+            if (cancelled) {
+              renderDraggedGeometry(session.originGeometry, session.polygonIndex);
+            } else if (session.moved) {
+              geometryRef.current = session.currentGeometry;
+              emittedFingerprintRef.current = geometryFingerprint(session.currentGeometry);
+              interactionOriginRef.current = session.currentGeometry;
+              callbacksRef.current.onChange?.(session.currentGeometry, {
+                commit: true,
+                previousGeometry: session.originGeometry,
+                source: 'map-drag-feature',
+              });
+            }
+            if (session.dragPanWasEnabled) instance.dragPan.enable();
+            if (eventElement.hasPointerCapture(pointerId)) {
+              eventElement.releasePointerCapture(pointerId);
+            }
+            eventElement.style.cursor = modeRef.current === 'edit' ? 'move' : 'default';
+            event?.preventDefault();
+            event?.stopImmediatePropagation();
+          };
+          pointerDownHandler = (event) => {
+            if (modeRef.current === 'pan') {
+              eventElement.style.cursor = 'grabbing';
+              return;
+            }
+            if (modeRef.current !== 'edit') return;
+            const originGeometry = geometryRef.current;
+            const coordinate = coordinateFromPointer(instance, event);
+            const candidates = polygonIndexesAtCoordinate(originGeometry, coordinate);
+            const currentSelection = selectedPolygonIndexRef.current;
+            const targetIndex =
+              currentSelection !== null && candidates.includes(currentSelection)
+                ? currentSelection
+                : (candidates.at(-1) ?? null);
+            if (targetIndex === null) {
+              selectedPolygonIndexRef.current = null;
+              callbacksRef.current.onSelectPolygon?.(null);
+              eventElement.style.cursor = 'default';
+              return;
+            }
+            selectPolygon(targetIndex);
+            const polygon = geometryToEditable(originGeometry)[targetIndex];
+            if (!polygon) return;
+            const handle = closestEditableHandle(instance, event, polygon);
+            callbacksRef.current.onSelectVertex?.(
+              targetIndex,
+              handle?.type === 'vertex' ? handle.vertexIndex : null,
+            );
+            if (isPointerOnRenderedHandle(instance, event, polygon)) return;
+            const dragPanWasEnabled = instance.dragPan.isEnabled();
+            if (dragPanWasEnabled) instance.dragPan.disable();
+            polygonDragRef.current = {
+              currentGeometry: originGeometry,
+              dragPanWasEnabled,
+              moved: false,
+              originGeometry,
+              pointerId: event.pointerId,
+              polygonIndex: targetIndex,
+              start: coordinate,
+            };
+            eventElement.setPointerCapture(event.pointerId);
+            eventElement.style.cursor = 'grabbing';
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          };
+          pointerMoveHandler = (event) => {
+            const session = polygonDragRef.current;
+            if (session !== null && session.pointerId === event.pointerId) {
+              const coordinate = coordinateFromPointer(instance, event);
+              const next = translatePolygon(
+                session.originGeometry,
+                session.polygonIndex,
+                coordinate[0] - session.start[0],
+                coordinate[1] - session.start[1],
+              );
+              session.currentGeometry = next;
+              session.moved =
+                geometryFingerprint(next) !== geometryFingerprint(session.originGeometry);
+              renderDraggedGeometry(next, session.polygonIndex);
+              event.preventDefault();
+              event.stopImmediatePropagation();
+              return;
+            }
+            if (modeRef.current === 'pan') {
+              eventElement.style.cursor = 'grab';
+              return;
+            }
+            if (modeRef.current === 'draw') {
+              eventElement.style.cursor = 'crosshair';
+              return;
+            }
+            const coordinate = coordinateFromPointer(instance, event);
+            const candidates = polygonIndexesAtCoordinate(geometryRef.current, coordinate);
+            const currentSelection = selectedPolygonIndexRef.current;
+            const targetIndex =
+              currentSelection !== null && candidates.includes(currentSelection)
+                ? currentSelection
+                : (candidates.at(-1) ?? null);
+            const polygon =
+              targetIndex === null
+                ? undefined
+                : geometryToEditable(geometryRef.current)[targetIndex];
+            eventElement.style.cursor =
+              polygon && isPointerOnRenderedHandle(instance, event, polygon)
+                ? 'pointer'
+                : polygon
+                  ? 'move'
+                  : 'default';
+          };
+          pointerUpHandler = (event) => {
+            if (polygonDragRef.current !== null) {
+              finishPolygonDrag(event.pointerId, false, event);
+            } else if (modeRef.current === 'pan') {
+              eventElement.style.cursor = 'grab';
+            }
+          };
+          pointerCancelHandler = (event) => finishPolygonDrag(event.pointerId, true, event);
+          lostPointerCaptureHandler = (event) => finishPolygonDrag(event.pointerId, true, event);
+          escapeHandler = (event) => {
+            const session = polygonDragRef.current;
+            if (event.key !== 'Escape' || session === null) return;
+            event.preventDefault();
+            finishPolygonDrag(session.pointerId, true);
+          };
+          eventElement.addEventListener('pointerdown', pointerDownHandler, true);
+          eventElement.addEventListener('pointermove', pointerMoveHandler);
+          eventElement.addEventListener('pointerup', pointerUpHandler, true);
+          eventElement.addEventListener('pointercancel', pointerCancelHandler, true);
+          eventElement.addEventListener('lostpointercapture', lostPointerCaptureHandler, true);
+          window.addEventListener('keydown', escapeHandler);
           doubleClickHandler = (event) => {
             if (modeRef.current !== 'draw') return;
             event.preventDefault();
@@ -498,10 +764,21 @@ export function RestrictedZoneMapCanvas({
       callbacksRef.current.onControllerChange?.(null);
       resizeObserver?.disconnect();
       if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
-      if (pointerHandler && map)
-        map.getCanvas().removeEventListener('pointerdown', pointerHandler, true);
+      if (pointerDownHandler && map)
+        map.getCanvas().removeEventListener('pointerdown', pointerDownHandler, true);
+      if (pointerMoveHandler && map)
+        map.getCanvas().removeEventListener('pointermove', pointerMoveHandler);
+      if (pointerUpHandler && map)
+        map.getCanvas().removeEventListener('pointerup', pointerUpHandler, true);
+      if (pointerCancelHandler && map)
+        map.getCanvas().removeEventListener('pointercancel', pointerCancelHandler, true);
+      if (lostPointerCaptureHandler && map)
+        map.getCanvas().removeEventListener('lostpointercapture', lostPointerCaptureHandler, true);
+      if (escapeHandler) window.removeEventListener('keydown', escapeHandler);
       if (doubleClickHandler && map)
         map.getCanvas().removeEventListener('dblclick', doubleClickHandler, true);
+      const activeDrag = polygonDragRef.current;
+      if (activeDrag?.dragPanWasEnabled && map) map.dragPan.enable();
       drawRef.current?.stop();
       drawRef.current = null;
       if (map && loadStaticLayers) {
@@ -510,6 +787,7 @@ export function RestrictedZoneMapCanvas({
       }
       if (map && handleMapError) map.off('error', handleMapError);
       map?.remove();
+      polygonDragRef.current = null;
       mapRef.current = null;
       lastFittedFingerprintRef.current = null;
     };
@@ -517,7 +795,7 @@ export function RestrictedZoneMapCanvas({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (map) setStaticSource(map, geometry, readOnly);
+    if (map) setStaticSource(map, geometry, readOnly, selectedPolygonIndexRef.current);
     const draw = drawRef.current;
     if (!draw || geometryFingerprint(geometry) === emittedFingerprintRef.current) {
       emittedFingerprintRef.current = null;
@@ -564,6 +842,8 @@ export function RestrictedZoneMapCanvas({
     if (!draw || !map) return;
     interactionOriginRef.current = geometryRef.current;
     callbacksRef.current.onCanCompleteChange?.(false);
+    map.getCanvas().style.cursor =
+      mode === 'pan' ? 'grab' : mode === 'edit' ? 'default' : 'crosshair';
     if (mode === 'draw') {
       drawingPolygonIndexRef.current = geometryToEditable(geometryRef.current).length;
       draw.setMode('polygon');
@@ -571,17 +851,25 @@ export function RestrictedZoneMapCanvas({
     }
     drawingPolygonIndexRef.current = null;
     draw.setMode(mode === 'edit' ? 'select' : 'static');
-    if (mode === 'pan' || mode === 'delete-vertex') map.dragPan.enable();
   }, [mode]);
 
   useEffect(() => {
-    if (mode !== 'edit' || selectedPolygonIndex === null) return;
+    const map = mapRef.current;
+    if (map) setStaticSource(map, geometryRef.current, readOnly, selectedPolygonIndex);
+    if (mode !== 'edit') return;
     const draw = drawRef.current;
-    const feature = draw
-      ? editableFeatures(draw).find((candidate) => polygonIndex(candidate) === selectedPolygonIndex)
-      : undefined;
-    if (draw && feature?.id !== undefined) draw.selectFeature(feature.id);
-  }, [mode, selectedPolygonIndex]);
+    if (!draw) return;
+    const features = editableFeatures(draw);
+    if (selectedPolygonIndex === null) {
+      const selected = features.find((candidate) => candidate.properties.selected === true);
+      if (selected?.id !== undefined) draw.deselectFeature(selected.id);
+      return;
+    }
+    const feature = features.find((candidate) => polygonIndex(candidate) === selectedPolygonIndex);
+    if (feature?.id !== undefined && feature.properties.selected !== true) {
+      draw.selectFeature(feature.id);
+    }
+  }, [mode, readOnly, selectedPolygonIndex]);
 
   return (
     <div className="relative h-full min-h-[22rem] overflow-hidden bg-muted">
@@ -598,6 +886,11 @@ export function RestrictedZoneMapCanvas({
         Dùng thanh công cụ để chọn chế độ. Bạn cũng có thể chỉnh tọa độ bằng bàn phím trong danh
         sách.
       </p>
+      {!readOnly && selectedPolygonIndex !== null ? (
+        <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-md border bg-background/95 px-2 py-1 text-xs font-medium shadow-sm">
+          Đang chọn vùng {selectedPolygonIndex + 1}
+        </div>
+      ) : null}
       {mapError ? (
         <div
           className="absolute inset-x-3 bottom-3 z-10 rounded-md border bg-background p-3 shadow"

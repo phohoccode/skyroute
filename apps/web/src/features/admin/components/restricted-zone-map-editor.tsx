@@ -36,12 +36,24 @@ import {
 } from '@web/features/admin/validation/restricted-zone-file';
 import { cn } from '@web/lib/utils';
 
-const instruction: Record<GeometryEditorMode, string> = {
-  pan: 'Kéo bản đồ để di chuyển. Chọn “Vẽ đa giác” để bắt đầu.',
-  draw: 'Bấm lên bản đồ để thêm đỉnh. Bấm đỉnh đầu tiên hoặc Enter để hoàn tất.',
-  edit: 'Kéo các điểm để chỉnh hình. Kéo điểm giữa cạnh để thêm đỉnh.',
-  'delete-vertex': 'Chọn một đỉnh để xóa. Đa giác phải còn ít nhất 3 đỉnh.',
-};
+function modeInstruction(
+  mode: GeometryEditorMode,
+  hasGeometry: boolean,
+  selectedPolygonIndex: number | null,
+  selectedPolygonHasHoles: boolean,
+): string {
+  if (mode === 'pan') return 'Kéo bản đồ để di chuyển khung nhìn.';
+  if (mode === 'draw') {
+    return hasGeometry
+      ? 'Nhấp để vẽ thêm một vùng rời. Nhấp đúp hoặc nhấn Enter để hoàn tất.'
+      : 'Nhấp để đặt các đỉnh. Nhấp đúp hoặc nhấn Enter để hoàn tất.';
+  }
+  if (selectedPolygonIndex === null) return 'Chọn một vùng trên bản đồ để chỉnh sửa.';
+  if (selectedPolygonHasHoles) {
+    return 'Kéo vùng tô để di chuyển toàn bộ vùng và phần rỗng. Chỉnh cấu trúc phần rỗng bằng GeoJSON.';
+  }
+  return 'Kéo vùng tô để di chuyển. Kéo đỉnh để chỉnh hình. Kéo điểm giữa cạnh để thêm đỉnh.';
+}
 
 export type RestrictedZoneMapEditorProps = Readonly<{
   detailsPanel?: ReactNode;
@@ -83,14 +95,19 @@ export function RestrictedZoneMapEditor({
   const selectedPolygonIndex =
     state.selectedPolygonIndex !== null && state.selectedPolygonIndex < polygons.length
       ? state.selectedPolygonIndex
-      : polygons.length > 0
-        ? 0
-        : null;
+      : null;
   const selectedPolygon =
     selectedPolygonIndex === null ? undefined : polygons[selectedPolygonIndex];
   const selectedVertices = openRing(selectedPolygon?.[0] ?? []);
   const selectedCoordinate =
     state.selectedVertexIndex === null ? undefined : selectedVertices[state.selectedVertexIndex];
+  const selectedPolygonHasHoles = polygonHasHoles(selectedPolygon);
+  const canDeleteSelectedVertex =
+    state.mode === 'edit' &&
+    selectedPolygonIndex !== null &&
+    state.selectedVertexIndex !== null &&
+    !selectedPolygonHasHoles &&
+    selectedVertices.length > 3;
 
   useEffect(() => {
     onValidationChange?.(validation.valid);
@@ -148,12 +165,7 @@ export function RestrictedZoneMapEditor({
     return () => window.removeEventListener('keydown', keydown);
   });
   const selectMode = (mode: GeometryEditorMode) => {
-    if (mode === 'draw' && selectedPolygon && polygonHasHoles(selectedPolygon)) {
-      setImportError(
-        'Đa giác có vùng rỗng được bảo toàn nhưng không thể chỉnh bằng chuột. Hãy thêm đa giác mới hoặc dùng tệp GeoJSON để thay đổi vùng rỗng.',
-      );
-      return;
-    }
+    if (mode === 'edit' && state.geometry === null) return;
     setImportError(null);
     dispatch({ type: 'SET_MODE', mode });
   };
@@ -202,12 +214,18 @@ export function RestrictedZoneMapEditor({
       <div className="flex min-h-[24rem] min-w-0 flex-col lg:min-h-0">
         <GeometryEditorToolbar
           canComplete={canComplete}
+          canDeleteVertex={canDeleteSelectedVertex}
+          canEdit={state.geometry !== null}
           canFit={state.geometry !== null}
           canRedo={state.future.length > 0}
           canUndo={state.past.length > 0}
+          hasGeometry={state.geometry !== null}
           mode={state.mode}
-          onAddPolygon={() => selectMode('draw')}
           onComplete={() => controller?.completePolygon()}
+          onDeleteVertex={() => {
+            if (selectedPolygonIndex === null || state.selectedVertexIndex === null) return;
+            removeVertex(selectedPolygonIndex, state.selectedVertexIndex);
+          }}
           onFit={() => controller?.fitGeometry()}
           onModeChange={selectMode}
           onRedo={redo}
@@ -218,7 +236,15 @@ export function RestrictedZoneMapEditor({
           className="shrink-0 border-b bg-muted/60 px-3 py-2 text-sm"
           id="geometry-mode-instruction"
         >
-          {instruction[state.mode]}
+          {modeInstruction(
+            state.mode,
+            state.geometry !== null,
+            selectedPolygonIndex,
+            selectedPolygonHasHoles,
+          )}
+          {state.mode === 'edit' && selectedPolygonIndex !== null ? (
+            <strong className="ml-2">Đang chọn vùng {selectedPolygonIndex + 1}.</strong>
+          ) : null}
         </p>
         <div className="min-h-[20rem] flex-1">
           <LazyRestrictedZoneMapCanvas
@@ -234,7 +260,6 @@ export function RestrictedZoneMapEditor({
               }
             }}
             onControllerChange={setController}
-            onDeleteVertex={removeVertex}
             onModeResolved={(nextMode) => dispatch({ type: 'SET_MODE', mode: nextMode })}
             onSelectPolygon={(polygonIndex) => dispatch({ type: 'SELECT_POLYGON', polygonIndex })}
             onSelectVertex={(polygonIndex, vertexIndex) =>
@@ -281,7 +306,7 @@ export function RestrictedZoneMapEditor({
             </p>
           ))}
         </div>
-        <div className="mt-4 flex flex-wrap gap-2" role="list" aria-label="Danh sách đa giác">
+        <div className="mt-4 flex flex-wrap gap-2" role="list" aria-label="Danh sách vùng">
           {polygons.map((polygon, polygonIndex) => (
             <button
               aria-pressed={selectedPolygonIndex === polygonIndex}
@@ -295,7 +320,7 @@ export function RestrictedZoneMapEditor({
               onClick={() => dispatch({ type: 'SELECT_POLYGON', polygonIndex })}
               type="button"
             >
-              Đa giác {polygonIndex + 1}
+              Vùng {polygonIndex + 1}
               {polygonHasHoles(polygon) ? ` · ${polygon.length - 1} vùng rỗng` : ''}
             </button>
           ))}
@@ -304,8 +329,8 @@ export function RestrictedZoneMapEditor({
           <>
             {polygonHasHoles(selectedPolygon) ? (
               <p className="mt-4 text-sm text-muted-foreground">
-                Đa giác này có vùng rỗng. Editor giữ nguyên toàn bộ ring và không cho kéo sửa để
-                tránh làm mất hoặc làm sai dữ liệu import.
+                Vùng này có phần rỗng. Bạn có thể kéo cả vùng; việc sửa đỉnh và cấu trúc phần rỗng
+                cần thực hiện bằng GeoJSON để tránh làm sai dữ liệu import.
               </p>
             ) : null}
             <div className="mt-4 flex flex-wrap gap-2">
@@ -320,9 +345,17 @@ export function RestrictedZoneMapEditor({
                 }}
                 type="button"
               >
-                <Trash2 aria-hidden="true" className="size-4" /> Xóa đa giác
+                <Trash2 aria-hidden="true" className="size-4" /> Xóa vùng
               </button>
-              <button className={buttonClass} onClick={() => commit(null)} type="button">
+              <button
+                className={buttonClass}
+                onClick={() => {
+                  commit(null);
+                  dispatch({ type: 'SELECT_POLYGON', polygonIndex: null });
+                  dispatch({ type: 'SET_MODE', mode: 'pan' });
+                }}
+                type="button"
+              >
                 <Trash2 aria-hidden="true" className="size-4" />
                 Xóa toàn bộ hình học
               </button>
@@ -362,7 +395,7 @@ export function RestrictedZoneMapEditor({
           </>
         ) : (
           <p className="mt-4 text-sm text-muted-foreground">
-            Chọn “Vẽ đa giác” hoặc nhập GeoJSON để bắt đầu.
+            Chọn “Vẽ khu vực” hoặc nhập GeoJSON để bắt đầu.
           </p>
         )}
         <p className="mt-5 text-xs text-muted-foreground">

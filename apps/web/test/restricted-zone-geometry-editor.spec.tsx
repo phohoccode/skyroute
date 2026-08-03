@@ -15,6 +15,9 @@ import {
   insertVertex,
   moveVertex,
   parseEditableGeoJson,
+  polygonContainsCoordinate,
+  polygonIndexesAtCoordinate,
+  translatePolygon,
 } from '@web/features/admin/components/geometry-editor/geometry-utils';
 import { validateRestrictedZoneGeometry } from '@web/features/admin/components/geometry-editor/geometry-validation';
 import { RestrictedZoneMapEditor } from '@web/features/admin/components/restricted-zone-map-editor';
@@ -46,6 +49,26 @@ const secondPolygon: RestrictedZoneGeometry = {
   ],
 };
 
+const polygonWithHole: RestrictedZoneGeometry = {
+  type: 'Polygon',
+  coordinates: [
+    [
+      [106.6, 10.7],
+      [106.8, 10.7],
+      [106.8, 10.9],
+      [106.6, 10.9],
+      [106.6, 10.7],
+    ],
+    [
+      [106.68, 10.78],
+      [106.72, 10.78],
+      [106.72, 10.82],
+      [106.68, 10.82],
+      [106.68, 10.78],
+    ],
+  ],
+};
+
 vi.mock('@web/features/admin/components/lazy-restricted-zone-map-canvas', () => ({
   LazyRestrictedZoneMapCanvas: (props: {
     geometry: RestrictedZoneGeometry | null;
@@ -58,7 +81,8 @@ vi.mock('@web/features/admin/components/lazy-restricted-zone-map-canvas', () => 
     onControllerChange?(
       controller: { completePolygon(): void; fitGeometry(): void; focusVertex(): void } | null,
     ): void;
-    onDeleteVertex?(polygonIndex: number, vertexIndex: number): void;
+    onSelectPolygon?(polygonIndex: number | null): void;
+    onSelectVertex?(polygonIndex: number, vertexIndex: number | null): void;
   }) => (
     <div data-testid="mock-geometry-map">
       <span>{props.mode}</span>
@@ -79,20 +103,22 @@ vi.mock('@web/features/admin/components/lazy-restricted-zone-map-canvas', () => 
       </button>
       <button
         onClick={() => {
-          const moved = moveVertex(props.geometry, 0, 0, [106.69, 10.78]);
-          props.onChange?.(moved, { commit: false, source: 'test-drag' });
+          const moved = translatePolygon(props.geometry, 0, 0.01, 0.01);
           props.onChange?.(moved, {
             commit: true,
             previousGeometry: props.geometry,
-            source: 'test-drag-end',
+            source: 'map-drag-feature',
           });
         }}
         type="button"
       >
-        Kéo đỉnh từ map
+        Kéo vùng từ map
       </button>
-      <button onClick={() => props.onDeleteVertex?.(0, 0)} type="button">
-        Xóa đỉnh từ map
+      <button onClick={() => props.onSelectPolygon?.(0)} type="button">
+        Chọn vùng từ map
+      </button>
+      <button onClick={() => props.onSelectVertex?.(0, 0)} type="button">
+        Chọn đỉnh từ map
       </button>
     </div>
   ),
@@ -124,6 +150,48 @@ describe('restricted-zone geometry helpers', () => {
     expect(secondPolygon.type).toBe('MultiPolygon');
     const remaining = deletePolygon(secondPolygon, 1);
     expect(remaining).toEqual(triangle);
+  });
+
+  it('hit-tests fills but excludes holes and reports overlapping components in order', () => {
+    const polygon = polygonWithHole.coordinates;
+    expect(polygonContainsCoordinate(polygon, [106.64, 10.74])).toBe(true);
+    expect(polygonContainsCoordinate(polygon, [106.7, 10.8])).toBe(false);
+
+    const overlapping: RestrictedZoneGeometry = {
+      type: 'MultiPolygon',
+      coordinates: [polygon, polygon],
+    };
+    expect(polygonIndexesAtCoordinate(overlapping, [106.64, 10.74])).toEqual([0, 1]);
+  });
+
+  it('moves one MultiPolygon component with its holes and clamps world bounds', () => {
+    const geometry: RestrictedZoneGeometry = {
+      type: 'MultiPolygon',
+      coordinates: [polygonWithHole.coordinates, triangle.coordinates],
+    };
+    const translated = translatePolygon(geometry, 0, 0.1, -0.2);
+
+    expect(translated?.type).toBe('MultiPolygon');
+    expect(translated?.coordinates[0]?.[0]?.[0]).toEqual([106.7, 10.5]);
+    expect(translated?.coordinates[0]?.[1]?.[0]).toEqual([106.78, 10.58]);
+    expect(translated?.coordinates[1]).toEqual(triangle.coordinates);
+
+    expect(
+      translated?.coordinates[0]?.flat(2).every((value) => value === Number(value.toFixed(7))),
+    ).toBe(true);
+
+    const boundary: RestrictedZoneGeometry = {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [179, 89],
+          [180, 89],
+          [180, 90],
+          [179, 89],
+        ],
+      ],
+    };
+    expect(translatePolygon(boundary, 0, 10, 10)).toEqual(boundary);
   });
 
   it('imports raw geometry, Feature, and one-feature collections without flattening', () => {
@@ -176,6 +244,44 @@ describe('restricted-zone geometry helpers', () => {
     state = geometryEditorReducer(state, { type: 'REDO' });
     expect(state.geometry).toEqual(current);
   });
+
+  it('undoes and redoes one translated MultiPolygon component with its hole intact', () => {
+    const original: RestrictedZoneGeometry = {
+      type: 'MultiPolygon',
+      coordinates: [polygonWithHole.coordinates, triangle.coordinates],
+    };
+    const moved = translatePolygon(original, 0, 0.01, 0.01);
+    let state = createGeometryEditorState(original);
+
+    state = geometryEditorReducer(state, {
+      type: 'COMMIT_GEOMETRY',
+      geometry: moved,
+      previousGeometry: original,
+    });
+    expect(state.past).toEqual([original]);
+    expect(state.geometry?.coordinates[1]).toEqual(triangle.coordinates);
+    state = geometryEditorReducer(state, { type: 'UNDO' });
+    expect(state.geometry).toEqual(original);
+    state = geometryEditorReducer(state, { type: 'REDO' });
+    expect(state.geometry).toEqual(moved);
+  });
+
+  it('clears the redo branch when a new geometry drag is committed after undo', () => {
+    const firstMove = translatePolygon(triangle, 0, 0.01, 0.01);
+    const alternateMove = translatePolygon(triangle, 0, -0.01, -0.01);
+    let state = createGeometryEditorState(triangle);
+
+    state = geometryEditorReducer(state, { type: 'COMMIT_GEOMETRY', geometry: firstMove });
+    state = geometryEditorReducer(state, { type: 'UNDO' });
+    expect(state.future).toEqual([firstMove]);
+    state = geometryEditorReducer(state, {
+      type: 'COMMIT_GEOMETRY',
+      geometry: alternateMove,
+    });
+
+    expect(state.geometry).toEqual(alternateMove);
+    expect(state.future).toEqual([]);
+  });
 });
 
 describe('RestrictedZoneMapEditor interactions', () => {
@@ -186,10 +292,14 @@ describe('RestrictedZoneMapEditor interactions', () => {
 
   it('uses explicit modes, completes from map, and undo/redo updates the draft', () => {
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: 'Vẽ đa giác' }));
+    expect(screen.getByRole('button', { name: 'Chỉnh sửa hình' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Thêm vùng rời' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Vẽ khu vực' }));
     expect(screen.getByTestId('mock-geometry-map')).toHaveTextContent('draw');
     fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất từ map' }));
     expect(screen.getByText('Hình học hợp lệ')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Thêm vùng rời' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Vẽ khu vực' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Hoàn tác/ })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: /Hoàn tác/ }));
     expect(screen.getByText('Hình học cần được sửa')).toBeInTheDocument();
@@ -199,11 +309,15 @@ describe('RestrictedZoneMapEditor interactions', () => {
 
   it('keeps map drag transient and commits one history step on drop', () => {
     render(<RestrictedZoneMapEditor geometry={triangle} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Chỉnh sửa' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Kéo đỉnh từ map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chỉnh sửa hình' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kéo vùng từ map' }));
+    expect(screen.getByText('chưa lưu', { exact: false })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Hoàn tác/ })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: /Hoàn tác/ }));
     expect(screen.getByText('chưa có thay đổi', { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Hoàn tác/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Làm lại/ }));
+    expect(screen.getByText('chưa lưu', { exact: false })).toBeInTheDocument();
   });
 
   it('imports GeoJSON into local geometry and makes the import undoable', async () => {
@@ -236,8 +350,31 @@ describe('RestrictedZoneMapEditor interactions', () => {
 
   it('does not allow deleting below three vertices', () => {
     render(<RestrictedZoneMapEditor geometry={triangle} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Đa giác 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vùng 1' }));
     fireEvent.click(screen.getByRole('button', { name: /Tọa độ đa giác 1/ }));
     expect(screen.getByRole('button', { name: 'Xóa đỉnh 1' })).toBeDisabled();
+  });
+
+  it('keeps vertex deletion contextual to edit mode and a selected valid vertex', () => {
+    const square: RestrictedZoneGeometry = {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [106.68, 10.77],
+          [106.72, 10.77],
+          [106.72, 10.81],
+          [106.68, 10.81],
+          [106.68, 10.77],
+        ],
+      ],
+    };
+    render(<RestrictedZoneMapEditor geometry={square} />);
+    const deleteButton = screen.getByRole('button', { name: 'Xóa đỉnh đã chọn' });
+    expect(deleteButton).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Chỉnh sửa hình' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn vùng từ map' }));
+    expect(deleteButton).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn đỉnh từ map' }));
+    expect(deleteButton).toBeEnabled();
   });
 });

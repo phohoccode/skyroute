@@ -18,14 +18,17 @@ The implementation is split into the form boundary, geometry reducer/history, Ge
 
 - `pan`: map drag/zoom only; map clicks never create vertices.
 - `draw`: click/tap creates vertices; the first vertex, double-click, Enter, or `Hoàn tất` closes the polygon after at least three vertices. Escape cancels only the in-progress polygon.
-- `edit`: selecting a polygon shows vertex and midpoint handles. Vertices and midpoint handles are draggable. Dragging inside a selected polygon moves the complete polygon when Terra Draw can keep the geometry valid.
-- `delete-vertex`: clicking a vertex removes that vertex only. Delete/Backspace also removes the selected vertex outside text inputs. A polygon cannot be reduced below three vertices.
+- `edit`: pointer-down inside a fill selects that component before drag handling. Dragging the fill moves the complete Polygon component, including every hole, without moving another MultiPolygon component. Vertices and midpoint handles remain owned by Terra Draw for reshape and insertion.
 
-`Xóa đỉnh`, `Xóa đa giác`, and `Xóa toàn bộ hình học` are separate operations. Draw completion and mode changes never submit the form.
+The toolbar presents one context-sensitive draw action: `Vẽ khu vực` for empty geometry and `Thêm vùng rời` after the first component exists. These actions are never displayed together. `Xóa đỉnh đã chọn` is an action, not a mode, and is enabled only in edit mode when an editable vertex is selected and the ring remains valid after deletion. Delete/Backspace provides the same contextual keyboard action outside text inputs. A polygon cannot be reduced below three vertices.
+
+`Xóa đỉnh đã chọn`, `Xóa vùng`, and `Xóa toàn bộ hình học` are separate operations. Draw completion and mode changes never submit the form.
+
+When fills overlap, the currently selected component has priority. Without a current selection, the latest matching component is selected; the side-panel component list remains the deterministic fallback. A polygon with holes can be translated as a complete component, but its vertices and hole topology remain locked from pointer editing and must be replaced through GeoJSON.
 
 ## History and validation
 
-History retains at most 50 committed geometry states. Add, complete, drag-drop, midpoint insertion, coordinate update, delete, import, polygon removal, and clear create one entry. Pointer move, hover, pan, and zoom do not. Keyboard shortcuts are Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y, except while editing text inputs.
+History retains at most 50 committed geometry states. Add, complete, drag-drop, midpoint insertion, coordinate update, delete, import, polygon removal, and clear create one entry. Whole-component drag renders directly in MapLibre/Terra Draw while the pointer moves and commits to React form state exactly once on pointer-up. Pointer cancellation restores the original geometry. Pointer move, hover, pan, and zoom do not create history entries. Keyboard shortcuts are Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y, except while editing text inputs.
 
 Client validation checks non-empty geometry, finite SRID 4326 ranges, explicit closure, three unique vertices, consecutive duplicates, non-zero area, self-intersection, and hole containment/intersection. The backend preview remains authoritative and runs before save. Errors stay visible while the geometry remains editable.
 
@@ -49,4 +52,3 @@ Closing the editor with dirty metadata or geometry opens a confirmation dialog. 
 - Do not add history entries for every drag pixel.
 - Do not submit on draw completion, mode change, import, or preview.
 - Do not add a second draw library or import MapLibre/Terra Draw into a server component.
-

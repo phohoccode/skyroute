@@ -23,45 +23,53 @@ type ModeAction = Readonly<{
   mode: GeometryEditorMode;
 }>;
 
-const modeActions: readonly ModeAction[] = [
-  { icon: Hand, label: 'Di chuyển bản đồ', mode: 'pan' },
-  { icon: Pentagon, label: 'Vẽ đa giác', mode: 'draw' },
-  { icon: MousePointer2, label: 'Chỉnh sửa', mode: 'edit' },
-  { icon: Trash2, label: 'Xóa đỉnh', mode: 'delete-vertex' },
-];
-
 export function GeometryEditorToolbar({
   canComplete,
+  canDeleteVertex,
+  canEdit,
   canFit,
   canRedo,
   canUndo,
+  hasGeometry,
   mode,
-  onAddPolygon,
   onComplete,
+  onDeleteVertex,
   onFit,
   onModeChange,
   onRedo,
   onUndo,
 }: Readonly<{
   canComplete: boolean;
+  canDeleteVertex: boolean;
+  canEdit: boolean;
   canFit: boolean;
   canRedo: boolean;
   canUndo: boolean;
+  hasGeometry: boolean;
   mode: GeometryEditorMode;
-  onAddPolygon(): void;
   onComplete(): void;
+  onDeleteVertex(): void;
   onFit(): void;
   onModeChange(mode: GeometryEditorMode): void;
   onRedo(): void;
   onUndo(): void;
 }>) {
+  const modeActions: readonly (ModeAction & Readonly<{ disabled?: boolean }>)[] = [
+    { icon: Hand, label: 'Di chuyển bản đồ', mode: 'pan' },
+    {
+      icon: hasGeometry ? Plus : Pentagon,
+      label: hasGeometry ? 'Thêm vùng rời' : 'Vẽ khu vực',
+      mode: 'draw',
+    },
+    { disabled: !canEdit, icon: MousePointer2, label: 'Chỉnh sửa hình', mode: 'edit' },
+  ];
   return (
     <div
       aria-label="Công cụ chỉnh sửa hình học"
       className="flex max-w-full items-center gap-1 overflow-x-auto border-b bg-background/95 p-2"
       role="toolbar"
     >
-      {modeActions.map(({ icon: Icon, label, mode: actionMode }) => (
+      {modeActions.map(({ disabled, icon: Icon, label, mode: actionMode }) => (
         <button
           aria-pressed={mode === actionMode}
           className={cn(
@@ -70,6 +78,7 @@ export function GeometryEditorToolbar({
             mode === actionMode &&
               'border-primary bg-accent text-accent-foreground hover:bg-accent/80',
           )}
+          disabled={disabled}
           key={actionMode}
           onClick={() => onModeChange(actionMode)}
           title={label}
@@ -82,12 +91,13 @@ export function GeometryEditorToolbar({
       <span aria-hidden="true" className="mx-1 h-7 w-px shrink-0 bg-border" />
       <button
         className={cn(buttonClass, 'shrink-0 px-2.5')}
-        onClick={onAddPolygon}
-        title="Thêm đa giác"
+        disabled={!canDeleteVertex}
+        onClick={onDeleteVertex}
+        title="Xóa đỉnh đã chọn"
         type="button"
       >
-        <Plus aria-hidden="true" className="size-4" />
-        <span className="hidden xl:inline">Thêm đa giác</span>
+        <Trash2 aria-hidden="true" className="size-4" />
+        <span className="hidden xl:inline">Xóa đỉnh đã chọn</span>
       </button>
       {mode === 'draw' ? (
         <button
@@ -126,11 +136,11 @@ export function GeometryEditorToolbar({
         className={cn(buttonClass, 'ml-auto shrink-0 px-2.5')}
         disabled={!canFit}
         onClick={onFit}
-        title="Căn vừa hình học"
+        title="Căn vừa khu vực"
         type="button"
       >
         <Focus aria-hidden="true" className="size-4" />
-        <span className="hidden xl:inline">Căn vừa</span>
+        <span className="hidden xl:inline">Căn vừa khu vực</span>
       </button>
     </div>
   );

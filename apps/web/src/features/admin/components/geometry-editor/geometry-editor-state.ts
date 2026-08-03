@@ -34,7 +34,7 @@ export function createGeometryEditorState(
     geometry,
     mode: 'pan',
     past: [],
-    selectedPolygonIndex: geometry === null ? null : 0,
+    selectedPolygonIndex: null,
     selectedVertexIndex: null,
   };
 }
@@ -48,7 +48,7 @@ export function geometryEditorReducer(
       return {
         ...state,
         mode: action.mode,
-        selectedVertexIndex: action.mode === 'pan' ? null : state.selectedVertexIndex,
+        selectedVertexIndex: action.mode === 'edit' ? state.selectedVertexIndex : null,
       };
     case 'SELECT_POLYGON':
       return { ...state, selectedPolygonIndex: action.polygonIndex, selectedVertexIndex: null };

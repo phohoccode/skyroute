@@ -6,6 +6,12 @@ import type {
   LngLatCoordinate,
 } from '@web/features/admin/components/geometry-editor/geometry.types';
 
+export const RESTRICTED_ZONE_COORDINATE_PRECISION = 7;
+
+function normalizeCoordinate(value: number): number {
+  return Number(value.toFixed(RESTRICTED_ZONE_COORDINATE_PRECISION));
+}
+
 export function sameCoordinate(left: LngLatCoordinate, right: LngLatCoordinate): boolean {
   return left[0] === right[0] && left[1] === right[1];
 }
@@ -89,6 +95,95 @@ export function midpointForEdge(ring: EditableRing, edgeIndex: number): LngLatCo
   const end = open[(edgeIndex + 1) % open.length];
   if (!start || !end) return null;
   return [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
+}
+
+function pointOnSegment(
+  point: LngLatCoordinate,
+  start: LngLatCoordinate,
+  end: LngLatCoordinate,
+): boolean {
+  const cross =
+    (point[1] - start[1]) * (end[0] - start[0]) - (point[0] - start[0]) * (end[1] - start[1]);
+  if (Math.abs(cross) > Number.EPSILON * 100) return false;
+  return (
+    point[0] >= Math.min(start[0], end[0]) &&
+    point[0] <= Math.max(start[0], end[0]) &&
+    point[1] >= Math.min(start[1], end[1]) &&
+    point[1] <= Math.max(start[1], end[1])
+  );
+}
+
+function pointInRing(point: LngLatCoordinate, ring: EditableRing): boolean {
+  const vertices = openRing(ring);
+  if (vertices.length < 3) return false;
+  let inside = false;
+  for (let index = 0, previousIndex = vertices.length - 1; index < vertices.length; index += 1) {
+    const current = vertices[index]!;
+    const previous = vertices[previousIndex]!;
+    if (pointOnSegment(point, previous, current)) return true;
+    const crossesLatitude = current[1] > point[1] !== previous[1] > point[1];
+    if (
+      crossesLatitude &&
+      point[0] <
+        ((previous[0] - current[0]) * (point[1] - current[1])) / (previous[1] - current[1]) +
+          current[0]
+    ) {
+      inside = !inside;
+    }
+    previousIndex = index;
+  }
+  return inside;
+}
+
+export function polygonContainsCoordinate(
+  polygon: EditablePolygon,
+  coordinate: LngLatCoordinate,
+): boolean {
+  const outer = polygon[0];
+  if (!outer || !pointInRing(coordinate, outer)) return false;
+  return !polygon.slice(1).some((hole) => pointInRing(coordinate, hole));
+}
+
+export function polygonIndexesAtCoordinate(
+  geometry: RestrictedZoneGeometry | null,
+  coordinate: LngLatCoordinate,
+): readonly number[] {
+  return geometryToEditable(geometry).flatMap((polygon, index) =>
+    polygonContainsCoordinate(polygon, coordinate) ? [index] : [],
+  );
+}
+
+export function translatePolygon(
+  geometry: RestrictedZoneGeometry | null,
+  polygonIndex: number,
+  longitudeDelta: number,
+  latitudeDelta: number,
+): RestrictedZoneGeometry | null {
+  if (!Number.isFinite(longitudeDelta) || !Number.isFinite(latitudeDelta)) return geometry;
+  const polygon = geometryToEditable(geometry)[polygonIndex];
+  if (!polygon) return geometry;
+  const coordinates = polygon.flat();
+  if (coordinates.length === 0) return geometry;
+  const longitudes = coordinates.map(([longitude]) => longitude);
+  const latitudes = coordinates.map(([, latitude]) => latitude);
+  const boundedLongitudeDelta = Math.max(
+    -180 - Math.min(...longitudes),
+    Math.min(longitudeDelta, 180 - Math.max(...longitudes)),
+  );
+  const boundedLatitudeDelta = Math.max(
+    -90 - Math.min(...latitudes),
+    Math.min(latitudeDelta, 90 - Math.max(...latitudes)),
+  );
+  const translated = polygon.map((ring) =>
+    ring.map(
+      ([longitude, latitude]) =>
+        [
+          normalizeCoordinate(longitude + boundedLongitudeDelta),
+          normalizeCoordinate(latitude + boundedLatitudeDelta),
+        ] as LngLatCoordinate,
+    ),
+  );
+  return replacePolygon(geometry, polygonIndex, translated);
 }
 
 export function deleteVertex(
