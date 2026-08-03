@@ -9,6 +9,10 @@ import {
   RESTRICTED_ZONE_GEOMETRY_FROM_WKT_SQL,
 } from './restricted-zone-geometry';
 import {
+  toRestrictedZoneMultiPolygonGeoJson,
+  type RestrictedZoneMultiPolygonGeoJson,
+} from './restricted-zone-geojson';
+import {
   RestrictedZoneSeverity,
   RestrictedZoneStatus,
   RestrictedZoneType,
@@ -20,6 +24,34 @@ export type RestrictedZonePoint = Readonly<{
 }>;
 
 export type RestrictedZoneEvaluationKind = 'CLEAR' | 'INTERSECTS' | 'NEAR';
+
+export type RestrictedZoneMapBounds = Readonly<{
+  east: number;
+  north: number;
+  south: number;
+  west: number;
+}>;
+
+export type RestrictedZoneMapRecord = Readonly<{
+  description: string | null;
+  fetchedAt: string;
+  geometry: RestrictedZoneMultiPolygonGeoJson;
+  geometryHash: string;
+  id: string;
+  importedAt: string;
+  name: string;
+  rowVersion: number;
+  severity: RestrictedZoneSeverity;
+  sourceIssuedAt: string | null;
+  source: Readonly<{
+    name: string;
+    reference: string | null;
+    version: number;
+    zoneId: string;
+  }>;
+  type: RestrictedZoneType;
+  validity: Readonly<{ from: string; until: string | null }>;
+}>;
 
 export type RestrictedZoneEvaluation = Readonly<{
   distanceMeters: number;
@@ -47,6 +79,39 @@ export type RestrictedZoneEvaluation = Readonly<{
 }>;
 
 type DatabaseRow = Readonly<Record<string, unknown>>;
+
+const activeVersionJoinSql = [
+  'INNER JOIN (',
+  '  SELECT `source_name`, `source_zone_id`, MAX(`source_version`) AS `source_version`',
+  '  FROM `restricted_zones`',
+  '  WHERE `status` = ?',
+  '    AND `archived_at` IS NULL',
+  '    AND `valid_from` <= ?',
+  '    AND (`valid_until` IS NULL OR ? < `valid_until`)',
+  '  GROUP BY `source_name`, `source_zone_id`',
+  ') current_version',
+  '  ON current_version.`source_name` = z.`source_name`',
+  ' AND current_version.`source_zone_id` = z.`source_zone_id`',
+  ' AND current_version.`source_version` = z.`source_version`',
+].join(' ');
+
+const activeZoneWhereSql = [
+  'z.`status` = ?',
+  'z.`archived_at` IS NULL',
+  'z.`valid_from` <= ?',
+  '(z.`valid_until` IS NULL OR ? < z.`valid_until`)',
+].join(' AND ');
+
+function activeZoneParameters(effectiveAt: Date): readonly unknown[] {
+  return [
+    RestrictedZoneStatus.ACTIVE,
+    effectiveAt,
+    effectiveAt,
+    RestrictedZoneStatus.ACTIVE,
+    effectiveAt,
+    effectiveAt,
+  ];
+}
 
 function asRows(value: unknown): readonly DatabaseRow[] {
   if (!Array.isArray(value) || !value.every((row) => typeof row === 'object' && row !== null)) {
@@ -159,6 +224,23 @@ export function toRestrictedZoneCandidateEnvelopeWkt(
   return `POLYGON((${minLongitude} ${minLatitude}, ${maxLongitude} ${minLatitude}, ${maxLongitude} ${maxLatitude}, ${minLongitude} ${maxLatitude}, ${minLongitude} ${minLatitude}))`;
 }
 
+export function toRestrictedZoneMapBoundsWkt(bounds: RestrictedZoneMapBounds): string {
+  const values = [bounds.west, bounds.south, bounds.east, bounds.north];
+  if (
+    !values.every(Number.isFinite) ||
+    bounds.west < -180 ||
+    bounds.east > 180 ||
+    bounds.south < -90 ||
+    bounds.north > 90 ||
+    bounds.west >= bounds.east ||
+    bounds.south >= bounds.north
+  ) {
+    throw new RestrictedZoneSpatialQueryError('RESTRICTED_ZONE_GEOMETRY_INVALID');
+  }
+
+  return `POLYGON((${bounds.west} ${bounds.south}, ${bounds.east} ${bounds.south}, ${bounds.east} ${bounds.north}, ${bounds.west} ${bounds.north}, ${bounds.west} ${bounds.south}))`;
+}
+
 export class RestrictedZoneSpatialQueryError extends Error {
   public constructor(
     public readonly code:
@@ -176,6 +258,46 @@ export class RestrictedZoneSpatialQueryError extends Error {
 /** Owns active-zone and MySQL Spatial SQL so the analysis worker stays orchestration-only. */
 @Injectable()
 export class RestrictedZoneSpatialQueryService {
+  public async findMapZones(
+    manager: EntityManager,
+    effectiveAt: Date,
+    bounds: RestrictedZoneMapBounds,
+  ): Promise<readonly RestrictedZoneMapRecord[]> {
+    if (!Number.isFinite(effectiveAt.getTime())) {
+      throw new RestrictedZoneSpatialQueryError('RESTRICTED_ZONE_SCHEDULED_TIME_REQUIRED');
+    }
+
+    const boundsWkt = toRestrictedZoneMapBoundsWkt(bounds);
+    try {
+      const rows = asRows(
+        await manager.query(
+          [
+            'SELECT z.`id`, z.`name`, z.`description`, z.`geometry_hash`, z.`row_version`,',
+            'z.`source_name`, z.`source_zone_id`, z.`source_version`, z.`source_reference`,',
+            'z.`zone_type`, z.`severity`, z.`valid_from`, z.`valid_until`,',
+            'z.`fetched_at`, z.`imported_at`, z.`source_issued_at`,',
+            'ST_SRID(z.`geometry`) AS `geometry_srid`,',
+            'ST_AsGeoJSON(z.`geometry`) AS `geometry_geojson`',
+            'FROM `restricted_zones` z',
+            activeVersionJoinSql,
+            `WHERE ${activeZoneWhereSql}`,
+            `  AND MBRIntersects(z.\`geometry\`, ${RESTRICTED_ZONE_GEOMETRY_FROM_WKT_SQL})`,
+            `  AND ST_Intersects(z.\`geometry\`, ${RESTRICTED_ZONE_GEOMETRY_FROM_WKT_SQL})`,
+            'ORDER BY z.`source_name`, z.`source_zone_id`, z.`source_version`, z.`id`',
+          ].join(' '),
+          [...activeZoneParameters(effectiveAt), boundsWkt, boundsWkt],
+        ),
+      );
+
+      return rows.map((row) => this.toMapRecord(row));
+    } catch (error: unknown) {
+      if (error instanceof RestrictedZoneSpatialQueryError) throw error;
+      throw new RestrictedZoneSpatialQueryError('RESTRICTED_ZONE_DATA_UNAVAILABLE', {
+        cause: error,
+      });
+    }
+  }
+
   public async evaluateSegments(
     manager: EntityManager,
     scheduledAt: Date,
@@ -234,22 +356,8 @@ export class RestrictedZoneSpatialQueryService {
             `ST_GeometryType(ST_Intersection(${RESTRICTED_ZONE_GEOMETRY_FROM_WKT_SQL}, z.\`geometry\`)) AS \`intersection_geometry_type\`,`,
             `ST_AsText(ST_Intersection(${RESTRICTED_ZONE_GEOMETRY_FROM_WKT_SQL}, z.\`geometry\`), 'axis-order=${RESTRICTED_ZONE_AXIS_ORDER}') AS \`intersection_wkt\``,
             'FROM `restricted_zones` z',
-            'INNER JOIN (',
-            '  SELECT `source_name`, `source_zone_id`, MAX(`source_version`) AS `source_version`',
-            '  FROM `restricted_zones`',
-            '  WHERE `status` = ?',
-            '    AND `archived_at` IS NULL',
-            '    AND `valid_from` <= ?',
-            '    AND (`valid_until` IS NULL OR ? < `valid_until`)',
-            '  GROUP BY `source_name`, `source_zone_id`',
-            ') current_version',
-            '  ON current_version.`source_name` = z.`source_name`',
-            ' AND current_version.`source_zone_id` = z.`source_zone_id`',
-            ' AND current_version.`source_version` = z.`source_version`',
-            'WHERE z.`status` = ?',
-            '  AND z.`archived_at` IS NULL',
-            '  AND z.`valid_from` <= ?',
-            '  AND (z.`valid_until` IS NULL OR ? < z.`valid_until`)',
+            activeVersionJoinSql,
+            `WHERE ${activeZoneWhereSql}`,
             `  AND MBRIntersects(z.\`geometry\`, ${RESTRICTED_ZONE_GEOMETRY_FROM_WKT_SQL})`,
             'ORDER BY z.`source_name`, z.`source_zone_id`, z.`source_version`, z.`id`',
           ].join(' '),
@@ -258,12 +366,7 @@ export class RestrictedZoneSpatialQueryService {
             segmentWkt,
             segmentWkt,
             segmentWkt,
-            RestrictedZoneStatus.ACTIVE,
-            scheduledAt,
-            scheduledAt,
-            RestrictedZoneStatus.ACTIVE,
-            scheduledAt,
-            scheduledAt,
+            ...activeZoneParameters(scheduledAt),
             candidateEnvelopeWkt,
           ],
         ),
@@ -324,6 +427,36 @@ export class RestrictedZoneSpatialQueryService {
         validFrom: dateValue(row, 'valid_from'),
         validUntil: nullableDateValue(row, 'valid_until'),
         zoneType,
+      },
+    };
+  }
+
+  private toMapRecord(row: DatabaseRow): RestrictedZoneMapRecord {
+    if (numberValue(row, 'geometry_srid') !== 4326) {
+      throw new RestrictedZoneSpatialQueryError('RESTRICTED_ZONE_GEOMETRY_INVALID');
+    }
+
+    return {
+      description: nullableStringValue(row, 'description'),
+      fetchedAt: dateValue(row, 'fetched_at').toISOString(),
+      geometry: toRestrictedZoneMultiPolygonGeoJson(row.geometry_geojson),
+      geometryHash: stringValue(row, 'geometry_hash'),
+      id: `${stringValue(row, 'source_name')}:${stringValue(row, 'source_zone_id')}:${numberValue(row, 'source_version')}`,
+      importedAt: dateValue(row, 'imported_at').toISOString(),
+      name: stringValue(row, 'name'),
+      rowVersion: numberValue(row, 'row_version'),
+      severity: enumValue(stringValue(row, 'severity'), Object.values(RestrictedZoneSeverity)),
+      sourceIssuedAt: nullableDateValue(row, 'source_issued_at')?.toISOString() ?? null,
+      source: {
+        name: stringValue(row, 'source_name'),
+        reference: nullableStringValue(row, 'source_reference'),
+        version: numberValue(row, 'source_version'),
+        zoneId: stringValue(row, 'source_zone_id'),
+      },
+      type: enumValue(stringValue(row, 'zone_type'), Object.values(RestrictedZoneType)),
+      validity: {
+        from: dateValue(row, 'valid_from').toISOString(),
+        until: nullableDateValue(row, 'valid_until')?.toISOString() ?? null,
       },
     };
   }

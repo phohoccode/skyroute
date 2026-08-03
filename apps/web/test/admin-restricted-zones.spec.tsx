@@ -145,7 +145,11 @@ describe('Admin restricted zone management', () => {
       if (path === undefined) return Promise.resolve(zone);
       return Promise.reject(new Error(`Unexpected ${path}`));
     });
-    renderPage(<AdminRestrictedZoneDetailPage zoneId="41" />);
+    const { client } = renderPage(<AdminRestrictedZoneDetailPage zoneId="41" />);
+    const invalidateQueries = vi.spyOn(client, 'invalidateQueries');
+    expect(
+      await screen.findByText(/đang được dùng trên bản đồ và trong phân tích/i),
+    ).toBeInTheDocument();
     expect(await screen.findByText(/không thể chỉnh sửa/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lưu bản nháp' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ' }));
@@ -158,6 +162,41 @@ describe('Admin restricted zone management', () => {
         true,
       ),
     );
+    await waitFor(() =>
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['restricted-zone-map'] }),
+    );
+  });
+
+  it.each([
+    {
+      expected: /Bản nháp này chưa xuất hiện trên bản đồ hoặc trong phân tích/i,
+      status: 'DRAFT' as const,
+      times: {},
+    },
+    {
+      expected: /sẽ được dùng cho chuyến bay dự kiến từ/i,
+      status: 'ACTIVE' as const,
+      times: { effectiveFrom: '2099-01-01T00:00:00.000Z' },
+    },
+    {
+      expected: /khoảng hiệu lực đã kết thúc/i,
+      status: 'ACTIVE' as const,
+      times: {
+        effectiveFrom: '2020-01-01T00:00:00.000Z',
+        effectiveTo: '2020-01-02T00:00:00.000Z',
+      },
+    },
+    {
+      expected: /đã được lưu trữ và không còn được dùng/i,
+      status: 'ARCHIVED' as const,
+      times: {},
+    },
+  ])('explains $status consumption lifecycle without relying on the badge', async (fixture) => {
+    request.mockResolvedValue({ ...zone, ...fixture.times, status: fixture.status });
+
+    renderPage(<AdminRestrictedZoneDetailPage zoneId="41" />);
+
+    expect(await screen.findByText(fixture.expected)).toBeInTheDocument();
   });
 
   it('reuses contextual help for the specialized geometry workflow', async () => {

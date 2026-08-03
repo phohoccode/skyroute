@@ -51,4 +51,4 @@ The resolver continues to select only `ACTIVE`, non-archived versions for the mi
 
 ## Verification limits
 
-`pnpm verify:m12-restricted-zones` creates and removes an isolated MySQL database, runs/reverts/runs migrations, starts a Nest verifier API with real token/role guards, and checks spatial persistence, lifecycle, import, audit rollback, and cleanup. Component tests mock unavailable map tiles; browser-level pointer drawing remains a manual browser check when no browser harness is available.
+`pnpm verify:m12-restricted-zones` creates and removes an isolated MySQL database, runs all migrations, starts a Nest verifier API with real token/role guards, and checks spatial persistence, lifecycle, import, audit rollback, USER map consumption, shared analysis filtering, and cleanup. Migration ordering and pending state are checked separately by `pnpm --filter @skyroute/api migration:check`. Component tests mock unavailable map tiles; browser-level pointer drawing remains a manual browser check when no browser harness is available.

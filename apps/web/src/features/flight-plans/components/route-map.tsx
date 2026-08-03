@@ -18,6 +18,7 @@ import type {
 } from 'maplibre-gl';
 
 import { loadMapLibre, type MapLibreModule } from './maplibre-loader';
+import { getMapDebugMode, isMapDebugActive, recordMapDebug } from './route-map-debug';
 import {
   getValidPositionCoordinates,
   mapGeolocationError,
@@ -59,6 +60,7 @@ import { formatUiDateTime } from '@web/lib/date-time';
 import { mapMotionDuration } from '@web/lib/motion';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { getRestrictedZoneTypePresentation } from '@web/components/status/airspace-status-presentations';
+import type { RestrictedZoneMapBounds } from '@web/features/restricted-zones/api/restricted-zone-map-api';
 import { getSeverityPresentation } from '@web/components/status/severity-presentations';
 import { isValidRouteCoordinate } from '../validation/route-coordinate';
 import {
@@ -80,6 +82,8 @@ type BatteryFocusLocation = Readonly<{
   segmentType: 'OUTBOUND' | 'RETURN_HOME' | null;
   timelineKey: string;
 }>;
+export type RestrictedZoneMapDataState = 'EMPTY' | 'ERROR' | 'LOADING' | 'READY' | 'REFRESHING';
+export const RESTRICTED_ZONE_VIEWPORT_SETTLE_MS = 250;
 export type RouteMapProps = Readonly<{
   autoLocateUser?: boolean;
   fitInitialRoute: boolean;
@@ -88,6 +92,8 @@ export type RouteMapProps = Readonly<{
   layoutVersion: number;
   onMapClick(longitude: number, latitude: number): void;
   onPointDragEnd(clientId: string, longitude: number, latitude: number): void;
+  onRetryRestrictedZones?(): void;
+  onViewportChange?(bounds: RestrictedZoneMapBounds): void;
   onUserLocationResolved?(
     longitude: number,
     latitude: number,
@@ -103,6 +109,8 @@ export type RouteMapProps = Readonly<{
   selectedRestrictedZoneId?: string | null;
   selectedRestrictedZoneFindingKey?: string | null;
   restrictedZoneScheduledAt?: string | null;
+  restrictedZoneDataState?: RestrictedZoneMapDataState;
+  restrictedZoneDataVersion?: string;
   restrictedZones?: readonly RestrictedZoneAnalysisZone[];
   selectedWeatherSampleKey?: string | null;
   selectedTerrainLocation?: TerrainFocusLocation | null;
@@ -132,6 +140,8 @@ const noopClearRestrictedZoneSelection = (): void => undefined;
 const noopSelectRestrictedZone = (): void => undefined;
 const noopSelectWeatherSample = (): void => undefined;
 const noopSelectBatteryTimeline = (): void => undefined;
+const noopViewportChange = (): void => undefined;
+const noopRetryRestrictedZones = (): void => undefined;
 const preserveUserLocation = (): UserLocationResolution => 'HOME_PRESERVED';
 const geolocationOptions: PositionOptions = {
   enableHighAccuracy: true,
@@ -269,6 +279,7 @@ function setGeoJsonSourceData(map: MapLibreMap, sourceId: string, data: unknown)
   const source = map.getSource(sourceId);
   if (source !== undefined && source.type === 'geojson') {
     (source as GeoJSONSource).setData(data as Parameters<GeoJSONSource['setData']>[0]);
+    recordMapDebug('setDataCount', 'source.setData', { sourceId });
   }
 }
 
@@ -326,6 +337,7 @@ function addLayerBeforeBasemapLabels(
   beforeId: string | undefined,
 ): void {
   map.addLayer(layer, beforeId);
+  recordMapDebug('addLayerCount', 'layer.added', { layerId: layer.id });
 }
 
 function ensureRestrictedZoneLayers(map: MapLibreMap): void {
@@ -335,11 +347,15 @@ function ensureRestrictedZoneLayers(map: MapLibreMap): void {
       data: asGeoJsonData(getEmptyRestrictedZoneGeoJson()),
       type: 'geojson',
     });
+    recordMapDebug('addSourceCount', 'source.added', { sourceId: restrictedZoneSourceId });
   }
   if (map.getSource(restrictedZoneSelectedSegmentSourceId) === undefined) {
     map.addSource(restrictedZoneSelectedSegmentSourceId, {
       data: asGeoJsonData(getSelectedSegmentGeoJson([], undefined)),
       type: 'geojson',
+    });
+    recordMapDebug('addSourceCount', 'source.added', {
+      sourceId: restrictedZoneSelectedSegmentSourceId,
     });
   }
   if (map.getSource('restricted-zone-selected') === undefined) {
@@ -347,6 +363,7 @@ function ensureRestrictedZoneLayers(map: MapLibreMap): void {
       data: asGeoJsonData(getEmptyRestrictedZoneGeoJson()),
       type: 'geojson',
     });
+    recordMapDebug('addSourceCount', 'source.added', { sourceId: 'restricted-zone-selected' });
   }
 
   const prohibitedPatternAvailable = registerPattern(map, prohibitedPatternImageId, 'PROHIBITED');
@@ -419,6 +436,19 @@ function ensureRestrictedZoneLayers(map: MapLibreMap): void {
       source: restrictedZoneSourceId,
       type: 'symbol',
     });
+    recordMapDebug('addLayerCount', 'layer.added', { layerId: restrictedZoneLabelLayerId });
+  }
+  if (getMapDebugMode() === 'HIDE_RESTRICTED_ZONES') {
+    for (const layerId of [
+      restrictedZoneProhibitedFillLayerId,
+      restrictedZoneWarningFillLayerId,
+      restrictedZoneOutlineLayerId,
+      restrictedZoneLabelLayerId,
+      restrictedZoneSelectedLayerId,
+      restrictedZoneSelectedSegmentLayerId,
+    ]) {
+      if (map.getLayer(layerId) !== undefined) map.setLayoutProperty(layerId, 'visibility', 'none');
+    }
   }
 }
 
@@ -459,6 +489,8 @@ export function RouteMap({
   layoutVersion,
   onMapClick,
   onPointDragEnd,
+  onRetryRestrictedZones = noopRetryRestrictedZones,
+  onViewportChange = noopViewportChange,
   onUserLocationResolved = preserveUserLocation,
   onClearRestrictedZoneSelection = noopClearRestrictedZoneSelection,
   onSelectPoint,
@@ -470,6 +502,8 @@ export function RouteMap({
   selectedRestrictedZoneFindingKey = null,
   selectedRestrictedZoneId = null,
   restrictedZoneScheduledAt = null,
+  restrictedZoneDataState = 'READY',
+  restrictedZoneDataVersion = 'none',
   restrictedZones = [],
   selectedWeatherSampleKey = null,
   selectedTerrainLocation = null,
@@ -490,12 +524,15 @@ export function RouteMap({
   const loadedRef = useRef(false);
   const routeWasFittedRef = useRef(false);
   const lastRouteSignatureRef = useRef<string | null>(null);
+  const lastRestrictedZoneDataVersionRef = useRef<string | null>(null);
+  const lastRestrictedZoneSelectionVersionRef = useRef<string | null>(null);
   const lastSelectedZoneIdRef = useRef<string | null>(null);
   const lastSelectedWeatherSampleKeyRef = useRef<string | null>(null);
   const latestPropsRef = useRef({
     interactionMode,
     onMapClick,
     onPointDragEnd,
+    onViewportChange,
     onUserLocationResolved,
     onSelectPoint,
     onSelectRestrictedZone,
@@ -511,6 +548,11 @@ export function RouteMap({
     status: 'IDLE',
   });
 
+  useEffect(() => {
+    recordMapDebug('routeMapMountCount', 'route-map.mounted');
+    return () => recordMapDebug('routeMapUnmountCount', 'route-map.unmounted');
+  }, []);
+
   const styleUrl = resolveMapStyleUrl(process.env.NEXT_PUBLIC_MAP_STYLE_URL);
 
   useEffect(() => {
@@ -518,6 +560,7 @@ export function RouteMap({
       interactionMode,
       onMapClick,
       onPointDragEnd,
+      onViewportChange,
       onUserLocationResolved,
       onSelectPoint,
       onSelectRestrictedZone,
@@ -528,6 +571,7 @@ export function RouteMap({
     interactionMode,
     onMapClick,
     onPointDragEnd,
+    onViewportChange,
     onUserLocationResolved,
     onSelectPoint,
     onSelectRestrictedZone,
@@ -544,6 +588,11 @@ export function RouteMap({
     let resizeObserver: ResizeObserver | undefined;
     let onStyleLoad: (() => void) | null = null;
     let onError: (() => void) | null = null;
+    let onMove: (() => void) | null = null;
+    let onMoveEnd: (() => void) | null = null;
+    let onZoom: (() => void) | null = null;
+    let onZoomEnd: (() => void) | null = null;
+    let viewportTimer: ReturnType<typeof setTimeout> | null = null;
     let onClick:
       | ((event: { lngLat: Readonly<{ lat: number; lng: number }>; point?: unknown }) => void)
       | null = null;
@@ -578,17 +627,42 @@ export function RouteMap({
         });
         mapRef.current = map;
         const mapInstance = map;
+        const debugActive = isMapDebugActive();
+        recordMapDebug('mapCreateCount', 'map.created');
         reportMapDiagnostic('initialized', mapInstance, container);
+
+        const reportViewport = (): void => {
+          const bounds = mapInstance.getBounds();
+          const west = Math.max(-180, bounds.getWest());
+          const east = Math.min(180, bounds.getEast());
+          const south = Math.max(-90, bounds.getSouth());
+          const north = Math.min(90, bounds.getNorth());
+          latestPropsRef.current.onViewportChange(
+            west < east && south < north
+              ? { east, north, south, west }
+              : { east: 180, north: 90, south: -90, west: -180 },
+          );
+        };
+        const scheduleViewportReport = (): void => {
+          recordMapDebug('moveEndEventCount', 'camera.moveend');
+          if (viewportTimer !== null) clearTimeout(viewportTimer);
+          viewportTimer = setTimeout(() => {
+            viewportTimer = null;
+            if (active) reportViewport();
+          }, RESTRICTED_ZONE_VIEWPORT_SETTLE_MS);
+        };
 
         onStyleLoad = (): void => {
           if (!active) return;
           try {
+            recordMapDebug('styleLoadCount', 'style.loaded');
             ensureRestrictedZoneLayers(mapInstance);
             if (mapInstance.getSource(routeSourceId) === undefined) {
               mapInstance.addSource(routeSourceId, {
                 data: getRouteLineGeoJson([]),
                 type: 'geojson',
               });
+              recordMapDebug('addSourceCount', 'source.added', { sourceId: routeSourceId });
             }
             if (mapInstance.getLayer(routeLayerId) === undefined) {
               addLayerBeforeBasemapLabels(
@@ -609,9 +683,12 @@ export function RouteMap({
             return;
           }
           loadedRef.current = true;
+          lastRestrictedZoneDataVersionRef.current = null;
+          lastRestrictedZoneSelectionVersionRef.current = null;
           setMapError(null);
           setMapRenderState('READY');
           setRenderVersion((version) => version + 1);
+          reportViewport();
           reportMapDiagnostic('style-ready', mapInstance, container);
         };
         onError = (): void => {
@@ -646,15 +723,35 @@ export function RouteMap({
             latestPropsRef.current.onSelectRestrictedZone(feature.properties.zoneId, null);
           }
         };
+        onMove = debugActive ? (): void => recordMapDebug('moveEventCount', 'camera.move') : null;
+        onZoom = debugActive ? (): void => recordMapDebug('zoomEventCount', 'camera.zoom') : null;
+        onZoomEnd = debugActive
+          ? (): void => recordMapDebug('zoomEndEventCount', 'camera.zoomend')
+          : null;
+        onMoveEnd = scheduleViewportReport;
 
         mapInstance.on('style.load', onStyleLoad);
         mapInstance.on('error', onError);
         mapInstance.on('click', onClick);
+        if (onMove !== null) mapInstance.on('move', onMove);
+        mapInstance.on('moveend', onMoveEnd);
+        if (onZoom !== null) mapInstance.on('zoom', onZoom);
+        if (onZoomEnd !== null) mapInstance.on('zoomend', onZoomEnd);
+        recordMapDebug('activeMoveEndListeners', 'listener.moveend.added');
         mapInstance.addControl(new mapLibre.NavigationControl(), 'top-right');
 
         if (typeof ResizeObserver !== 'undefined') {
+          let observedWidth = container.clientWidth;
+          let observedHeight = container.clientHeight;
           resizeObserver = new ResizeObserver(() => {
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            if (width === observedWidth && height === observedHeight) return;
+            observedWidth = width;
+            observedHeight = height;
+            recordMapDebug('resizeObserverCount', 'container.resize-observed');
             mapInstance.resize();
+            recordMapDebug('mapResizeCount', 'map.resize');
             reportMapDiagnostic('resized', mapInstance, container);
           });
           resizeObserver.observe(container);
@@ -670,6 +767,7 @@ export function RouteMap({
 
     return () => {
       active = false;
+      if (viewportTimer !== null) clearTimeout(viewportTimer);
       reportMapDiagnostic('cleanup', map, container);
       resizeObserver?.disconnect();
       for (const { marker } of markers.values()) marker.remove();
@@ -684,20 +782,35 @@ export function RouteMap({
       geolocationPendingRef.current = false;
       loadedRef.current = false;
       lastRouteSignatureRef.current = null;
+      lastRestrictedZoneDataVersionRef.current = null;
+      lastRestrictedZoneSelectionVersionRef.current = null;
       lastSelectedZoneIdRef.current = null;
       lastSelectedWeatherSampleKeyRef.current = null;
       mapRef.current = null;
       if (map !== null && onStyleLoad !== null) map.off('style.load', onStyleLoad);
       if (map !== null && onError !== null) map.off('error', onError);
       if (map !== null && onClick !== null) map.off('click', onClick);
-      map?.remove();
+      if (map !== null && onMove !== null) map.off('move', onMove);
+      if (map !== null && onMoveEnd !== null) map.off('moveend', onMoveEnd);
+      if (map !== null && onZoom !== null) map.off('zoom', onZoom);
+      if (map !== null && onZoomEnd !== null) map.off('zoomend', onZoomEnd);
+      if (map !== null && onMoveEnd !== null) {
+        recordMapDebug('activeMoveEndListeners', 'listener.moveend.removed', {}, -1);
+      }
+      if (map !== null) {
+        map.remove();
+        recordMapDebug('mapRemoveCount', 'map.removed');
+      }
     };
   }, [retryVersion, styleUrl]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (map === null || !loadedRef.current) return;
-    const frame = requestAnimationFrame(() => map.resize());
+    const frame = requestAnimationFrame(() => {
+      map.resize();
+      recordMapDebug('mapResizeCount', 'map.resize', { source: 'layout-version' });
+    });
     return () => cancelAnimationFrame(frame);
   }, [layoutVersion, renderVersion]);
 
@@ -754,12 +867,14 @@ export function RouteMap({
     if (fitInitialRoute && !routeWasFittedRef.current && validPoints.length > 0) {
       const coordinates = getRouteCoordinates(points);
       if (coordinates.length === 1) {
+        recordMapDebug('cameraMutationCount', 'camera.ease-to', { source: 'initial-route' });
         map.easeTo({ center: coordinates[0], duration: 0, zoom: 13 });
       } else {
         const bounds = coordinates.reduce(
           (currentBounds, coordinate) => currentBounds.extend(coordinate),
           new mapLibre.LngLatBounds(coordinates[0], coordinates[0]),
         );
+        recordMapDebug('cameraMutationCount', 'camera.fit-bounds', { source: 'initial-route' });
         map.fitBounds(bounds, { duration: 0, maxZoom: 14, padding: 48 });
       }
       routeWasFittedRef.current = true;
@@ -771,6 +886,7 @@ export function RouteMap({
     if (map === null || selectedClientId === null) return;
     const point = points.find((candidate) => candidate.clientId === selectedClientId);
     if (point === undefined || !isValidRouteCoordinate(point)) return;
+    recordMapDebug('cameraMutationCount', 'camera.ease-to', { source: 'selected-point' });
     map.easeTo({
       center: [point.longitude, point.latitude],
       duration: mapMotionDuration(),
@@ -822,6 +938,7 @@ export function RouteMap({
     ) {
       return;
     }
+    recordMapDebug('cameraMutationCount', 'camera.ease-to', { source: 'weather-sample' });
     map.easeTo({
       center: [selectedSample.longitude, selectedSample.latitude],
       duration: mapMotionDuration(),
@@ -833,6 +950,7 @@ export function RouteMap({
   useEffect(() => {
     const map = mapRef.current;
     if (map === null || !loadedRef.current || selectedTerrainLocation === null) return;
+    recordMapDebug('cameraMutationCount', 'camera.ease-to', { source: 'terrain-sample' });
     map.easeTo({
       center: [selectedTerrainLocation.longitude, selectedTerrainLocation.latitude],
       duration: mapMotionDuration(),
@@ -881,6 +999,7 @@ export function RouteMap({
     record.element.setAttribute('aria-label', label);
     record.element.setAttribute('title', label);
     record.element.textContent = selectedBatteryLocation.segmentType === 'RETURN_HOME' ? 'R' : 'B';
+    recordMapDebug('cameraMutationCount', 'camera.ease-to', { source: 'battery-sample' });
     map.easeTo({
       center: [selectedBatteryLocation.longitude, selectedBatteryLocation.latitude],
       duration: mapMotionDuration(),
@@ -895,18 +1014,69 @@ export function RouteMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    const mapLibre = mapLibreRef.current;
-    if (map === null || mapLibre === null || !loadedRef.current) return;
-
+    if (map === null || !loadedRef.current) return;
+    if (getMapDebugMode() === 'NO_SET_DATA') {
+      recordMapDebug(
+        'setDataCount',
+        'source.setData.skipped',
+        { sourceId: restrictedZoneSourceId },
+        0,
+      );
+      return;
+    }
+    if (lastRestrictedZoneDataVersionRef.current === restrictedZoneDataVersion) {
+      recordMapDebug(
+        'setDataCount',
+        'source.setData.skipped',
+        { reason: 'unchanged-version', sourceId: restrictedZoneSourceId },
+        0,
+      );
+      return;
+    }
     setGeoJsonSourceData(map, restrictedZoneSourceId, getRestrictedZoneGeoJson(restrictedZones));
+    lastRestrictedZoneDataVersionRef.current = restrictedZoneDataVersion;
+  }, [renderVersion, restrictedZoneDataVersion, restrictedZones]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map === null || !loadedRef.current) return;
+    if (getMapDebugMode() === 'NO_SET_DATA') {
+      recordMapDebug(
+        'setDataCount',
+        'source.setData.skipped',
+        { sourceId: 'restricted-zone-selected' },
+        0,
+      );
+      return;
+    }
+    const selectionVersion = `${restrictedZoneDataVersion}:${selectedRestrictedZoneId ?? 'none'}`;
+    if (lastRestrictedZoneSelectionVersionRef.current === selectionVersion) return;
     setGeoJsonSourceData(map, 'restricted-zone-selected', getSelectedZoneGeoJson(selectedZone));
+    lastRestrictedZoneSelectionVersionRef.current = selectionVersion;
+  }, [renderVersion, restrictedZoneDataVersion, selectedRestrictedZoneId, selectedZone]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map === null || !loadedRef.current) return;
     setGeoJsonSourceData(
       map,
       restrictedZoneSelectedSegmentSourceId,
       getSelectedSegmentGeoJson(points, selectedFinding),
     );
+  }, [points, renderVersion, selectedFinding]);
 
-    if (selectedZone === undefined || lastSelectedZoneIdRef.current === selectedZone.id) return;
+  useEffect(() => {
+    const map = mapRef.current;
+    const mapLibre = mapLibreRef.current;
+    if (
+      map === null ||
+      mapLibre === null ||
+      !loadedRef.current ||
+      selectedZone === undefined ||
+      lastSelectedZoneIdRef.current === selectedZone.id
+    ) {
+      return;
+    }
     const coordinates = getZoneBounds(selectedZone);
     const first = coordinates[0];
     if (first === undefined) return;
@@ -914,9 +1084,10 @@ export function RouteMap({
       (currentBounds, coordinate) => currentBounds.extend(coordinate),
       new mapLibre.LngLatBounds(first, first),
     );
+    recordMapDebug('cameraMutationCount', 'camera.fit-bounds', { source: 'selected-zone' });
     map.fitBounds(bounds, { duration: 0, maxZoom: 14, padding: 48 });
     lastSelectedZoneIdRef.current = selectedZone.id;
-  }, [points, renderVersion, restrictedZones, selectedFinding, selectedZone]);
+  }, [renderVersion, selectedZone]);
 
   const locateUser = useCallback(
     (
@@ -1001,6 +1172,9 @@ export function RouteMap({
                 } else {
                   userLocationMarkerRef.current.setLngLat(coordinates);
                 }
+                recordMapDebug('cameraMutationCount', 'camera.ease-to', {
+                  source: 'user-location',
+                });
                 activeMap.easeTo({
                   center: coordinates,
                   duration: mapMotionDuration(),
@@ -1091,41 +1265,44 @@ export function RouteMap({
   const locationActionLabel = hasHome
     ? 'Dùng vị trí hiện tại thay điểm xuất phát'
     : 'Dùng vị trí của tôi làm điểm xuất phát';
+  const hideDebugOverlays = getMapDebugMode() === 'HIDE_OVERLAYS';
 
   return (
     <section aria-label="Bản đồ lộ trình" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground pt-1">
-        {modeMessage === null ? null : (
-          <p className="mr-auto flex items-center gap-2" role="status">
-            <MapPin aria-hidden="true" className="size-4" />
-            {modeMessage}
-          </p>
-        )}
-        <div
-          className="flex flex-wrap items-center justify-end gap-2"
-          data-testid="route-map-toolbar"
-        >
-          <button
-            aria-busy={geolocation.status === 'LOCATING'}
-            aria-label={
-              geolocation.status === 'LOCATING' ? 'Đang xác định vị trí' : locationActionLabel
-            }
-            className="motion-action inline-flex min-h-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
-            disabled={geolocation.status === 'LOCATING' || mapError !== null}
-            onClick={() => locateUser('USER')}
-            title={locationActionLabel}
-            type="button"
+      {hideDebugOverlays ? null : (
+        <div className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground pt-1">
+          {modeMessage === null ? null : (
+            <p className="mr-auto flex items-center gap-2" role="status">
+              <MapPin aria-hidden="true" className="size-4" />
+              {modeMessage}
+            </p>
+          )}
+          <div
+            className="flex flex-wrap items-center justify-end gap-2"
+            data-testid="route-map-toolbar"
           >
-            {geolocation.status === 'LOCATING' ? (
-              <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-            ) : (
-              <LocateFixed aria-hidden="true" className="size-4" />
-            )}
-            {geolocation.status === 'LOCATING' ? 'Đang xác định vị trí' : locationActionLabel}
-          </button>
-          {toolbarActions}
+            <button
+              aria-busy={geolocation.status === 'LOCATING'}
+              aria-label={
+                geolocation.status === 'LOCATING' ? 'Đang xác định vị trí' : locationActionLabel
+              }
+              className="motion-action inline-flex min-h-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
+              disabled={geolocation.status === 'LOCATING' || mapError !== null}
+              onClick={() => locateUser('USER')}
+              title={locationActionLabel}
+              type="button"
+            >
+              {geolocation.status === 'LOCATING' ? (
+                <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+              ) : (
+                <LocateFixed aria-hidden="true" className="size-4" />
+              )}
+              {geolocation.status === 'LOCATING' ? 'Đang xác định vị trí' : locationActionLabel}
+            </button>
+            {toolbarActions}
+          </div>
         </div>
-      </div>
+      )}
       <div
         aria-describedby="route-map-keyboard-help"
         className="route-map-canvas-frame relative h-[clamp(20rem,55vh,36rem)] min-h-80 overflow-hidden border bg-muted"
@@ -1295,6 +1472,44 @@ export function RouteMap({
           </div>
         )}
       </div>
+      {hideDebugOverlays ? null : restrictedZoneDataState === 'ERROR' ? (
+        <div
+          className="motion-feedback-enter flex flex-wrap items-center justify-between gap-3 border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-sm"
+          role="alert"
+        >
+          <p className="flex min-w-0 items-start gap-2">
+            <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <span>
+              {restrictedZones.length > 0
+                ? 'Không thể cập nhật dữ liệu khu vực hạn chế. Bản đồ đang hiển thị dữ liệu tải gần nhất.'
+                : 'Không thể tải dữ liệu khu vực hạn chế. Bản đồ đang ở trạng thái dữ liệu chưa đầy đủ.'}
+            </span>
+          </p>
+          <button
+            className="motion-action inline-flex min-h-11 shrink-0 items-center justify-center gap-2 border bg-background px-3 font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={onRetryRestrictedZones}
+            type="button"
+          >
+            <RefreshCw aria-hidden="true" className="size-4" />
+            Thử lại
+          </button>
+        </div>
+      ) : restrictedZoneDataState === 'LOADING' || restrictedZoneDataState === 'REFRESHING' ? (
+        <p
+          aria-live="polite"
+          className="flex items-center gap-2 text-sm text-muted-foreground"
+          role="status"
+        >
+          <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+          {restrictedZoneDataState === 'LOADING'
+            ? 'Đang tải khu vực hạn chế...'
+            : 'Đang cập nhật khu vực hạn chế...'}
+        </p>
+      ) : restrictedZoneDataState === 'EMPTY' ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          Không có khu vực hạn chế đang áp dụng trong vùng bản đồ này vào thời gian dự kiến.
+        </p>
+      ) : null}
       {geolocation.message === null ? null : geolocation.status === 'ERROR' ? (
         <div
           className="motion-feedback-enter flex flex-wrap items-center justify-between gap-3 border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-sm"

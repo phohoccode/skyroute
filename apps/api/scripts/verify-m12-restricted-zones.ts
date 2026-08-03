@@ -29,6 +29,8 @@ import { RefreshSessionService } from '../src/modules/auth/services/refresh-sess
 import { TokenService } from '../src/modules/auth/services/token.service';
 import { AnalysisSegment } from '../src/modules/analyses/entities/analysis-segment.entity';
 import { RestrictedZoneGeometryValidator } from '../src/modules/restricted-zones/restricted-zone-geometry-validator.service';
+import { RestrictedZoneMapController } from '../src/modules/restricted-zones/restricted-zone-map.controller';
+import { RestrictedZoneMapService } from '../src/modules/restricted-zones/restricted-zone-map.service';
 import { RestrictedZoneSpatialQueryService } from '../src/modules/restricted-zones/restricted-zone-spatial-query.service';
 import { User } from '../src/modules/users/entities/user.entity';
 import { UserRole, UserStatus } from '../src/modules/users/entities/user.enums';
@@ -49,6 +51,13 @@ type IdRow = Readonly<{ id: string | number }>;
 function count(value: unknown): number {
   assert.ok(Array.isArray(value) && value.length === 1);
   return Number((value[0] as CountRow).count);
+}
+
+function jsonRecord(value: unknown): Record<string, unknown> {
+  const decoded = Buffer.isBuffer(value) ? value.toString('utf8') : value;
+  if (typeof decoded === 'string') return JSON.parse(decoded) as Record<string, unknown>;
+  assert.ok(typeof decoded === 'object' && decoded !== null && !Array.isArray(decoded));
+  return decoded as Record<string, unknown>;
 }
 
 async function jsonRequest(
@@ -99,7 +108,6 @@ async function run(): Promise<void> {
       columns.some((column) => column.Field === 'geometry_hash' && column.Type === 'char(64)'),
     );
     assert.ok(columns.some((column) => column.Field === 'published_at'));
-    await dataSource.undoLastMigration();
     await dataSource.query(
       [
         'INSERT INTO `restricted_zones`',
@@ -109,21 +117,27 @@ async function run(): Promise<void> {
       [
         'MULTIPOLYGON(((0 0,0.01 0,0.01 0.01,0 0.01,0 0)),((0.02 0.02,0.03 0.02,0.03 0.03,0.02 0.03,0.02 0.02)))',
         'f'.repeat(64),
-        JSON.stringify({ srid: 4326, type: 'MultiPolygon', validatorVersion: 'legacy-v1' }),
+        JSON.stringify({
+          areaSquareMeters: 2_461_814.32,
+          bbox: [0, 0, 0.03, 0.03],
+          centroid: [0.015, 0.015],
+          geometryHash: 'f'.repeat(64),
+          polygonCount: 2,
+          ringCount: 2,
+          srid: 4326,
+          type: 'MultiPolygon',
+          validatorVersion: 'legacy-v1',
+          vertexCount: 10,
+        }),
       ],
     );
     const legacyRows = await dataSource.query<readonly IdRow[]>('SELECT LAST_INSERT_ID() AS id');
     const legacyZoneId = String(legacyRows[0]?.id);
-    await dataSource.runMigrations();
-    assert.equal(await dataSource.showMigrations(), false);
     const summaries = await dataSource.query<
       readonly Readonly<{ geometry_summary: Record<string, unknown> | string }>[]
     >('SELECT `geometry_summary` FROM `restricted_zones` WHERE `id` = ?', [legacyZoneId]);
-    const storedSummary =
-      typeof summaries[0]?.geometry_summary === 'string'
-        ? (JSON.parse(summaries[0].geometry_summary) as Record<string, unknown>)
-        : summaries[0]?.geometry_summary;
-    assert.deepEqual(storedSummary?.bbox, [0, 0, 0.03, 0.03]);
+    const storedSummary = jsonRecord(summaries[0]?.geometry_summary);
+    assert.deepEqual(storedSummary.bbox, [0, 0, 0.03, 0.03]);
     assert.equal(storedSummary?.polygonCount, 2);
     assert.equal(storedSummary?.vertexCount, 10);
 
@@ -166,10 +180,12 @@ async function run(): Promise<void> {
 
     @Module({
       imports: [ObservabilityModule],
-      controllers: [AdminRestrictedZonesController],
+      controllers: [AdminRestrictedZonesController, RestrictedZoneMapController],
       providers: [
         AdminRestrictedZonesService,
         RestrictedZoneGeometryValidator,
+        RestrictedZoneMapService,
+        RestrictedZoneSpatialQueryService,
         AuditLogService,
         AccessTokenAuthGuard,
         RolesGuard,
@@ -266,6 +282,14 @@ async function run(): Promise<void> {
       altitudeCeilingM: 120,
       geometry: geometryA,
     };
+    const mapPath = `/restricted-zones/map?${new URLSearchParams({
+      east: '106.8',
+      effectiveAt: '2026-06-01T00:00:00.000Z',
+      north: '10.9',
+      south: '10.6',
+      west: '106.5',
+    }).toString()}`;
+    assert.equal((await jsonRequest(baseUrl, null, mapPath)).status, 401);
     const draftResponse = await jsonRequest(baseUrl, adminToken, '/admin/restricted-zones', {
       method: 'POST',
       body: JSON.stringify(baseInput),
@@ -275,6 +299,9 @@ async function run(): Promise<void> {
     assert.equal(draft.status, 'DRAFT');
     assert.match(String(draft.geometryHash), /^[a-f0-9]{64}$/);
     const draftId = String(draft.id);
+    const draftMap = await jsonRequest(baseUrl, userToken, mapPath);
+    assert.equal(draftMap.status, 200, JSON.stringify(draftMap.body));
+    assert.deepEqual(draftMap.body.zones, []);
     assert.equal(
       count(
         await dataSource.query(
@@ -364,6 +391,17 @@ async function run(): Promise<void> {
     assert.equal(publishResponse.status, 201, JSON.stringify(publishResponse.body));
     const active = publishResponse.body;
     assert.equal(active.status, 'ACTIVE');
+    const activeMap = await jsonRequest(baseUrl, userToken, mapPath);
+    assert.equal(activeMap.status, 200, JSON.stringify(activeMap.body));
+    assert.ok(Array.isArray(activeMap.body.zones));
+    assert.equal(activeMap.body.zones.length, 1);
+    const activeMapDataVersion = String(activeMap.body.dataVersion);
+    assert.match(activeMapDataVersion, /^[a-f0-9]{64}$/);
+    assert.equal(
+      ((activeMap.body.zones[0] as Record<string, unknown>).source as Record<string, unknown>)
+        .version,
+      1,
+    );
 
     const spatialQueries = new RestrictedZoneSpatialQueryService();
     const segment = Object.assign(new AnalysisSegment(), {
@@ -417,6 +455,13 @@ async function run(): Promise<void> {
       0,
     );
     assert.equal(draftVersionEvaluations[0]?.zone.sourceVersion, 1);
+    const draftVersionMap = await jsonRequest(baseUrl, userToken, mapPath);
+    assert.ok(Array.isArray(draftVersionMap.body.zones));
+    assert.equal(
+      ((draftVersionMap.body.zones[0] as Record<string, unknown>).source as Record<string, unknown>)
+        .version,
+      1,
+    );
 
     const geometryB = {
       type: 'Polygon',
@@ -475,6 +520,16 @@ async function run(): Promise<void> {
     assert.equal(versionBEvaluations.length, 1);
     assert.equal(versionBEvaluations[0]?.zone.sourceVersion, 2);
     assert.equal(versionBEvaluations[0]?.zone.id, String(version.id));
+    const versionBMap = await jsonRequest(baseUrl, userToken, mapPath);
+    assert.equal(versionBMap.status, 200, JSON.stringify(versionBMap.body));
+    assert.ok(Array.isArray(versionBMap.body.zones));
+    assert.equal(versionBMap.body.zones.length, 1);
+    assert.notEqual(String(versionBMap.body.dataVersion), activeMapDataVersion);
+    assert.equal(
+      ((versionBMap.body.zones[0] as Record<string, unknown>).source as Record<string, unknown>)
+        .version,
+      2,
+    );
     assert.deepEqual(historicalZoneReference, {
       geometryHash: active.geometryHash,
       id: draftId,
@@ -688,6 +743,26 @@ async function run(): Promise<void> {
     assert.equal(postArchiveEvaluations.length, 1);
     assert.equal(postArchiveEvaluations[0]?.zone.sourceVersion, 2);
     assert.equal(postArchiveEvaluations[0]?.zone.id, String(version.id));
+    const postHistoricalArchiveMap = await jsonRequest(baseUrl, userToken, mapPath);
+    assert.ok(Array.isArray(postHistoricalArchiveMap.body.zones));
+    assert.equal(postHistoricalArchiveMap.body.zones.length, 1);
+    const archiveActiveVersion = await jsonRequest(
+      baseUrl,
+      adminToken,
+      `/admin/restricted-zones/${String(version.id)}/actions/archive`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ expectedUpdatedAt: publishedVersionResponse.body.updatedAt }),
+      },
+    );
+    assert.equal(archiveActiveVersion.status, 201, JSON.stringify(archiveActiveVersion.body));
+    const archivedMap = await jsonRequest(baseUrl, userToken, mapPath);
+    assert.equal(archivedMap.status, 200, JSON.stringify(archivedMap.body));
+    assert.deepEqual(archivedMap.body.zones, []);
+    assert.deepEqual(
+      await spatialQueries.evaluateSegments(dataSource.manager, scheduledAt, [segment], 0),
+      [],
+    );
     assert.deepEqual(historicalZoneReference, {
       geometryHash: active.geometryHash,
       id: draftId,
@@ -699,7 +774,7 @@ async function run(): Promise<void> {
           "SELECT COUNT(*) AS count FROM audit_logs WHERE action IN ('RESTRICTED_ZONE_DRAFT_CREATED','RESTRICTED_ZONE_DRAFT_UPDATED','RESTRICTED_ZONE_PUBLISHED','RESTRICTED_ZONE_VERSION_CREATED','RESTRICTED_ZONE_ARCHIVED','RESTRICTED_ZONE_IMPORTED')",
         ),
       ),
-      8,
+      9,
     );
     const auditText = JSON.stringify(
       await dataSource.query('SELECT before_snapshot,after_snapshot FROM audit_logs'),

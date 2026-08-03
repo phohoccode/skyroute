@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +6,10 @@ import {
   loadMapLibre,
   type MapLibreModule,
 } from '@web/features/flight-plans/components/maplibre-loader';
-import { RouteMap } from '@web/features/flight-plans/components/route-map';
+import {
+  RESTRICTED_ZONE_VIEWPORT_SETTLE_MS,
+  RouteMap,
+} from '@web/features/flight-plans/components/route-map';
 
 const mapHarness = vi.hoisted(() => {
   type Handler = (...arguments_: unknown[]) => void;
@@ -38,6 +41,12 @@ const mapHarness = vi.hoisted(() => {
     readonly easeTo = vi.fn();
     readonly fitBounds = vi.fn();
     readonly getZoom = vi.fn(() => 10);
+    readonly getBounds = vi.fn(() => ({
+      getEast: () => 106.9,
+      getNorth: () => 21.2,
+      getSouth: () => 20.8,
+      getWest: () => 105.6,
+    }));
     readonly handlers = new Map<string, Set<Handler>>();
     readonly layers = new Set<string>();
     readonly off = vi.fn((event: string, handler: Handler) => {
@@ -204,6 +213,7 @@ describe('RouteMap', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     Reflect.deleteProperty(navigator, 'geolocation');
     Reflect.deleteProperty(navigator, 'permissions');
     vi.unstubAllEnvs();
@@ -1039,7 +1049,221 @@ describe('RouteMap', () => {
     expect(map.off).toHaveBeenCalledWith('style.load', expect.any(Function));
     expect(map.off).toHaveBeenCalledWith('error', expect.any(Function));
     expect(map.off).toHaveBeenCalledWith('click', expect.any(Function));
+    expect(map.off).toHaveBeenCalledWith('moveend', expect.any(Function));
     expect(map.remove).toHaveBeenCalledOnce();
+  });
+
+  it('coalesces settled camera events without recreating the map or fetching per move frame', async () => {
+    const onViewportChange = vi.fn();
+    const view = render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        onViewportChange={onViewportChange}
+        points={[]}
+        selectedClientId={null}
+      />,
+    );
+
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    const map = mapHarness.maps[0]!;
+    map.emit('style.load');
+    expect(onViewportChange).toHaveBeenLastCalledWith({
+      east: 106.9,
+      north: 21.2,
+      south: 20.8,
+      west: 105.6,
+    });
+    vi.useFakeTimers();
+    for (let index = 0; index < 30; index += 1) map.emit('move');
+    for (let index = 0; index < 10; index += 1) map.emit('moveend');
+    expect(onViewportChange).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(RESTRICTED_ZONE_VIEWPORT_SETTLE_MS - 1));
+    expect(onViewportChange).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(1));
+    expect(onViewportChange).toHaveBeenCalledTimes(2);
+    expect(map.handlers.get('moveend')?.size).toBe(1);
+
+    for (let index = 0; index < 10; index += 1) {
+      view.rerender(
+        <RouteMap
+          fitInitialRoute={false}
+          isEditable
+          interactionMode={null}
+          layoutVersion={0}
+          onMapClick={vi.fn()}
+          onPointDragEnd={vi.fn()}
+          onSelectPoint={vi.fn()}
+          onViewportChange={onViewportChange}
+          points={[]}
+          selectedClientId={null}
+        />,
+      );
+    }
+    expect(map.handlers.get('moveend')?.size).toBe(1);
+    expect(mapHarness.maps).toHaveLength(1);
+  });
+
+  it('keeps one moveend listener through Strict Mode and removes the same reference on unmount', async () => {
+    const onViewportChange = vi.fn();
+    const view = render(
+      <StrictMode>
+        <RouteMap
+          fitInitialRoute={false}
+          isEditable
+          interactionMode={null}
+          layoutVersion={0}
+          onMapClick={vi.fn()}
+          onPointDragEnd={vi.fn()}
+          onSelectPoint={vi.fn()}
+          onViewportChange={onViewportChange}
+          points={[]}
+          selectedClientId={null}
+        />
+      </StrictMode>,
+    );
+
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    const map = mapHarness.maps[0]!;
+    expect(map.handlers.get('moveend')?.size).toBe(1);
+    view.unmount();
+    expect(map.handlers.get('moveend')?.size ?? 0).toBe(0);
+    expect(map.off).toHaveBeenCalledWith('moveend', expect.any(Function));
+  });
+
+  it('resizes MapLibre once for a real container size change and ignores duplicate observations', async () => {
+    let observerCallback: ResizeObserverCallback = () => undefined;
+    class ResizeObserverMock {
+      readonly disconnect = vi.fn();
+      readonly observe = vi.fn();
+      readonly unobserve = vi.fn();
+
+      constructor(callback: ResizeObserverCallback) {
+        observerCallback = callback;
+      }
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+    render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        selectedClientId={null}
+      />,
+    );
+
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    const map = mapHarness.maps[0]!;
+    map.emit('style.load');
+    await waitFor(() => expect(map.resize).toHaveBeenCalled());
+    const resizeCount = map.resize.mock.calls.length;
+    Object.defineProperty(map.container, 'clientWidth', { configurable: true, value: 960 });
+    Object.defineProperty(map.container, 'clientHeight', { configurable: true, value: 540 });
+    act(() => observerCallback([], {} as ResizeObserver));
+    expect(map.resize).toHaveBeenCalledTimes(resizeCount + 1);
+    act(() => observerCallback([], {} as ResizeObserver));
+    expect(map.resize).toHaveBeenCalledTimes(resizeCount + 1);
+  });
+
+  it('does not redraw restricted zones or recreate sources when only waypoints change', async () => {
+    const restrictedZones = [] as const;
+    const props = {
+      fitInitialRoute: false,
+      interactionMode: null,
+      isEditable: true,
+      layoutVersion: 0,
+      onMapClick: vi.fn(),
+      onPointDragEnd: vi.fn(),
+      onSelectPoint: vi.fn(),
+      restrictedZones,
+      selectedClientId: null,
+    } as const;
+    const view = render(<RouteMap {...props} points={[]} />);
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    const map = mapHarness.maps[0]!;
+    map.emit('style.load');
+    const zoneSource = map.sources.get('restricted-zone-analysis-zones')!;
+    await waitFor(() => expect(zoneSource.setData).toHaveBeenCalled());
+    const setDataCount = zoneSource.setData.mock.calls.length;
+    const sourceCount = map.addSource.mock.calls.length;
+    const layerCount = map.addLayer.mock.calls.length;
+
+    view.rerender(
+      <RouteMap
+        {...props}
+        points={[{ clientId: 'home', latitude: 21.02, longitude: 105.84, type: 'HOME' }]}
+      />,
+    );
+
+    expect(zoneSource.setData).toHaveBeenCalledTimes(setDataCount);
+    expect(map.addSource).toHaveBeenCalledTimes(sourceCount);
+    expect(map.addLayer).toHaveBeenCalledTimes(layerCount);
+    expect(mapHarness.maps).toHaveLength(1);
+  });
+
+  it('skips the main restricted-zone source when a new array has the same data version', async () => {
+    const props = {
+      fitInitialRoute: false,
+      interactionMode: null,
+      isEditable: true,
+      layoutVersion: 0,
+      onMapClick: vi.fn(),
+      onPointDragEnd: vi.fn(),
+      onSelectPoint: vi.fn(),
+      points: [],
+      restrictedZoneDataVersion: 'map-v1',
+      selectedClientId: null,
+    } as const;
+    const view = render(<RouteMap {...props} restrictedZones={[]} />);
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    const map = mapHarness.maps[0]!;
+    map.emit('style.load');
+    const zoneSource = map.sources.get('restricted-zone-analysis-zones')!;
+    await waitFor(() => expect(zoneSource.setData).toHaveBeenCalledOnce());
+
+    view.rerender(<RouteMap {...props} restrictedZones={[]} />);
+    expect(zoneSource.setData).toHaveBeenCalledOnce();
+
+    view.rerender(<RouteMap {...props} restrictedZoneDataVersion="map-v2" restrictedZones={[]} />);
+    await waitFor(() => expect(zoneSource.setData).toHaveBeenCalledTimes(2));
+    expect(mapHarness.maps).toHaveLength(1);
+  });
+
+  it('distinguishes restricted-zone loading, empty, and degraded states with retry', async () => {
+    const onRetryRestrictedZones = vi.fn();
+    const props = {
+      fitInitialRoute: false,
+      interactionMode: null,
+      isEditable: true,
+      layoutVersion: 0,
+      onMapClick: vi.fn(),
+      onPointDragEnd: vi.fn(),
+      onRetryRestrictedZones,
+      onSelectPoint: vi.fn(),
+      points: [],
+      selectedClientId: null,
+    } as const;
+    const view = render(<RouteMap {...props} restrictedZoneDataState="LOADING" />);
+
+    expect(screen.getByText('Đang tải khu vực hạn chế...')).toBeInTheDocument();
+    view.rerender(<RouteMap {...props} restrictedZoneDataState="EMPTY" />);
+    expect(
+      screen.getByText(/Không có khu vực hạn chế đang áp dụng trong vùng bản đồ này/),
+    ).toBeInTheDocument();
+    view.rerender(<RouteMap {...props} restrictedZoneDataState="ERROR" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('dữ liệu chưa đầy đủ');
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(onRetryRestrictedZones).toHaveBeenCalledOnce();
   });
 
   it('keeps route editing available and retries after a MapLibre load failure', async () => {

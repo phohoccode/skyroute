@@ -145,6 +145,19 @@ async function run(): Promise<void> {
     await seedRestrictedZones(importer);
     const analysis = await createAnalysis(dataSource, 1);
     const spatialQueries = new RestrictedZoneSpatialQueryService();
+    const mapBounds = { east: 106.7, north: 10.82, south: 10.74, west: 106.64 };
+    const plannerMapZones = await spatialQueries.findMapZones(
+      dataSource.manager,
+      scheduledAt,
+      mapBounds,
+    );
+    assert.ok(plannerMapZones.length > 0, 'expected active zones in the planner viewport');
+    assert.ok(plannerMapZones.every((zone) => zone.geometry.type === 'MultiPolygon'));
+    assert.ok(
+      plannerMapZones.every(
+        (zone) => zone.validity.from <= scheduledAt.toISOString() && zone.validity.until === null,
+      ),
+    );
     const provider = new RestrictedZoneAnalysisProviderService(dataSource, spatialQueries, {
       warningDistanceMeters: 100,
     });
@@ -219,6 +232,13 @@ async function run(): Promise<void> {
     assert.equal(zoneResponse.provider.state, 'AVAILABLE');
     assert.ok(zoneResponse.zones.length > 0);
     assert.ok(zoneResponse.zones.every((zone) => zone.geometry.type === 'MultiPolygon'));
+    const plannerMapZoneIds = new Set(plannerMapZones.map((zone) => zone.id));
+    assert.ok(
+      zoneResponse.zones.every((zone) =>
+        plannerMapZoneIds.has(`${zone.source.name}:${zone.source.zoneId}:${zone.source.version}`),
+      ),
+      'expected analysis zones to come from the same active map-zone set',
+    );
     assert.ok(!JSON.stringify(zoneResponse).includes('MULTIPOLYGON'));
     await assert.rejects(
       zoneReadService.getOwned(
@@ -295,6 +315,13 @@ async function run(): Promise<void> {
     assert.ok(
       activeAtStart.every((evaluation) => evaluation.zone.sourceZoneId !== 'demo-future-zone-d'),
     );
+    const mapAtStart = await spatialQueries.findMapZones(
+      dataSource.manager,
+      new Date('2020-01-01T00:00:00.000Z'),
+      mapBounds,
+    );
+    assert.ok(mapAtStart.some((zone) => zone.source.zoneId === 'demo-expired-zone-c'));
+    assert.ok(mapAtStart.every((zone) => zone.source.zoneId !== 'demo-future-zone-d'));
     const activeAtEnd = await spatialQueries.evaluateSegments(
       dataSource.manager,
       new Date('2021-01-01T00:00:00.000Z'),
@@ -304,6 +331,12 @@ async function run(): Promise<void> {
     assert.ok(
       activeAtEnd.every((evaluation) => evaluation.zone.sourceZoneId !== 'demo-expired-zone-c'),
     );
+    const mapAtEnd = await spatialQueries.findMapZones(
+      dataSource.manager,
+      new Date('2021-01-01T00:00:00.000Z'),
+      mapBounds,
+    );
+    assert.ok(mapAtEnd.every((zone) => zone.source.zoneId !== 'demo-expired-zone-c'));
 
     const rollbackAnalysis = await createAnalysis(dataSource, 2);
     await dataSource.query(`
@@ -364,6 +397,16 @@ async function run(): Promise<void> {
     );
     assert.ok(prohibitedVersions.length > 0, 'expected the latest zone version in candidates');
     assert.ok(prohibitedVersions.every((evaluation) => evaluation.zone.sourceVersion === 2));
+    const versionedMapZones = await spatialQueries.findMapZones(
+      dataSource.manager,
+      scheduledAt,
+      mapBounds,
+    );
+    const prohibitedMapVersions = versionedMapZones.filter(
+      (zone) => zone.source.zoneId === 'demo-prohibited-zone-a',
+    );
+    assert.equal(prohibitedMapVersions.length, 1);
+    assert.equal(prohibitedMapVersions[0]?.source.version, 2);
     const historicalZoneResponse = await zoneReadService.getOwned(
       { role: UserRole.USER, sessionId: 'm6-verifier-owner', userId: ownerId },
       analysis.id,

@@ -11,7 +11,7 @@ import {
   MoveUp,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   Control,
@@ -28,6 +28,12 @@ import type {
 import { useWatch } from 'react-hook-form';
 
 import { LazyRouteMap } from './lazy-route-map';
+import {
+  getMapDebugMode,
+  hashMapDebugValue,
+  recordMapDebug,
+  recordMapDebugEvent,
+} from './route-map-debug';
 import type { UserLocationRequestSource, UserLocationResolution } from './route-map.types';
 import { RouteCalculationPanel } from './route-calculation-panel';
 import { AnalysisPanel } from './analysis-panel';
@@ -37,7 +43,7 @@ import { WeatherResults } from './weather-results';
 import { TerrainResults } from './terrain-results';
 import { BatteryResults } from './battery-results';
 import type { RouteCalculation } from '../types';
-import type { FlightPlanFormValues } from '../validation/flight-plan-schemas';
+import { localDateTimeToIso, type FlightPlanFormValues } from '../validation/flight-plan-schemas';
 import { isValidRouteCoordinate, parseRouteCoordinate } from '../validation/route-coordinate';
 import { getAnalysisEligibility } from '../analysis-eligibility';
 import {
@@ -54,11 +60,22 @@ import {
   refreshAnalysisWeather,
   retryAnalysis,
   submitAnalysis,
+  type RestrictedZoneAnalysisZone,
 } from '../api/analysis-api';
 import { useAnalysisProgress } from '../hooks/use-analysis-progress';
 import { ApiClientError } from '@web/features/auth/api/api-client';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
+import {
+  expandRestrictedZoneMapBounds,
+  getRestrictedZoneMap,
+  normalizeRestrictedZoneMapBounds,
+  restrictedZoneMapBoundsContain,
+  restrictedZoneMapQueryKeys,
+  type RestrictedZoneMapBounds,
+  type RestrictedZoneMapResponse,
+  type RestrictedZoneMapZone,
+} from '@web/features/restricted-zones/api/restricted-zone-map-api';
 import { buttonStyles } from '@web/components/ui/button';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
@@ -146,6 +163,52 @@ function pointLabel(point: RoutePointValues, index: number): string {
   return point.type === 'HOME' ? 'Điểm xuất phát' : `Điểm hành trình ${index}`;
 }
 
+function toPlannerRestrictedZone(zone: RestrictedZoneMapZone): RestrictedZoneAnalysisZone {
+  return {
+    affectedSegmentIndexes: [],
+    dataQuality:
+      zone.source.name === 'SkyRoute Demo' ||
+      zone.source.reference?.startsWith('DEMO_DATA:') === true
+        ? 'DEMO'
+        : 'UNKNOWN',
+    description: zone.description,
+    findings: [],
+    freshness: {
+      fetchedAt: zone.fetchedAt,
+      importedAt: zone.importedAt,
+      sourceIssuedAt: zone.sourceIssuedAt,
+    },
+    geometry: zone.geometry,
+    id: zone.id,
+    name: zone.name,
+    severity: zone.severity,
+    source: zone.source,
+    type: zone.type,
+    validity: zone.validity,
+  };
+}
+
+function mergeRestrictedZones(
+  mapZones: readonly RestrictedZoneMapZone[] | undefined,
+  analysisZones: readonly RestrictedZoneAnalysisZone[],
+): readonly RestrictedZoneAnalysisZone[] {
+  if (mapZones === undefined) return analysisZones;
+  const analysisById = new Map(analysisZones.map((zone) => [zone.id, zone] as const));
+  return mapZones.map((zone) => {
+    const mapZone = toPlannerRestrictedZone(zone);
+    const analysisZone = analysisById.get(zone.id);
+    return analysisZone === undefined
+      ? mapZone
+      : {
+          ...mapZone,
+          affectedSegmentIndexes: analysisZone.affectedSegmentIndexes,
+          findings: analysisZone.findings,
+        };
+  });
+}
+
+const emptyRestrictedZones: readonly RestrictedZoneAnalysisZone[] = [];
+
 export function RouteEditor({
   analysisOpen,
   append,
@@ -183,6 +246,7 @@ export function RouteEditor({
   const queryClient = useQueryClient();
   const points = useWatch({ control, name: 'waypoints' });
   const planName = useWatch({ control, name: 'name' });
+  const scheduledAt = useWatch({ control, name: 'scheduledAt' });
   const [interactionMode, setInteractionMode] = useState<InteractionMode>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [homeReplacement, setHomeReplacement] = useState<HomeReplacement | null>(null);
@@ -199,6 +263,23 @@ export function RouteEditor({
     focusTimelineKey ?? null,
   );
   const [announcement, setAnnouncement] = useState('');
+  const [restrictedZoneMapBounds, setRestrictedZoneMapBounds] =
+    useState<RestrictedZoneMapBounds | null>(null);
+  const [lastRestrictedZoneMapData, setLastRestrictedZoneMapData] =
+    useState<RestrictedZoneMapResponse | null>(null);
+  const restrictedZoneRequestedCoverageRef = useRef<Readonly<{
+    bounds: RestrictedZoneMapBounds;
+    effectiveAt: string;
+  }> | null>(null);
+  const restrictedZoneSuccessfulCoverageRef = useRef<Readonly<{
+    bounds: RestrictedZoneMapBounds;
+    effectiveAt: string;
+  }> | null>(null);
+  const restrictedZoneRequestSequenceRef = useRef(0);
+  const previousRestrictedZoneQueryRef = useRef<Readonly<{
+    effectiveAt: string | null;
+    hash: string;
+  }> | null>(null);
   const pointsRef = useRef(points);
   const cardRefs = useRef(new Map<string, HTMLElement>());
   const actionRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -234,6 +315,73 @@ export function RouteEditor({
   const analysisState =
     analysisProgress.state ??
     (hydratedAnalysis?.analysisId === analysisId ? hydratedAnalysis : null);
+  const restrictedZoneEffectiveAt = localDateTimeToIso(scheduledAt);
+  const restrictedZoneQueryHash = hashMapDebugValue(
+    JSON.stringify([restrictedZoneEffectiveAt, restrictedZoneMapBounds]),
+  );
+  const restrictedZoneMapQuery = useQuery<RestrictedZoneMapResponse>({
+    enabled: restrictedZoneMapBounds !== null && restrictedZoneEffectiveAt !== null,
+    placeholderData: (previous) => previous,
+    queryFn: async ({ signal }) => {
+      if (restrictedZoneMapBounds === null || restrictedZoneEffectiveAt === null) {
+        throw new Error('RESTRICTED_ZONE_MAP_CONTEXT_REQUIRED');
+      }
+      const requestSequence = ++restrictedZoneRequestSequenceRef.current;
+      restrictedZoneRequestedCoverageRef.current = {
+        bounds: restrictedZoneMapBounds,
+        effectiveAt: restrictedZoneEffectiveAt,
+      };
+      recordMapDebug('requestStartCount', 'restricted-zone.request.started', {
+        queryHash: restrictedZoneQueryHash,
+        requestSequence,
+      });
+      try {
+        const response = await getRestrictedZoneMap(
+          request,
+          restrictedZoneMapBounds,
+          restrictedZoneEffectiveAt,
+          signal,
+        );
+        if (signal.aborted) {
+          recordMapDebug('requestAbortCount', 'restricted-zone.request.aborted', {
+            queryHash: restrictedZoneQueryHash,
+            requestSequence,
+          });
+        } else {
+          recordMapDebug('requestSuccessCount', 'restricted-zone.request.succeeded', {
+            dataVersion: response.dataVersion,
+            queryHash: restrictedZoneQueryHash,
+            requestSequence,
+          });
+        }
+        if (!signal.aborted && requestSequence === restrictedZoneRequestSequenceRef.current) {
+          restrictedZoneSuccessfulCoverageRef.current = {
+            bounds: restrictedZoneMapBounds,
+            effectiveAt: restrictedZoneEffectiveAt,
+          };
+          setLastRestrictedZoneMapData(response);
+        }
+        return response;
+      } catch (error) {
+        if (requestSequence === restrictedZoneRequestSequenceRef.current) {
+          restrictedZoneRequestedCoverageRef.current = null;
+        }
+        recordMapDebug(
+          signal.aborted ? 'requestAbortCount' : 'requestErrorCount',
+          signal.aborted ? 'restricted-zone.request.aborted' : 'restricted-zone.request.failed',
+          { queryHash: restrictedZoneQueryHash, requestSequence },
+        );
+        throw error;
+      }
+    },
+    queryKey:
+      restrictedZoneMapBounds === null || restrictedZoneEffectiveAt === null
+        ? restrictedZoneMapQueryKeys.all
+        : restrictedZoneMapQueryKeys.viewport(restrictedZoneMapBounds, restrictedZoneEffectiveAt),
+    retry: (failureCount, error) =>
+      !(error instanceof ApiClientError && error.options.status === 401) && failureCount < 2,
+    staleTime: 30_000,
+  });
   const restrictedZonesQuery = useQuery({
     enabled:
       analysisId !== null &&
@@ -315,7 +463,27 @@ export function RouteEditor({
       selectAnalysis(submission.id);
     },
   });
-  const restrictedZones = restrictedZonesQuery.data?.zones ?? [];
+  const visibleRestrictedZoneMapData =
+    restrictedZoneEffectiveAt === null
+      ? null
+      : (restrictedZoneMapQuery.data ?? lastRestrictedZoneMapData);
+  const analysisRestrictedZones = restrictedZonesQuery.data?.zones ?? emptyRestrictedZones;
+  const restrictedZones = useMemo(
+    () => mergeRestrictedZones(visibleRestrictedZoneMapData?.zones, analysisRestrictedZones),
+    [analysisRestrictedZones, visibleRestrictedZoneMapData?.zones],
+  );
+  const restrictedZoneDataVersion =
+    visibleRestrictedZoneMapData?.dataVersion ??
+    `analysis:${analysisId ?? 'none'}:${restrictedZonesQuery.dataUpdatedAt}`;
+  const restrictedZoneMapState = restrictedZoneMapQuery.isError
+    ? 'ERROR'
+    : visibleRestrictedZoneMapData === null
+      ? 'LOADING'
+      : restrictedZoneMapQuery.isFetching
+        ? 'REFRESHING'
+        : visibleRestrictedZoneMapData.zones.length === 0
+          ? 'EMPTY'
+          : 'READY';
   const visibleWeather = weatherQuery.data ?? previousWeatherQuery.data;
   const weatherShowsPrevious =
     weatherQuery.data === undefined && previousWeatherQuery.data !== undefined;
@@ -326,6 +494,78 @@ export function RouteEditor({
   useEffect(() => {
     pointsRef.current = points;
   }, [points]);
+
+  useEffect(() => {
+    recordMapDebug('activeRestrictedZoneConsumers', 'restricted-zone.consumer.mounted');
+    return () =>
+      recordMapDebug('activeRestrictedZoneConsumers', 'restricted-zone.consumer.unmounted', {}, -1);
+  }, []);
+
+  useEffect(() => {
+    const previous = previousRestrictedZoneQueryRef.current;
+    const reason =
+      previous === null
+        ? 'mount'
+        : previous.effectiveAt !== restrictedZoneEffectiveAt
+          ? 'effectiveAt'
+          : 'bounds';
+    if (previous?.hash !== restrictedZoneQueryHash) {
+      recordMapDebugEvent('restricted-zone.query-key.changed', {
+        nextHash: restrictedZoneQueryHash,
+        previousHash: previous?.hash ?? null,
+        reason,
+      });
+      previousRestrictedZoneQueryRef.current = {
+        effectiveAt: restrictedZoneEffectiveAt,
+        hash: restrictedZoneQueryHash,
+      };
+    }
+  }, [restrictedZoneEffectiveAt, restrictedZoneQueryHash]);
+
+  const updateRestrictedZoneMapBounds = useCallback(
+    (bounds: RestrictedZoneMapBounds): void => {
+      const viewport = normalizeRestrictedZoneMapBounds(bounds);
+      if (getMapDebugMode() === 'NO_API') {
+        recordMapDebugEvent('restricted-zone.viewport.ignored', { reason: 'debug-no-api' });
+        return;
+      }
+      const successfulCoverage = restrictedZoneSuccessfulCoverageRef.current;
+      if (
+        restrictedZoneEffectiveAt !== null &&
+        successfulCoverage?.effectiveAt === restrictedZoneEffectiveAt &&
+        restrictedZoneMapBoundsContain(successfulCoverage.bounds, viewport)
+      ) {
+        recordMapDebugEvent('restricted-zone.viewport.ignored', { reason: 'loaded-coverage' });
+        return;
+      }
+      const requestedCoverage = restrictedZoneRequestedCoverageRef.current;
+      if (
+        restrictedZoneEffectiveAt !== null &&
+        requestedCoverage?.effectiveAt === restrictedZoneEffectiveAt &&
+        restrictedZoneMapBoundsContain(requestedCoverage.bounds, viewport)
+      ) {
+        recordMapDebugEvent('restricted-zone.viewport.ignored', { reason: 'pending-coverage' });
+        return;
+      }
+      const coverage = expandRestrictedZoneMapBounds(viewport);
+      if (restrictedZoneEffectiveAt !== null) {
+        restrictedZoneRequestedCoverageRef.current = {
+          bounds: coverage,
+          effectiveAt: restrictedZoneEffectiveAt,
+        };
+      }
+      setRestrictedZoneMapBounds((current) =>
+        current !== null &&
+        current.east === coverage.east &&
+        current.north === coverage.north &&
+        current.south === coverage.south &&
+        current.west === coverage.west
+          ? current
+          : coverage,
+      );
+    },
+    [restrictedZoneEffectiveAt],
+  );
 
   const selectAnalysis = useCallback((nextAnalysisId: string): void => {
     setAnalysisId((currentAnalysisId) => {
@@ -736,7 +976,9 @@ export function RouteEditor({
             layoutVersion={0}
             onMapClick={handleMapClick}
             onPointDragEnd={updateCoordinates}
+            onRetryRestrictedZones={() => void restrictedZoneMapQuery.refetch()}
             onUserLocationResolved={handleUserLocationResolved}
+            onViewportChange={updateRestrictedZoneMapBounds}
             onClearRestrictedZoneSelection={() => {
               setSelectedRestrictedZoneId(null);
               setSelectedRestrictedZoneFindingKey(null);
@@ -794,7 +1036,11 @@ export function RouteEditor({
                 </button>
               </>
             }
-            restrictedZoneScheduledAt={restrictedZonesQuery.data?.scheduledAt ?? null}
+            restrictedZoneDataState={restrictedZoneMapState}
+            restrictedZoneDataVersion={restrictedZoneDataVersion}
+            restrictedZoneScheduledAt={
+              visibleRestrictedZoneMapData?.effectiveAt ?? restrictedZoneEffectiveAt
+            }
             restrictedZones={restrictedZones}
             onSelectWeatherSample={(sampleKey) => {
               setSelectedWeatherSampleKey(sampleKey);

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StrictMode, useState, type ReactNode } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,21 +16,38 @@ import {
 import type { RouteCalculation } from '@web/features/flight-plans/types';
 import type { FlightPlanFormValues } from '@web/features/flight-plans/validation/flight-plan-schemas';
 import { ApiClientError } from '@web/features/auth/api/api-client';
+import type * as RestrictedZoneMapApiModule from '@web/features/restricted-zones/api/restricted-zone-map-api';
+import {
+  getRestrictedZoneMap,
+  type RestrictedZoneMapResponse,
+} from '@web/features/restricted-zones/api/restricted-zone-map-api';
 
 vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
   LazyRouteMap: ({
     onMapClick,
     onPointDragEnd,
+    onRetryRestrictedZones,
     onSelectPoint,
     onUserLocationResolved,
+    onViewportChange,
     points,
+    restrictedZoneDataState,
+    restrictedZoneDataVersion,
+    restrictedZoneScheduledAt,
+    restrictedZones,
     toolbarActions,
   }: Readonly<{
     onMapClick(longitude: number, latitude: number): void;
     onPointDragEnd(clientId: string, longitude: number, latitude: number): void;
+    onRetryRestrictedZones(): void;
     onSelectPoint(clientId: string): void;
     onUserLocationResolved(longitude: number, latitude: number, source: 'AUTO' | 'USER'): string;
+    onViewportChange(bounds: { east: number; north: number; south: number; west: number }): void;
     points: readonly FlightPlanFormValues['waypoints'][number][];
+    restrictedZoneDataState: string;
+    restrictedZoneDataVersion: string;
+    restrictedZoneScheduledAt: string | null;
+    restrictedZones: readonly unknown[];
     toolbarActions?: ReactNode;
   }>) => (
     <div data-testid="mock-route-map">
@@ -47,6 +64,51 @@ vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
       <button onClick={() => onUserLocationResolved(106.8, 10.78, 'AUTO')} type="button">
         Resolve automatic location
       </button>
+      <button
+        onClick={() =>
+          onViewportChange({
+            east: 106.91231,
+            north: 21.21231,
+            south: 20.81239,
+            west: 105.61239,
+          })
+        }
+        type="button"
+      >
+        Report Hanoi viewport
+      </button>
+      <button
+        onClick={() =>
+          onViewportChange({
+            east: 106.91232,
+            north: 21.21232,
+            south: 20.81238,
+            west: 105.61238,
+          })
+        }
+        type="button"
+      >
+        Report noisy Hanoi viewport
+      </button>
+      <button
+        onClick={() => onViewportChange({ east: 107.1, north: 21.3, south: 20.9, west: 105.8 })}
+        type="button"
+      >
+        Pan within Hanoi coverage
+      </button>
+      <button
+        onClick={() => onViewportChange({ east: 109, north: 22, south: 20.9, west: 107.5 })}
+        type="button"
+      >
+        Pan outside Hanoi coverage
+      </button>
+      <button onClick={onRetryRestrictedZones} type="button">
+        Retry restricted zones
+      </button>
+      <output data-testid="restricted-zone-map-state">{restrictedZoneDataState}</output>
+      <output data-testid="restricted-zone-map-version">{restrictedZoneDataVersion}</output>
+      <output data-testid="restricted-zone-map-count">{restrictedZones.length}</output>
+      <output data-testid="restricted-zone-map-time">{restrictedZoneScheduledAt}</output>
       {points.map((point) => (
         <button key={point.clientId} onClick={() => onSelectPoint(point.clientId)} type="button">
           Select {point.clientId}
@@ -55,6 +117,11 @@ vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
     </div>
   ),
 }));
+
+vi.mock('@web/features/restricted-zones/api/restricted-zone-map-api', async (importOriginal) => {
+  const original = await importOriginal<typeof RestrictedZoneMapApiModule>();
+  return { ...original, getRestrictedZoneMap: vi.fn() };
+});
 
 const progressHarness = vi.hoisted(() => ({
   connection: null as 'POLLING' | 'STREAMING' | null,
@@ -294,9 +361,20 @@ function RouteEditorHarness({
         <button onClick={() => waypoints.remove(1)} type="button">
           Simulate point removed by refetch
         </button>
+        <button onClick={() => form.setValue('scheduledAt', '2030-01-01T11:00')} type="button">
+          Change planned time
+        </button>
       </form>
     </QueryClientProvider>
   );
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((promiseResolve) => {
+    resolve = promiseResolve;
+  });
+  return { promise, resolve };
 }
 
 describe('RouteEditor', () => {
@@ -321,6 +399,187 @@ describe('RouteEditor', () => {
       scheduledAt: '2030-01-01',
       zones: [],
     });
+    vi.mocked(getRestrictedZoneMap).mockReset();
+    vi.mocked(getRestrictedZoneMap).mockResolvedValue({
+      dataVersion: 'map-v1',
+      effectiveAt: '2030-01-01T03:00:00.000Z',
+      generatedAt: '2030-01-01T03:00:01.000Z',
+      zones: [
+        {
+          description: 'Published Hanoi zone',
+          fetchedAt: '2029-12-31T00:00:00.000Z',
+          geometry: {
+            coordinates: [
+              [
+                [
+                  [105.8, 21],
+                  [106, 21],
+                  [106, 21.2],
+                  [105.8, 21],
+                ],
+              ],
+            ],
+            type: 'MultiPolygon',
+          },
+          geometryHash: 'a'.repeat(64),
+          id: 'SkyRoute Admin:HAN-001:1',
+          importedAt: '2029-12-31T00:00:00.000Z',
+          name: 'Published Hanoi zone',
+          rowVersion: 1,
+          severity: 'CRITICAL',
+          source: {
+            name: 'SkyRoute Admin',
+            reference: null,
+            version: 1,
+            zoneId: 'HAN-001',
+          },
+          sourceIssuedAt: null,
+          type: 'PROHIBITED',
+          validity: { from: '2029-01-01T00:00:00.000Z', until: null },
+        },
+      ],
+    });
+  });
+
+  it('loads published zones for the map viewport and planned flight time before analysis', async () => {
+    render(<RouteEditorHarness />);
+
+    expect(getRestrictedZoneMap).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Report Hanoi viewport' }));
+
+    await waitFor(() => expect(getRestrictedZoneMap).toHaveBeenCalledTimes(1));
+    expect(getRestrictedZoneMap).toHaveBeenLastCalledWith(
+      expect.any(Function),
+      { east: 107.5625, north: 21.4125, south: 20.6122, west: 104.9622 },
+      expect.any(String),
+      expect.any(AbortSignal),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('restricted-zone-map-count')).toHaveTextContent('1'),
+    );
+    expect(screen.getByTestId('restricted-zone-map-state')).toHaveTextContent('READY');
+    expect(screen.getByTestId('restricted-zone-map-time')).not.toHaveTextContent('null');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Report Hanoi viewport' }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(getRestrictedZoneMap).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Report noisy Hanoi viewport' }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(getRestrictedZoneMap).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Pan within Hanoi coverage' }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(getRestrictedZoneMap).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Drag home marker' }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(getRestrictedZoneMap).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pan outside Hanoi coverage' }));
+    await waitFor(() => expect(getRestrictedZoneMap).toHaveBeenCalledTimes(2));
+    expect(getRestrictedZoneMap).toHaveBeenLastCalledWith(
+      expect.any(Function),
+      { east: 109.75, north: 22.55, south: 20.3499, west: 106.75 },
+      expect.any(String),
+      expect.any(AbortSignal),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change planned time' }));
+    await waitFor(() => expect(getRestrictedZoneMap).toHaveBeenCalledTimes(3));
+    expect(vi.mocked(getRestrictedZoneMap).mock.calls[2]?.[2]).not.toBe(
+      vi.mocked(getRestrictedZoneMap).mock.calls[1]?.[2],
+    );
+  });
+
+  it('aborts the previous viewport request and ignores its late response', async () => {
+    const requestA = deferred<RestrictedZoneMapResponse>();
+    const requestB = deferred<RestrictedZoneMapResponse>();
+    let signalA: AbortSignal | undefined;
+    vi.mocked(getRestrictedZoneMap)
+      .mockImplementationOnce((_request, _bounds, _effectiveAt, signal) => {
+        signalA = signal;
+        return requestA.promise;
+      })
+      .mockImplementationOnce(() => requestB.promise);
+    render(<RouteEditorHarness />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Report Hanoi viewport' }));
+    await waitFor(() => expect(getRestrictedZoneMap).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Pan outside Hanoi coverage' }));
+    await waitFor(() => expect(getRestrictedZoneMap).toHaveBeenCalledTimes(2));
+    expect(signalA?.aborted).toBe(true);
+
+    act(() =>
+      requestB.resolve({
+        dataVersion: 'viewport-b',
+        effectiveAt: '2030-01-01T03:00:00.000Z',
+        generatedAt: '2030-01-01T03:00:01.000Z',
+        zones: [],
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('restricted-zone-map-state')).toHaveTextContent('EMPTY'),
+    );
+
+    act(() =>
+      requestA.resolve({
+        dataVersion: 'viewport-a-stale',
+        effectiveAt: '2030-01-01T03:00:00.000Z',
+        generatedAt: '2030-01-01T03:00:02.000Z',
+        zones: [
+          {
+            description: null,
+            fetchedAt: '2029-12-31T00:00:00.000Z',
+            geometry: {
+              coordinates: [
+                [
+                  [
+                    [105.8, 21],
+                    [106, 21],
+                    [106, 21.2],
+                    [105.8, 21],
+                  ],
+                ],
+              ],
+              type: 'MultiPolygon',
+            },
+            geometryHash: 'b'.repeat(64),
+            id: 'stale-zone',
+            importedAt: '2029-12-31T00:00:00.000Z',
+            name: 'Stale zone',
+            rowVersion: 1,
+            severity: 'WARNING',
+            source: { name: 'Verifier', reference: null, version: 1, zoneId: 'stale-zone' },
+            sourceIssuedAt: null,
+            type: 'WARNING',
+            validity: { from: '2029-01-01T00:00:00.000Z', until: null },
+          },
+        ],
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByTestId('restricted-zone-map-count')).toHaveTextContent('0');
+    expect(screen.getByTestId('restricted-zone-map-state')).toHaveTextContent('EMPTY');
+  });
+
+  it('keeps the last successful polygons when a background viewport update fails', async () => {
+    render(<RouteEditorHarness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Report Hanoi viewport' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('restricted-zone-map-count')).toHaveTextContent('1'),
+    );
+    vi.mocked(getRestrictedZoneMap).mockRejectedValue(
+      new ApiClientError('Unavailable', {
+        code: 'RESTRICTED_ZONE_MAP_UNAVAILABLE',
+        correlationId: 'test-correlation',
+        status: 401,
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pan outside Hanoi coverage' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('restricted-zone-map-state')).toHaveTextContent('ERROR'),
+    );
+    expect(screen.getByTestId('restricted-zone-map-count')).toHaveTextContent('1');
   });
 
   it('keeps a full-width map mounted while the responsive inspector opens and closes', () => {

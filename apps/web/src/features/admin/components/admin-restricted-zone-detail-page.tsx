@@ -40,8 +40,28 @@ import { getSeverityPresentation } from '@web/components/status/severity-present
 import { getRestrictedZoneTypePresentation } from '@web/components/status/airspace-status-presentations';
 import { AdminHelpDialog } from '@web/components/shared/admin-help-dialog';
 import { RestrictedZoneHelpContent } from '@web/features/admin/components/restricted-zone-help-content';
+import { restrictedZoneMapQueryKeys } from '@web/features/restricted-zones/api/restricted-zone-map-api';
 
 type Action = 'archive' | 'publish' | 'version' | null;
+
+function consumptionMessage(zone: AdminRestrictedZone): string {
+  if (zone.status === 'DRAFT') {
+    return 'Bản nháp này chưa xuất hiện trên bản đồ hoặc trong phân tích chuyến bay. Hãy xem trước và phát hành để áp dụng.';
+  }
+  if (zone.status === 'ARCHIVED') {
+    return 'Phiên bản này đã được lưu trữ và không còn được dùng cho kế hoạch hoặc phân tích mới.';
+  }
+  const now = Date.now();
+  const startsAt = new Date(zone.effectiveFrom).getTime();
+  const endsAt = zone.effectiveTo === null ? null : new Date(zone.effectiveTo).getTime();
+  if (startsAt > now) {
+    return `Phiên bản đã phát hành và sẽ được dùng cho chuyến bay dự kiến từ ${formatDate(zone.effectiveFrom)}.`;
+  }
+  if (endsAt !== null && endsAt <= now) {
+    return 'Phiên bản đã phát hành nhưng khoảng hiệu lực đã kết thúc. Phiên bản này không còn được dùng cho kế hoạch hoặc phân tích mới.';
+  }
+  return 'Phiên bản này đang được dùng trên bản đồ và trong phân tích cho các chuyến bay thuộc khoảng hiệu lực.';
+}
 
 export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: string }>) {
   const { request, state } = useAuth();
@@ -88,6 +108,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
         window.location.assign(`/admin/restricted-zones/${result.id}`);
       } else {
         await refresh(result);
+        await queryClient.invalidateQueries({ queryKey: restrictedZoneMapQueryKeys.all });
         focusMainHeadingAfterDialogClose();
       }
     },
@@ -134,6 +155,9 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
               effectiveUntil={value.effectiveTo}
             />
           </div>
+          <p className="mt-3 max-w-3xl text-sm text-muted-foreground">
+            {consumptionMessage(value)}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <AdminHelpDialog
@@ -216,8 +240,8 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {draft
-            ? 'Xem trước hình học hiện tại trước khi lưu. Bản nháp không ảnh hưởng phân tích.'
-            : 'Phiên bản đang hoạt động hoặc đã lưu trữ không thể chỉnh sửa. Hãy tạo phiên bản mới để thay đổi.'}
+            ? 'Xem trước hình học hiện tại trước khi lưu. Bản nháp không ảnh hưởng bản đồ hoặc phân tích.'
+            : 'Phiên bản đã phát hành hoặc lưu trữ không thể chỉnh sửa trực tiếp. Hãy tạo phiên bản mới để thay đổi.'}
         </p>
         <div className="mt-5">
           {draft ? (
