@@ -103,6 +103,28 @@ describe('ApiExceptionFilter', () => {
     expect(result.body.error.details).toEqual(['name must be a string', 'password=[REDACTED]']);
   });
 
+  it('preserves allowlisted structured field errors without exposing raw messages', () => {
+    const result = execute(
+      new BadRequestException({
+        code: 'SAFETY_RULE_VALIDATION_FAILED',
+        fieldErrors: [
+          { code: 'MISSING_FINDING_CODE', path: 'rules.1.condition.findingCodes' },
+          { code: 'password=unsafe', path: 'rules.1.message' },
+          { code: 'INVALID_PENALTY_CAP', path: 'rules[1].condition.maximumPenalty' },
+        ],
+        message: 'Safety rule validation failed.',
+      }),
+    );
+
+    expect(result.statusCode).toBe(400);
+    expect(result.body.error.code).toBe('SAFETY_RULE_VALIDATION_FAILED');
+    expect(result.body.error.fieldErrors).toEqual([
+      { code: 'MISSING_FINDING_CODE', path: 'rules.1.condition.findingCodes' },
+      { code: 'INVALID_PENALTY_CAP', path: 'rules[1].condition.maximumPenalty' },
+    ]);
+    expect(JSON.stringify(result.body)).not.toContain('password=unsafe');
+  });
+
   it('normalizes unexpected errors without returning stack traces', () => {
     const result = execute(new Error('password=internal-value'));
 

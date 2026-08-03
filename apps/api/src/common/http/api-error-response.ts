@@ -162,6 +162,11 @@ export const API_ERROR_CODES = {
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[keyof typeof API_ERROR_CODES];
 
+export type ApiFieldError = Readonly<{
+  code: string;
+  path: string;
+}>;
+
 export type ApiErrorResponse = Readonly<{
   success: false;
   error: Readonly<{
@@ -170,6 +175,7 @@ export type ApiErrorResponse = Readonly<{
     details: readonly string[];
     correlationId: string;
     retryAfterSeconds?: number;
+    fieldErrors?: readonly ApiFieldError[];
   }>;
   timestamp: string;
   path: string;

@@ -177,11 +177,11 @@ function auditSnapshot(detail: RuleSetDetail): Record<string, unknown> {
 }
 
 function validationFailure(validation: SafetyRuleValidationResult): BadRequestException {
-  return apiError(
-    'badRequest',
-    'SAFETY_RULE_VALIDATION_FAILED',
-    validation.errors[0]?.message ?? 'Safety rule validation failed.',
-  );
+  return new BadRequestException({
+    code: API_ERROR_CODES.SAFETY_RULE_VALIDATION_FAILED,
+    fieldErrors: validation.errors.map(({ code, path }) => ({ code, path })),
+    message: 'Safety rule validation failed.',
+  });
 }
 
 @Injectable()

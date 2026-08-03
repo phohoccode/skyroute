@@ -38,6 +38,8 @@ import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 import { StatusBadge as SemanticStatusBadge } from '@web/components/status/status-badge';
 import { getSeverityPresentation } from '@web/components/status/severity-presentations';
 import { getRestrictedZoneTypePresentation } from '@web/components/status/airspace-status-presentations';
+import { AdminHelpDialog } from '@web/components/shared/admin-help-dialog';
+import { RestrictedZoneHelpContent } from '@web/features/admin/components/restricted-zone-help-content';
 
 type Action = 'archive' | 'publish' | 'version' | null;
 
@@ -134,6 +136,12 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <AdminHelpDialog
+            description="Tìm hiểu cách chỉnh sửa hình học, kiểm tra bản nháp và quản lý vòng đời khu vực."
+            title="Hướng dẫn quản lý khu vực hạn chế"
+          >
+            <RestrictedZoneHelpContent />
+          </AdminHelpDialog>
           {draft ? (
             <button
               className={primaryButtonClass}

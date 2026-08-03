@@ -3,11 +3,17 @@ type ApiErrorEnvelope = Readonly<{
     code: string;
     correlationId: string;
     details: readonly string[];
+    fieldErrors?: readonly ApiClientFieldError[];
     message: string;
   }>;
   path: string;
   success: false;
   timestamp: string;
+}>;
+
+export type ApiClientFieldError = Readonly<{
+  code: string;
+  path: string;
 }>;
 
 export class ApiClientError extends Error {
@@ -17,6 +23,7 @@ export class ApiClientError extends Error {
       code: string;
       correlationId: string | null;
       details?: readonly string[];
+      fieldErrors?: readonly ApiClientFieldError[];
       retryAfterSeconds?: number;
       status: number;
     }>,
@@ -50,6 +57,17 @@ function isApiErrorEnvelope(value: unknown): value is ApiErrorEnvelope {
     'message' in value.error &&
     typeof value.error.message === 'string'
   );
+}
+
+function getApiFieldErrors(value: unknown): readonly ApiClientFieldError[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const fieldErrors = value.flatMap((item): ApiClientFieldError[] => {
+    if (typeof item !== 'object' || item === null) return [];
+    const code = Reflect.get(item, 'code');
+    const path = Reflect.get(item, 'path');
+    return typeof code === 'string' && typeof path === 'string' ? [{ code, path }] : [];
+  });
+  return fieldErrors.length > 0 ? fieldErrors : undefined;
 }
 
 export function getApiBaseUrl(): string {
@@ -97,6 +115,7 @@ export async function requestJson<T>(
         code: payload.error.code,
         correlationId: payload.error.correlationId ?? correlationId,
         details: payload.error.details,
+        fieldErrors: getApiFieldErrors(payload.error.fieldErrors),
         ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
         status: response.status,
       });
@@ -128,6 +147,7 @@ export async function requestStream(
       code: payload.error.code,
       correlationId: payload.error.correlationId ?? response.headers.get('x-correlation-id'),
       details: payload.error.details,
+      fieldErrors: getApiFieldErrors(payload.error.fieldErrors),
       status: response.status,
     });
   }

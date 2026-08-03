@@ -44,6 +44,7 @@ describe('API client', () => {
             code: 'INVALID_ACCESS_TOKEN',
             message: 'Access token is invalid',
             details: ['Mẫu số 2 bị xung đột.'],
+            fieldErrors: [{ code: 'MISSING_FINDING_CODE', path: 'rules.1.condition.findingCodes' }],
             correlationId: 'envelope-correlation-id',
           },
           timestamp: '2026-07-19T00:00:00.000Z',
@@ -59,6 +60,7 @@ describe('API client', () => {
         code: 'INVALID_ACCESS_TOKEN',
         correlationId: 'envelope-correlation-id',
         details: ['Mẫu số 2 bị xung đột.'],
+        fieldErrors: [{ code: 'MISSING_FINDING_CODE', path: 'rules.1.condition.findingCodes' }],
         status: 401,
       },
     } satisfies Partial<ApiClientError>);

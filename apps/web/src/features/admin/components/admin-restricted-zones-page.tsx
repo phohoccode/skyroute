@@ -41,6 +41,7 @@ import {
   restrictedZoneGeoJsonAcceptedFileTypes,
   restrictedZoneGeoJsonMaxBytes,
 } from '@web/features/admin/validation/restricted-zone-file';
+import { cn } from '@web/lib/utils';
 
 export function AdminRestrictedZonesPage() {
   const { request, state } = useAuth();
@@ -259,7 +260,7 @@ export function AdminRestrictedZonesPage() {
                 <tbody>
                   {zonePage.items.map((zone) => (
                     <tr className="border-b" key={zone.id}>
-                      <td className="p-3">
+                      <td className="p-3 whitespace-nowrap">
                         <p className="font-medium">{zone.name}</p>
                         <p className="text-muted-foreground">{zone.code}</p>
                       </td>
@@ -283,23 +284,26 @@ export function AdminRestrictedZonesPage() {
                           />
                         </div>
                       </td>
-                      <td className="p-3">
+                      <td className="p-3 whitespace-nowrap">
                         <p>{formatDate(zone.effectiveFrom)}</p>
                         <p className="text-xs text-muted-foreground">
                           đến {formatDate(zone.effectiveTo)}
                         </p>
                       </td>
-                      <td className="p-3">
+                      <td className="p-3 whitespace-nowrap">
                         {zone.altitudeFloorM ?? 'Không giới hạn'} -{' '}
                         {zone.altitudeCeilingM ?? 'Không giới hạn'}
                       </td>
-                      <td className="p-3">
+                      <td className="p-3 whitespace-nowrap">
                         {zone.geometrySummary.polygonCount} đa giác,{' '}
                         {zone.geometrySummary.vertexCount} đỉnh
                       </td>
-                      <td className="p-3">{formatDate(zone.updatedAt)}</td>
-                      <td className="p-3 text-right">
-                        <Link className={buttonClass} href={`/admin/restricted-zones/${zone.id}`}>
+                      <td className="p-3 whitespace-nowrap">{formatDate(zone.updatedAt)}</td>
+                      <td className="p-3 whitespace-nowrap text-right">
+                        <Link
+                          className={cn(buttonClass, 'whitespace-nowrap')}
+                          href={`/admin/restricted-zones/${zone.id}`}
+                        >
                           <Eye aria-hidden="true" className="size-4" />
                           {zone.status === 'DRAFT' ? 'Xem hoặc chỉnh sửa' : 'Xem'}
                         </Link>

@@ -283,13 +283,9 @@ export function AdminSafetyRulesPage() {
         >
           <AdminSafetyRuleForm
             pending={create.isPending}
+            serverError={create.isError ? create.error : undefined}
             submit={(input) => create.mutate(input)}
           />
-          {create.isError ? (
-            <p className="mt-3 text-sm text-destructive" role="alert">
-              {getAdminErrorMessage(create.error)}
-            </p>
-          ) : null}
         </AdminDialog>
       ) : null}
     </section>

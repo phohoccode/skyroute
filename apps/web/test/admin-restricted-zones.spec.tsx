@@ -160,6 +160,20 @@ describe('Admin restricted zone management', () => {
     );
   });
 
+  it('reuses contextual help for the specialized geometry workflow', async () => {
+    request.mockResolvedValue(zone);
+    renderPage(<AdminRestrictedZoneDetailPage zoneId="41" />);
+
+    const help = await screen.findByRole('button', { name: 'Hướng dẫn' });
+    fireEvent.click(help);
+    expect(
+      screen.getByRole('heading', { name: 'Hướng dẫn quản lý khu vực hạn chế' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Chỉnh sửa hình học')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Đã hiểu' }));
+    await waitFor(() => expect(help).toHaveFocus());
+  });
+
   it('renders the normalized two-part MultiPolygon response for the legacy ID 5 record', async () => {
     request.mockResolvedValue({
       ...zone,

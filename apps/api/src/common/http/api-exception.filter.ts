@@ -11,7 +11,12 @@ import { MulterError } from 'multer';
 
 import { CorrelationContextService } from '../context/correlation-context.service';
 import { redactSensitiveText, StructuredLoggerService } from '../logging/structured-logger.service';
-import { API_ERROR_CODES, type ApiErrorCode, type ApiErrorResponse } from './api-error-response';
+import {
+  API_ERROR_CODES,
+  type ApiErrorCode,
+  type ApiErrorResponse,
+  type ApiFieldError,
+} from './api-error-response';
 import { RuntimeErrorTrackerService } from '../operations/runtime-error-tracker.service';
 import { OperationalMetricsService } from '../operations/operational-metrics.service';
 import { CORRELATION_ID_HEADER } from './correlation-id.middleware';
@@ -27,6 +32,7 @@ type NormalizedError = Readonly<{
   details: readonly string[];
   message: string;
   statusCode: number;
+  fieldErrors?: readonly ApiFieldError[];
   retryAfterSeconds?: number;
 }>;
 
@@ -86,6 +92,7 @@ const apiErrorCodes = new Set<string>(Object.values(API_ERROR_CODES));
 function getExplicitError(response: string | object): Readonly<{
   code?: ApiErrorCode;
   details?: readonly string[];
+  fieldErrors?: readonly ApiFieldError[];
   message?: string;
   retryAfterSeconds?: number;
 }> {
@@ -113,6 +120,26 @@ function getExplicitError(response: string | object): Readonly<{
           .slice(0, 50)
           .map((detail) => redactSensitiveText(detail.slice(0, 120)))
       : undefined;
+  const fieldErrors =
+    'fieldErrors' in response && Array.isArray(response.fieldErrors)
+      ? response.fieldErrors
+          .flatMap((fieldError): ApiFieldError[] => {
+            if (typeof fieldError !== 'object' || fieldError === null) return [];
+            const candidate = fieldError as Readonly<Record<string, unknown>>;
+            const fieldCode = candidate.code;
+            const fieldPath = candidate.path;
+            if (
+              typeof fieldCode !== 'string' ||
+              !/^[A-Z0-9_]{1,120}$/.test(fieldCode) ||
+              typeof fieldPath !== 'string' ||
+              !/^[A-Za-z0-9_.\[\]-]{1,240}$/.test(fieldPath)
+            ) {
+              return [];
+            }
+            return [{ code: fieldCode, path: fieldPath }];
+          })
+          .slice(0, 50)
+      : undefined;
   const retryAfterSeconds =
     'retryAfterSeconds' in response &&
     typeof response.retryAfterSeconds === 'number' &&
@@ -124,6 +151,7 @@ function getExplicitError(response: string | object): Readonly<{
   return {
     code,
     ...(details !== undefined ? { details } : {}),
+    ...(fieldErrors !== undefined ? { fieldErrors } : {}),
     ...(message !== undefined ? { message: redactSensitiveText(message.slice(0, 500)) } : {}),
     ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
   };
@@ -261,6 +289,7 @@ function normalizeException(exception: unknown, path: string): NormalizedError {
   return {
     code: explicit.code ?? fallback.code,
     details: explicit.details ?? [],
+    ...(explicit.fieldErrors === undefined ? {} : { fieldErrors: explicit.fieldErrors }),
     message: explicit.message ?? fallback.message,
     ...(explicit.retryAfterSeconds === undefined
       ? {}
@@ -291,6 +320,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
         code: normalized.code,
         message: normalized.message,
         details: normalized.details,
+        ...(normalized.fieldErrors === undefined ? {} : { fieldErrors: normalized.fieldErrors }),
         correlationId,
         ...(normalized.retryAfterSeconds === undefined
           ? {}

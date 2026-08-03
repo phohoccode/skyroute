@@ -94,6 +94,79 @@ describe('SafetyRuleDraftValidator', () => {
     );
   });
 
+  it('returns editable nested field paths in the submitted rule order', () => {
+    const penaltyRule = MVP_SCORING_SAFETY_RULE_SET.rules.find(
+      (rule) => rule.type === 'SCORE_PENALTY',
+    );
+    const hardRule = MVP_SAFETY_RULE_SET.rules[0];
+    if (penaltyRule === undefined || hardRule === undefined) throw new Error('Missing fixtures');
+    const penaltyCondition = penaltyRule.condition as SafetyPenaltyCondition;
+    const result = validator.validate(
+      draft({
+        rules: [
+          { ...hardRule, code: 'RULE_Z', evaluationOrder: 2 },
+          {
+            ...penaltyRule,
+            code: 'RULE_A',
+            condition: {
+              ...penaltyCondition,
+              basePenalty: 15,
+              evaluator: 'FINDING_CODE',
+              findingCodes: [],
+              maximumPenalty: 5,
+            },
+            evaluationOrder: 1,
+          },
+        ],
+      }),
+      context,
+    );
+
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'MISSING_FINDING_CODE',
+          path: 'rules.1.condition.findingCodes',
+        }),
+        expect.objectContaining({
+          code: 'INVALID_PENALTY_CAP',
+          path: 'rules.1.condition.maximumPenalty',
+        }),
+      ]),
+    );
+  });
+
+  it('uses DTO field paths for policy errors and marks every duplicated order', () => {
+    const [firstRule, secondRule] = MVP_SCORING_SAFETY_RULE_SET.rules;
+    if (firstRule === undefined || secondRule === undefined) throw new Error('Missing fixtures');
+    const result = validator.validate(
+      draft({
+        policyConfig: {
+          ...draft().policyConfig,
+          baseScore: 101,
+          minimumConfidence: -1,
+        },
+        rules: [
+          { ...firstRule, code: 'FIRST_RULE', evaluationOrder: 1 },
+          { ...secondRule, code: 'SECOND_RULE', evaluationOrder: 1 },
+        ],
+      }),
+      context,
+    );
+
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'INVALID_BASE_SCORE', path: 'policyConfig.baseScore' }),
+        expect.objectContaining({
+          code: 'INVALID_STATUS_THRESHOLD',
+          path: 'policyConfig.minimumConfidence',
+        }),
+        expect.objectContaining({ code: 'INVALID_RULE_ORDER', path: 'rules.0.evaluationOrder' }),
+        expect.objectContaining({ code: 'INVALID_RULE_ORDER', path: 'rules.1.evaluationOrder' }),
+      ]),
+    );
+  });
+
   it('returns a typed diff for rule additions, removals and policy changes', () => {
     const before = validator.validate(draft({ rules: MVP_SAFETY_RULE_SET.rules }), context);
     const after = validator.validate(

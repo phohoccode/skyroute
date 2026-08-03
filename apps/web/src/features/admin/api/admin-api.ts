@@ -302,6 +302,15 @@ export type RestrictedZoneImportPreview = Readonly<{
 export type AdminSafetyRuleStatus = 'ARCHIVED' | 'DRAFT' | 'PUBLISHED';
 export type SafetyRuleCategory =
   'BATTERY' | 'DATA_QUALITY' | 'RESTRICTED_ZONE' | 'SYSTEM' | 'TERRAIN' | 'WEATHER';
+export type SafetyRulePenaltyScaling =
+  | Readonly<{ mode: 'FIXED' }>
+  | Readonly<{ lowerBound: number; mode: 'LINEAR_RATIO'; upperBound: number }>
+  | Readonly<{
+      mode: 'TIERED';
+      tiers: readonly Readonly<{ minimum: number; points: number }>[];
+    }>
+  | Readonly<{ maximumOccurrences: number; mode: 'COUNT_CAPPED' }>
+  | Readonly<{ mode: 'DATA_QUALITY' }>;
 export type SafetyRuleCondition =
   | Readonly<{
       evaluator:
@@ -318,7 +327,7 @@ export type SafetyRuleCondition =
       evaluator: 'BATTERY_CONFIDENCE' | 'FINDING_CODE';
       findingCodes?: readonly string[];
       maximumPenalty: number;
-      scaling: Readonly<{ mode: 'FIXED' }>;
+      scaling: SafetyRulePenaltyScaling;
       schemaVersion: string;
     }>;
 export type SafetyRuleInput = Readonly<{

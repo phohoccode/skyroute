@@ -512,9 +512,9 @@ describe('RestrictedZoneMapCanvas lifecycle', () => {
     expect(next.coordinates[0]?.[0]?.[1]).toBeCloseTo(10.78);
     expect(next.coordinates[0]?.[0]).toEqual(next.coordinates[0]?.at(-1));
     expect(next.coordinates.flat(2).every(Number.isFinite)).toBe(true);
-    expect(
-      next.coordinates.flat(2).every((value) => value === Number(value.toFixed(7))),
-    ).toBe(true);
+    expect(next.coordinates.flat(2).every((value) => value === Number(value.toFixed(7)))).toBe(
+      true,
+    );
     for (const [index, coordinate] of next.coordinates[0]!.entries()) {
       expect(coordinate[0] - polygon.coordinates[0]![index]![0]).toBeCloseTo(0.01);
       expect(coordinate[1] - polygon.coordinates[0]![index]![1]).toBeCloseTo(0.01);

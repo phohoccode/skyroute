@@ -1,6 +1,17 @@
 'use client';
 
-import { ArrowLeft, Archive, CopyPlus, Eye, Send } from 'lucide-react';
+import {
+  ArrowLeft,
+  Archive,
+  Check,
+  CheckCircle2,
+  Circle,
+  Clock3,
+  Copy,
+  CopyPlus,
+  Eye,
+  Send,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,7 +29,10 @@ import {
   type SafetyRuleDraftInput,
   type SafetyRulePreview,
 } from '@web/features/admin/api/admin-api';
-import { AdminSafetyRuleForm } from '@web/features/admin/components/admin-safety-rule-form';
+import {
+  AdminSafetyRuleForm,
+  type SafetyRuleDraftFormState,
+} from '@web/features/admin/components/admin-safety-rule-form';
 import {
   buttonClass,
   cautionButtonClass,
@@ -42,8 +56,18 @@ import {
 } from '@web/features/admin/presentation/admin-code-presentations';
 import { StatusBadge as SemanticStatusBadge } from '@web/components/status/status-badge';
 import { getSeverityPresentation } from '@web/components/status/severity-presentations';
+import { AdminHelpDialog } from '@web/components/shared/admin-help-dialog';
+import { SafetyRuleHelpContent } from '@web/features/admin/components/safety-rule-help-content';
+import {
+  getSafetyRulePublishEligibility,
+  type SafetyRulePublishEligibility,
+  type SafetyRulePublishTarget,
+} from '@web/features/admin/presentation/safety-rule-publish-eligibility';
+import { safetyRuleFieldId } from '@web/features/admin/validation/safety-rule-draft';
 
 type Action = 'archive' | 'publish' | 'version' | null;
+const safetyRuleFormId = 'safety-rule-draft-form';
+const publishRequirementsId = 'safety-rule-publish-requirements';
 
 function draftInput(value: AdminSafetyRuleSet): SafetyRuleDraftInput {
   return {
@@ -67,12 +91,14 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
   const [action, setAction] = useState<Action>(null);
   const [newVersion, setNewVersion] = useState('');
   const [preview, setPreview] = useState<SafetyRulePreview | null>(null);
+  const [draftState, setDraftState] = useState<SafetyRuleDraftFormState | null>(null);
   const ruleSet = useQuery({
     queryFn: () => getAdminSafetyRule(request, ruleSetId),
     queryKey: adminKeys.safetyRule(ruleSetId),
   });
   const refresh = async (value: AdminSafetyRuleSet) => {
     setPreview(null);
+    setDraftState({ dirty: false, input: draftInput(value) });
     queryClient.setQueryData(adminKeys.safetyRule(ruleSetId), value);
     await queryClient.invalidateQueries({ queryKey: adminKeys.safetyRules() });
   };
@@ -125,6 +151,37 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
   if (!ruleSet.data) return null;
   const value = ruleSet.data;
   const draft = value.status === 'DRAFT';
+  const eligibility = getSafetyRulePublishEligibility({
+    canonicalHash: value.canonicalHash,
+    dirty: draftState?.dirty ?? false,
+    draft: draftState?.input ?? draftInput(value),
+    preview,
+    previewPending: previewMutation.isPending,
+    publishPending: lifecycle.isPending,
+    status: value.status,
+  });
+  const runRequirementAction = (target: SafetyRulePublishTarget) => {
+    if (target === 'save') {
+      const form = document.getElementById(safetyRuleFormId);
+      if (form instanceof HTMLFormElement) form.requestSubmit();
+      return;
+    }
+    if (target === 'preview') {
+      previewMutation.mutate(value);
+      return;
+    }
+    const targetIds: Readonly<
+      Record<Exclude<SafetyRulePublishTarget, 'preview' | 'save'>, string>
+    > = {
+      'effective-period': safetyRuleFieldId('effectiveFrom'),
+      metadata: safetyRuleFieldId('displayName'),
+      policy: 'safety-rule-policy-section',
+      rules: 'safety-rule-add-rule',
+    };
+    const element = document.getElementById(targetIds[target]);
+    if (typeof element?.scrollIntoView === 'function') element.scrollIntoView({ block: 'center' });
+    element?.focus();
+  };
 
   return (
     <section>
@@ -147,23 +204,28 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <AdminHelpDialog
+            description="Tìm hiểu vòng đời bản nháp, điều kiện phát hành và ảnh hưởng của từng hành động."
+            title="Hướng dẫn quản lý quy tắc an toàn"
+          >
+            <SafetyRuleHelpContent />
+          </AdminHelpDialog>
           {draft ? (
             <button
               className={buttonClass}
-              disabled={previewMutation.isPending}
+              disabled={previewMutation.isPending || (draftState?.dirty ?? false)}
               onClick={() => previewMutation.mutate(value)}
               type="button"
             >
               <Eye aria-hidden="true" className="size-4" />
-              {previewMutation.isPending ? 'Đang xem trước...' : 'Xem thay đổi'}
+              {previewMutation.isPending ? 'Đang kiểm tra...' : 'Xem trước và kiểm tra'}
             </button>
           ) : null}
           {draft ? (
             <button
+              aria-describedby={publishRequirementsId}
               className={primaryButtonClass}
-              disabled={
-                !preview?.validation.publishable || preview.previewHash !== value.canonicalHash
-              }
+              disabled={!eligibility.canPublish}
               onClick={() => setAction('publish')}
               type="button"
             >
@@ -196,6 +258,9 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
           ) : null}
         </div>
       </div>
+      {draft ? (
+        <PublishRequirements eligibility={eligibility} onAction={runRequirementAction} />
+      ) : null}
       <dl className="mt-6 grid gap-4 border-y py-4 text-sm md:grid-cols-3">
         <Info
           label="Khoảng hiệu lực"
@@ -211,8 +276,11 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
           value={`${value.scoreFormulaVersion} / ${value.confidencePolicyVersion}`}
         />
         <Info label="Chính sách trạng thái" value={value.statusPolicyVersion} />
-        <Info label="Hash chuẩn" value={value.canonicalHash} />
       </dl>
+      <TechnicalDetails
+        canonicalHash={value.canonicalHash}
+        previewHash={preview?.previewHash ?? null}
+      />
       {previewMutation.isError ? (
         <p className="mt-4 text-sm text-destructive" role="alert">
           {getAdminErrorMessage(previewMutation.error)}
@@ -231,19 +299,19 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
         <div className="mt-5">
           {draft ? (
             <AdminSafetyRuleForm
+              formId={safetyRuleFormId}
               initial={value}
+              key={value.revision}
+              onStateChange={setDraftState}
               pending={update.isPending}
+              serverError={update.isError ? update.error : undefined}
               submit={(input) => update.mutate({ current: value, input })}
+              successMessage={update.isSuccess ? 'Đã lưu bản nháp.' : undefined}
             />
           ) : (
             <ReadOnlyRules value={value} />
           )}
         </div>
-        {update.isError ? (
-          <p className="mt-3 text-sm text-destructive" role="alert">
-            {getAdminErrorMessage(update.error)}
-          </p>
-        ) : null}
       </div>
       {action ? (
         <ConfirmationDialog
@@ -283,10 +351,21 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
           }
         >
           {action === 'publish' ? (
-            <p className="text-sm">
-              Hash chuẩn:{' '}
-              <span className="break-all font-mono text-xs">{preview?.previewHash}</span>
-            </p>
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <Info label="Phiên bản" value={value.version} />
+              <Info
+                label="Khoảng hiệu lực"
+                value={`${formatDate(value.effectiveFrom)} đến ${formatDate(value.effectiveUntil)}`}
+              />
+              <Info
+                label="Quy tắc"
+                value={`${value.counts.ruleCount} tổng cộng, ${value.counts.blockerCount} vấn đề chặn, ${value.counts.penaltyCount} mức phạt`}
+              />
+              <Info
+                label="Phạm vi thay đổi"
+                value={`${preview?.diff.items.length ?? 0} mục đã được xem trước`}
+              />
+            </dl>
           ) : action === 'version' ? (
             <label className="text-sm font-medium">
               Phiên bản mới
@@ -311,7 +390,7 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
 function PreviewPanel({ preview }: Readonly<{ preview: SafetyRulePreview }>) {
   return (
     <section aria-live="polite" className="mt-6 border-y py-5">
-      <h2 className="text-lg font-semibold">Xem thay đổi</h2>
+      <h2 className="text-lg font-semibold">Xem trước và kiểm tra</h2>
       <p className="mt-1 text-sm">
         Cơ sở: {preview.baseVersion ?? 'trống'} /{' '}
         {preview.validation.publishable ? 'Có thể phát hành' : 'Cần sửa lỗi trước khi phát hành'}
@@ -328,7 +407,7 @@ function PreviewPanel({ preview }: Readonly<{ preview: SafetyRulePreview }>) {
       {preview.validation.warnings.length > 0 ? (
         <ul className="mt-3 list-disc pl-5 text-sm">
           {preview.validation.warnings.map((issue) => (
-            <li key={`${issue.path}-${issue.code}`}>
+            <li key={`${issue.path}-${issue.code}`} className="text-red-500">
               Cảnh báo: {getValidationIssueMessage(issue.code)}
             </li>
           ))}
@@ -350,13 +429,133 @@ function PreviewPanel({ preview }: Readonly<{ preview: SafetyRulePreview }>) {
                 <td className="p-2 font-mono text-xs">{item.path}</td>
                 <td className="p-2">{getStatusLabel(item.changeType)}</td>
                 <td className="p-2">{getStatusLabel(item.impact)}</td>
-                <td className="p-2">{item.warning ?? 'Không có cảnh báo tương thích.'}</td>
+                <td className="p-2">
+                  {item.warning === null
+                    ? 'Không có cảnh báo tương thích.'
+                    : 'Thay đổi này có thể ảnh hưởng kết quả phân tích mới.'}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
     </section>
+  );
+}
+
+function PublishRequirements({
+  eligibility,
+  onAction,
+}: Readonly<{
+  eligibility: SafetyRulePublishEligibility;
+  onAction(target: SafetyRulePublishTarget): void;
+}>) {
+  return (
+    <section aria-live="polite" className="mt-6 border-y py-5" id={publishRequirementsId}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">Điều kiện phát hành</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {eligibility.canPublish
+              ? 'Bản nháp đã sẵn sàng để phát hành.'
+              : eligibility.primaryNextAction
+                ? `Bước tiếp theo: ${eligibility.primaryNextAction.label}.`
+                : 'Hoàn tất các điều kiện chưa đạt trước khi phát hành.'}
+          </p>
+        </div>
+      </div>
+      <ul className="mt-4 space-y-3">
+        {eligibility.requirements.map((requirement) => {
+          const Icon =
+            requirement.status === 'met'
+              ? CheckCircle2
+              : requirement.status === 'pending'
+                ? Clock3
+                : Circle;
+          const statusLabel =
+            requirement.status === 'met'
+              ? 'Đạt'
+              : requirement.status === 'pending'
+                ? 'Đang chờ'
+                : 'Cần hoàn tất';
+          const primary =
+            requirement.action?.target === eligibility.primaryNextAction?.target &&
+            requirement.status === 'unmet';
+          return (
+            <li
+              className="flex flex-col gap-2 border-l-2 pl-3 sm:flex-row sm:items-start"
+              key={requirement.id}
+            >
+              <div className="flex min-w-0 flex-1 gap-3">
+                <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+                <div>
+                  <p className="text-sm font-medium">
+                    <span className="sr-only">{statusLabel}: </span>
+                    {requirement.label}
+                  </p>
+                  {requirement.description ? (
+                    <p className="mt-1 text-sm text-muted-foreground">{requirement.description}</p>
+                  ) : null}
+                </div>
+              </div>
+              {requirement.action && requirement.status === 'unmet' ? (
+                <button
+                  className={primary ? primaryButtonClass : buttonClass}
+                  form={requirement.action.target === 'save' ? safetyRuleFormId : undefined}
+                  onClick={() =>
+                    requirement.action ? onAction(requirement.action.target) : undefined
+                  }
+                  type="button"
+                >
+                  {requirement.action.label}
+                </button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function TechnicalDetails({
+  canonicalHash,
+  previewHash,
+}: Readonly<{ canonicalHash: string; previewHash: string | null }>) {
+  const [copied, setCopied] = useState(false);
+  const copyHash = async () => {
+    if (navigator.clipboard === undefined) return;
+    await navigator.clipboard.writeText(canonicalHash);
+    setCopied(true);
+  };
+  return (
+    <details className="mt-4 text-sm">
+      <summary className="cursor-pointer font-medium">Chi tiết kỹ thuật</summary>
+      <div className="mt-3 space-y-3 border-l-2 pl-4">
+        <div>
+          <p className="text-xs font-medium uppercase text-muted-foreground">Hash bản nháp</p>
+          <code className="mt-1 block break-all text-xs">{canonicalHash}</code>
+          <button className={`${buttonClass} mt-2`} onClick={() => void copyHash()} type="button">
+            {copied ? (
+              <Check aria-hidden="true" className="size-4" />
+            ) : (
+              <Copy aria-hidden="true" className="size-4" />
+            )}
+            {copied ? 'Đã sao chép' : 'Sao chép hash'}
+          </button>
+        </div>
+        <p>
+          Trạng thái bản xem trước:{' '}
+          <strong>
+            {previewHash === null
+              ? 'Chưa có'
+              : previewHash === canonicalHash
+                ? 'Đã cập nhật'
+                : 'Không còn khớp với bản nháp'}
+          </strong>
+        </p>
+      </div>
+    </details>
   );
 }
 

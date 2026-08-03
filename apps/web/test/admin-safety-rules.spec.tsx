@@ -167,7 +167,7 @@ describe('Admin safety rule management', () => {
 
     const publish = await screen.findByRole('button', { name: 'Phát hành' });
     expect(publish).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Xem thay đổi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem trước và kiểm tra' }));
     expect(await screen.findByText('policyConfig.minimumScore')).toBeInTheDocument();
     expect(publish).toBeEnabled();
     fireEvent.click(publish);
@@ -189,5 +189,70 @@ describe('Admin safety rule management', () => {
     expect(
       screen.getByText(/Phiên bản đã phát hành hoặc lưu trữ không thể chỉnh sửa/),
     ).toBeInTheDocument();
+  });
+
+  it('shows actionable publish requirements and contextual workflow help', async () => {
+    request.mockResolvedValue({
+      ...ruleSet,
+      counts: { blockerCount: 1, enabledCount: 1, penaltyCount: 0, ruleCount: 1 },
+      rules: [rule],
+    });
+    renderPage(<AdminSafetyRuleDetailPage ruleSetId="41" />);
+
+    const publish = await screen.findByRole('button', { name: 'Phát hành' });
+    expect(publish).toBeDisabled();
+    expect(publish).toHaveAttribute('aria-describedby', 'safety-rule-publish-requirements');
+    expect(screen.getByRole('heading', { name: 'Điều kiện phát hành' })).toBeInTheDocument();
+    expect(screen.getByText('Cần ít nhất một quy tắc trừ điểm đang bật.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Đi đến phần quy tắc' }));
+    expect(screen.getByRole('button', { name: 'Thêm quy tắc' })).toHaveFocus();
+    expect(screen.queryByText('NO_SCORING_RULES')).not.toBeInTheDocument();
+
+    const help = screen.getByRole('button', { name: 'Hướng dẫn' });
+    fireEvent.click(help);
+    expect(
+      screen.getByRole('heading', { name: 'Hướng dẫn quản lý quy tắc an toàn' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Vòng đời một phiên bản')).toBeInTheDocument();
+    expect(screen.getByText('Vì sao nút Phát hành bị khóa?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Đã hiểu' }));
+    await waitFor(() => expect(help).toHaveFocus());
+    fireEvent.click(help);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Hướng dẫn quản lý quy tắc an toàn' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(help).toHaveFocus();
+  });
+
+  it('blocks preview for unsaved form changes and lets the checklist submit the draft', async () => {
+    request.mockImplementation((path?: string, init?: RequestInit) => {
+      if (path === undefined) return Promise.resolve(ruleSet);
+      if (path === '/admin/safety-rules/41' && init === undefined) return Promise.resolve(ruleSet);
+      if (path === '/admin/safety-rules/41' && init?.method === 'PATCH')
+        return Promise.resolve({
+          ...ruleSet,
+          canonicalHash: 'b'.repeat(64),
+          displayName: 'Updated safety policy',
+          revision: 3,
+        });
+      return Promise.reject(new Error(`Unexpected request: ${path}`));
+    });
+    renderPage(<AdminSafetyRuleDetailPage ruleSetId="41" />);
+
+    const name = await screen.findByLabelText('Tên hiển thị');
+    fireEvent.change(name, { target: { value: 'Updated safety policy' } });
+    expect(await screen.findByText('Có thay đổi chưa lưu.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xem trước và kiểm tra' })).toBeDisabled();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Lưu bản nháp' })[0]!);
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        '/admin/safety-rules/41',
+        expect.objectContaining({ method: 'PATCH' }),
+      ),
+    );
   });
 });

@@ -110,18 +110,34 @@ function validatePenalty(
   errors: SafetyRuleValidationIssue[],
 ): void {
   if (!finite(condition.basePenalty) || condition.basePenalty < 0)
-    errors.push(issue('NEGATIVE_PENALTY', 'Penalty must be a finite non-negative number.', path));
+    errors.push(
+      issue(
+        'NEGATIVE_PENALTY',
+        'Penalty must be a finite non-negative number.',
+        `${path}.basePenalty`,
+      ),
+    );
   if (
     !finite(condition.maximumPenalty) ||
     condition.maximumPenalty < 0 ||
     condition.maximumPenalty < condition.basePenalty
   ) {
     errors.push(
-      issue('INVALID_PENALTY_CAP', 'Maximum penalty must be at least the base penalty.', path),
+      issue(
+        'INVALID_PENALTY_CAP',
+        'Maximum penalty must be at least the base penalty.',
+        `${path}.maximumPenalty`,
+      ),
     );
   }
   if (condition.evaluator === 'FINDING_CODE' && (condition.findingCodes?.length ?? 0) === 0)
-    errors.push(issue('MISSING_FINDING_CODE', 'Finding-code rules require a finding code.', path));
+    errors.push(
+      issue(
+        'MISSING_FINDING_CODE',
+        'Finding-code rules require a finding code.',
+        `${path}.findingCodes`,
+      ),
+    );
   const scaling = condition.scaling;
   if (
     scaling.mode === 'LINEAR_RATIO' &&
@@ -129,19 +145,29 @@ function validatePenalty(
       !finite(scaling.upperBound) ||
       scaling.lowerBound >= scaling.upperBound)
   ) {
-    errors.push(issue('INVALID_THRESHOLD', 'Linear thresholds must be finite and ordered.', path));
+    errors.push(
+      issue(
+        'INVALID_THRESHOLD',
+        'Linear thresholds must be finite and ordered.',
+        `${path}.scaling`,
+      ),
+    );
   }
   if (
     scaling.mode === 'COUNT_CAPPED' &&
     (!Number.isInteger(scaling.maximumOccurrences) || scaling.maximumOccurrences < 1)
   ) {
-    errors.push(issue('INVALID_THRESHOLD', 'Occurrence cap must be a positive integer.', path));
+    errors.push(
+      issue('INVALID_THRESHOLD', 'Occurrence cap must be a positive integer.', `${path}.scaling`),
+    );
   }
   if (
     scaling.mode === 'TIERED' &&
     scaling.tiers.some((tier) => !finite(tier.minimum) || !finite(tier.points) || tier.points < 0)
   ) {
-    errors.push(issue('INVALID_THRESHOLD', 'Tier values must be finite and non-negative.', path));
+    errors.push(
+      issue('INVALID_THRESHOLD', 'Tier values must be finite and non-negative.', `${path}.scaling`),
+    );
   }
 }
 
@@ -197,10 +223,10 @@ export class SafetyRuleDraftValidator {
       errors.push(
         issue('INVALID_VERSION', 'Version is required and limited to 80 characters.', 'version'),
       );
-    if (!nonEmpty(input.displayName) || !nonEmpty(input.description))
-      errors.push(
-        issue('MISSING_METADATA', 'Display name and description are required.', 'metadata'),
-      );
+    if (!nonEmpty(input.displayName))
+      errors.push(issue('MISSING_METADATA', 'Display name is required.', 'displayName'));
+    if (!nonEmpty(input.description))
+      errors.push(issue('MISSING_METADATA', 'Description is required.', 'description'));
     if (input.schemaVersion !== SAFETY_RULE_SCHEMA_VERSION)
       errors.push(
         issue(
@@ -213,20 +239,33 @@ export class SafetyRuleDraftValidator {
     const policy = input.policyConfig;
     if (!finite(policy.baseScore) || policy.baseScore < 0 || policy.baseScore > 100)
       errors.push(
-        issue('INVALID_BASE_SCORE', 'Base score must be between 0 and 100.', 'policy.baseScore'),
+        issue(
+          'INVALID_BASE_SCORE',
+          'Base score must be between 0 and 100.',
+          'policyConfig.baseScore',
+        ),
       );
     if (
       !finite(policy.minimumConfidence) ||
       policy.minimumConfidence < 0 ||
-      policy.minimumConfidence > 100 ||
-      !finite(policy.minimumScore) ||
-      policy.minimumScore < 0 ||
-      policy.minimumScore > 100
+      policy.minimumConfidence > 100
     ) {
       errors.push(
-        issue('INVALID_STATUS_THRESHOLD', 'Status thresholds must be between 0 and 100.', 'policy'),
+        issue(
+          'INVALID_STATUS_THRESHOLD',
+          'Status thresholds must be between 0 and 100.',
+          'policyConfig.minimumConfidence',
+        ),
       );
     }
+    if (!finite(policy.minimumScore) || policy.minimumScore < 0 || policy.minimumScore > 100)
+      errors.push(
+        issue(
+          'INVALID_STATUS_THRESHOLD',
+          'Status thresholds must be between 0 and 100.',
+          'policyConfig.minimumScore',
+        ),
+      );
     for (const category of categories) {
       const cap = policy.categoryCaps[category];
       if (!finite(cap) || cap < 0 || cap > 100)
@@ -234,30 +273,34 @@ export class SafetyRuleDraftValidator {
           issue(
             'INVALID_CATEGORY_CAP',
             'Category caps must be between 0 and 100.',
-            `policy.categoryCaps.${category}`,
+            `policyConfig.categoryCaps.${category}`,
           ),
         );
     }
 
-    const normalizedRules = input.rules.map(normalizeRule).toSorted((left, right) => {
+    const normalizedInputRules = input.rules.map(normalizeRule);
+    const normalizedRules = [...normalizedInputRules].toSorted((left, right) => {
       const order = left.evaluationOrder - right.evaluationOrder;
       return order === 0 ? left.code.localeCompare(right.code) : order;
     });
-    const codes = new Set<string>();
-    const orders = new Set<number>();
-    normalizedRules.forEach((rule, index) => {
+    const codeCounts = new Map<string, number>();
+    const orderCounts = new Map<number, number>();
+    for (const rule of normalizedInputRules) {
+      codeCounts.set(rule.code, (codeCounts.get(rule.code) ?? 0) + 1);
+      orderCounts.set(rule.evaluationOrder, (orderCounts.get(rule.evaluationOrder) ?? 0) + 1);
+    }
+    normalizedInputRules.forEach((rule, index) => {
       const path = `rules.${index}`;
-      if (!nonEmpty(rule.code) || codes.has(rule.code))
+      if (!nonEmpty(rule.code) || (codeCounts.get(rule.code) ?? 0) > 1)
         errors.push(
           issue('DUPLICATE_RULE_CODE', 'Rule codes must be non-empty and unique.', `${path}.code`),
         );
-      codes.add(rule.code);
       if (!types.includes(rule.type) || !categories.includes(rule.category))
         errors.push(issue('UNSUPPORTED_RULE', 'Rule type or category is unsupported.', path));
       if (
         !Number.isInteger(rule.evaluationOrder) ||
         rule.evaluationOrder < 0 ||
-        orders.has(rule.evaluationOrder)
+        (orderCounts.get(rule.evaluationOrder) ?? 0) > 1
       )
         errors.push(
           issue(
@@ -266,13 +309,18 @@ export class SafetyRuleDraftValidator {
             `${path}.evaluationOrder`,
           ),
         );
-      orders.add(rule.evaluationOrder);
-      if (!nonEmpty(rule.reasonCode) || !nonEmpty(rule.recommendation) || !nonEmpty(rule.message))
+      if (!nonEmpty(rule.reasonCode))
+        errors.push(
+          issue('MISSING_RULE_EXPLANATION', 'Reason code is required.', `${path}.reasonCode`),
+        );
+      if (!nonEmpty(rule.message))
+        errors.push(issue('MISSING_RULE_EXPLANATION', 'Message is required.', `${path}.message`));
+      if (!nonEmpty(rule.recommendation))
         errors.push(
           issue(
             'MISSING_RULE_EXPLANATION',
-            'Reason, message, and recommendation are required.',
-            path,
+            'Recommendation is required.',
+            `${path}.recommendation`,
           ),
         );
       if (rule.evidenceRequired.some((value) => !evidenceFields.includes(value)))
