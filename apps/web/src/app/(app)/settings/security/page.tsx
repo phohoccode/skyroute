@@ -1,5 +1,9 @@
+import type { Metadata } from 'next';
+
 import { ChangePasswordForm } from '@web/features/auth/components/change-password-form';
 import { UpdateProfileForm } from '@web/features/auth/components/update-profile-form';
+
+export const metadata: Metadata = { title: 'Bảo mật tài khoản' };
 
 export default function SecuritySettingsPage() {
   return (

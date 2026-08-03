@@ -5,9 +5,17 @@ import { useEffect, useRef } from 'react';
 import type { FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { ValidationSummary } from '@web/components/shared/accessibility';
+import {
+  FormErrorSummary,
+  FormField,
+  type FormValidationIssue,
+} from '@web/components/shared/form-validation';
 import { Button } from '@web/components/ui/button';
-import type { AdminDroneModel, DroneModelInput } from '@web/features/admin/api/admin-api';
+import {
+  getAdminFieldError,
+  type AdminDroneModel,
+  type DroneModelInput,
+} from '@web/features/admin/api/admin-api';
 import { inputClass } from '@web/features/admin/components/admin-ui';
 import {
   DRONE_MODEL_DEFAULT_VALUES,
@@ -40,12 +48,14 @@ export function AdminDroneModelForm({
   formId,
   model,
   pending,
+  serverError,
   showSubmitButton = true,
   submit,
 }: Readonly<{
   formId?: string;
   model?: AdminDroneModel;
   pending: boolean;
+  serverError?: unknown;
   showSubmitButton?: boolean;
   submit(input: DroneModelInput): void;
 }>) {
@@ -56,13 +66,32 @@ export function AdminDroneModelForm({
   const lockedIdentity = model !== undefined;
   const validationSummaryRef = useRef<HTMLDivElement>(null);
   const submitLockedRef = useRef(false);
-  const validationErrors = Object.values(form.formState.errors).flatMap((error) =>
-    typeof error?.message === 'string' ? [error.message] : [],
-  );
+  const validationErrors: readonly FormValidationIssue[] = [
+    ['manufacturer', 'Hãng sản xuất', 'drone-model-manufacturer'],
+    ['modelName', 'Tên mẫu drone', 'drone-model-name'],
+    ['version', 'Phiên bản mẫu', 'drone-model-version'],
+    ['weightKg', 'Khối lượng', 'drone-model-weightKg'],
+    ['cruiseSpeedMps', 'Tốc độ hành trình', 'drone-model-cruiseSpeedMps'],
+    ['maxSpeedMps', 'Tốc độ tối đa', 'drone-model-maxSpeedMps'],
+    ['maxWindSpeedMps', 'Tốc độ gió tối đa', 'drone-model-maxWindSpeedMps'],
+    ['nominalFlightMinutes', 'Thời gian bay danh định', 'drone-model-nominalFlightMinutes'],
+  ].flatMap(([field, itemLabel, targetId]) => {
+    const message = form.formState.errors[field as keyof DroneModelFormValues]?.message;
+    return typeof message === 'string'
+      ? [{ id: `drone-model-${field}`, itemLabel, message, targetId }]
+      : [];
+  });
 
   useEffect(() => {
     if (!pending) submitLockedRef.current = false;
   }, [pending]);
+
+  useEffect(() => {
+    const fieldError = getAdminFieldError(serverError, 'drone-model');
+    if (fieldError !== null) {
+      form.setError('version', { message: fieldError.message, type: 'server' });
+    }
+  }, [form, serverError]);
 
   function submitOnce(input: DroneModelInput): void {
     if (submitLockedRef.current) return;
@@ -77,86 +106,55 @@ export function AdminDroneModelForm({
   return (
     <form className="grid gap-4" id={formId} noValidate onSubmit={handleFormSubmit}>
       {form.formState.isSubmitted ? (
-        <ValidationSummary errors={validationErrors} summaryRef={validationSummaryRef} />
+        <FormErrorSummary errors={validationErrors} summaryRef={validationSummaryRef} />
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="text-sm font-medium">
-          <label htmlFor="drone-model-manufacturer">Hãng sản xuất</label>
+        <FormField
+          error={form.formState.errors.manufacturer?.message}
+          id="drone-model-manufacturer"
+          label="Hãng sản xuất"
+        >
           <input
-            aria-describedby={
-              form.formState.errors.manufacturer ? 'drone-model-manufacturer-error' : undefined
-            }
-            aria-invalid={form.formState.errors.manufacturer ? true : undefined}
-            className={`${inputClass} mt-1`}
+            className={inputClass}
             disabled={lockedIdentity || pending}
-            id="drone-model-manufacturer"
             placeholder="Ví dụ: DJI"
             {...form.register('manufacturer')}
           />
-          {form.formState.errors.manufacturer ? (
-            <span
-              className="mt-1 block text-xs text-destructive"
-              id="drone-model-manufacturer-error"
-            >
-              {form.formState.errors.manufacturer.message}
-            </span>
-          ) : null}
-        </div>
-        <div className="text-sm font-medium">
-          <label htmlFor="drone-model-name">Tên mẫu drone</label>
+        </FormField>
+        <FormField
+          error={form.formState.errors.modelName?.message}
+          id="drone-model-name"
+          label="Tên mẫu drone"
+        >
           <input
-            aria-describedby={
-              form.formState.errors.modelName ? 'drone-model-name-error' : undefined
-            }
-            aria-invalid={form.formState.errors.modelName ? true : undefined}
-            className={`${inputClass} mt-1`}
+            className={inputClass}
             disabled={lockedIdentity || pending}
-            id="drone-model-name"
             placeholder="Ví dụ: Mini 4 Pro"
             {...form.register('modelName')}
           />
-          {form.formState.errors.modelName ? (
-            <span className="mt-1 block text-xs text-destructive" id="drone-model-name-error">
-              {form.formState.errors.modelName.message}
-            </span>
-          ) : null}
-        </div>
-        <div className="text-sm font-medium">
-          <label htmlFor="drone-model-version">Phiên bản mẫu</label>
+        </FormField>
+        <FormField
+          error={form.formState.errors.version?.message}
+          id="drone-model-version"
+          label="Phiên bản mẫu"
+        >
           <input
-            aria-describedby={
-              form.formState.errors.version ? 'drone-model-version-error' : undefined
-            }
-            aria-invalid={form.formState.errors.version ? true : undefined}
-            className={`${inputClass} mt-1`}
+            className={inputClass}
             disabled={lockedIdentity || pending}
-            id="drone-model-version"
             inputMode="numeric"
             placeholder="Ví dụ: 1"
             type="number"
             {...form.register('version', { valueAsNumber: true })}
           />
-          {form.formState.errors.version ? (
-            <span className="mt-1 block text-xs text-destructive" id="drone-model-version-error">
-              {form.formState.errors.version.message}
-            </span>
-          ) : null}
-        </div>
+        </FormField>
         {fields.map(([name, label, unit, placeholder]) => {
           const fieldId = `drone-model-${name}`;
-          const errorId = `${fieldId}-error`;
           const error = form.formState.errors[name];
           return (
-            <div className="text-sm font-medium" key={name}>
-              <label htmlFor={fieldId}>
-                {label} ({unit})
-              </label>
+            <FormField error={error?.message} id={fieldId} key={name} label={`${label} (${unit})`}>
               <input
-                aria-describedby={error ? errorId : undefined}
-                aria-invalid={error ? true : undefined}
-                className={`${inputClass} mt-1`}
+                className={inputClass}
                 disabled={pending}
-                id={fieldId}
                 inputMode="decimal"
                 min={name === 'maxWindSpeedMps' ? 0 : undefined}
                 placeholder={placeholder}
@@ -164,12 +162,7 @@ export function AdminDroneModelForm({
                 type="number"
                 {...form.register(name, { valueAsNumber: true })}
               />
-              {error ? (
-                <span className="mt-1 block text-xs text-destructive" id={errorId}>
-                  {error.message}
-                </span>
-              ) : null}
-            </div>
+            </FormField>
           );
         })}
       </div>

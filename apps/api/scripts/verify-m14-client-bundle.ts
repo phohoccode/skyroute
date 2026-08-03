@@ -6,7 +6,14 @@ import { extname, resolve } from 'node:path';
 const workspaceRoot = resolve(__dirname, '../../..');
 const webRoot = resolve(workspaceRoot, 'apps/web');
 const nextRoot = resolve(webRoot, '.next');
-const allowedPublicEnvironment = new Set(['NEXT_PUBLIC_API_BASE_URL', 'NEXT_PUBLIC_MAP_STYLE_URL']);
+const allowedPublicEnvironment = new Set([
+  'NEXT_PUBLIC_ALLOW_INDEXING',
+  'NEXT_PUBLIC_API_BASE_URL',
+  'NEXT_PUBLIC_DEBUG_FLIGHT_PLAN_WIZARD',
+  'NEXT_PUBLIC_MAP_DEBUG',
+  'NEXT_PUBLIC_MAP_STYLE_URL',
+  'NEXT_PUBLIC_SITE_URL',
+]);
 const canaries = {
   DB_PASSWORD: 'm14-canary-db-password-4fd7c911',
   JWT_ACCESS_SECRET: 'm14-canary-jwt-access-secret-4fd7c911-at-least-32',

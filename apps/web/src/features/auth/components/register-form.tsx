@@ -9,7 +9,7 @@ import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 
 import { registerAccount } from '../api/auth-api';
-import { getAuthErrorMessage } from '../errors/auth-error-messages';
+import { getAuthErrorMessage, getAuthFieldError } from '../errors/auth-error-messages';
 import { useAuth } from '../hooks/use-auth';
 import { registerSchema } from '../validation/auth-schemas';
 import {
@@ -49,7 +49,21 @@ export function RegisterForm() {
       });
       router.replace('/login?registered=1');
     } catch (error) {
-      setSubmitError(getAuthErrorMessage(error, 'register'));
+      const fieldError = getAuthFieldError(error, 'register');
+      if (
+        fieldError?.field === 'displayName' ||
+        fieldError?.field === 'email' ||
+        fieldError?.field === 'password' ||
+        fieldError?.field === 'confirmPassword'
+      ) {
+        form.setError(
+          fieldError.field,
+          { message: fieldError.message, type: 'server' },
+          { shouldFocus: true },
+        );
+      } else {
+        setSubmitError(getAuthErrorMessage(error, 'register'));
+      }
     }
   });
 
@@ -108,15 +122,19 @@ export function RegisterForm() {
           autoComplete="new-password"
           id="password"
           placeholder="Nhập mật khẩu"
-          aria-describedby="password-feedback"
+          aria-describedby={
+            form.formState.errors.password === undefined
+              ? 'password-help'
+              : 'password-help password-error'
+          }
           aria-invalid={form.formState.errors.password === undefined ? undefined : true}
           {...form.register('password')}
         />
         <FieldMessage
           error={form.formState.errors.password?.message}
-          errorId="password-feedback"
+          errorId="password-error"
           helper="Dùng từ 12 đến 128 ký tự và không chỉ gồm khoảng trắng."
-          helperId="password-feedback"
+          helperId="password-help"
         />
       </div>
       <div className="space-y-2">

@@ -11,6 +11,7 @@ import {
   changeAdminRestrictedZone,
   createAdminRestrictedZoneVersion,
   getAdminErrorMessage,
+  getAdminFieldError,
   getAdminRestrictedZone,
   previewAdminRestrictedZone,
   updateAdminRestrictedZone,
@@ -33,6 +34,7 @@ import { RestrictedZoneMapEditor } from '@web/features/admin/components/restrict
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { formatUiNumber } from '@web/lib/date-time';
 import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
+import { FormField } from '@web/components/shared/form-validation';
 import { NotFoundState, QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 import { StatusBadge as SemanticStatusBadge } from '@web/components/status/status-badge';
@@ -71,6 +73,10 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
   const [editDirty, setEditDirty] = useState(false);
   const [confirmEditClose, setConfirmEditClose] = useState(false);
   const [version, setVersion] = useState(1);
+  const versionError =
+    Number.isInteger(version) && version >= 1 && version <= 1_000_000
+      ? undefined
+      : 'Phiên bản mới phải là số nguyên từ 1 đến 1.000.000.';
   const validZoneId = /^[1-9]\d*$/.test(zoneId);
   const zone = useQuery({
     enabled: validZoneId,
@@ -287,7 +293,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
       </div>
       {action ? (
         <ConfirmationDialog
-          actionDisabled={action === 'version' && (!Number.isInteger(version) || version < 1)}
+          actionDisabled={action === 'version' && versionError !== undefined}
           actionLabel={
             action === 'version'
               ? 'Tạo phiên bản nháp'
@@ -323,18 +329,32 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
           }
         >
           {action === 'version' ? (
-            <label className="text-sm font-medium">
-              Phiên bản mới
+            <FormField
+              id="restricted-zone-new-version"
+              label="Phiên bản mới"
+              error={
+                versionError ??
+                (lifecycle.isError
+                  ? (getAdminFieldError(lifecycle.error, 'restricted-zone-version')?.message ??
+                    undefined)
+                  : undefined)
+              }
+            >
               <input
                 className={`${inputClass} mt-1`}
+                max="1000000"
                 min="1"
-                onChange={(event) => setVersion(Number(event.target.value))}
+                onChange={(event) => {
+                  setVersion(Number(event.target.value));
+                  lifecycle.reset();
+                }}
                 type="number"
                 value={version}
               />
-            </label>
+            </FormField>
           ) : null}
-          {lifecycle.isError ? (
+          {lifecycle.isError &&
+          getAdminFieldError(lifecycle.error, 'restricted-zone-version') === null ? (
             <p className="mt-3 text-sm text-destructive" role="alert">
               {getAdminErrorMessage(lifecycle.error)}
             </p>
@@ -356,6 +376,7 @@ export function AdminRestrictedZoneDetailPage({ zoneId }: Readonly<{ zoneId: str
             onDirtyChange={setEditDirty}
             pending={update.isPending}
             preview={(input) => previewAdminRestrictedZone(request, input)}
+            serverError={update.isError ? update.error : undefined}
             submit={(input) => update.mutate({ input, value })}
             workspace
           />

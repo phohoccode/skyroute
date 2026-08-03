@@ -1,19 +1,20 @@
-'use client';
-
-import { usePathname } from 'next/navigation';
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
-import { AdminShell } from '@web/features/admin/components/admin-shell';
-import { ProtectedRoute, RoleBoundary } from '@web/features/auth/components/auth-boundaries';
+import { AdminLayoutClient } from '@web/features/admin/components/admin-layout-client';
+import { noIndexRobots } from '@web/lib/site-config';
+
+export const metadata: Metadata = {
+  description: 'Khu vực quản trị riêng tư của SkyRoute.',
+  openGraph: null,
+  robots: noIndexRobots,
+  title: {
+    default: 'Quản trị',
+    template: '%s | Quản trị SkyRoute',
+  },
+  twitter: null,
+};
 
 export default function AdminLayout({ children }: Readonly<{ children: ReactNode }>) {
-  const pathname = usePathname();
-
-  return (
-    <ProtectedRoute returnTo={pathname}>
-      <RoleBoundary allowedRoles={['ADMIN']}>
-        <AdminShell>{children}</AdminShell>
-      </RoleBoundary>
-    </ProtectedRoute>
-  );
+  return <AdminLayoutClient>{children}</AdminLayoutClient>;
 }

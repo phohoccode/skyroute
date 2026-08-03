@@ -6,7 +6,7 @@ This baseline covers M14.1, M14.2, and M14.4 for the MVP. Malware quarantine, da
 
 ## Environment boundary
 
-The browser allowlist is limited to `NEXT_PUBLIC_API_BASE_URL` and `NEXT_PUBLIC_MAP_STYLE_URL`. JWT signing material, MySQL/Redis credentials, object-storage keys, provider credentials, and internal secrets remain server-only. `verify:m14-client-bundle` builds with exact canary secrets and scans production JS, CSS, manifests, RSC/HTML output, and source maps when present.
+The browser allowlist is limited to `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_MAP_STYLE_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_ALLOW_INDEXING`, `NEXT_PUBLIC_DEBUG_FLIGHT_PLAN_WIZARD`, and `NEXT_PUBLIC_MAP_DEBUG`. These values contain only public origins, indexing policy, and non-sensitive diagnostic flags. Debug flags remain disabled in production. JWT signing material, MySQL/Redis credentials, object-storage keys, provider credentials, and internal secrets remain server-only. `verify:m14-client-bundle` builds with exact canary secrets and scans production JS, CSS, manifests, RSC/HTML output, and source maps when present.
 
 Authentication uses `Authorization: Bearer` and stores access/refresh credentials in `sessionStorage`. Tokens are not accepted from query parameters, redirects, or unrelated request bodies. This avoids automatic cross-site credential submission, but a successful same-origin XSS can still read session storage. CSP, output encoding, dependency review, and avoiding unsafe HTML remain required; this baseline does not claim complete XSS prevention.
 

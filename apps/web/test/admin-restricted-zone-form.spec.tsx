@@ -103,4 +103,24 @@ describe('AdminRestrictedZoneForm submission boundary', () => {
     expect(screen.getByRole('button', { name: 'Xem trước và kiểm tra' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Đang lưu...' })).toBeDisabled();
   });
+
+  it('shows field-specific metadata errors and a summary before previewing', async () => {
+    renderForm(<AdminRestrictedZoneForm pending={false} preview={preview} submit={submit} />);
+    fireEvent.change(screen.getByLabelText('Độ cao sàn (mét, không bắt buộc)'), {
+      target: { value: '-1001' },
+    });
+    fireEvent.change(screen.getByLabelText('Mô tả'), {
+      target: { value: 'x'.repeat(10_001) },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất hình học' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem trước và kiểm tra' }));
+
+    const floor = screen.getByLabelText('Độ cao sàn (mét, không bắt buộc)');
+    await waitFor(() => expect(floor).toHaveAttribute('aria-invalid', 'true'));
+    expect(floor).toHaveAttribute('aria-describedby', 'restricted-zone-altitude-floor-error');
+    expect(screen.getByLabelText('Mô tả')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('heading', { name: 'Hãy kiểm tra các mục sau:' })).toBeInTheDocument();
+    expect(preview).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  });
 });

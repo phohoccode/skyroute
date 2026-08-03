@@ -14,18 +14,62 @@ import Link from 'next/link';
 
 import { LandingActions } from '@web/features/landing/components/landing-actions';
 import { OperationalDisclaimer } from '@web/features/landing/components/operational-disclaimer';
+import {
+  SOCIAL_IMAGE,
+  indexRobots,
+  noIndexRobots,
+  siteConfig,
+  type SiteConfig,
+} from '@web/lib/site-config';
 
-export const metadata: Metadata = {
-  title: 'Lập kế hoạch bay drone và đánh giá rủi ro',
-  description:
-    'Lập kế hoạch bay drone có cấu trúc và xem xét lộ trình, pin, khu vực hạn chế, thời tiết, địa hình cùng quy tắc an toàn trước chuyến bay.',
-  openGraph: {
-    description:
-      'Lập kế hoạch bay drone và xem các yếu tố ảnh hưởng từ lộ trình, pin, thời tiết, địa hình và khu vực hạn chế.',
-    title: 'SkyRoute | Lập kế hoạch bay drone và đánh giá rủi ro',
-    type: 'website',
-  },
-};
+const landingTitle = 'Lập kế hoạch và đánh giá chuyến bay drone';
+const landingMetadataTitle = `SkyRoute - ${landingTitle}`;
+const landingDescription =
+  'Lập lộ trình, kiểm tra pin, thời tiết, địa hình và khu vực hạn chế trước chuyến bay với SkyRoute.';
+
+export function createLandingMetadata(config: SiteConfig): Metadata {
+  return {
+    alternates: { canonical: '/' },
+    description: landingDescription,
+    openGraph: {
+      description: landingDescription,
+      images: [
+        {
+          alt: SOCIAL_IMAGE.alt,
+          height: SOCIAL_IMAGE.height,
+          url: SOCIAL_IMAGE.path,
+          width: SOCIAL_IMAGE.width,
+        },
+      ],
+      locale: config.locale,
+      siteName: config.name,
+      title: landingMetadataTitle,
+      type: 'website',
+      url: '/',
+    },
+    robots: config.allowIndexing ? indexRobots : noIndexRobots,
+    title: landingMetadataTitle,
+    twitter: {
+      card: 'summary_large_image',
+      description: landingDescription,
+      images: [SOCIAL_IMAGE.path],
+      title: landingMetadataTitle,
+    },
+  };
+}
+
+export function createWebsiteStructuredData(config: SiteConfig) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    description: config.description,
+    inLanguage: 'vi',
+    name: config.name,
+    url: config.url.toString(),
+  } as const;
+}
+
+export const metadata: Metadata = createLandingMetadata(siteConfig);
 
 const values = [
   {
@@ -74,8 +118,14 @@ const workflow = [
 ] as const;
 
 export default function HomePage() {
+  const structuredData = JSON.stringify(createWebsiteStructuredData(siteConfig)).replaceAll(
+    '<',
+    '\\u003c',
+  );
+
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <script dangerouslySetInnerHTML={{ __html: structuredData }} type="application/ld+json" />
       <a
         className="sr-only z-50 bg-background px-4 py-2 focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
         href="#main-content"

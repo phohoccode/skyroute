@@ -848,6 +848,41 @@ export function getAdminErrorMessage(error: unknown): string {
   return 'Không thể kết nối với SkyRoute. Hãy kiểm tra kết nối và thử lại.';
 }
 
+export type AdminFieldErrorContext =
+  | 'drone-model'
+  | 'drone-model-version'
+  | 'restricted-zone'
+  | 'restricted-zone-version'
+  | 'safety-rule-version';
+
+export function getAdminFieldError(
+  error: unknown,
+  context: AdminFieldErrorContext,
+): Readonly<{ field: 'version'; message: string }> | null {
+  if (!(error instanceof ApiClientError)) return null;
+
+  if (
+    (context === 'drone-model' || context === 'drone-model-version') &&
+    error.options.code === 'DRONE_MODEL_VERSION_ALREADY_EXISTS'
+  ) {
+    return { field: 'version', message: 'Phiên bản mẫu drone này đã tồn tại.' };
+  }
+  if (
+    (context === 'restricted-zone' || context === 'restricted-zone-version') &&
+    error.options.code === 'RESTRICTED_ZONE_VERSION_ALREADY_EXISTS'
+  ) {
+    return { field: 'version', message: 'Mã và phiên bản khu vực này đã tồn tại.' };
+  }
+  if (
+    context === 'safety-rule-version' &&
+    error.options.code === 'SAFETY_RULE_VERSION_ALREADY_EXISTS'
+  ) {
+    return { field: 'version', message: 'Phiên bản quy tắc an toàn này đã tồn tại.' };
+  }
+
+  return null;
+}
+
 export function getAdminErrorDetails(error: unknown): readonly string[] {
   return error instanceof ApiClientError ? (error.options.details ?? []) : [];
 }

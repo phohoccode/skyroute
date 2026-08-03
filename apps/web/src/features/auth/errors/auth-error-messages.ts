@@ -2,6 +2,12 @@ import { ApiClientError } from '../api/api-client';
 
 export type AuthErrorContext = 'change-password' | 'login' | 'profile' | 'register';
 
+export type AuthFieldError = Readonly<{
+  field:
+    'confirmPassword' | 'currentPassword' | 'displayName' | 'email' | 'newPassword' | 'password';
+  message: string;
+}>;
+
 const messages: Readonly<Record<AuthErrorContext, Readonly<Record<string, string>>>> = {
   login: {
     ACCOUNT_ARCHIVED: 'Tài khoản này đã được lưu trữ.',
@@ -48,4 +54,52 @@ export function getAuthErrorMessage(error: unknown, context: AuthErrorContext): 
   }
 
   return messages[context][error.options.code] ?? 'Không thể hoàn tất yêu cầu. Hãy thử lại.';
+}
+
+const validationMessageByField: Readonly<Record<AuthFieldError['field'], string>> = {
+  confirmPassword: 'Hãy kiểm tra lại mật khẩu xác nhận.',
+  currentPassword: 'Hãy kiểm tra lại mật khẩu hiện tại.',
+  displayName: 'Hãy nhập tên hiển thị từ 1 đến 120 ký tự.',
+  email: 'Hãy nhập địa chỉ email hợp lệ.',
+  newPassword: 'Mật khẩu mới phải có từ 12 đến 128 ký tự và không chỉ gồm khoảng trắng.',
+  password: 'Mật khẩu phải có từ 12 đến 128 ký tự và không chỉ gồm khoảng trắng.',
+};
+
+const fieldsByContext: Readonly<Record<AuthErrorContext, readonly AuthFieldError['field'][]>> = {
+  'change-password': ['currentPassword', 'newPassword', 'confirmPassword'],
+  login: ['email', 'password'],
+  profile: ['displayName'],
+  register: ['displayName', 'email', 'password', 'confirmPassword'],
+};
+
+export function getAuthFieldError(
+  error: unknown,
+  context: AuthErrorContext,
+): AuthFieldError | null {
+  if (!(error instanceof ApiClientError)) return null;
+
+  if (context === 'register' && error.options.code === 'EMAIL_ALREADY_EXISTS') {
+    return { field: 'email', message: messages.register.EMAIL_ALREADY_EXISTS };
+  }
+  if (context === 'change-password' && error.options.code === 'INVALID_CURRENT_PASSWORD') {
+    return {
+      field: 'currentPassword',
+      message: messages['change-password'].INVALID_CURRENT_PASSWORD,
+    };
+  }
+  if (context === 'change-password' && error.options.code === 'PASSWORD_REUSE_NOT_ALLOWED') {
+    return {
+      field: 'newPassword',
+      message: messages['change-password'].PASSWORD_REUSE_NOT_ALLOWED,
+    };
+  }
+
+  const allowedFields = new Set(fieldsByContext[context]);
+  const fieldError = error.options.fieldErrors?.find((item) =>
+    allowedFields.has(item.path as AuthFieldError['field']),
+  );
+  if (fieldError === undefined) return null;
+
+  const field = fieldError.path as AuthFieldError['field'];
+  return { field, message: validationMessageByField[field] };
 }

@@ -432,6 +432,14 @@ export function getSafetyRuleIssueSummary(issue: SafetyRuleFormIssue): string {
     : `Quy tắc ${issue.ruleIndex + 1} — ${issue.fieldLabel}: ${issue.message}`;
 }
 
+export function getSafetyRulePathLabel(path: string): string {
+  const label = pathLabel(normalizePath(path));
+  if (label === null) return 'Nội dung quy tắc';
+  return label.ruleIndex === undefined
+    ? label.fieldLabel
+    : `Quy tắc ${label.ruleIndex + 1} - ${label.fieldLabel}`;
+}
+
 export function safetyRuleFieldId(path: string): string {
   return `safety-rule-field-${normalizePath(path).replaceAll(/[^a-zA-Z0-9_-]/g, '-')}`;
 }

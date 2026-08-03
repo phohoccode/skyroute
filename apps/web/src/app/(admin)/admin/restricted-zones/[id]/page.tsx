@@ -1,4 +1,8 @@
+import type { Metadata } from 'next';
+
 import { AdminRestrictedZoneDetailPage } from '@web/features/admin/components/admin-restricted-zone-detail-page';
+
+export const metadata: Metadata = { title: 'Chi tiết khu vực hạn chế' };
 
 export default async function AdminRestrictedZoneDetailRoute({
   params,

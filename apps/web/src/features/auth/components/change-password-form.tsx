@@ -8,10 +8,10 @@ import type { FormEvent } from 'react';
 import type { z } from 'zod';
 
 import { changePassword } from '../api/auth-api';
-import { getAuthErrorMessage } from '../errors/auth-error-messages';
+import { getAuthErrorMessage, getAuthFieldError } from '../errors/auth-error-messages';
 import { useAuth } from '../hooks/use-auth';
 import { changePasswordSchema } from '../validation/auth-schemas';
-import { FormErrorAlert, PasswordInput, SubmitButton } from './auth-form-elements';
+import { FieldMessage, FormErrorAlert, PasswordInput, SubmitButton } from './auth-form-elements';
 
 type ChangePasswordFormValues = z.input<typeof changePasswordSchema>;
 
@@ -37,7 +37,16 @@ export function ChangePasswordForm() {
       clearAfterPasswordChange();
       router.replace('/login?passwordChanged=1');
     } catch (error) {
-      setSubmitError(getAuthErrorMessage(error, 'change-password'));
+      const fieldError = getAuthFieldError(error, 'change-password');
+      if (fieldError?.field === 'currentPassword' || fieldError?.field === 'newPassword') {
+        form.setError(
+          fieldError.field,
+          { message: fieldError.message, type: 'server' },
+          { shouldFocus: true },
+        );
+      } else {
+        setSubmitError(getAuthErrorMessage(error, 'change-password'));
+      }
     }
   };
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -79,11 +88,10 @@ export function ChangePasswordForm() {
           aria-invalid={form.formState.errors.currentPassword === undefined ? undefined : true}
           {...form.register('currentPassword')}
         />
-        {form.formState.errors.currentPassword === undefined ? null : (
-          <p className="text-sm text-destructive" id="current-password-error">
-            {form.formState.errors.currentPassword.message}
-          </p>
-        )}
+        <FieldMessage
+          error={form.formState.errors.currentPassword?.message}
+          errorId="current-password-error"
+        />
       </div>
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="new-password">
@@ -99,11 +107,10 @@ export function ChangePasswordForm() {
           aria-invalid={form.formState.errors.newPassword === undefined ? undefined : true}
           {...form.register('newPassword')}
         />
-        {form.formState.errors.newPassword === undefined ? null : (
-          <p className="text-sm text-destructive" id="new-password-error">
-            {form.formState.errors.newPassword.message}
-          </p>
-        )}
+        <FieldMessage
+          error={form.formState.errors.newPassword?.message}
+          errorId="new-password-error"
+        />
       </div>
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="confirm-new-password">
@@ -121,11 +128,10 @@ export function ChangePasswordForm() {
           aria-invalid={form.formState.errors.confirmPassword === undefined ? undefined : true}
           {...form.register('confirmPassword')}
         />
-        {form.formState.errors.confirmPassword === undefined ? null : (
-          <p className="text-sm text-destructive" id="confirm-new-password-error">
-            {form.formState.errors.confirmPassword.message}
-          </p>
-        )}
+        <FieldMessage
+          error={form.formState.errors.confirmPassword?.message}
+          errorId="confirm-new-password-error"
+        />
       </div>
       {submitError === null ? null : <FormErrorAlert>{submitError}</FormErrorAlert>}
       <SubmitButton

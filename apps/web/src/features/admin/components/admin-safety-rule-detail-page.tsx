@@ -22,6 +22,7 @@ import {
   createAdminSafetyRuleVersion,
   getAdminSafetyFindingCatalog,
   getAdminErrorMessage,
+  getAdminFieldError,
   getAdminSafetyRule,
   previewAdminSafetyRule,
   publishAdminSafetyRule,
@@ -48,6 +49,8 @@ import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
+import { FormField } from '@web/components/shared/form-validation';
+import { getSafetyRulePathLabel } from '@web/features/admin/validation/safety-rule-draft';
 import { getValidationIssueMessage } from '@web/content/vi/domain-messages';
 import { getStatusLabel } from '@web/content/vi/common';
 import {
@@ -91,6 +94,12 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
   const queryClient = useQueryClient();
   const [action, setAction] = useState<Action>(null);
   const [newVersion, setNewVersion] = useState('');
+  const newVersionError =
+    newVersion.trim().length === 0
+      ? 'Nhập tên phiên bản mới.'
+      : newVersion.length > 80
+        ? 'Tên phiên bản không được dài quá 80 ký tự.'
+        : undefined;
   const [preview, setPreview] = useState<SafetyRulePreview | null>(null);
   const [draftState, setDraftState] = useState<SafetyRuleDraftFormState | null>(null);
   const ruleSet = useQuery({
@@ -324,7 +333,7 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
       </div>
       {action ? (
         <ConfirmationDialog
-          actionDisabled={action === 'version' && !newVersion.trim()}
+          actionDisabled={action === 'version' && newVersionError !== undefined}
           actionLabel={
             action === 'version'
               ? 'Tạo phiên bản nháp'
@@ -376,16 +385,30 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
               />
             </dl>
           ) : action === 'version' ? (
-            <label className="text-sm font-medium">
-              Phiên bản mới
+            <FormField
+              id="safety-rule-new-version"
+              label="Phiên bản mới"
+              error={
+                newVersionError ??
+                (lifecycle.isError
+                  ? (getAdminFieldError(lifecycle.error, 'safety-rule-version')?.message ??
+                    undefined)
+                  : undefined)
+              }
+            >
               <input
                 className={`${inputClass} mt-1`}
-                onChange={(event) => setNewVersion(event.target.value)}
+                maxLength={80}
+                onChange={(event) => {
+                  setNewVersion(event.target.value);
+                  lifecycle.reset();
+                }}
                 value={newVersion}
               />
-            </label>
+            </FormField>
           ) : null}
-          {lifecycle.isError ? (
+          {lifecycle.isError &&
+          getAdminFieldError(lifecycle.error, 'safety-rule-version') === null ? (
             <p className="mt-3 text-sm text-destructive" role="alert">
               {getAdminErrorMessage(lifecycle.error)}
             </p>
@@ -408,7 +431,7 @@ function PreviewPanel({ preview }: Readonly<{ preview: SafetyRulePreview }>) {
         <ul className="mt-3 list-disc pl-5 text-sm text-destructive">
           {preview.validation.errors.map((issue) => (
             <li key={`${issue.path}-${issue.code}`}>
-              {issue.path}: {getValidationIssueMessage(issue.code)}
+              {getSafetyRulePathLabel(issue.path)}: {getValidationIssueMessage(issue.code)}
             </li>
           ))}
         </ul>
@@ -416,8 +439,8 @@ function PreviewPanel({ preview }: Readonly<{ preview: SafetyRulePreview }>) {
       {preview.validation.warnings.length > 0 ? (
         <ul className="mt-3 list-disc pl-5 text-sm">
           {preview.validation.warnings.map((issue) => (
-            <li key={`${issue.path}-${issue.code}`} className="text-red-500">
-              Cảnh báo: {getValidationIssueMessage(issue.code)}
+            <li key={`${issue.path}-${issue.code}`} className="text-warning">
+              {getSafetyRulePathLabel(issue.path)}: {getValidationIssueMessage(issue.code)}
             </li>
           ))}
         </ul>

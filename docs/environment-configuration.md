@@ -72,13 +72,22 @@ Only these values are exposed to browser code:
 ```dotenv
 NEXT_PUBLIC_API_BASE_URL=http://localhost:3001
 NEXT_PUBLIC_MAP_STYLE_URL=https://tiles.openfreemap.org/styles/liberty
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+NEXT_PUBLIC_ALLOW_INDEXING=false
+NEXT_PUBLIC_DEBUG_FLIGHT_PLAN_WIZARD=false
+NEXT_PUBLIC_MAP_DEBUG=0
 ```
 
 `NEXT_PUBLIC_*` values are embedded at build time. Build each deployable Web artifact with the
-public URLs for its target environment. `SECURITY_HSTS_ENABLED` is a Web server/build setting and
-is not exposed to browser code; enable it only after HTTPS termination is confirmed. The
+public URLs for its target environment. `NEXT_PUBLIC_ALLOW_INDEXING` must remain `false` for local,
+staging, and preview builds. Set it to `true` only for the main production deployment together with
+an HTTPS `NEXT_PUBLIC_SITE_URL`; the build fails when indexing is enabled without a valid public
+site URL. `SECURITY_HSTS_ENABLED` is a Web server/build setting and is not exposed to browser code; enable it only after HTTPS termination is confirmed. The
 `SKYROUTE_NEXT_DIST_DIR` variable is injected only by isolated verifier processes and does not
 belong in a persistent env file.
+
+The two debug flags are browser-visible diagnostics only. Keep them disabled in production; they
+must never contain credentials or user data.
 
 The default MapLibre style is OpenFreeMap Liberty. It uses OpenMapTiles data derived from
 OpenStreetMap, includes roads, water, administrative/place labels, and does not require an API key.

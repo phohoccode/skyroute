@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { ApiClientError } from '@web/features/auth/api/api-client';
-import { getAuthErrorMessage } from '@web/features/auth/errors/auth-error-messages';
+import {
+  getAuthErrorMessage,
+  getAuthFieldError,
+} from '@web/features/auth/errors/auth-error-messages';
 
 describe('auth error messages', () => {
   it('maps validation and unavailable API responses to safe fallback messages', () => {
@@ -38,5 +41,48 @@ describe('auth error messages', () => {
     expect(getAuthErrorMessage(rateLimited, 'login')).toBe(
       'Bạn đã thử quá nhiều lần. Hãy thử lại sau 45 giây.',
     );
+  });
+
+  it('maps known and structured validation errors only to fields allowed by the form', () => {
+    const duplicateEmail = new ApiClientError('Raw duplicate detail', {
+      code: 'EMAIL_ALREADY_EXISTS',
+      correlationId: 'correlation-id',
+      status: 409,
+    });
+    const structured = new ApiClientError('Raw validation detail', {
+      code: 'VALIDATION_ERROR',
+      correlationId: 'correlation-id',
+      fieldErrors: [
+        { code: 'INVALID_VALUE', path: 'internalOnly' },
+        { code: 'INVALID_EMAIL', path: 'email' },
+      ],
+      status: 400,
+    });
+
+    expect(getAuthFieldError(duplicateEmail, 'register')).toEqual({
+      field: 'email',
+      message: 'Đã có tài khoản sử dụng email này.',
+    });
+    expect(getAuthFieldError(structured, 'register')).toEqual({
+      field: 'email',
+      message: 'Hãy nhập địa chỉ email hợp lệ.',
+    });
+    expect(getAuthFieldError(structured, 'change-password')).toBeNull();
+  });
+
+  it('maps password domain errors to the field the user can correct', () => {
+    const currentPassword = new ApiClientError('Raw backend detail', {
+      code: 'INVALID_CURRENT_PASSWORD',
+      correlationId: null,
+      status: 400,
+    });
+    const reusedPassword = new ApiClientError('Raw backend detail', {
+      code: 'PASSWORD_REUSE_NOT_ALLOWED',
+      correlationId: null,
+      status: 400,
+    });
+
+    expect(getAuthFieldError(currentPassword, 'change-password')?.field).toBe('currentPassword');
+    expect(getAuthFieldError(reusedPassword, 'change-password')?.field).toBe('newPassword');
   });
 });

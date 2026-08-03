@@ -1,4 +1,8 @@
+import type { Metadata } from 'next';
+
 import { FlightPlanWizard } from '@web/features/flight-plans/components/flight-plan-wizard';
+
+export const metadata: Metadata = { title: 'Chỉnh sửa kế hoạch bay' };
 
 export default async function FlightPlanDetailPage({
   params,

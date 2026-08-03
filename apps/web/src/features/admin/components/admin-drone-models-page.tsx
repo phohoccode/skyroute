@@ -10,6 +10,7 @@ import {
   createAdminDroneModel,
   createAdminDroneModelsBulk,
   getAdminErrorDetails,
+  getAdminFieldError,
   getAdminErrorMessage,
   listAdminDroneModels,
   type DroneModelInput,
@@ -331,10 +332,11 @@ export function AdminDroneModelsPage() {
               <AdminDroneModelForm
                 formId="create-admin-drone-model-form"
                 pending={create.isPending}
+                serverError={create.isError ? create.error : undefined}
                 showSubmitButton={false}
                 submit={(input) => create.mutate(input)}
               />
-              {create.isError ? (
+              {create.isError && getAdminFieldError(create.error, 'drone-model') === null ? (
                 <p className="mt-3 text-sm text-destructive" role="alert">
                   {getAdminErrorMessage(create.error)}
                 </p>

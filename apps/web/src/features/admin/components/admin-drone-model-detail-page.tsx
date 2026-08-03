@@ -11,6 +11,7 @@ import {
   createAdminDroneModelVersion,
   getAdminDroneModel,
   getAdminErrorMessage,
+  getAdminFieldError,
   updateAdminDroneModel,
   type AdminDroneModel,
   type DroneModelInput,
@@ -30,6 +31,7 @@ import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
+import { FormField } from '@web/components/shared/form-validation';
 
 type LifecycleAction = 'archive' | 'publish' | 'version';
 
@@ -38,6 +40,10 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
   const queryClient = useQueryClient();
   const [action, setAction] = useState<LifecycleAction | null>(null);
   const [version, setVersion] = useState(1);
+  const versionError =
+    Number.isInteger(version) && version >= 1
+      ? undefined
+      : 'Phiên bản mới phải là số nguyên lớn hơn 0.';
   const model = useQuery({
     queryKey: adminKeys.model(modelId),
     queryFn: () => getAdminDroneModel(request, modelId),
@@ -166,6 +172,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
             <AdminDroneModelForm
               model={value}
               pending={update.isPending}
+              serverError={update.isError ? update.error : undefined}
               submit={(input) => update.mutate({ input, value })}
             />
           ) : (
@@ -190,7 +197,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
       </div>
       {action ? (
         <ConfirmationDialog
-          actionDisabled={action === 'version' && (!Number.isInteger(version) || version < 1)}
+          actionDisabled={action === 'version' && versionError !== undefined}
           actionLabel={
             action === 'version'
               ? 'Tạo phiên bản nháp'
@@ -226,18 +233,31 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
           }
         >
           {action === 'version' ? (
-            <label className="text-sm font-medium">
-              Phiên bản mới
+            <FormField
+              id="drone-model-new-version"
+              label="Phiên bản mới"
+              error={
+                versionError ??
+                (lifecycle.isError
+                  ? (getAdminFieldError(lifecycle.error, 'drone-model-version')?.message ??
+                    undefined)
+                  : undefined)
+              }
+            >
               <input
                 className={`${inputClass} mt-1`}
                 min="1"
-                onChange={(event) => setVersion(Number(event.target.value))}
+                onChange={(event) => {
+                  setVersion(Number(event.target.value));
+                  lifecycle.reset();
+                }}
                 type="number"
                 value={version}
               />
-            </label>
+            </FormField>
           ) : null}
-          {lifecycle.isError ? (
+          {lifecycle.isError &&
+          getAdminFieldError(lifecycle.error, 'drone-model-version') === null ? (
             <p className="mt-3 text-sm text-destructive" role="alert">
               {getAdminErrorMessage(lifecycle.error)}
             </p>

@@ -340,6 +340,57 @@ describe('Flight Log pages', () => {
     expect(screen.queryByRole('option', { name: /11/ })).not.toBeInTheDocument();
   });
 
+  it('keeps numeric and cross-field manual-log validation inline without calling the API', async () => {
+    request.mockImplementation((path: string) => {
+      if (path === '/flight-logs?page=1&pageSize=20')
+        return Promise.resolve({ items: [], page: 1, pageSize: 20, total: 0 });
+      if (path === '/flight-plans?page=1&pageSize=100')
+        return Promise.resolve({
+          items: [{ id: 'plan-1', name: 'Harbor survey' }],
+          page: 1,
+          pageSize: 100,
+          total: 1,
+          totalPages: 1,
+        });
+      if (path === '/flight-plans/plan-1/analyses/options')
+        return Promise.resolve({
+          flightPlan: { id: 'plan-1', name: 'Harbor survey', routeVersion: 3 },
+          items: [],
+        });
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<FlightLogListPage initialEditor="manual" />);
+
+    await screen.findByRole('option', { name: 'Harbor survey' });
+    fireEvent.change(screen.getByLabelText('Kế hoạch bay'), { target: { value: 'plan-1' } });
+    fireEvent.change(screen.getByLabelText('Tiêu đề'), { target: { value: 'Manual log' } });
+    fireEvent.change(screen.getByLabelText('Bắt đầu lúc'), {
+      target: { value: '2026-07-21T12:00' },
+    });
+    fireEvent.change(screen.getByLabelText('Kết thúc lúc'), {
+      target: { value: '2026-07-21T11:00' },
+    });
+    fireEvent.change(screen.getByLabelText('Quãng đường thực tế (mét)'), {
+      target: { value: '-1' },
+    });
+    fireEvent.change(screen.getByLabelText('Pin lúc bắt đầu (%)'), { target: { value: '20' } });
+    fireEvent.change(screen.getByLabelText('Pin lúc kết thúc (%)'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo nhật ký thủ công' }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Kết thúc lúc')).toHaveAttribute('aria-invalid', 'true'),
+    );
+    expect(screen.getByLabelText('Quãng đường thực tế (mét)')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(screen.getByLabelText('Pin lúc kết thúc (%)')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('heading', { name: 'Hãy kiểm tra các mục sau:' })).toBeInTheDocument();
+    expect(
+      request.mock.calls.some(([path, init]) => path === '/flight-logs' && init?.method === 'POST'),
+    ).toBe(false);
+  });
+
   it('validates, replaces, and uploads a CSV only after explicit submission', async () => {
     let resolveUpload:
       | ((value: {
@@ -486,7 +537,7 @@ describe('Flight Log pages', () => {
     expect(screen.queryByText(/Infinity/i)).not.toBeInTheDocument();
     expect(screen.getByText('abcdef123456...')).toBeInTheDocument();
     expect(screen.queryByText(/object key|bucket/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/không tự động thay đổi công thức pin/i)).toBeInTheDocument();
+    expect(screen.getByText(/không tự động thay đổi công thức tính\s+pin/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
     await waitFor(() =>

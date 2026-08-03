@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 
-import { getAuthErrorMessage } from '../errors/auth-error-messages';
+import { getAuthErrorMessage, getAuthFieldError } from '../errors/auth-error-messages';
 import { useAuth } from '../hooks/use-auth';
 import { getSafeReturnTo } from '../redirects';
 import { loginSchema } from '../validation/auth-schemas';
@@ -49,7 +49,16 @@ export function LoginForm() {
       const user = await login(loginSchema.parse(input));
       router.replace(getSafeReturnTo(requestedReturnTo, user.role));
     } catch (error) {
-      setSubmitError(getAuthErrorMessage(error, 'login'));
+      const fieldError = getAuthFieldError(error, 'login');
+      if (fieldError?.field === 'email' || fieldError?.field === 'password') {
+        form.setError(
+          fieldError.field,
+          { message: fieldError.message, type: 'server' },
+          { shouldFocus: true },
+        );
+      } else {
+        setSubmitError(getAuthErrorMessage(error, 'login'));
+      }
     }
   });
 

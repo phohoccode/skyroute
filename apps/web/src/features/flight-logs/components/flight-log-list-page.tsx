@@ -3,7 +3,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
-  CircleAlert,
   ClipboardPlus,
   Download,
   Eye,
@@ -16,7 +15,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'nextjs-toploader/app';
-import { cloneElement, isValidElement, useId, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -45,12 +44,19 @@ import {
   getFlightLogSourcePresentation,
 } from '../status-presentations';
 import { getFlightPlans } from '@web/features/flight-plans/api/flight-plan-api';
+import { ApiClientError } from '@web/features/auth/api/api-client';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
 import { formatUiDateTime } from '@web/lib/date-time';
 import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
 import { cn } from '@web/lib/utils';
-import { ValidationSummary } from '@web/components/shared/accessibility';
+import {
+  FormErrorSummary,
+  FormField,
+  FormLevelError,
+  focusFirstInvalidField,
+  type FormValidationIssue,
+} from '@web/components/shared/form-validation';
 import { getStatusLabel } from '@web/content/vi/common';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { notApplicableStatusPresentation } from '@web/components/status/status-presentation';
@@ -69,22 +75,119 @@ const csvAcceptedFileTypes = {
   'text/plain': ['.csv'],
 } as const;
 
-const manualSchema = z.object({
-  actualBatteryEndPercent: z.string(),
-  actualBatteryStartPercent: z.string(),
-  actualDistanceMeters: z.string(),
-  analysisId: z.string(),
-  endedAt: z.string(),
-  flightPlanId: z.string().min(1, 'Chọn kế hoạch bay.'),
-  notes: z.string().max(4_000, 'Ghi chú không được dài quá 4.000 ký tự.'),
-  startedAt: z.string().min(1, 'Nhập thời gian bắt đầu chuyến bay thực tế.'),
+const optionalDecimal = (label: string, minimum: number, maximum: number, decimalPlaces: number) =>
+  z
+    .string()
+    .trim()
+    .refine((value) => value.length === 0 || Number.isFinite(Number(value)), {
+      message: `${label} phải là một số.`,
+    })
+    .refine(
+      (value) => value.length === 0 || (Number(value) >= minimum && Number(value) <= maximum),
+      { message: `${label} phải nằm trong khoảng ${minimum} đến ${maximum}.` },
+    )
+    .refine(
+      (value) => {
+        if (value.length === 0) return true;
+        const factor = 10 ** decimalPlaces;
+        return Math.abs(Number(value) * factor - Math.round(Number(value) * factor)) < 1e-7;
+      },
+      { message: `${label} chỉ được có tối đa ${decimalPlaces} chữ số thập phân.` },
+    );
+
+const validLocalDateTime = z
+  .string()
+  .min(1, 'Nhập thời gian bắt đầu chuyến bay thực tế.')
+  .refine((value) => !Number.isNaN(new Date(value).getTime()), 'Nhập ngày giờ hợp lệ.');
+
+const optionalLocalDateTime = z
+  .string()
+  .refine(
+    (value) => value.length === 0 || !Number.isNaN(new Date(value).getTime()),
+    'Nhập ngày giờ hợp lệ.',
+  );
+
+const manualSchema = z
+  .object({
+    actualBatteryEndPercent: optionalDecimal('Pin lúc kết thúc', 0, 100, 2),
+    actualBatteryStartPercent: optionalDecimal('Pin lúc bắt đầu', 0, 100, 2),
+    actualDistanceMeters: optionalDecimal('Quãng đường thực tế', 0, 9_999_999_999.999, 3),
+    analysisId: z.string(),
+    endedAt: optionalLocalDateTime,
+    flightPlanId: z.string().min(1, 'Chọn kế hoạch bay.'),
+    notes: z.string().max(4_000, 'Ghi chú không được dài quá 4.000 ký tự.'),
+    startedAt: validLocalDateTime,
+    title: z
+      .string()
+      .trim()
+      .min(1, 'Nhập tiêu đề.')
+      .max(160, 'Tiêu đề không được dài quá 160 ký tự.'),
+  })
+  .superRefine((value, context) => {
+    if (
+      value.endedAt.length > 0 &&
+      !Number.isNaN(new Date(value.startedAt).getTime()) &&
+      new Date(value.endedAt) <= new Date(value.startedAt)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Thời gian kết thúc phải sau thời gian bắt đầu.',
+        path: ['endedAt'],
+      });
+    }
+    if (
+      value.actualBatteryStartPercent.length > 0 &&
+      value.actualBatteryEndPercent.length > 0 &&
+      Number(value.actualBatteryEndPercent) > Number(value.actualBatteryStartPercent)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Pin lúc kết thúc không được cao hơn pin lúc bắt đầu.',
+        path: ['actualBatteryEndPercent'],
+      });
+    }
+  });
+type ManualFormValues = z.infer<typeof manualSchema>;
+
+const csvUploadSchema = z.object({
+  file: z.custom<File>((value) => value instanceof File, 'Hãy chọn tệp CSV trước khi tải lên.'),
+  flightPlanId: z.string().trim().min(1, 'Chọn kế hoạch bay.'),
+  notes: z.string().trim().max(4_000, 'Ghi chú không được dài quá 4.000 ký tự.'),
   title: z
     .string()
     .trim()
-    .min(1, 'Nhập tiêu đề.')
-    .max(160, 'Tiêu đề không được dài quá 160 ký tự.'),
+    .max(160, 'Tiêu đề không được dài quá 160 ký tự.')
+    .refine((value) => value.length === 0 || value.trim().length > 0, 'Nhập tiêu đề hợp lệ.'),
 });
-type ManualFormValues = z.infer<typeof manualSchema>;
+
+type CsvUploadField = keyof z.infer<typeof csvUploadSchema>;
+
+function getManualServerFieldError(
+  error: unknown,
+): Readonly<{ field: keyof ManualFormValues; message: string }> | null {
+  if (!(error instanceof ApiClientError)) return null;
+  if (error.options.code === 'FLIGHT_LOG_INVALID_TIMESTAMP_RANGE') {
+    return { field: 'endedAt', message: 'Thời gian kết thúc phải sau thời gian bắt đầu.' };
+  }
+  if (error.options.code === 'FLIGHT_LOG_INVALID_BATTERY_RANGE') {
+    return {
+      field: 'actualBatteryEndPercent',
+      message: 'Pin lúc kết thúc không được cao hơn pin lúc bắt đầu.',
+    };
+  }
+  return null;
+}
+
+function getUploadFileServerError(error: unknown): string | null {
+  if (!(error instanceof ApiClientError)) return null;
+  const messages: Readonly<Record<string, string>> = {
+    FLIGHT_LOG_UPLOAD_FILE_REQUIRED: 'Hãy chọn tệp CSV trước khi tải lên.',
+    FLIGHT_LOG_UPLOAD_FILENAME_INVALID: 'Tên tệp không hợp lệ. Hãy đổi tên tệp rồi thử lại.',
+    FLIGHT_LOG_UPLOAD_MIME_UNSUPPORTED: 'Tệp này không đúng định dạng. Hãy chọn tệp CSV.',
+    FLIGHT_LOG_UPLOAD_TOO_LARGE: 'Tệp CSV vượt quá dung lượng cho phép.',
+  };
+  return messages[error.options.code] ?? null;
+}
 
 function formatDate(value: string | null): string {
   return formatUiDateTime(value, 'Không khả dụng');
@@ -205,12 +308,7 @@ function FlightLogTableRow({ log }: Readonly<{ log: FlightLog }>) {
 }
 
 function FormError({ message }: Readonly<{ message: string }>) {
-  return (
-    <p className="motion-feedback-enter mt-3 flex gap-2 text-sm text-destructive" role="alert">
-      <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-      {message}
-    </p>
-  );
+  return <FormLevelError>{message}</FormLevelError>;
 }
 
 function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
@@ -240,25 +338,19 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
   const mutation = useMutation({
     mutationFn: (values: ManualFormValues) =>
       createManualFlightLog(request, {
-        ...(optionalNumber(values.actualBatteryEndPercent, 'pin lúc kết thúc') === undefined
+        ...(optionalNumber(values.actualBatteryEndPercent) === undefined
           ? {}
           : {
-              actualBatteryEndPercent: optionalNumber(
-                values.actualBatteryEndPercent,
-                'pin lúc kết thúc',
-              ),
+              actualBatteryEndPercent: optionalNumber(values.actualBatteryEndPercent),
             }),
-        ...(optionalNumber(values.actualBatteryStartPercent, 'pin lúc bắt đầu') === undefined
+        ...(optionalNumber(values.actualBatteryStartPercent) === undefined
           ? {}
           : {
-              actualBatteryStartPercent: optionalNumber(
-                values.actualBatteryStartPercent,
-                'pin lúc bắt đầu',
-              ),
+              actualBatteryStartPercent: optionalNumber(values.actualBatteryStartPercent),
             }),
-        ...(optionalNumber(values.actualDistanceMeters, 'distance') === undefined
+        ...(optionalNumber(values.actualDistanceMeters) === undefined
           ? {}
-          : { actualDistanceMeters: optionalNumber(values.actualDistanceMeters, 'distance') }),
+          : { actualDistanceMeters: optionalNumber(values.actualDistanceMeters) }),
         ...(values.analysisId.length === 0 ? {} : { analysisId: values.analysisId }),
         ...(values.endedAt.length === 0 ? {} : { endedAt: new Date(values.endedAt).toISOString() }),
         flightPlanId: values.flightPlanId,
@@ -267,7 +359,35 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
         title: values.title.trim(),
       }),
     onSuccess: (log) => router.push(`/flight-logs/${log.id}`),
+    onError: (error) => {
+      const fieldError = getManualServerFieldError(error);
+      if (fieldError !== null) {
+        form.setError(
+          fieldError.field,
+          { message: fieldError.message, type: 'server' },
+          { shouldFocus: true },
+        );
+      }
+    },
   });
+  const manualValidationIssues: readonly FormValidationIssue[] = [
+    ['flightPlanId', 'Kế hoạch bay', 'flight-log-plan'],
+    ['title', 'Tiêu đề', 'flight-log-title'],
+    ['startedAt', 'Bắt đầu lúc', 'flight-log-started-at'],
+    ['endedAt', 'Kết thúc lúc', 'flight-log-ended-at'],
+    ['actualDistanceMeters', 'Quãng đường thực tế', 'flight-log-distance'],
+    ['actualBatteryStartPercent', 'Pin lúc bắt đầu', 'flight-log-battery-start'],
+    ['actualBatteryEndPercent', 'Pin lúc kết thúc', 'flight-log-battery-end'],
+    ['notes', 'Ghi chú', 'flight-log-notes'],
+  ].flatMap(([field, itemLabel, targetId]) => {
+    const message = form.formState.errors[field as keyof ManualFormValues]?.message;
+    return typeof message === 'string'
+      ? [{ id: `manual-${field}`, itemLabel, message, targetId }]
+      : [];
+  });
+  const mappedMutationFieldError = mutation.isError
+    ? getManualServerFieldError(mutation.error)
+    : null;
 
   return (
     <section aria-labelledby="manual-log-heading" className="border-y py-6">
@@ -291,23 +411,23 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
       </div>
       <form
         className="mt-5 grid gap-4 md:grid-cols-2"
+        noValidate
         onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
       >
         {form.formState.isSubmitted ? (
           <div className="md:col-span-2">
-            <ValidationSummary
-              errors={Object.values(form.formState.errors).flatMap((error) =>
-                typeof error?.message === 'string' ? [error.message] : [],
-              )}
-              summaryRef={validationSummaryRef}
-            />
+            <FormErrorSummary errors={manualValidationIssues} summaryRef={validationSummaryRef} />
           </div>
         ) : null}
         <Controller
           control={form.control}
           name="flightPlanId"
           render={({ field }) => (
-            <Field label="Kế hoạch bay" error={form.formState.errors.flightPlanId?.message}>
+            <FormField
+              id="flight-log-plan"
+              label="Kế hoạch bay"
+              error={form.formState.errors.flightPlanId?.message}
+            >
               <select
                 {...field}
                 className={inputClassName}
@@ -323,7 +443,7 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
                   </option>
                 ))}
               </select>
-            </Field>
+            </FormField>
           )}
         />
         <FlightLogAnalysisSelector
@@ -334,43 +454,72 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
           }}
           value={selectedAnalysisId}
         />
-        <Field label="Tiêu đề" error={form.formState.errors.title?.message}>
+        <FormField
+          id="flight-log-title"
+          label="Tiêu đề"
+          error={form.formState.errors.title?.message}
+        >
           <input className={inputClassName} {...form.register('title')} />
-        </Field>
-        <Field label="Bắt đầu lúc" error={form.formState.errors.startedAt?.message}>
+        </FormField>
+        <FormField
+          id="flight-log-started-at"
+          label="Bắt đầu lúc"
+          error={form.formState.errors.startedAt?.message}
+        >
           <input className={inputClassName} type="datetime-local" {...form.register('startedAt')} />
-        </Field>
-        <Field label="Kết thúc lúc">
+        </FormField>
+        <FormField
+          id="flight-log-ended-at"
+          label="Kết thúc lúc"
+          error={form.formState.errors.endedAt?.message}
+        >
           <input className={inputClassName} type="datetime-local" {...form.register('endedAt')} />
-        </Field>
-        <Field label="Quãng đường thực tế (mét)">
+        </FormField>
+        <FormField
+          id="flight-log-distance"
+          label="Quãng đường thực tế (mét)"
+          error={form.formState.errors.actualDistanceMeters?.message}
+        >
           <input
             className={inputClassName}
             inputMode="decimal"
             {...form.register('actualDistanceMeters')}
           />
-        </Field>
-        <Field label="Pin lúc bắt đầu (%)">
+        </FormField>
+        <FormField
+          id="flight-log-battery-start"
+          label="Pin lúc bắt đầu (%)"
+          error={form.formState.errors.actualBatteryStartPercent?.message}
+        >
           <input
             className={inputClassName}
             inputMode="decimal"
             {...form.register('actualBatteryStartPercent')}
           />
-        </Field>
-        <Field label="Pin lúc kết thúc (%)">
+        </FormField>
+        <FormField
+          id="flight-log-battery-end"
+          label="Pin lúc kết thúc (%)"
+          error={form.formState.errors.actualBatteryEndPercent?.message}
+        >
           <input
             className={inputClassName}
             inputMode="decimal"
             {...form.register('actualBatteryEndPercent')}
           />
-        </Field>
-        <Field className="md:col-span-2" label="Ghi chú">
+        </FormField>
+        <FormField
+          className="md:col-span-2"
+          id="flight-log-notes"
+          label="Ghi chú"
+          error={form.formState.errors.notes?.message}
+        >
           <textarea
-            className="min-h-24 w-full rounded-md border bg-background p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={fieldControlStyles({ className: 'h-auto min-h-24 py-2.5' })}
             {...form.register('notes')}
           />
-        </Field>
-        {mutation.isError ? (
+        </FormField>
+        {mutation.isError && mappedMutationFieldError === null ? (
           <div className="md:col-span-2">
             <FormError message={getFlightLogErrorMessage(mutation.error, 'create')} />
           </div>
@@ -404,7 +553,7 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
   const [analysisId, setAnalysisId] = useState('');
   const [previewReady, setPreviewReady] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<CsvUploadField, string>>>({});
   const plansQuery = useQuery({
     queryKey: ['flight-logs', 'form-plans'],
     queryFn: () => getFlightPlans(request, { page: 1, pageSize: 100 }),
@@ -426,8 +575,25 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
       });
     },
     onSuccess: (result) => router.push(`/flight-logs/${result.flightLogId}`),
+    onError: (error) => {
+      const message = getUploadFileServerError(error);
+      if (message !== null) {
+        setFileError(message);
+        setFieldErrors((current) => ({ ...current, file: message }));
+      }
+    },
   });
   const templateHref = `${process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '') ?? ''}/flight-logs/csv-template`;
+  const csvValidationIssues: readonly FormValidationIssue[] = [
+    ['flightPlanId', 'Kế hoạch bay', 'csv-flight-plan'],
+    ['title', 'Tiêu đề', 'csv-title'],
+    ['file', 'Tệp CSV', 'csv-file'],
+    ['notes', 'Ghi chú', 'csv-notes'],
+  ].flatMap(([field, itemLabel, targetId]) => {
+    const message = fieldErrors[field as CsvUploadField];
+    return message === undefined ? [] : [{ id: `csv-${field}`, itemLabel, message, targetId }];
+  });
+  const mappedUploadError = mutation.isError ? getUploadFileServerError(mutation.error) : null;
 
   return (
     <section aria-labelledby="csv-upload-heading" className="border-y py-6">
@@ -451,12 +617,26 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
       </div>
       <form
         className="mt-5 grid gap-4 lg:grid-cols-3"
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           setFileError(null);
-          setFormError(null);
-          if (flightPlanId.length === 0) return setFormError('Chọn kế hoạch bay.');
-          if (file === null) return setFileError('Hãy chọn tệp CSV trước khi tải lên.');
+          const result = csvUploadSchema.safeParse({ file, flightPlanId, notes, title });
+          if (!result.success) {
+            const nextErrors: Partial<Record<CsvUploadField, string>> = {};
+            for (const issue of result.error.issues) {
+              const field = issue.path[0];
+              if (typeof field === 'string' && nextErrors[field as CsvUploadField] === undefined) {
+                nextErrors[field as CsvUploadField] = issue.message;
+              }
+            }
+            setFieldErrors(nextErrors);
+            setFileError(nextErrors.file ?? null);
+            const currentForm = event.currentTarget;
+            requestAnimationFrame(() => focusFirstInvalidField(currentForm));
+            return;
+          }
+          setFieldErrors({});
           if (!previewReady) {
             setPreviewReady(true);
             return;
@@ -464,11 +644,17 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
           mutation.mutate();
         }}
       >
-        <Field label="Kế hoạch bay">
+        {csvValidationIssues.length === 0 ? null : (
+          <div className="lg:col-span-3">
+            <FormErrorSummary errors={csvValidationIssues} />
+          </div>
+        )}
+        <FormField id="csv-flight-plan" label="Kế hoạch bay" error={fieldErrors.flightPlanId}>
           <select
             className={inputClassName}
             onChange={(event) => {
               setFlightPlanId(event.target.value);
+              setFieldErrors((current) => ({ ...current, flightPlanId: undefined }));
               setAnalysisId('');
               setPreviewReady(false);
             }}
@@ -481,14 +667,18 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
               </option>
             ))}
           </select>
-        </Field>
-        <Field label="Tiêu đề (không bắt buộc)">
+        </FormField>
+        <FormField id="csv-title" label="Tiêu đề (không bắt buộc)" error={fieldErrors.title}>
           <input
             className={inputClassName}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              setFieldErrors((current) => ({ ...current, title: undefined }));
+              setPreviewReady(false);
+            }}
             value={title}
           />
-        </Field>
+        </FormField>
         <FlightLogAnalysisSelector
           disabled={mutation.isPending}
           flightPlanId={flightPlanId}
@@ -505,11 +695,13 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             disabled={schemaQuery.data === undefined}
             error={fileError}
             files={file === null ? [] : [file]}
+            id="csv-file"
             maxSizeBytes={schemaQuery.data?.maxFileBytes}
             onFilesSelected={(files) => {
               const selected = files[0];
               if (selected === undefined) return;
               setFileError(null);
+              setFieldErrors((current) => ({ ...current, file: undefined }));
               setFile(selected);
               setPreviewReady(false);
               mutation.reset();
@@ -517,6 +709,7 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             onRemoveFile={() => {
               setFile(null);
               setFileError(null);
+              setFieldErrors((current) => ({ ...current, file: undefined }));
               setPreviewReady(false);
               mutation.reset();
             }}
@@ -528,13 +721,22 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             }
           />
         </div>
-        <Field className="md:col-span-3" label="Ghi chú">
+        <FormField
+          className="md:col-span-3"
+          id="csv-notes"
+          label="Ghi chú"
+          error={fieldErrors.notes}
+        >
           <textarea
-            className="min-h-24 w-full rounded-md border bg-background p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onChange={(event) => setNotes(event.target.value)}
+            className={fieldControlStyles({ className: 'h-auto min-h-24 py-2.5' })}
+            onChange={(event) => {
+              setNotes(event.target.value);
+              setFieldErrors((current) => ({ ...current, notes: undefined }));
+              setPreviewReady(false);
+            }}
             value={notes}
           />
-        </Field>
+        </FormField>
         {previewReady && file !== null ? (
           <section
             aria-labelledby="csv-import-preview-heading"
@@ -586,14 +788,9 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
             Tải tệp mẫu CSV
           </a>
         </div>
-        {mutation.isError ? (
+        {mutation.isError && mappedUploadError === null ? (
           <div className="md:col-span-2">
             <FormError message={getFlightLogErrorMessage(mutation.error, 'upload')} />
-          </div>
-        ) : null}
-        {formError ? (
-          <div className="md:col-span-2">
-            <FormError message={formError} />
           </div>
         ) : null}
         <div className="md:col-span-2">
@@ -619,46 +816,9 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
   );
 }
 
-function Field({
-  children,
-  className,
-  error,
-  label,
-}: Readonly<{ children: ReactNode; className?: string; error?: string; label: string }>) {
-  const generatedId = useId();
-  const fieldId = `flight-log-${generatedId.replaceAll(':', '')}`;
-  const errorId = `${fieldId}-error`;
-  const control = isValidElement<{
-    'aria-describedby'?: string;
-    'aria-invalid'?: boolean;
-    id?: string;
-  }>(children)
-    ? cloneElement(children, {
-        'aria-describedby': error === undefined ? undefined : errorId,
-        'aria-invalid': error === undefined ? undefined : true,
-        id: fieldId,
-      })
-    : children;
-  return (
-    <div className={cn('block', className)}>
-      <label className="mb-1 block text-sm font-medium" htmlFor={fieldId}>
-        {label}
-      </label>
-      {control}
-      {error === undefined ? null : (
-        <span className="mt-1 block text-sm text-destructive" id={errorId}>
-          {error}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function optionalNumber(value: string, label: string): number | undefined {
+function optionalNumber(value: string): number | undefined {
   if (value.trim().length === 0) return undefined;
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) throw new Error(`${label} phải là một số.`);
-  return parsed;
+  return Number(value);
 }
 
 export function FlightLogListPage({

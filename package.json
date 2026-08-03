@@ -76,6 +76,7 @@
     "verify:ui-visual-consistency": "pnpm --filter @skyroute/web verify:ui-visual-consistency",
     "verify:no-internal-codes": "pnpm --filter @skyroute/web verify:no-internal-codes",
     "verify:restricted-zone-geometry-editor": "pnpm --filter @skyroute/web verify:restricted-zone-geometry-editor",
+    "audit:form-validation-ui": "pnpm --filter @skyroute/web audit:form-validation-ui",
     "infra:up": "docker compose --env-file .env.docker up -d --wait mysql redis object-storage clamav && docker compose --env-file .env.docker run --rm object-storage-init",
     "infra:down": "docker compose --env-file .env.docker down",
     "infra:logs": "docker compose --env-file .env.docker logs --follow",

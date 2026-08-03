@@ -10,6 +10,7 @@ import {
   commitRestrictedZoneImport,
   createAdminRestrictedZone,
   getAdminErrorMessage,
+  getAdminFieldError,
   listAdminRestrictedZones,
   previewAdminRestrictedZone,
   previewRestrictedZoneImport,
@@ -338,10 +339,11 @@ export function AdminRestrictedZonesPage() {
             onDirtyChange={setCreateDirty}
             pending={create.isPending}
             preview={(input) => previewAdminRestrictedZone(request, input)}
+            serverError={create.isError ? create.error : undefined}
             submit={(input) => create.mutate(input)}
             workspace
           />
-          {create.isError ? (
+          {create.isError && getAdminFieldError(create.error, 'restricted-zone') === null ? (
             <p className="mt-3 text-sm text-destructive" role="alert">
               {getAdminErrorMessage(create.error)}
             </p>

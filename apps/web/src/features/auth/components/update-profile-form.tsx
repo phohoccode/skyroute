@@ -15,7 +15,7 @@ import {
 import { StatusBadge } from '@web/components/status/status-badge';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 
-import { getAuthErrorMessage } from '../errors/auth-error-messages';
+import { getAuthErrorMessage, getAuthFieldError } from '../errors/auth-error-messages';
 import { useAuth } from '../hooks/use-auth';
 import { updateProfileSchema } from '../validation/auth-schemas';
 import { AuthTextInput, FieldMessage, FormErrorAlert, SubmitButton } from './auth-form-elements';
@@ -70,7 +70,16 @@ export function UpdateProfileForm() {
       await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
       setSubmitSuccess(true);
     } catch (error) {
-      setSubmitError(getAuthErrorMessage(error, 'profile'));
+      const fieldError = getAuthFieldError(error, 'profile');
+      if (fieldError?.field === 'displayName') {
+        form.setError(
+          'displayName',
+          { message: fieldError.message, type: 'server' },
+          { shouldFocus: true },
+        );
+      } else {
+        setSubmitError(getAuthErrorMessage(error, 'profile'));
+      }
     }
   };
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -126,7 +135,7 @@ export function UpdateProfileForm() {
             aria-describedby={
               form.formState.errors.displayName === undefined
                 ? 'profile-display-name-helper'
-                : 'profile-display-name-error'
+                : 'profile-display-name-helper profile-display-name-error'
             }
             aria-invalid={form.formState.errors.displayName === undefined ? undefined : true}
             autoComplete="name"

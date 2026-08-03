@@ -39,7 +39,7 @@ describe('HomePage', () => {
   });
 
   it('exports descriptive landing metadata', () => {
-    expect(metadata.title).toBe('Lập kế hoạch bay drone và đánh giá rủi ro');
-    expect(metadata.description).toMatch(/lộ trình, pin, khu vực hạn chế, thời tiết, địa hình/i);
+    expect(metadata.title).toBe('SkyRoute - Lập kế hoạch và đánh giá chuyến bay drone');
+    expect(metadata.description).toMatch(/lộ trình, kiểm tra pin, thời tiết, địa hình/i);
   });
 });

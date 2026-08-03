@@ -6,7 +6,6 @@ import {
   Archive,
   BatteryCharging,
   Check,
-  CircleAlert,
   ClipboardList,
   LoaderCircle,
   Pencil,
@@ -56,7 +55,12 @@ import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { cn } from '@web/lib/utils';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
-import { ValidationSummary } from '@web/components/shared/accessibility';
+import {
+  FieldErrorMessage,
+  FormErrorSummary,
+  FormLevelError,
+  type FormValidationIssue,
+} from '@web/components/shared/form-validation';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import {
   Dialog,
@@ -165,27 +169,11 @@ function toBatteryPayload(input: BatteryFormValues): BatteryPayload {
 }
 
 function FieldError({ message, id }: Readonly<{ id: string; message: string | undefined }>) {
-  return message === undefined ? null : (
-    <p className="motion-feedback-enter text-sm text-destructive" id={id}>
-      {message}
-    </p>
-  );
+  return <FieldErrorMessage id={id} message={message} />;
 }
 
 function FormError({ message }: Readonly<{ message: string | null }>) {
-  return message === null ? null : (
-    <p className="motion-feedback-enter flex gap-2 text-sm text-destructive" role="alert">
-      <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-      {message}
-    </p>
-  );
-}
-
-function collectValidationMessages(value: unknown): string[] {
-  if (typeof value !== 'object' || value === null) return [];
-  const record = value as Readonly<Record<string, unknown>>;
-  if (typeof record.message === 'string') return [record.message];
-  return Object.values(record).flatMap(collectValidationMessages);
+  return message === null ? null : <FormLevelError>{message}</FormLevelError>;
 }
 
 function LoadingSkeleton({ label }: Readonly<{ label: string }>) {
@@ -244,6 +232,23 @@ function DroneForm({ drone, isCatalogLoading, isSaving, models, onClose, onSave 
   };
 
   const modelError = form.formState.errors.droneModelId?.message;
+  const validationIssues: readonly FormValidationIssue[] = [
+    ['displayName', 'Tên drone', 'drone-display-name'],
+    ...(mode === 'STANDARD'
+      ? ([['droneModelId', 'Mẫu drone', 'drone-model']] as const)
+      : ([
+          ['weightKg', 'Khối lượng', 'custom-weightKg'],
+          ['cruiseSpeedMps', 'Tốc độ hành trình', 'custom-cruiseSpeedMps'],
+          ['maxSpeedMps', 'Tốc độ tối đa', 'custom-maxSpeedMps'],
+          ['maxWindSpeedMps', 'Tốc độ gió tối đa', 'custom-maxWindSpeedMps'],
+          ['nominalFlightMinutes', 'Thời gian bay danh định', 'custom-nominalFlightMinutes'],
+        ] as const)),
+  ].flatMap(([field, itemLabel, targetId]) => {
+    const message = form.formState.errors[field as keyof DroneFormValues]?.message;
+    return typeof message === 'string'
+      ? [{ id: `drone-${field}`, itemLabel, message, targetId }]
+      : [];
+  });
 
   return (
     <Dialog open onOpenChange={(open) => !open && !isSaving && onClose()}>
@@ -259,10 +264,7 @@ function DroneForm({ drone, isCatalogLoading, isSaving, models, onClose, onSave 
           </DialogHeader>
           <DialogBody className="space-y-5">
             {form.formState.isSubmitted ? (
-              <ValidationSummary
-                errors={[...new Set(collectValidationMessages(form.formState.errors))]}
-                summaryRef={validationSummaryRef}
-              />
+              <FormErrorSummary errors={validationIssues} summaryRef={validationSummaryRef} />
             ) : null}
             <fieldset disabled={isSaving}>
               <div className="grid gap-5 md:grid-cols-2">
@@ -537,6 +539,18 @@ function BatteryForm({
   };
 
   const fieldError = (field: keyof BatteryFormValues) => form.formState.errors[field]?.message;
+  const validationIssues: readonly FormValidationIssue[] = [
+    ['userDroneId', 'Drone', 'battery-drone'],
+    ['name', 'Tên pin', 'battery-name'],
+    ['capacityMilliampHours', 'Dung lượng pin', 'battery-capacityMilliampHours'],
+    ['healthPercent', 'Tình trạng pin', 'battery-healthPercent'],
+    ['cycleCount', 'Số chu kỳ sạc', 'battery-cycleCount'],
+  ].flatMap(([field, itemLabel, targetId]) => {
+    const message = form.formState.errors[field as keyof BatteryFormValues]?.message;
+    return typeof message === 'string'
+      ? [{ id: `battery-${field}`, itemLabel, message, targetId }]
+      : [];
+  });
 
   return (
     <Dialog open onOpenChange={(open) => !open && !isSaving && onClose()}>
@@ -551,10 +565,7 @@ function BatteryForm({
           </DialogHeader>
           <DialogBody className="space-y-5">
             {form.formState.isSubmitted ? (
-              <ValidationSummary
-                errors={[...new Set(collectValidationMessages(form.formState.errors))]}
-                summaryRef={validationSummaryRef}
-              />
+              <FormErrorSummary errors={validationIssues} summaryRef={validationSummaryRef} />
             ) : null}
             <fieldset disabled={isSaving}>
               <div className="grid gap-5 md:grid-cols-2">

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { AdminDroneModelBulkImport } from '@web/features/admin/components/admin-drone-model-bulk-import';
 import { AdminDroneModelForm } from '@web/features/admin/components/admin-drone-model-form';
+import { ApiClientError } from '@web/features/auth/api/api-client';
 import {
   DRONE_MODEL_BULK_JSON_MAX_BYTES,
   DRONE_MODEL_BULK_JSON_SAMPLE,
@@ -130,6 +131,36 @@ describe('Admin drone model manual form', () => {
         weightKg: 1,
       }),
     );
+  });
+
+  it('renders inline errors and a navigable summary without calling submit', async () => {
+    const submit = vi.fn();
+    render(<AdminDroneModelForm pending={false} submit={submit} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo bản nháp' }));
+
+    const manufacturer = screen.getByLabelText('Hãng sản xuất');
+    await waitFor(() => expect(manufacturer).toHaveAttribute('aria-invalid', 'true'));
+    expect(manufacturer).toHaveAttribute('aria-describedby', 'drone-model-manufacturer-error');
+    expect(screen.getByRole('heading', { name: 'Hãy kiểm tra các mục sau:' })).toBeInTheDocument();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('maps a duplicate version response to the editable version field', async () => {
+    const serverError = new ApiClientError('Raw duplicate message', {
+      code: 'DRONE_MODEL_VERSION_ALREADY_EXISTS',
+      correlationId: 'request-id',
+      status: 409,
+    });
+    render(<AdminDroneModelForm pending={false} serverError={serverError} submit={vi.fn()} />);
+
+    const version = screen.getByLabelText('Phiên bản mẫu');
+    await waitFor(() => expect(version).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByText('Phiên bản mẫu drone này đã tồn tại.')).toHaveAttribute(
+      'id',
+      'drone-model-version-error',
+    );
+    expect(screen.queryByText('Raw duplicate message')).not.toBeInTheDocument();
   });
 });
 

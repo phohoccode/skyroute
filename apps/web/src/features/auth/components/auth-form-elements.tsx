@@ -1,11 +1,12 @@
 'use client';
 
-import { AlertCircle, Eye, EyeOff, LockKeyhole } from 'lucide-react';
+import { Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { forwardRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 
 import { cn } from '@web/lib/utils';
+import { FieldErrorMessage, FormLevelError } from '@web/components/shared/form-validation';
 import { Button } from '@web/components/ui/button';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
 
@@ -71,23 +72,15 @@ type FieldMessageProps = Readonly<{
 }>;
 
 export function FieldMessage({ error, errorId, helper, helperId }: FieldMessageProps) {
-  const message = error ?? helper;
-
-  if (message === undefined) {
-    return null;
-  }
-
   return (
-    <p
-      className={cn(
-        'motion-feedback-enter text-sm leading-5',
-        error === undefined ? 'text-muted-foreground' : 'text-destructive',
+    <>
+      {helper === undefined ? null : (
+        <p className="text-sm leading-5 text-muted-foreground" id={helperId}>
+          {helper}
+        </p>
       )}
-      id={error === undefined ? helperId : errorId}
-      role={error === undefined ? undefined : 'alert'}
-    >
-      {message}
-    </p>
+      <FieldErrorMessage id={errorId} message={error} />
+    </>
   );
 }
 
@@ -96,15 +89,7 @@ type FormErrorAlertProps = Readonly<{
 }>;
 
 export function FormErrorAlert({ children }: FormErrorAlertProps) {
-  return (
-    <p
-      className="motion-feedback-enter flex gap-2 rounded-none border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-sm leading-5 text-destructive"
-      role="alert"
-    >
-      <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-      {children}
-    </p>
-  );
+  return <FormLevelError>{children}</FormLevelError>;
 }
 
 type SubmitButtonProps = Readonly<{

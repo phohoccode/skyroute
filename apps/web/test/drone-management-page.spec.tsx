@@ -221,8 +221,13 @@ describe('DroneManagementPage', () => {
     fireEvent.change(screen.getByLabelText('Tốc độ tối đa (m/s)'), { target: { value: '10' } });
     fireEvent.click(submitButton('Thêm drone'));
     expect(
-      await screen.findAllByText('Tốc độ tối đa phải lớn hơn hoặc bằng tốc độ hành trình.'),
-    ).toHaveLength(2);
+      await screen.findByText('Tốc độ tối đa phải lớn hơn hoặc bằng tốc độ hành trình.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'Tốc độ tối đa - Tốc độ tối đa phải lớn hơn hoặc bằng tốc độ hành trình.',
+      }),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText('Tốc độ tối đa (m/s)')).toHaveAttribute('aria-invalid', 'true');
 
     fireEvent.change(screen.getByLabelText('Tốc độ tối đa (m/s)'), { target: { value: '20' } });

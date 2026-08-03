@@ -80,6 +80,7 @@ import { buttonStyles } from '@web/components/ui/button';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { cn } from '@web/lib/utils';
+import { FieldErrorMessage } from '@web/components/shared/form-validation';
 import {
   Dialog,
   DialogBody,
@@ -152,11 +153,7 @@ const routePointFieldIds = [
 ] as const;
 
 function FieldError({ message, id }: Readonly<{ id: string; message: string | undefined }>) {
-  return message === undefined ? null : (
-    <p className="motion-feedback-enter text-sm text-destructive" id={id}>
-      {message}
-    </p>
-  );
+  return <FieldErrorMessage id={id} message={message} />;
 }
 
 function pointLabel(point: RoutePointValues, index: number): string {

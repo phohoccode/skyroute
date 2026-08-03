@@ -1,21 +1,21 @@
-'use client';
-
-import { usePathname } from 'next/navigation';
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
-import { AppShell } from '@web/components/shared/app-shell';
-import { ProtectedRoute } from '@web/features/auth/components/auth-boundaries';
+import { WorkspaceLayoutClient } from '@web/components/shared/workspace-layout-client';
+import { noIndexRobots } from '@web/lib/site-config';
+
+export const metadata: Metadata = {
+  description: 'Không gian lập kế hoạch và quản lý chuyến bay riêng tư của SkyRoute.',
+  openGraph: null,
+  robots: noIndexRobots,
+  title: 'Không gian làm việc',
+  twitter: null,
+};
 
 type ProtectedLayoutProps = Readonly<{
   children: ReactNode;
 }>;
 
 export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
-  const pathname = usePathname();
-
-  return (
-    <ProtectedRoute returnTo={pathname}>
-      <AppShell>{children}</AppShell>
-    </ProtectedRoute>
-  );
+  return <WorkspaceLayoutClient>{children}</WorkspaceLayoutClient>;
 }

@@ -54,11 +54,11 @@ describe('FileDropzone', () => {
 
     expect(screen.getByText('Kéo và thả tệp CSV vào đây')).toBeInTheDocument();
     expect(screen.getByText('hoặc')).toBeInTheDocument();
-    expect(screen.getByText('Chỉ hỗ trợ .csv • Tối đa 1 MB')).toBeInTheDocument();
+    expect(screen.getByText('Chỉ hỗ trợ file .csv - Tối đa 1 MB')).toBeInTheDocument();
     const input = screen.getByLabelText('Chọn tệp CSV');
     expect(input).toHaveAttribute('type', 'file');
     expect(input).toHaveAttribute('accept', expect.stringContaining('.csv'));
-    expect(input).toHaveAccessibleDescription(/Chỉ hỗ trợ \.csv/);
+    expect(input).toHaveAccessibleDescription(/Chỉ hỗ trợ file \.csv/);
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(input.closest('label')?.querySelector('button')).toBeNull();
   });

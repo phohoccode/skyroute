@@ -76,12 +76,12 @@ describe('RegisterForm', () => {
     expect(document.querySelector('#display-name-error')).not.toBeInTheDocument();
     expect(document.querySelector('#email-error')).not.toBeInTheDocument();
     expect(document.querySelector('#confirm-password-error')).not.toBeInTheDocument();
-    expect(screen.getByText(/Dùng từ 12 đến 128 ký tự/)).toHaveAttribute('id', 'password-feedback');
-    expect(password).toHaveAttribute('aria-describedby', 'password-feedback');
+    expect(screen.getByText(/Dùng từ 12 đến 128 ký tự/)).toHaveAttribute('id', 'password-help');
+    expect(password).toHaveAttribute('aria-describedby', 'password-help');
     expect(screen.getByRole('link', { name: 'Đăng nhập' })).toHaveAttribute('href', '/login');
   });
 
-  it('associates empty-submit errors and replaces the password helper in one feedback row', async () => {
+  it('associates empty-submit errors while preserving useful password guidance', async () => {
     renderForm();
 
     const displayName = await screen.findByLabelText('Tên hiển thị');
@@ -98,20 +98,20 @@ describe('RegisterForm', () => {
     expect(screen.getByText('Nhập địa chỉ email hợp lệ.')).toHaveAttribute('id', 'email-error');
     expect(screen.getByText('Mật khẩu phải có ít nhất 12 ký tự.')).toHaveAttribute(
       'id',
-      'password-feedback',
+      'password-error',
     );
     expect(screen.getByText('Xác nhận mật khẩu.')).toHaveAttribute('id', 'confirm-password-error');
-    expect(screen.queryByText(/Dùng từ 12 đến 128 ký tự/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Dùng từ 12 đến 128 ký tự/)).toHaveAttribute('id', 'password-help');
 
     expect(displayName).toHaveAttribute('aria-invalid', 'true');
     expect(displayName).toHaveAttribute('aria-describedby', 'display-name-error');
     expect(email).toHaveAttribute('aria-invalid', 'true');
     expect(email).toHaveAttribute('aria-describedby', 'email-error');
     expect(password).toHaveAttribute('aria-invalid', 'true');
-    expect(password).toHaveAttribute('aria-describedby', 'password-feedback');
+    expect(password).toHaveAttribute('aria-describedby', 'password-help password-error');
     expect(confirmPassword).toHaveAttribute('aria-invalid', 'true');
     expect(confirmPassword).toHaveAttribute('aria-describedby', 'confirm-password-error');
-    expect(document.querySelector('#password-feedback')).toHaveAttribute('role', 'alert');
+    expect(document.querySelector('#password-error')).toHaveAttribute('role', 'alert');
 
     expect(displayName).toHaveAttribute('placeholder', 'Ví dụ: Nguyễn Minh Anh');
     expect(email).toHaveAttribute('placeholder', 'tenban@example.com');
@@ -129,13 +129,10 @@ describe('RegisterForm', () => {
     fireEvent.change(password, { target: { value: 'a-safe-password' } });
 
     await waitFor(() =>
-      expect(screen.getByText(/Dùng từ 12 đến 128 ký tự/)).toHaveAttribute(
-        'id',
-        'password-feedback',
-      ),
+      expect(screen.getByText(/Dùng từ 12 đến 128 ký tự/)).toHaveAttribute('id', 'password-help'),
     );
     expect(screen.queryByText('Mật khẩu phải có ít nhất 12 ký tự.')).not.toBeInTheDocument();
-    expect(document.querySelector('#password-feedback')).not.toHaveAttribute('role');
+    expect(document.querySelector('#password-help')).not.toHaveAttribute('role');
   });
 
   it('validates password confirmation before submitting', async () => {

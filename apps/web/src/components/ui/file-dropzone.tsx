@@ -171,6 +171,7 @@ export function FileDropzone({
   disabled = false,
   error,
   files,
+  id,
   maxFiles = 1,
   maxSizeBytes,
   onFilesSelected,
@@ -184,6 +185,7 @@ export function FileDropzone({
   disabled?: boolean;
   error?: string | null;
   files: readonly File[];
+  id?: string;
   maxFiles?: number;
   maxSizeBytes?: number;
   onFilesSelected(files: readonly File[]): void;
@@ -192,7 +194,7 @@ export function FileDropzone({
   status?: FileDropzoneStatus;
 }>) {
   const generatedId = useId().replaceAll(':', '');
-  const inputId = `file-dropzone-${generatedId}`;
+  const inputId = id ?? `file-dropzone-${generatedId}`;
   const helperId = `${inputId}-helper`;
   const errorId = `${inputId}-error`;
   const statusId = `${inputId}-status`;
@@ -346,7 +348,7 @@ export function FileDropzone({
         </div>
       )}
 
-      <p className="mt-4 text-center text-sm text-muted-foreground text-red-400" id={helperId}>
+      <p className="mt-4 text-center text-sm text-muted-foreground" id={helperId}>
         {helperText}
       </p>
       {status ? (

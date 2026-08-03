@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'nextjs-toploader/app';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import type { FieldPath } from 'react-hook-form';
+import type { FieldErrors, FieldPath } from 'react-hook-form';
 
 import {
   createFlightPlan,
@@ -43,7 +43,12 @@ import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { cn } from '@web/lib/utils';
 import { getUiTimeZone } from '@web/lib/date-time';
-import { ValidationSummary } from '@web/components/shared/accessibility';
+import {
+  FieldErrorMessage,
+  FormErrorSummary,
+  FormLevelError,
+  type FormValidationIssue,
+} from '@web/components/shared/form-validation';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { buttonStyles } from '@web/components/ui/button';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
@@ -121,27 +126,67 @@ function getSpeedSpecification(
 }
 
 function FieldError({ message, id }: Readonly<{ id: string; message: string | undefined }>) {
-  return message === undefined ? null : (
-    <p className="motion-feedback-enter text-sm text-destructive" id={id}>
-      {message}
-    </p>
-  );
+  return <FieldErrorMessage id={id} message={message} />;
 }
 
 function FormError({ message }: Readonly<{ message: string | undefined }>) {
-  return message === undefined ? null : (
-    <p className="motion-feedback-enter flex gap-2 text-sm text-destructive" role="alert">
-      <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-      {message}
-    </p>
-  );
+  return message === undefined ? null : <FormLevelError>{message}</FormLevelError>;
 }
 
-function collectValidationMessages(value: unknown): string[] {
+const wizardFieldPresentation: Readonly<
+  Record<string, Readonly<{ itemLabel: string; targetId: string }>>
+> = {
+  batteryId: { itemLabel: 'Pin', targetId: 'flight-plan-battery' },
+  name: { itemLabel: 'Tên kế hoạch', targetId: 'flight-plan-name' },
+  reservePercent: { itemLabel: 'Tỷ lệ dự phòng', targetId: 'flight-plan-reserve' },
+  scheduledAt: { itemLabel: 'Thời gian dự kiến', targetId: 'flight-plan-scheduled-at' },
+  userDroneId: { itemLabel: 'Drone', targetId: 'flight-plan-drone' },
+  waypoints: { itemLabel: 'Lộ trình', targetId: 'flight-plan-route-editor' },
+};
+
+const waypointFieldLabels: Readonly<Record<string, string>> = {
+  altitudeMeters: 'Độ cao',
+  clientId: 'Điểm hành trình',
+  hoverSeconds: 'Thời gian bay treo',
+  latitude: 'Vĩ độ',
+  longitude: 'Kinh độ',
+  speedMps: 'Tốc độ',
+  type: 'Loại điểm',
+};
+
+function wizardIssue(path: string, message: string): FormValidationIssue {
+  const direct = wizardFieldPresentation[path];
+  if (direct !== undefined) return { id: `wizard-${path}`, message, ...direct };
+
+  const waypointMatch = /^waypoints\.(\d+)\.([A-Za-z]+)$/.exec(path);
+  if (waypointMatch !== null) {
+    const index = Number(waypointMatch[1]);
+    const field = waypointMatch[2] ?? '';
+    return {
+      id: `wizard-${path}`,
+      itemLabel: `Điểm ${index + 1} - ${waypointFieldLabels[field] ?? 'Dữ liệu điểm'}`,
+      message,
+      targetId: path,
+    };
+  }
+
+  return {
+    id: `wizard-${path || 'form'}`,
+    itemLabel: 'Kế hoạch bay',
+    message,
+    targetId: 'flight-plan-route-editor',
+  };
+}
+
+function collectWizardIssues(value: unknown, path = ''): FormValidationIssue[] {
   if (typeof value !== 'object' || value === null) return [];
   const record = value as Readonly<Record<string, unknown>>;
-  if (typeof record.message === 'string') return [record.message];
-  return Object.values(record).flatMap(collectValidationMessages);
+  if (typeof record.message === 'string') return [wizardIssue(path, record.message)];
+
+  return Object.entries(record).flatMap(([key, child]) => {
+    if (key === 'ref' || key === 'type' || key === 'types') return [];
+    return collectWizardIssues(child, path.length === 0 ? key : `${path}.${key}`);
+  });
 }
 
 function StepIndicator({ step }: Readonly<{ step: WizardStep }>) {
@@ -183,7 +228,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [saveConfirmation, setSaveConfirmation] = useState(false);
-  const [validationErrors, setValidationErrors] = useState<readonly string[]>([]);
+  const [validationErrors, setValidationErrors] = useState<readonly FormValidationIssue[]>([]);
   const [confirmation, setConfirmation] = useState<'exit' | 'reload' | null>(null);
   const [confirmationError, setConfirmationError] = useState<string | null>(null);
   const [reloadingLatest, setReloadingLatest] = useState(false);
@@ -393,7 +438,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
     if (step === 3) return;
     if (step === 2 && batteryReferenceError !== undefined) {
       form.setError('batteryId', { message: batteryReferenceError, type: 'battery-reference' });
-      setValidationErrors([batteryReferenceError]);
+      setValidationErrors([wizardIssue('batteryId', batteryReferenceError)]);
       requestAnimationFrame(() => form.setFocus('batteryId'));
       return;
     }
@@ -406,18 +451,17 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
     setValidationErrors(
       fields[step].flatMap((field) => {
         const message = form.getFieldState(field).error?.message;
-        return message === undefined ? [] : [message];
+        return message === undefined ? [] : [wizardIssue(field, message)];
       }),
     );
   };
 
-  const handleInvalidFinalSave = (): void => {
-    const errors = form.formState.errors;
+  const handleInvalidFinalSave = (errors: FieldErrors<FlightPlanFormValues>): void => {
     const metadataError = errors.name ?? errors.userDroneId;
     const scheduleError = errors.batteryId ?? errors.scheduledAt ?? errors.reservePercent;
     const nextStep: WizardStep =
       metadataError === undefined ? (scheduleError === undefined ? 3 : 2) : 1;
-    setValidationErrors([...new Set(collectValidationMessages(errors))]);
+    setValidationErrors(collectWizardIssues(errors));
     setStep(nextStep);
     requestAnimationFrame(() => {
       const firstFieldId =
@@ -464,7 +508,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   const saveForAnalysis = async (): Promise<SavedAnalysisTarget | null> => {
     const valid = await form.trigger(undefined, { shouldFocus: false });
     if (!valid) {
-      handleInvalidFinalSave();
+      handleInvalidFinalSave(form.formState.errors);
       return null;
     }
     const saved = await saveFinalRoute(form.getValues());
@@ -689,7 +733,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
               </button>
             </div>
           ) : null}
-          <ValidationSummary errors={validationErrors} summaryRef={validationSummaryRef} />
+          <FormErrorSummary errors={validationErrors} summaryRef={validationSummaryRef} />
           {step === 1 ? (
             <fieldset className="motion-step-enter space-y-5" disabled={isSaving}>
               <div className="space-y-2">

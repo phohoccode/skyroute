@@ -3,15 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
-import {
-  cloneElement,
-  isValidElement,
-  useEffect,
-  useId,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -21,7 +13,7 @@ import type {
   RestrictedZoneInput,
   RestrictedZonePreview,
 } from '@web/features/admin/api/admin-api';
-import { getAdminErrorMessage } from '@web/features/admin/api/admin-api';
+import { getAdminErrorMessage, getAdminFieldError } from '@web/features/admin/api/admin-api';
 import {
   buttonClass,
   inputClass,
@@ -30,21 +22,78 @@ import {
 import { RestrictedZoneMapEditor } from '@web/features/admin/components/restricted-zone-map-editor';
 import { getValidationIssueMessage } from '@web/content/vi/domain-messages';
 import { formatUiNumber } from '@web/lib/date-time';
+import {
+  FormErrorSummary,
+  FormField,
+  FormLevelError,
+  type FormValidationIssue,
+} from '@web/components/shared/form-validation';
 
 const schema = z
   .object({
-    name: z.string().trim().min(1, 'Nhập tên.').max(160),
-    code: z.string().trim().min(1, 'Nhập mã.').max(160),
-    version: z.coerce.number().int().positive(),
-    description: z.string().trim().max(10_000),
-    restrictionType: z.enum(['PROHIBITED', 'WARNING']),
-    severity: z.enum(['INFO', 'WARNING', 'CRITICAL']),
-    source: z.string().trim().min(1, 'Nhập nguồn.').max(160),
-    sourceReference: z.union([z.literal(''), z.url()]),
-    effectiveFrom: z.string().min(1, 'Nhập thời điểm bắt đầu hiệu lực.'),
-    effectiveTo: z.string(),
-    altitudeFloorM: z.union([z.literal(''), z.coerce.number().finite().min(-1000).max(100000)]),
-    altitudeCeilingM: z.union([z.literal(''), z.coerce.number().finite().min(-1000).max(100000)]),
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Nhập tên khu vực.')
+      .max(160, 'Tên khu vực không được dài quá 160 ký tự.'),
+    code: z
+      .string()
+      .trim()
+      .min(1, 'Nhập mã khu vực.')
+      .max(160, 'Mã khu vực không được dài quá 160 ký tự.'),
+    version: z.coerce
+      .number({ error: 'Phiên bản phải là một số.' })
+      .int('Phiên bản phải là số nguyên.')
+      .positive('Phiên bản phải lớn hơn 0.')
+      .max(1_000_000, 'Phiên bản không được lớn hơn 1.000.000.'),
+    description: z.string().trim().max(10_000, 'Mô tả không được dài quá 10.000 ký tự.'),
+    restrictionType: z.enum(['PROHIBITED', 'WARNING'], {
+      error: 'Chọn loại hạn chế được hỗ trợ.',
+    }),
+    severity: z.enum(['INFO', 'WARNING', 'CRITICAL'], {
+      error: 'Chọn mức độ được hỗ trợ.',
+    }),
+    source: z
+      .string()
+      .trim()
+      .min(1, 'Nhập nguồn dữ liệu.')
+      .max(160, 'Nguồn dữ liệu không được dài quá 160 ký tự.'),
+    sourceReference: z.union(
+      [z.literal(''), z.url('Nhập URL tham chiếu đầy đủ, ví dụ https://example.com/source.')],
+      { error: 'Nhập URL tham chiếu đầy đủ, ví dụ https://example.com/source.' },
+    ),
+    effectiveFrom: z
+      .string()
+      .min(1, 'Nhập thời điểm bắt đầu hiệu lực.')
+      .refine((value) => !Number.isNaN(new Date(value).getTime()), 'Nhập ngày giờ hợp lệ.'),
+    effectiveTo: z
+      .string()
+      .refine(
+        (value) => value.length === 0 || !Number.isNaN(new Date(value).getTime()),
+        'Nhập ngày giờ hợp lệ.',
+      ),
+    altitudeFloorM: z.union(
+      [
+        z.literal(''),
+        z.coerce
+          .number({ error: 'Độ cao sàn phải là một số.' })
+          .finite('Độ cao sàn phải là một số hữu hạn.')
+          .min(-1_000, 'Độ cao sàn không được thấp hơn -1.000 mét.')
+          .max(100_000, 'Độ cao sàn không được cao hơn 100.000 mét.'),
+      ],
+      { error: 'Độ cao sàn phải là một số từ -1.000 đến 100.000 mét.' },
+    ),
+    altitudeCeilingM: z.union(
+      [
+        z.literal(''),
+        z.coerce
+          .number({ error: 'Độ cao trần phải là một số.' })
+          .finite('Độ cao trần phải là một số hữu hạn.')
+          .min(-1_000, 'Độ cao trần không được thấp hơn -1.000 mét.')
+          .max(100_000, 'Độ cao trần không được cao hơn 100.000 mét.'),
+      ],
+      { error: 'Độ cao trần phải là một số từ -1.000 đến 100.000 mét.' },
+    ),
   })
   .refine(
     (value) =>
@@ -95,6 +144,7 @@ export function AdminRestrictedZoneForm({
   onDirtyChange,
   pending,
   preview,
+  serverError,
   submit,
   workspace = false,
 }: Readonly<{
@@ -103,6 +153,7 @@ export function AdminRestrictedZoneForm({
   onDirtyChange?(dirty: boolean): void;
   pending: boolean;
   preview(input: RestrictedZoneInput): Promise<RestrictedZonePreview>;
+  serverError?: unknown;
   submit(input: RestrictedZoneInput): void;
   workspace?: boolean;
 }>) {
@@ -110,6 +161,7 @@ export function AdminRestrictedZoneForm({
   const [initialGeometryFingerprint] = useState(() => JSON.stringify(model?.geometry ?? null));
   const [clientGeometryValid, setClientGeometryValid] = useState(model?.geometry !== undefined);
   const [previewFingerprint, setPreviewFingerprint] = useState<string | null>(null);
+  const validationSummaryRef = useRef<HTMLDivElement>(null);
   const form = useForm<Values, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -133,6 +185,12 @@ export function AdminRestrictedZoneForm({
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
+  useEffect(() => {
+    const fieldError = getAdminFieldError(serverError, 'restricted-zone');
+    if (fieldError !== null) {
+      form.setError('version', { message: fieldError.message, type: 'server' });
+    }
+  }, [form, serverError]);
   useEffect(() => {
     if (!dirty) return;
     const warnBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -163,6 +221,23 @@ export function AdminRestrictedZoneForm({
   });
   const identityLocked = model !== undefined;
   const previewResult = previewMutation.data;
+  const validationIssues: readonly FormValidationIssue[] = [
+    ['name', 'Tên khu vực', 'restricted-zone-name'],
+    ['code', 'Mã khu vực', 'restricted-zone-code'],
+    ['version', 'Phiên bản', 'restricted-zone-version'],
+    ['source', 'Nguồn dữ liệu', 'restricted-zone-source'],
+    ['effectiveFrom', 'Có hiệu lực từ', 'restricted-zone-effective-from'],
+    ['effectiveTo', 'Có hiệu lực đến', 'restricted-zone-effective-to'],
+    ['altitudeFloorM', 'Độ cao sàn', 'restricted-zone-altitude-floor'],
+    ['altitudeCeilingM', 'Độ cao trần', 'restricted-zone-altitude-ceiling'],
+    ['sourceReference', 'URL tham chiếu nguồn', 'restricted-zone-source-reference'],
+    ['description', 'Mô tả', 'restricted-zone-description'],
+  ].flatMap(([field, itemLabel, targetId]) => {
+    const message = form.formState.errors[field as keyof Values]?.message;
+    return typeof message === 'string'
+      ? [{ id: `restricted-zone-${field}`, itemLabel, message, targetId }]
+      : [];
+  });
 
   return (
     <form
@@ -175,46 +250,66 @@ export function AdminRestrictedZoneForm({
           <div>
             <h3 className="font-semibold">Thông tin khu vực</h3>
             <div className="mt-4 grid gap-4">
-              <Field error={form.formState.errors.name?.message} label="Tên">
+              {form.formState.isSubmitted ? (
+                <FormErrorSummary errors={validationIssues} summaryRef={validationSummaryRef} />
+              ) : null}
+              <FormField
+                id="restricted-zone-name"
+                error={form.formState.errors.name?.message}
+                label="Tên"
+              >
                 <input className={inputClass} {...form.register('name')} />
-              </Field>
-              <Field error={form.formState.errors.code?.message} label="Mã / định danh">
+              </FormField>
+              <FormField
+                id="restricted-zone-code"
+                error={form.formState.errors.code?.message}
+                label="Mã / định danh"
+              >
                 <input
                   className={inputClass}
                   disabled={identityLocked}
                   {...form.register('code')}
                 />
-              </Field>
-              <Field error={form.formState.errors.version?.message} label="Phiên bản">
+              </FormField>
+              <FormField
+                id="restricted-zone-version"
+                error={form.formState.errors.version?.message}
+                label="Phiên bản"
+              >
                 <input
                   className={inputClass}
                   disabled={identityLocked}
                   min="1"
                   type="number"
-                  {...form.register('version')}
+                  {...form.register('version', { valueAsNumber: true })}
                 />
-              </Field>
-              <Field error={form.formState.errors.source?.message} label="Nguồn">
+              </FormField>
+              <FormField
+                id="restricted-zone-source"
+                error={form.formState.errors.source?.message}
+                label="Nguồn"
+              >
                 <input
                   className={inputClass}
                   disabled={identityLocked}
                   {...form.register('source')}
                 />
-              </Field>
-              <Field label="Loại hạn chế">
+              </FormField>
+              <FormField id="restricted-zone-type" label="Loại hạn chế">
                 <select className={inputClass} {...form.register('restrictionType')}>
                   <option value="PROHIBITED">Cấm bay</option>
                   <option value="WARNING">Cảnh báo</option>
                 </select>
-              </Field>
-              <Field label="Mức độ">
+              </FormField>
+              <FormField id="restricted-zone-severity" label="Mức độ">
                 <select className={inputClass} {...form.register('severity')}>
                   <option value="CRITICAL">Nghiêm trọng</option>
                   <option value="WARNING">Cảnh báo</option>
                   <option value="INFO">Thông tin</option>
                 </select>
-              </Field>
-              <Field
+              </FormField>
+              <FormField
+                id="restricted-zone-effective-from"
                 error={form.formState.errors.effectiveFrom?.message}
                 label="Có hiệu lực từ (giờ địa phương)"
               >
@@ -223,8 +318,9 @@ export function AdminRestrictedZoneForm({
                   type="datetime-local"
                   {...form.register('effectiveFrom')}
                 />
-              </Field>
-              <Field
+              </FormField>
+              <FormField
+                id="restricted-zone-effective-to"
                 error={form.formState.errors.effectiveTo?.message}
                 label="Có hiệu lực đến (giờ địa phương, không bắt buộc)"
               >
@@ -233,16 +329,21 @@ export function AdminRestrictedZoneForm({
                   type="datetime-local"
                   {...form.register('effectiveTo')}
                 />
-              </Field>
-              <Field label="Độ cao sàn (mét, không bắt buộc)">
+              </FormField>
+              <FormField
+                id="restricted-zone-altitude-floor"
+                error={form.formState.errors.altitudeFloorM?.message}
+                label="Độ cao sàn (mét, không bắt buộc)"
+              >
                 <input
                   className={inputClass}
                   step="any"
                   type="number"
                   {...form.register('altitudeFloorM')}
                 />
-              </Field>
-              <Field
+              </FormField>
+              <FormField
+                id="restricted-zone-altitude-ceiling"
                 error={form.formState.errors.altitudeCeilingM?.message}
                 label="Độ cao trần (mét, không bắt buộc)"
               >
@@ -252,19 +353,24 @@ export function AdminRestrictedZoneForm({
                   type="number"
                   {...form.register('altitudeCeilingM')}
                 />
-              </Field>
-              <Field
+              </FormField>
+              <FormField
+                id="restricted-zone-source-reference"
                 error={form.formState.errors.sourceReference?.message}
                 label="URL tham chiếu nguồn (không bắt buộc)"
               >
                 <input className={inputClass} type="url" {...form.register('sourceReference')} />
-              </Field>
-              <Field label="Mô tả">
+              </FormField>
+              <FormField
+                id="restricted-zone-description"
+                error={form.formState.errors.description?.message}
+                label="Mô tả"
+              >
                 <textarea
-                  className="min-h-24 w-full rounded-md border bg-background p-3 text-sm"
+                  className={`${inputClass} h-auto min-h-24 py-2.5`}
                   {...form.register('description')}
                 />
-              </Field>
+              </FormField>
             </div>
             {previewMutation.isError ? (
               <p className="mt-4 text-sm text-destructive" role="alert">
@@ -272,9 +378,9 @@ export function AdminRestrictedZoneForm({
               </p>
             ) : null}
             {form.formState.errors.root ? (
-              <p className="mt-4 text-sm text-destructive" role="alert">
-                {form.formState.errors.root.message}
-              </p>
+              <div className="mt-4">
+                <FormLevelError>{form.formState.errors.root.message}</FormLevelError>
+              </div>
             ) : null}
             {previewResult ? <PreviewPanel preview={previewResult} /> : null}
           </div>
@@ -316,38 +422,6 @@ export function AdminRestrictedZoneForm({
         </button>
       </footer>
     </form>
-  );
-}
-
-function Field({
-  children,
-  error,
-  label,
-}: Readonly<{ children: ReactNode; error?: string; label: string }>) {
-  const generatedId = useId();
-  const fieldId = `restricted-zone-${generatedId.replaceAll(':', '')}`;
-  const errorId = `${fieldId}-error`;
-  const control = isValidElement<{
-    'aria-describedby'?: string;
-    'aria-invalid'?: boolean;
-    id?: string;
-  }>(children)
-    ? cloneElement(children, {
-        'aria-describedby': error === undefined ? undefined : errorId,
-        'aria-invalid': error === undefined ? undefined : true,
-        id: fieldId,
-      })
-    : children;
-  return (
-    <div className="text-sm font-medium">
-      <label htmlFor={fieldId}>{label}</label>
-      <span className="mt-1 block">{control}</span>
-      {error ? (
-        <span className="mt-1 block text-xs text-destructive" id={errorId}>
-          {error}
-        </span>
-      ) : null}
-    </div>
   );
 }
 
