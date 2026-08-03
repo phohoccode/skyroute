@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { sha256CanonicalJson } from '@api/modules/analyses/canonical-json';
+import { SAFETY_FINDING_CODES } from '@api/modules/analyses/finding-code.catalog';
 
 import {
   BATTERY_CONFIDENCE_VERSION,
@@ -538,7 +539,7 @@ export class BatteryEstimationService {
     const blockers: BatteryConsumptionEstimate['blockers'][number][] = [];
     if (scenarios.upper.consumptionFraction > 1 && capacityPoint !== undefined) {
       blockers.push({
-        code: 'BATTERY_UPPER_CONSUMPTION_EXCEEDS_CAPACITY',
+        code: SAFETY_FINDING_CODES.BATTERY_UPPER_CONSUMPTION_EXCEEDS_CAPACITY,
         message: 'The upper battery estimate exceeds the usable battery capacity.',
         recommendation:
           'Reduce route distance, hover time, payload, or choose a healthier battery and run a new analysis.',
@@ -547,7 +548,7 @@ export class BatteryEstimationService {
     }
     if (!reserve.upperPasses && reserve.firstBreachTimelineKey !== null) {
       blockers.push({
-        code: 'BATTERY_RETURN_RESERVE_NOT_MET',
+        code: SAFETY_FINDING_CODES.BATTERY_RETURN_RESERVE_NOT_MET,
         message: 'The upper battery estimate does not retain the configured return reserve.',
         recommendation:
           'Adjust the route or battery, then run a new analysis before relying on this plan.',

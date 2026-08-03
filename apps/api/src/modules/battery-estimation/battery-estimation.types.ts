@@ -1,4 +1,5 @@
 import type { AnalysisInputSnapshot } from '@api/modules/analyses/analysis-snapshot.contract';
+import type { SAFETY_FINDING_CODES } from '@api/modules/analyses/finding-code.catalog';
 import type { WaypointType } from '@api/modules/flight-plans/entities/flight-plan.enums';
 
 export type BatteryEstimationBasisType =
@@ -162,7 +163,9 @@ export type BatteryConsumptionEstimate = Readonly<{
   }>;
   reasonCodes: readonly string[];
   blockers: readonly Readonly<{
-    code: 'BATTERY_UPPER_CONSUMPTION_EXCEEDS_CAPACITY' | 'BATTERY_RETURN_RESERVE_NOT_MET';
+    code:
+      | typeof SAFETY_FINDING_CODES.BATTERY_UPPER_CONSUMPTION_EXCEEDS_CAPACITY
+      | typeof SAFETY_FINDING_CODES.BATTERY_RETURN_RESERVE_NOT_MET;
     message: string;
     recommendation: string;
     timelineKey: string;

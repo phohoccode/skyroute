@@ -13,6 +13,7 @@ import {
 } from 'react';
 
 import type {
+  AdminSafetyFindingCatalogItem,
   AdminSafetyRuleSet,
   SafetyRuleCondition,
   SafetyRuleDraftInput,
@@ -36,6 +37,7 @@ import {
   inputClass,
   primaryButtonClass,
 } from '@web/features/admin/components/admin-ui';
+import { SafetyFindingCodeSelector } from '@web/features/admin/components/safety-finding-code-selector';
 
 const categories = [
   'RESTRICTED_ZONE',
@@ -59,10 +61,19 @@ function localDate(value: string): string {
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }
 
-function defaultRule(order: number): SafetyRuleInput {
+function availableRuleCode(base: string, rules: readonly SafetyRuleInput[]): string {
+  const existing = new Set(rules.map((rule) => rule.code.trim().toUpperCase()));
+  if (!existing.has(base)) return base;
+  let suffix = 2;
+  while (existing.has(`${base}_${suffix}`)) suffix += 1;
+  return `${base}_${suffix}`;
+}
+
+function defaultRule(order: number, rules: readonly SafetyRuleInput[]): SafetyRuleInput {
+  const code = availableRuleCode('SAFETY_WEATHER_WIND_LIMIT', rules);
   return {
     category: 'WEATHER',
-    code: `NEW_RULE_${order}`,
+    code,
     condition: {
       evaluator: 'WEATHER_SUSTAINED_WIND_LIMIT',
       schemaVersion: 'safety-rule-schema-v1',
@@ -72,7 +83,7 @@ function defaultRule(order: number): SafetyRuleInput {
     evidenceRequired: ['measuredValue', 'thresholdValue', 'sourceVersion'],
     isBlocker: true,
     message: 'Đã vượt ngưỡng an toàn.',
-    reasonCode: `NEW_RULE_${order}`,
+    reasonCode: code,
     recommendation: 'Hãy xem lại lộ trình và điều kiện vận hành.',
     severity: 'CRITICAL',
     type: 'HARD_BLOCKER',
@@ -133,17 +144,6 @@ function parseNumberInput(value: string): number {
   return value.trim().length === 0 ? Number.NaN : Number(value);
 }
 
-function parseFindingCodes(value: string): readonly string[] {
-  return [
-    ...new Set(
-      value
-        .split(',')
-        .map((item) => item.trim())
-        .filter(Boolean),
-    ),
-  ];
-}
-
 function focusSafetyRulePath(path: string | undefined): void {
   if (path === undefined) return;
   let candidate = path;
@@ -170,18 +170,26 @@ export type SafetyRuleDraftFormState = Readonly<{
 }>;
 
 export function AdminSafetyRuleForm({
+  findingCatalog = [],
+  findingCatalogError = false,
+  findingCatalogLoading = false,
   formId,
   initial,
   onStateChange,
   pending,
+  retryFindingCatalog,
   serverError,
   submit,
   successMessage,
 }: Readonly<{
+  findingCatalog?: readonly AdminSafetyFindingCatalogItem[];
+  findingCatalogError?: boolean;
+  findingCatalogLoading?: boolean;
   formId?: string;
   initial?: AdminSafetyRuleSet;
   onStateChange?(state: SafetyRuleDraftFormState): void;
   pending: boolean;
+  retryFindingCatalog?(): void;
   serverError?: unknown;
   submit(input: SafetyRuleDraftInput): void;
   successMessage?: string;
@@ -200,6 +208,14 @@ export function AdminSafetyRuleForm({
     Readonly<{ error: unknown; formError: boolean; issueIds: readonly string[] }>
   >({ error: undefined, formError: false, issueIds: [] });
   const initialValue = useMemo(() => (initial ? asInput(initial) : null), [initial]);
+  const legacyRuleCodes = useMemo(
+    () => new Set(initial?.rules?.map((rule) => rule.code) ?? []),
+    [initial],
+  );
+  const legacyReasonCodes = useMemo(
+    () => new Set(initial?.rules?.map((rule) => rule.reasonCode) ?? []),
+    [initial],
+  );
   const mappedServer = useMemo(() => getSafetyRuleServerIssues(serverError), [serverError]);
   const dismissedIssueIds = useMemo(
     () =>
@@ -212,8 +228,11 @@ export function AdminSafetyRuleForm({
   );
   const validationActive = hasSubmitted || mappedServer.issues.length > 0 || mappedServer.unmapped;
   const clientIssues = useMemo(
-    () => (validationActive ? validateSafetyRuleDraft(value) : []),
-    [validationActive, value],
+    () =>
+      validationActive
+        ? validateSafetyRuleDraft(value, { legacyReasonCodes, legacyRuleCodes })
+        : [],
+    [legacyReasonCodes, legacyRuleCodes, validationActive, value],
   );
   const issues = useMemo(() => {
     const serverByPath = new Map(
@@ -302,7 +321,7 @@ export function AdminSafetyRuleForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (pending || submitLocked.current) return;
-        const nextIssues = validateSafetyRuleDraft(value);
+        const nextIssues = validateSafetyRuleDraft(value, { legacyReasonCodes, legacyRuleCodes });
         setHasSubmitted(true);
         if (serverError !== undefined) {
           setDismissedServer({
@@ -484,7 +503,10 @@ export function AdminSafetyRuleForm({
             const key = `${ruleKeyPrefix}-rule-${nextRuleKey.current++}`;
             setRuleKeys([...ruleKeys, key]);
             commit(
-              { ...value, rules: [...value.rules, defaultRule(value.rules.length + 1)] },
+              {
+                ...value,
+                rules: [...value.rules, defaultRule(value.rules.length + 1, value.rules)],
+              },
               'rules',
               true,
             );
@@ -497,6 +519,9 @@ export function AdminSafetyRuleForm({
       <div className="mt-4 space-y-4">
         {value.rules.map((rule, index) => (
           <RuleEditor
+            findingCatalog={findingCatalog}
+            findingCatalogError={findingCatalogError}
+            findingCatalogLoading={findingCatalogLoading}
             index={index}
             issues={issues}
             key={ruleKeys[index]}
@@ -515,6 +540,7 @@ export function AdminSafetyRuleForm({
               );
             }}
             rule={rule}
+            retryFindingCatalog={retryFindingCatalog}
             update={(next, changedPath) => updateRule(index, next, changedPath)}
           />
         ))}
@@ -527,17 +553,25 @@ export function AdminSafetyRuleForm({
 }
 
 function RuleEditor({
+  findingCatalog,
+  findingCatalogError,
+  findingCatalogLoading,
   index,
   issues,
   move,
   remove,
+  retryFindingCatalog,
   rule,
   update,
 }: Readonly<{
+  findingCatalog: readonly AdminSafetyFindingCatalogItem[];
+  findingCatalogError: boolean;
+  findingCatalogLoading: boolean;
   index: number;
   issues: readonly SafetyRuleFormIssue[];
   move(index: number, direction: -1 | 1): void;
   remove(): void;
+  retryFindingCatalog?(): void;
   rule: SafetyRuleInput;
   update(rule: SafetyRuleInput, changedPath: string): void;
 }>) {
@@ -587,14 +621,6 @@ function RuleEditor({
         </button>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
-        <Field issues={issues} label="Mã quy tắc" path={`rules.${index}.code`}>
-          <input
-            className={inputClass}
-            onChange={(event) => update({ ...rule, code: event.target.value }, 'code')}
-            required
-            value={rule.code}
-          />
-        </Field>
         <Field issues={issues} label="Danh mục" path={`rules.${index}.category`}>
           <select
             className={inputClass}
@@ -651,23 +677,35 @@ function RuleEditor({
         <Field issues={issues} label="Bộ đánh giá" path={`rules.${index}.condition.evaluator`}>
           <select
             className={inputClass}
-            onChange={(event) =>
+            onChange={(event) => {
+              const evaluator = event.target.value as
+                'BATTERY_CONFIDENCE' | 'FINDING_CODE' | 'WEATHER_SUSTAINED_WIND_LIMIT';
               update(
                 {
                   ...rule,
                   condition: penaltyCondition
-                    ? {
-                        ...penaltyCondition,
-                        evaluator: event.target.value as 'BATTERY_CONFIDENCE' | 'FINDING_CODE',
-                      }
+                    ? evaluator === 'FINDING_CODE'
+                      ? {
+                          ...penaltyCondition,
+                          evaluator,
+                          findingCodes: penaltyCondition.findingCodes ?? [],
+                        }
+                      : {
+                          aggregation: penaltyCondition.aggregation,
+                          basePenalty: penaltyCondition.basePenalty,
+                          evaluator,
+                          maximumPenalty: penaltyCondition.maximumPenalty,
+                          scaling: penaltyCondition.scaling,
+                          schemaVersion: penaltyCondition.schemaVersion,
+                        }
                     : {
-                        evaluator: event.target.value as 'WEATHER_SUSTAINED_WIND_LIMIT',
+                        evaluator: evaluator as 'WEATHER_SUSTAINED_WIND_LIMIT',
                         schemaVersion: rule.condition.schemaVersion,
                       },
                 },
                 'condition',
-              )
-            }
+              );
+            }}
             value={rule.condition.evaluator}
           >
             {penalty ? (
@@ -765,40 +803,32 @@ function RuleEditor({
           </Field>
           {penaltyCondition.evaluator === 'FINDING_CODE' ? (
             <Field
-              description="Nhập một hoặc nhiều mã, phân cách bằng dấu phẩy."
+              description="Chọn một hoặc nhiều phát hiện do hệ thống phân tích tạo ra."
               issues={issues}
               label="Mã phát hiện"
               path={`rules.${index}.condition.findingCodes`}
             >
-              <input
-                className={inputClass}
-                onChange={(event) =>
+              <SafetyFindingCodeSelector
+                error={findingCatalogError}
+                items={findingCatalog}
+                loading={findingCatalogLoading}
+                onChange={(findingCodes) =>
                   update(
                     {
                       ...rule,
-                      condition: {
-                        ...penaltyCondition,
-                        findingCodes: parseFindingCodes(event.target.value),
-                      },
+                      condition: { ...penaltyCondition, findingCodes },
                     },
                     'condition.findingCodes',
                   )
                 }
-                value={penaltyCondition.findingCodes?.join(', ') ?? ''}
+                retry={retryFindingCatalog}
+                selected={penaltyCondition.findingCodes ?? []}
               />
             </Field>
           ) : null}
         </div>
       ) : null}
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <Field issues={issues} label="Mã lý do" path={`rules.${index}.reasonCode`}>
-          <input
-            className={inputClass}
-            onChange={(event) => update({ ...rule, reasonCode: event.target.value }, 'reasonCode')}
-            required
-            value={rule.reasonCode}
-          />
-        </Field>
+      <div className="mt-4">
         <Field issues={issues} label="Thông báo" path={`rules.${index}.message`}>
           <input
             className={inputClass}
@@ -818,6 +848,48 @@ function RuleEditor({
           value={rule.recommendation}
         />
       </Field>
+      <details
+        className="mt-4 border-t pt-4"
+        open={ruleIssues.some(
+          (issue) => issue.path?.endsWith('.code') || issue.path?.endsWith('.reasonCode'),
+        )}
+      >
+        <summary className="cursor-pointer text-sm font-semibold">Chi tiết kỹ thuật</summary>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Các mã này được lưu trong báo cáo và tích hợp. Chỉ thay đổi khi đã xác nhận contract với
+          hệ thống sử dụng dữ liệu.
+        </p>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <Field
+            description="Dùng chữ cái, chữ số và dấu gạch dưới; mã phải duy nhất trong bản nháp."
+            issues={issues}
+            label="Mã quy tắc"
+            path={`rules.${index}.code`}
+          >
+            <input
+              className={`${inputClass} font-mono`}
+              onChange={(event) => update({ ...rule, code: event.target.value }, 'code')}
+              required
+              value={rule.code}
+            />
+          </Field>
+          <Field
+            description="Mã giải thích kết quả; độc lập với mã quy tắc và được giữ ổn định khi phát hành."
+            issues={issues}
+            label="Mã lý do"
+            path={`rules.${index}.reasonCode`}
+          >
+            <input
+              className={`${inputClass} font-mono`}
+              onChange={(event) =>
+                update({ ...rule, reasonCode: event.target.value }, 'reasonCode')
+              }
+              required
+              value={rule.reasonCode}
+            />
+          </Field>
+        </div>
+      </details>
     </fieldset>
   );
 }

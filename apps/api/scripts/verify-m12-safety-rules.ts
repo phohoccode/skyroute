@@ -204,6 +204,23 @@ async function run(): Promise<void> {
     assert.equal((await requestJson(baseUrl, null, '/admin/safety-rules')).status, 401);
     assert.equal((await requestJson(baseUrl, userToken, '/admin/safety-rules')).status, 403);
 
+    assert.equal(
+      (await requestJson(baseUrl, null, '/admin/safety-rules/finding-catalog')).status,
+      401,
+    );
+    assert.equal(
+      (await requestJson(baseUrl, userToken, '/admin/safety-rules/finding-catalog')).status,
+      403,
+    );
+    const findingCatalog = await requestJson(
+      baseUrl,
+      adminToken,
+      '/admin/safety-rules/finding-catalog',
+    );
+    assert.equal(findingCatalog.status, 200, JSON.stringify(findingCatalog.body));
+    assert.equal(findingCatalog.body.schemaVersion, 'safety-finding-catalog-v1');
+    assert.equal((findingCatalog.body.items as readonly unknown[]).length, 19);
+
     const list = await requestJson(baseUrl, adminToken, '/admin/safety-rules?page=1&pageSize=25');
     assert.equal(list.status, 200, JSON.stringify(list.body));
     const seeded = (list.body.items as ReadonlyArray<Record<string, unknown>>).find(

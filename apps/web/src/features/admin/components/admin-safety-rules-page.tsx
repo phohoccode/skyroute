@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   adminKeys,
   createAdminSafetyRule,
+  getAdminSafetyFindingCatalog,
   getAdminErrorMessage,
   listAdminSafetyRules,
   type SafetyRuleDraftInput,
@@ -59,6 +60,11 @@ export function AdminSafetyRulesPage() {
     queryFn: ({ signal }) => listAdminSafetyRules(request, query, signal),
     queryKey: adminKeys.safetyRuleList(query),
     placeholderData: (previousData) => previousData,
+  });
+  const findingCatalog = useQuery({
+    enabled: creating,
+    queryFn: () => getAdminSafetyFindingCatalog(request),
+    queryKey: adminKeys.safetyFindingCatalog(),
   });
   const create = useMutation({
     mutationFn: (input: SafetyRuleDraftInput) => createAdminSafetyRule(request, input),
@@ -282,7 +288,11 @@ export function AdminSafetyRulesPage() {
           title="Tạo bản nháp quy tắc an toàn"
         >
           <AdminSafetyRuleForm
+            findingCatalog={findingCatalog.data?.items}
+            findingCatalogError={findingCatalog.isError}
+            findingCatalogLoading={findingCatalog.isLoading}
             pending={create.isPending}
+            retryFindingCatalog={() => void findingCatalog.refetch()}
             serverError={create.isError ? create.error : undefined}
             submit={(input) => create.mutate(input)}
           />

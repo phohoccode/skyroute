@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { sha256CanonicalJson, type CanonicalJsonValue } from '@api/modules/analyses/canonical-json';
+import { getSafetyFindingCatalogItem } from '@api/modules/analyses/finding-code.catalog';
 
 import type {
   SafetyPenaltyCondition,
@@ -108,6 +109,7 @@ function validatePenalty(
   condition: SafetyPenaltyCondition,
   path: string,
   errors: SafetyRuleValidationIssue[],
+  warnings: SafetyRuleValidationIssue[],
 ): void {
   if (!finite(condition.basePenalty) || condition.basePenalty < 0)
     errors.push(
@@ -138,6 +140,18 @@ function validatePenalty(
         `${path}.findingCodes`,
       ),
     );
+  if (condition.evaluator === 'FINDING_CODE') {
+    condition.findingCodes?.forEach((code, index) => {
+      if (getSafetyFindingCatalogItem(code)?.scoringEligible === true) return;
+      warnings.push(
+        issue(
+          'UNKNOWN_FINDING_CODE',
+          'Finding code is not registered as an active scoring finding.',
+          `${path}.findingCodes.${index}`,
+        ),
+      );
+    });
+  }
   const scaling = condition.scaling;
   if (
     scaling.mode === 'LINEAR_RATIO' &&
@@ -364,7 +378,7 @@ export class SafetyRuleDraftValidator {
           errors.push(
             issue('UNSUPPORTED_OPERATOR', 'Penalty evaluator is unsupported.', `${path}.condition`),
           );
-        else validatePenalty(rule.condition, `${path}.condition`, errors);
+        else validatePenalty(rule.condition, `${path}.condition`, errors, warnings);
       } else {
         warnings.push(
           issue(

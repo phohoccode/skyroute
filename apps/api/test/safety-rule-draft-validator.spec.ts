@@ -94,6 +94,37 @@ describe('SafetyRuleDraftValidator', () => {
     );
   });
 
+  it('warns about unknown legacy finding codes without making the draft unreadable', () => {
+    const penaltyRule = MVP_SCORING_SAFETY_RULE_SET.rules.find(
+      (rule) => rule.type === 'SCORE_PENALTY' && rule.condition.evaluator === 'FINDING_CODE',
+    );
+    if (penaltyRule === undefined || penaltyRule.condition.evaluator !== 'FINDING_CODE')
+      throw new Error('Missing finding-code fixture');
+
+    const result = validator.validate(
+      draft({
+        rules: [
+          {
+            ...penaltyRule,
+            condition: {
+              ...penaltyRule.condition,
+              findingCodes: ['LEGACY_PROVIDER_FINDING'],
+            },
+          },
+        ],
+      }),
+      context,
+    );
+
+    expect(result.valid).toBe(true);
+    expect(result.warnings).toContainEqual(
+      expect.objectContaining({
+        code: 'UNKNOWN_FINDING_CODE',
+        path: 'rules.0.condition.findingCodes.0',
+      }),
+    );
+  });
+
   it('returns editable nested field paths in the submitted rule order', () => {
     const penaltyRule = MVP_SCORING_SAFETY_RULE_SET.rules.find(
       (rule) => rule.type === 'SCORE_PENALTY',

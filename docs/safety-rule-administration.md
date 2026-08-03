@@ -23,6 +23,17 @@ relationships are valid, and an evaluator has its required condition data. In pa
 publish-only requirements such as an enabled scoring rule, a current preview, and a matching hash do
 not.
 
+The Admin UI loads the finite finding catalog from
+`GET /admin/safety-rules/finding-catalog`. The catalog is generated from the same constants used by
+analysis producers. The scoring selector only offers entries with `scoringEligible=true`; blocking
+findings remain available to hard-rule evaluators instead of scoring rules.
+
+New rules receive a stable generated rule code. Rule code and reason code remain separate persisted
+identifiers: the rule code identifies the rule, while the reason code identifies the result reason.
+Published values are immutable. Unknown codes already present in an older draft are displayed as
+legacy values and preserved until an administrator explicitly removes them. The UI does not offer
+arbitrary custom finding codes.
+
 The admin editor runs the same structural checks before sending a mutation. Editable failures are
 shown beside the exact field and in a linked summary that identifies the rule and focuses the first
 invalid control. The API remains authoritative and returns allowlisted `{ code, path }` field errors

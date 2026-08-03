@@ -1,3 +1,5 @@
+import { SAFETY_FINDING_CODES } from '@api/modules/analyses/finding-code.catalog';
+
 import type { TerrainElevationCollection } from './terrain-elevation-collection.service';
 import { terrainLocationKey } from './terrain-elevation-collection.service';
 
@@ -35,12 +37,12 @@ export type TerrainEvaluatedSample = Readonly<{
 
 export type TerrainEvaluationFinding = Readonly<{
   code:
-    | 'TERRAIN_CLEARANCE_LOW'
-    | 'TERRAIN_COVERAGE_LOW'
-    | 'TERRAIN_DATA_LOW_RESOLUTION'
-    | 'TERRAIN_DATA_UNAVAILABLE'
-    | 'TERRAIN_ELEVATION_CHANGE_LARGE'
-    | 'TERRAIN_ROUTE_BELOW_SURFACE_ESTIMATE';
+    | typeof SAFETY_FINDING_CODES.TERRAIN_CLEARANCE_LOW
+    | typeof SAFETY_FINDING_CODES.TERRAIN_COVERAGE_LOW
+    | typeof SAFETY_FINDING_CODES.TERRAIN_DATA_LOW_RESOLUTION
+    | typeof SAFETY_FINDING_CODES.TERRAIN_DATA_UNAVAILABLE
+    | typeof SAFETY_FINDING_CODES.TERRAIN_ELEVATION_CHANGE_LARGE
+    | typeof SAFETY_FINDING_CODES.TERRAIN_ROUTE_BELOW_SURFACE_ESTIMATE;
   measuredValue: number | null;
   recommendation: string;
   sample: TerrainEvaluatedSample | null;
@@ -179,7 +181,7 @@ export function evaluateTerrain(input: TerrainEvaluationInput): TerrainEvaluatio
     if (sample.clearanceMeters === null) continue;
     if (sample.clearanceMeters < 0) {
       findings.push({
-        code: 'TERRAIN_ROUTE_BELOW_SURFACE_ESTIMATE',
+        code: SAFETY_FINDING_CODES.TERRAIN_ROUTE_BELOW_SURFACE_ESTIMATE,
         measuredValue: sample.clearanceMeters,
         recommendation: 'Review the route altitude and terrain data before flight.',
         sample,
@@ -188,7 +190,7 @@ export function evaluateTerrain(input: TerrainEvaluationInput): TerrainEvaluatio
       });
     } else if (sample.clearanceMeters < input.config.minimumClearanceMeters) {
       findings.push({
-        code: 'TERRAIN_CLEARANCE_LOW',
+        code: SAFETY_FINDING_CODES.TERRAIN_CLEARANCE_LOW,
         measuredValue: sample.clearanceMeters,
         recommendation: 'Review the route altitude and terrain profile before flight.',
         sample,
@@ -200,7 +202,7 @@ export function evaluateTerrain(input: TerrainEvaluationInput): TerrainEvaluatio
   for (const change of terrainDeltas) {
     if (change.delta >= input.config.terrainElevationChangeWarningMeters) {
       findings.push({
-        code: 'TERRAIN_ELEVATION_CHANGE_LARGE',
+        code: SAFETY_FINDING_CODES.TERRAIN_ELEVATION_CHANGE_LARGE,
         measuredValue: change.delta,
         recommendation: 'Review this terrain change and planned route altitude before flight.',
         sample: change.sample,
@@ -217,7 +219,7 @@ export function evaluateTerrain(input: TerrainEvaluationInput): TerrainEvaluatio
     resolution > input.config.maxHorizontalResolutionMeters
   ) {
     findings.push({
-      code: 'TERRAIN_DATA_LOW_RESOLUTION',
+      code: SAFETY_FINDING_CODES.TERRAIN_DATA_LOW_RESOLUTION,
       measuredValue: resolution,
       recommendation:
         'Use terrain data with suitable local resolution before relying on this estimate.',
@@ -228,7 +230,7 @@ export function evaluateTerrain(input: TerrainEvaluationInput): TerrainEvaluatio
   }
   if (!canReferenceHome || coverageRatio < input.config.minimumCoverageRatio) {
     findings.push({
-      code: 'TERRAIN_COVERAGE_LOW',
+      code: SAFETY_FINDING_CODES.TERRAIN_COVERAGE_LOW,
       measuredValue: coverageRatio,
       recommendation: 'Review missing terrain data and verify the route before flight.',
       sample: null,
@@ -238,7 +240,7 @@ export function evaluateTerrain(input: TerrainEvaluationInput): TerrainEvaluatio
   }
   if (successful.length === 0) {
     findings.push({
-      code: 'TERRAIN_DATA_UNAVAILABLE',
+      code: SAFETY_FINDING_CODES.TERRAIN_DATA_UNAVAILABLE,
       measuredValue: null,
       recommendation:
         'Run a new analysis when terrain data is available and verify local conditions.',

@@ -255,4 +255,34 @@ describe('Admin safety rule management', () => {
       ),
     );
   });
+
+  it('loads the backend-owned finding catalog for the draft editor', async () => {
+    request.mockImplementation((path?: string) => {
+      if (path === undefined) return Promise.resolve(ruleSet);
+      if (path === '/admin/safety-rules/finding-catalog')
+        return Promise.resolve({
+          items: [
+            {
+              blocksReady: false,
+              category: 'WEATHER',
+              code: 'WEATHER_WIND_LIMIT_APPROACHING',
+              defaultReasonCode: 'WIND_APPROACHES_DRONE_LIMIT',
+              producer: 'WEATHER',
+              scoringEligible: true,
+              status: 'ACTIVE',
+            },
+          ],
+          schemaVersion: 'safety-finding-catalog-v1',
+        });
+      if (path === '/admin/safety-rules/41') return Promise.resolve(ruleSet);
+      return Promise.reject(new Error(`Unexpected request: ${path}`));
+    });
+
+    renderPage(<AdminSafetyRuleDetailPage ruleSetId="41" />);
+
+    expect(
+      await screen.findByRole('checkbox', { name: /Gió đang tiến gần giới hạn gió hiệu dụng/ }),
+    ).toBeInTheDocument();
+    expect(request).toHaveBeenCalledWith('/admin/safety-rules/finding-catalog');
+  });
 });

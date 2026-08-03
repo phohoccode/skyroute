@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { getSafetyFindingCatalogItem } from '@api/modules/analyses/finding-code.catalog';
 import type { RiskFinding } from '@api/modules/analyses/entities/risk-finding.entity';
 
 export type NormalizedFindingCategory =
@@ -53,31 +54,6 @@ function category(code: string): NormalizedFindingCategory {
   if (code.startsWith('BATTERY_')) return 'BATTERY';
   if (code.startsWith('DATA_QUALITY_')) return 'DATA_QUALITY';
   return 'SYSTEM';
-}
-
-function reasonCode(code: string): string | null {
-  const values: Readonly<Record<string, string>> = {
-    BATTERY_RETURN_RESERVE_NOT_MET: 'BATTERY_RETURN_RESERVE_BELOW_POLICY',
-    BATTERY_UPPER_CONSUMPTION_EXCEEDS_CAPACITY: 'BATTERY_UPPER_ESTIMATE_EXCEEDS_CAPACITY',
-    RESTRICTED_ZONE_INTERSECTION_WARNING: 'ROUTE_INTERSECTS_ADVISORY_ZONE',
-    RESTRICTED_ZONE_PROXIMITY_WARNING: 'ROUTE_NEAR_PROHIBITED_ZONE',
-    RESTRICTED_ZONE_INTERSECTION_PROHIBITED: 'ROUTE_INTERSECTS_PROHIBITED_ZONE',
-    TERRAIN_CLEARANCE_LOW: 'TERRAIN_CLEARANCE_ADVISORY',
-    TERRAIN_COVERAGE_LOW: 'TERRAIN_DATA_QUALITY_REDUCED',
-    TERRAIN_DATA_LOW_RESOLUTION: 'TERRAIN_DATA_QUALITY_REDUCED',
-    TERRAIN_DATA_UNAVAILABLE: 'TERRAIN_DATA_QUALITY_REDUCED',
-    TERRAIN_ELEVATION_CHANGE_LARGE: 'TERRAIN_DATA_QUALITY_REDUCED',
-    TERRAIN_ROUTE_BELOW_SURFACE_ESTIMATE: 'TERRAIN_CLEARANCE_ADVISORY',
-    WEATHER_CONFIDENCE_LOW: 'WEATHER_DATA_QUALITY_REDUCED',
-    WEATHER_DATA_QUALITY_REDUCED: 'WEATHER_DATA_QUALITY_REDUCED',
-    WEATHER_GUST_LIMIT_EXCEEDED: 'GUST_EXCEEDS_DRONE_LIMIT',
-    WEATHER_GUST_LIMIT_APPROACHING: 'WIND_APPROACHES_DRONE_LIMIT',
-    WEATHER_LOW_VISIBILITY_ADVISORY: 'LOW_VISIBILITY_ADVISORY',
-    WEATHER_PRECIPITATION_ADVISORY: 'PRECIPITATION_ADVISORY',
-    WEATHER_WIND_LIMIT_EXCEEDED: 'WIND_EXCEEDS_DRONE_LIMIT',
-    WEATHER_WIND_LIMIT_APPROACHING: 'WIND_APPROACHES_DRONE_LIMIT',
-  };
-  return values[code] ?? null;
 }
 
 @Injectable()
@@ -160,7 +136,7 @@ export class FindingNormalizer {
       message: finding.message,
       metadataSchemaVersion: finding.findingMetadataVersion,
       recommendation: finding.recommendation,
-      reasonCode: reasonCode(finding.code),
+      reasonCode: getSafetyFindingCatalogItem(finding.code)?.defaultReasonCode ?? null,
       source: {
         name:
           typeof metadata.providerName === 'string'

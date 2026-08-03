@@ -1,5 +1,27 @@
 type FindingCopy = Readonly<{ message: string; recommendation?: string }>;
 
+const findingLabels: Readonly<Record<string, string>> = {
+  BATTERY_RETURN_RESERVE_NOT_MET: 'Pin dự phòng quay về không đạt yêu cầu',
+  BATTERY_UPPER_CONSUMPTION_EXCEEDS_CAPACITY: 'Ước tính tiêu thụ vượt dung lượng pin',
+  RESTRICTED_ZONE_INTERSECTION_PROHIBITED: 'Lộ trình giao khu vực cấm bay',
+  RESTRICTED_ZONE_INTERSECTION_WARNING: 'Lộ trình giao khu vực cần lưu ý',
+  RESTRICTED_ZONE_PROXIMITY_WARNING: 'Lộ trình ở gần khu vực cấm bay',
+  TERRAIN_CLEARANCE_LOW: 'Khoảng hở địa hình thấp',
+  TERRAIN_COVERAGE_LOW: 'Mức bao phủ địa hình thấp',
+  TERRAIN_DATA_LOW_RESOLUTION: 'Dữ liệu địa hình có độ phân giải thấp',
+  TERRAIN_DATA_UNAVAILABLE: 'Không có dữ liệu địa hình',
+  TERRAIN_ELEVATION_CHANGE_LARGE: 'Địa hình thay đổi độ cao lớn',
+  TERRAIN_ROUTE_BELOW_SURFACE_ESTIMATE: 'Lộ trình thấp hơn bề mặt địa hình ước tính',
+  WEATHER_CONFIDENCE_LOW: 'Mức tin cậy thời tiết thấp',
+  WEATHER_DATA_QUALITY_REDUCED: 'Chất lượng dữ liệu thời tiết giảm',
+  WEATHER_GUST_LIMIT_APPROACHING: 'Gió giật gần giới hạn vận hành',
+  WEATHER_GUST_LIMIT_EXCEEDED: 'Gió giật vượt giới hạn vận hành',
+  WEATHER_LOW_VISIBILITY_ADVISORY: 'Tầm nhìn dự báo thấp',
+  WEATHER_PRECIPITATION_ADVISORY: 'Có khả năng mưa trên lộ trình',
+  WEATHER_WIND_LIMIT_APPROACHING: 'Gió gần giới hạn vận hành',
+  WEATHER_WIND_LIMIT_EXCEEDED: 'Gió vượt giới hạn vận hành',
+};
+
 const findingCopy: Readonly<Record<string, FindingCopy>> = {
   BATTERY_RETURN_RESERVE_NOT_MET: {
     message: 'Ước tính mức cao không giữ được tỷ lệ pin dự phòng quay về đã cấu hình.',
@@ -235,6 +257,8 @@ const validationIssueMessages: Readonly<Record<string, string>> = {
   MISSING_FINDING_CODE: 'Bộ đánh giá “Mã phát hiện” cần ít nhất một mã phát hiện.',
   MISSING_METADATA: 'Thiếu metadata bắt buộc.',
   MISSING_RULE_EXPLANATION: 'Quy tắc cần có mã lý do, thông báo và khuyến nghị.',
+  UNKNOWN_FINDING_CODE:
+    'Mã phát hiện không còn trong danh mục tính điểm. Hãy xác minh trước khi phát hành.',
   MULTIPOLYGON_OVERLAP: 'Các đa giác đang chồng lấn nhau.',
   NEGATIVE_PENALTY: 'Điểm trừ cơ sở phải lớn hơn hoặc bằng 0.',
   NO_SCORING_RULES: 'Hãy thêm và bật ít nhất một quy tắc trừ điểm.',
@@ -328,6 +352,10 @@ const dashboardActionLabels: Readonly<Record<string, string>> = {
 export function getFindingMessage(code: string, fallback: string): string {
   void fallback;
   return findingCopy[code]?.message ?? 'Phát hiện này cần được kiểm tra.';
+}
+
+export function getFindingLabel(code: string): string {
+  return findingLabels[code] ?? 'Phát hiện cần kiểm tra';
 }
 
 export function getFindingRecommendation(code: string, fallback: string | null): string | null {

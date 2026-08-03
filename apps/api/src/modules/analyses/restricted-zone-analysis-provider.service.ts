@@ -16,6 +16,7 @@ import {
   RiskFindingSeverity,
 } from '@api/modules/analyses/entities/analysis.enums';
 import { AnalysisProviderSnapshot } from '@api/modules/analyses/entities/analysis-provider-snapshot.entity';
+import { SAFETY_FINDING_CODES } from '@api/modules/analyses/finding-code.catalog';
 import { AnalysisSegment } from '@api/modules/analyses/entities/analysis-segment.entity';
 import { FlightAnalysis } from '@api/modules/analyses/entities/flight-analysis.entity';
 import { RiskFinding } from '@api/modules/analyses/entities/risk-finding.entity';
@@ -36,9 +37,9 @@ const PROVIDER_NAME = 'RESTRICTED_ZONES';
 
 type RestrictedZoneFinding = Readonly<{
   code:
-    | 'RESTRICTED_ZONE_INTERSECTION_PROHIBITED'
-    | 'RESTRICTED_ZONE_INTERSECTION_WARNING'
-    | 'RESTRICTED_ZONE_PROXIMITY_WARNING';
+    | typeof SAFETY_FINDING_CODES.RESTRICTED_ZONE_INTERSECTION_PROHIBITED
+    | typeof SAFETY_FINDING_CODES.RESTRICTED_ZONE_INTERSECTION_WARNING
+    | typeof SAFETY_FINDING_CODES.RESTRICTED_ZONE_PROXIMITY_WARNING;
   evaluation: RestrictedZoneEvaluation;
   isBlocker: boolean;
   recommendation: string;
@@ -95,7 +96,7 @@ function findingForEvaluation(evaluation: RestrictedZoneEvaluation): RestrictedZ
   if (evaluation.kind === 'INTERSECTS') {
     if (evaluation.zone.zoneType === RestrictedZoneType.PROHIBITED) {
       return {
-        code: 'RESTRICTED_ZONE_INTERSECTION_PROHIBITED',
+        code: SAFETY_FINDING_CODES.RESTRICTED_ZONE_INTERSECTION_PROHIBITED,
         evaluation,
         isBlocker: true,
         recommendation: 'Adjust the route or waypoints so this segment avoids the restricted zone.',
@@ -104,7 +105,7 @@ function findingForEvaluation(evaluation: RestrictedZoneEvaluation): RestrictedZ
     }
 
     return {
-      code: 'RESTRICTED_ZONE_INTERSECTION_WARNING',
+      code: SAFETY_FINDING_CODES.RESTRICTED_ZONE_INTERSECTION_WARNING,
       evaluation,
       isBlocker: false,
       recommendation:
@@ -115,7 +116,7 @@ function findingForEvaluation(evaluation: RestrictedZoneEvaluation): RestrictedZ
 
   if (evaluation.kind === 'NEAR' && evaluation.zone.zoneType === RestrictedZoneType.PROHIBITED) {
     return {
-      code: 'RESTRICTED_ZONE_PROXIMITY_WARNING',
+      code: SAFETY_FINDING_CODES.RESTRICTED_ZONE_PROXIMITY_WARNING,
       evaluation,
       isBlocker: false,
       recommendation: 'Increase the route clearance from the restricted-zone boundary.',
@@ -128,11 +129,11 @@ function findingForEvaluation(evaluation: RestrictedZoneEvaluation): RestrictedZ
 
 function messageForFinding(finding: RestrictedZoneFinding): string {
   switch (finding.code) {
-    case 'RESTRICTED_ZONE_INTERSECTION_PROHIBITED':
+    case SAFETY_FINDING_CODES.RESTRICTED_ZONE_INTERSECTION_PROHIBITED:
       return 'This route segment intersects a prohibited restricted zone.';
-    case 'RESTRICTED_ZONE_INTERSECTION_WARNING':
+    case SAFETY_FINDING_CODES.RESTRICTED_ZONE_INTERSECTION_WARNING:
       return 'This route segment intersects an advisory restricted zone.';
-    case 'RESTRICTED_ZONE_PROXIMITY_WARNING':
+    case SAFETY_FINDING_CODES.RESTRICTED_ZONE_PROXIMITY_WARNING:
       return 'This route segment is close to a prohibited restricted zone.';
   }
 }

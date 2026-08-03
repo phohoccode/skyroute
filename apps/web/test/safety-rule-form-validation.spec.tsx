@@ -2,12 +2,43 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type {
+  AdminSafetyFindingCatalogItem,
   AdminSafetyRuleSet,
   SafetyRuleDraftInput,
   SafetyRuleInput,
 } from '@web/features/admin/api/admin-api';
 import { AdminSafetyRuleForm } from '@web/features/admin/components/admin-safety-rule-form';
 import { ApiClientError } from '@web/features/auth/api/api-client';
+
+const findingCatalog: readonly AdminSafetyFindingCatalogItem[] = [
+  {
+    blocksReady: false,
+    category: 'WEATHER',
+    code: 'WEATHER_WIND_LIMIT_APPROACHING',
+    defaultReasonCode: 'WIND_APPROACHES_DRONE_LIMIT',
+    producer: 'WEATHER',
+    scoringEligible: true,
+    status: 'ACTIVE',
+  },
+  {
+    blocksReady: false,
+    category: 'TERRAIN',
+    code: 'TERRAIN_CLEARANCE_LOW',
+    defaultReasonCode: 'TERRAIN_CLEARANCE_ADVISORY',
+    producer: 'TERRAIN',
+    scoringEligible: true,
+    status: 'ACTIVE',
+  },
+  {
+    blocksReady: true,
+    category: 'BATTERY',
+    code: 'BATTERY_RETURN_RESERVE_NOT_MET',
+    defaultReasonCode: 'BATTERY_RETURN_RESERVE_BELOW_POLICY',
+    producer: 'BATTERY_ESTIMATION',
+    scoringEligible: false,
+    status: 'ACTIVE',
+  },
+];
 
 function hardRule(code = 'WIND_LIMIT'): SafetyRuleInput {
   return {
@@ -102,12 +133,16 @@ function ruleSet(rules: readonly SafetyRuleInput[]): AdminSafetyRuleSet {
 
 function renderForm(
   rules: readonly SafetyRuleInput[],
-  options: Readonly<{ serverError?: unknown }> = {},
+  options: Readonly<{
+    findingCatalog?: readonly AdminSafetyFindingCatalogItem[];
+    serverError?: unknown;
+  }> = {},
 ) {
   const submit = vi.fn<(input: SafetyRuleDraftInput) => void>();
   render(
     <AdminSafetyRuleForm
       initial={ruleSet(rules)}
+      findingCatalog={options.findingCatalog}
       pending={false}
       serverError={options.serverError}
       submit={submit}
@@ -179,7 +214,10 @@ describe('AdminSafetyRuleForm validation UX', () => {
   });
 
   it('clears a conditional finding-code error when the evaluator changes', () => {
-    renderForm([penaltyRule({}, { findingCodes: [] })]);
+    const submit = renderForm([
+      penaltyRule({}, { findingCodes: ['WEATHER_WIND_LIMIT_APPROACHING'] }),
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn WEATHER_WIND_LIMIT_APPROACHING' }));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu bản nháp' }));
 
     fireEvent.change(screen.getByLabelText('Bộ đánh giá'), {
@@ -190,6 +228,9 @@ describe('AdminSafetyRuleForm validation UX', () => {
     expect(
       screen.queryByRole('heading', { name: 'Chưa thể lưu bản nháp' }),
     ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu bản nháp' }));
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0]?.[0].rules[0].condition).not.toHaveProperty('findingCodes');
   });
 
   it('marks every duplicated rule code and keeps the save action available', () => {
@@ -285,5 +326,78 @@ describe('AdminSafetyRuleForm validation UX', () => {
     fireEvent.click(save);
 
     expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('selects multiple real finding codes and excludes blocker-only catalog entries', () => {
+    const submit = renderForm([penaltyRule({}, { findingCodes: [] })], { findingCatalog });
+
+    expect(
+      screen.queryByRole('checkbox', { name: /Ước tính mức cao không giữ được tỷ lệ pin/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /Gió đang tiến gần giới hạn gió hiệu dụng/ }),
+    );
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /Khoảng hở địa hình ước tính thấp hơn ngưỡng/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu bản nháp' }));
+
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0]?.[0].rules[0].condition).toMatchObject({
+      findingCodes: ['WEATHER_WIND_LIMIT_APPROACHING', 'TERRAIN_CLEARANCE_LOW'],
+    });
+  });
+
+  it('searches the catalog and preserves an unknown legacy finding until explicitly removed', () => {
+    renderForm([penaltyRule({}, { findingCodes: ['LEGACY_WEATHER_SIGNAL'] })], {
+      findingCatalog,
+    });
+
+    expect(screen.getByText('Có mã từ phiên bản cũ')).toBeInTheDocument();
+    expect(screen.getAllByText(/LEGACY_WEATHER_SIGNAL/)).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText('Tìm mã phát hiện'), {
+      target: { value: 'địa hình' },
+    });
+    expect(
+      screen.getByRole('checkbox', { name: /Khoảng hở địa hình ước tính thấp hơn ngưỡng/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('checkbox', { name: /Gió đang tiến gần giới hạn gió hiệu dụng/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn LEGACY_WEATHER_SIGNAL' }));
+    expect(screen.queryByText('Có mã từ phiên bản cũ')).not.toBeInTheDocument();
+  });
+
+  it('auto-generates stable technical codes and validates new custom formats', () => {
+    const submit = renderForm([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm quy tắc' }));
+
+    const ruleCode = screen.getByLabelText('Mã quy tắc');
+    const reasonCode = screen.getByLabelText('Mã lý do');
+    expect(ruleCode).toHaveValue('SAFETY_WEATHER_WIND_LIMIT');
+    expect(reasonCode).toHaveValue('SAFETY_WEATHER_WIND_LIMIT');
+    expect(screen.getByText('Chi tiết kỹ thuật')).toBeInTheDocument();
+
+    fireEvent.change(ruleCode, { target: { value: 'CUSTOM_WEATHER_RULE' } });
+    fireEvent.change(screen.getByLabelText('Thông báo'), {
+      target: { value: 'Nội dung hiển thị mới.' },
+    });
+    expect(ruleCode).toHaveValue('CUSTOM_WEATHER_RULE');
+
+    fireEvent.change(ruleCode, { target: { value: 'invalid rule code' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu bản nháp' }));
+    expect(submit).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('Mã quy tắc chỉ dùng chữ cái, chữ số và dấu gạch dưới.'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps an existing legacy technical code valid without rewriting it', () => {
+    const submit = renderForm([hardRule('legacy-rule-code')]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu bản nháp' }));
+
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0]?.[0].rules[0].code).toBe('legacy-rule-code');
   });
 });

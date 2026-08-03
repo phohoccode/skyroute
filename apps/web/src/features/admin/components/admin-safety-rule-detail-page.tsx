@@ -20,6 +20,7 @@ import {
   adminKeys,
   archiveAdminSafetyRule,
   createAdminSafetyRuleVersion,
+  getAdminSafetyFindingCatalog,
   getAdminErrorMessage,
   getAdminSafetyRule,
   previewAdminSafetyRule,
@@ -95,6 +96,10 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
   const ruleSet = useQuery({
     queryFn: () => getAdminSafetyRule(request, ruleSetId),
     queryKey: adminKeys.safetyRule(ruleSetId),
+  });
+  const findingCatalog = useQuery({
+    queryFn: () => getAdminSafetyFindingCatalog(request),
+    queryKey: adminKeys.safetyFindingCatalog(),
   });
   const refresh = async (value: AdminSafetyRuleSet) => {
     setPreview(null);
@@ -299,11 +304,15 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
         <div className="mt-5">
           {draft ? (
             <AdminSafetyRuleForm
+              findingCatalog={findingCatalog.data?.items}
+              findingCatalogError={findingCatalog.isError}
+              findingCatalogLoading={findingCatalog.isLoading}
               formId={safetyRuleFormId}
               initial={value}
               key={value.revision}
               onStateChange={setDraftState}
               pending={update.isPending}
+              retryFindingCatalog={() => void findingCatalog.refetch()}
               serverError={update.isError ? update.error : undefined}
               submit={(input) => update.mutate({ current: value, input })}
               successMessage={update.isSuccess ? 'Đã lưu bản nháp.' : undefined}

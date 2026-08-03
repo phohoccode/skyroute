@@ -23,6 +23,10 @@ import {
 } from '@api/modules/analyses/entities/analysis-weather-snapshot.entity';
 import { FlightAnalysis } from '@api/modules/analyses/entities/flight-analysis.entity';
 import { RiskFinding } from '@api/modules/analyses/entities/risk-finding.entity';
+import {
+  SAFETY_FINDING_CODES,
+  type SafetyFindingCode,
+} from '@api/modules/analyses/finding-code.catalog';
 import { RESTRICTED_ZONE_GEOMETRY_FROM_WKT_SQL } from '@api/modules/restricted-zones/restricted-zone-geometry';
 
 import { calculateWeatherConfidence, type WeatherConfidence } from './weather-confidence.service';
@@ -30,7 +34,7 @@ import { calculateWeatherConfidence, type WeatherConfidence } from './weather-co
 export const WEATHER_RULES_VERSION = 'weather-rules-mvp-v1';
 
 type WeatherFinding = Readonly<{
-  code: string;
+  code: Extract<SafetyFindingCode, `WEATHER_${string}`>;
   isBlocker: boolean;
   message: string;
   recommendation: string;
@@ -183,7 +187,7 @@ export class WeatherEvaluationService {
         weatherCategory === 'THUNDERSTORM'
       ) {
         findings.push({
-          code: 'WEATHER_PRECIPITATION_ADVISORY',
+          code: SAFETY_FINDING_CODES.WEATHER_PRECIPITATION_ADVISORY,
           isBlocker: false,
           message: 'Precipitation is forecast near this route sample.',
           recommendation:
@@ -197,7 +201,7 @@ export class WeatherEvaluationService {
       const visibility = numberCondition(sample, 'visibilityMeters');
       if (visibility !== null && visibility < this.config.lowVisibilityWarningMeters) {
         findings.push({
-          code: 'WEATHER_LOW_VISIBILITY_ADVISORY',
+          code: SAFETY_FINDING_CODES.WEATHER_LOW_VISIBILITY_ADVISORY,
           isBlocker: false,
           message: 'Low visibility is forecast near this route sample.',
           recommendation:
@@ -212,7 +216,7 @@ export class WeatherEvaluationService {
     const degraded = snapshots.filter((sample) => sample.status !== WeatherSampleStatus.SUCCESS);
     if (degraded.length > 0) {
       findings.push({
-        code: 'WEATHER_DATA_QUALITY_REDUCED',
+        code: SAFETY_FINDING_CODES.WEATHER_DATA_QUALITY_REDUCED,
         isBlocker: false,
         message:
           'Some weather samples were stale, unavailable, unsupported, or missing required fields.',
@@ -225,7 +229,7 @@ export class WeatherEvaluationService {
     }
     if (confidence.level === 'LOW' || confidence.level === 'UNAVAILABLE') {
       findings.push({
-        code: 'WEATHER_CONFIDENCE_LOW',
+        code: SAFETY_FINDING_CODES.WEATHER_CONFIDENCE_LOW,
         isBlocker: false,
         message: 'Weather confidence is reduced for this analysis.',
         recommendation: 'Refresh this analysis closer to departure and verify local conditions.',
@@ -247,10 +251,20 @@ export class WeatherEvaluationService {
     if (value === null) return [];
     const subject = kind === 'WEATHER_GUST' ? 'Wind gusts' : 'Wind';
     const verb = kind === 'WEATHER_GUST' ? 'exceed' : 'exceeds';
+    const codes =
+      kind === 'WEATHER_GUST'
+        ? {
+            approaching: SAFETY_FINDING_CODES.WEATHER_GUST_LIMIT_APPROACHING,
+            exceeded: SAFETY_FINDING_CODES.WEATHER_GUST_LIMIT_EXCEEDED,
+          }
+        : {
+            approaching: SAFETY_FINDING_CODES.WEATHER_WIND_LIMIT_APPROACHING,
+            exceeded: SAFETY_FINDING_CODES.WEATHER_WIND_LIMIT_EXCEEDED,
+          };
     if (value > limit) {
       return [
         {
-          code: `${kind}_LIMIT_EXCEEDED`,
+          code: codes.exceeded,
           isBlocker: true,
           message: `${subject} ${verb} the drone's effective wind limit.`,
           recommendation: 'Change the scheduled time or route, then run a new analysis.',
@@ -264,7 +278,7 @@ export class WeatherEvaluationService {
     if (value >= limit * this.config.windWarningRatio) {
       return [
         {
-          code: `${kind}_LIMIT_APPROACHING`,
+          code: codes.approaching,
           isBlocker: false,
           message: `${subject} ${kind === 'WEATHER_GUST' ? 'are' : 'is'} approaching the drone's effective wind limit.`,
           recommendation:

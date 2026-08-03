@@ -300,6 +300,19 @@ export type RestrictedZoneImportPreview = Readonly<{
 }>;
 
 export type AdminSafetyRuleStatus = 'ARCHIVED' | 'DRAFT' | 'PUBLISHED';
+export type AdminSafetyFindingCatalogItem = Readonly<{
+  blocksReady: boolean;
+  category: SafetyRuleCategory;
+  code: string;
+  defaultReasonCode: string;
+  producer: 'BATTERY_ESTIMATION' | 'RESTRICTED_ZONE' | 'TERRAIN' | 'WEATHER';
+  scoringEligible: boolean;
+  status: 'ACTIVE' | 'DEPRECATED';
+}>;
+export type AdminSafetyFindingCatalog = Readonly<{
+  items: readonly AdminSafetyFindingCatalogItem[];
+  schemaVersion: string;
+}>;
 export type SafetyRuleCategory =
   'BATTERY' | 'DATA_QUALITY' | 'RESTRICTED_ZONE' | 'SYSTEM' | 'TERRAIN' | 'WEATHER';
 export type SafetyRulePenaltyScaling =
@@ -423,6 +436,7 @@ export const adminKeys = {
   zoneList: (query: string) => ['admin', 'restricted-zones', 'list', query] as const,
   zone: (id: string) => ['admin', 'restricted-zones', 'detail', id] as const,
   safetyRules: () => ['admin', 'safety-rules'] as const,
+  safetyFindingCatalog: () => ['admin', 'safety-rules', 'finding-catalog'] as const,
   safetyRuleList: (query: string) => ['admin', 'safety-rules', 'list', query] as const,
   safetyRule: (id: string) => ['admin', 'safety-rules', 'detail', id] as const,
   safetyRulePreview: (id: string, revision: number) =>
@@ -691,6 +705,10 @@ export function listAdminSafetyRules(
     `/admin/safety-rules?${query}`,
     signal === undefined ? undefined : { signal },
   );
+}
+
+export function getAdminSafetyFindingCatalog(request: RequestWithSession) {
+  return request<AdminSafetyFindingCatalog>('/admin/safety-rules/finding-catalog');
 }
 
 export function getAdminSafetyRule(request: RequestWithSession, id: string) {

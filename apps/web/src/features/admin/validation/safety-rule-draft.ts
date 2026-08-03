@@ -340,10 +340,14 @@ function issuePath(path: readonly PropertyKey[]): string {
 
 export function validateSafetyRuleDraft(
   input: SafetyRuleDraftInput,
+  options: Readonly<{
+    legacyReasonCodes?: ReadonlySet<string>;
+    legacyRuleCodes?: ReadonlySet<string>;
+  }> = {},
 ): readonly SafetyRuleFormIssue[] {
   const result = safetyRuleDraftClientSchema.safeParse(input);
-  if (result.success) return [];
-  return result.error.issues.flatMap((issue, index) => {
+  const schemaIssues = result.success ? [] : result.error.issues;
+  const issues = schemaIssues.flatMap((issue, index) => {
     const path = issuePath(issue.path);
     const label = pathLabel(path);
     if (label === null) return [];
@@ -358,6 +362,40 @@ export function validateSafetyRuleDraft(
       },
     ];
   });
+  const technicalCodePattern = /^[A-Za-z][A-Za-z0-9_]*$/;
+  input.rules.forEach((rule, index) => {
+    if (
+      rule.code.trim().length > 0 &&
+      !technicalCodePattern.test(rule.code.trim()) &&
+      !options.legacyRuleCodes?.has(rule.code)
+    ) {
+      issues.push({
+        fieldLabel: 'Mã quy tắc',
+        id: `client-rules.${index}.code-format`,
+        message: 'Mã quy tắc chỉ dùng chữ cái, chữ số và dấu gạch dưới.',
+        path: `rules.${index}.code`,
+        ruleIndex: index,
+        severity: 'error',
+        source: 'client',
+      });
+    }
+    if (
+      rule.reasonCode.trim().length > 0 &&
+      !technicalCodePattern.test(rule.reasonCode.trim()) &&
+      !options.legacyReasonCodes?.has(rule.reasonCode)
+    ) {
+      issues.push({
+        fieldLabel: 'Mã lý do',
+        id: `client-rules.${index}.reasonCode-format`,
+        message: 'Mã lý do chỉ dùng chữ cái, chữ số và dấu gạch dưới.',
+        path: `rules.${index}.reasonCode`,
+        ruleIndex: index,
+        severity: 'error',
+        source: 'client',
+      });
+    }
+  });
+  return issues;
 }
 
 export function getSafetyRuleServerIssues(

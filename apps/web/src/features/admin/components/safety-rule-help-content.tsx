@@ -56,6 +56,27 @@ export function SafetyRuleHelpContent() {
         </ul>
       </HelpSection>
 
+      <HelpSection title="Mã kỹ thuật và danh mục phát hiện">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            Mã quy tắc được tự tạo khi thêm quy tắc và là định danh ổn định trong báo cáo. Không đổi
+            mã chỉ để sửa nội dung hiển thị.
+          </li>
+          <li>
+            Mã lý do giải thích kết quả do quy tắc tạo ra. Mã này độc lập với mã quy tắc và chỉ nằm
+            trong phần Chi tiết kỹ thuật.
+          </li>
+          <li>
+            Với bộ đánh giá Mã phát hiện, chỉ chọn từ danh mục do các bộ phân tích khu vực hạn chế,
+            thời tiết và địa hình cung cấp. Quy tắc tính điểm không nhận các phát hiện đang chặn.
+          </li>
+          <li>
+            Mã từ phiên bản cũ được giữ nguyên để tránh thay đổi bản nháp. Hãy xác minh contract
+            trước khi bỏ mã cũ hoặc thay mã kỹ thuật.
+          </li>
+        </ul>
+      </HelpSection>
+
       <HelpSection title="Vì sao nút Phát hành bị khóa?">
         <ul className="list-disc space-y-1 pl-5">
           <li>Chưa có quy tắc trừ điểm đang bật.</li>

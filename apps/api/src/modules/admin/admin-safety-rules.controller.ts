@@ -8,6 +8,7 @@ import { AdminReadOnlyOperation } from '@api/modules/audit/admin-read-only-opera
 import { AdminSensitiveAction } from '@api/modules/audit/admin-sensitive-action.decorator';
 import { AuditAction } from '@api/modules/audit/entities/audit-log.enums';
 import { UserRole } from '@api/modules/users/entities/user.enums';
+import { SAFETY_FINDING_CATALOG } from '@api/modules/analyses/finding-code.catalog';
 
 import {
   createSafetyRuleVersionSchema,
@@ -36,6 +37,14 @@ export class AdminSafetyRulesController {
     @Query(new ZodValidationPipe(listSafetyRulesQuerySchema)) query: ListSafetyRulesQuery,
   ) {
     return this.safetyRules.list(query);
+  }
+
+  @Get('finding-catalog')
+  public findingCatalog() {
+    return {
+      items: SAFETY_FINDING_CATALOG,
+      schemaVersion: 'safety-finding-catalog-v1',
+    };
   }
 
   @Post()
