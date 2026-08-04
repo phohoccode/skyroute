@@ -11,6 +11,15 @@ const hasAtMostDecimalPlaces =
     return Math.abs(value * factor - Math.round(value * factor)) < Number.EPSILON * factor;
   };
 
+export const FLIGHT_PLAN_RESERVE_PERCENT = {
+  default: 20,
+  maximum: 100,
+  maximumDecimalPlaces: 2,
+  minimum: 0,
+  recommendedMaximum: 25,
+  recommendedMinimum: 20,
+} as const;
+
 const localDateTime = z
   .string()
   .trim()
@@ -25,8 +34,17 @@ export const flightPlanFormSchema = z.object({
     .min(1, 'Nhập tên kế hoạch bay.')
     .max(160, 'Tên kế hoạch bay không được dài quá 160 ký tự.'),
   reservePercent: finiteNumber('Nhập tỷ lệ dự phòng.')
-    .min(0, 'Tỷ lệ dự phòng không được nhỏ hơn 0%.')
-    .max(100, 'Tỷ lệ dự phòng không được lớn hơn 100%.'),
+    .min(
+      FLIGHT_PLAN_RESERVE_PERCENT.minimum,
+      `Tỷ lệ dự phòng không được nhỏ hơn ${FLIGHT_PLAN_RESERVE_PERCENT.minimum}%.`,
+    )
+    .max(
+      FLIGHT_PLAN_RESERVE_PERCENT.maximum,
+      `Tỷ lệ dự phòng không được lớn hơn ${FLIGHT_PLAN_RESERVE_PERCENT.maximum}%.`,
+    )
+    .refine(hasAtMostDecimalPlaces(FLIGHT_PLAN_RESERVE_PERCENT.maximumDecimalPlaces), {
+      message: 'Chỉ được dùng tối đa 2 chữ số thập phân.',
+    }),
   scheduledAt: localDateTime,
   userDroneId: numericId,
   waypoints: z

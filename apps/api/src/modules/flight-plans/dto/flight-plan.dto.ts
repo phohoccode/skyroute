@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { FlightPlanStatus, WaypointType } from '../entities/flight-plan.enums';
+import { FLIGHT_PLAN_RESERVE_PERCENT } from '../flight-plan-reserve.constants';
 import { WAYPOINT_VALIDATION_LIMITS } from '../waypoint-validation.constants';
 
 const numericIdSchema = z.string().regex(/^[1-9]\d*$/, 'must be a positive numeric ID');
@@ -24,9 +25,12 @@ const scheduledAtSchema = z.string().datetime({ offset: true });
 const reservePercentSchema = z
   .number()
   .finite()
-  .min(0, 'must be at least 0')
-  .max(100, 'must be at most 100')
-  .refine((value) => hasAtMostDecimalPlaces(value, 2), 'must contain at most 2 decimal places');
+  .min(FLIGHT_PLAN_RESERVE_PERCENT.minimum, 'must be at least 0')
+  .max(FLIGHT_PLAN_RESERVE_PERCENT.maximum, 'must be at most 100')
+  .refine(
+    (value) => hasAtMostDecimalPlaces(value, FLIGHT_PLAN_RESERVE_PERCENT.maximumDecimalPlaces),
+    'must contain at most 2 decimal places',
+  );
 
 const routeVersionSchema = z.number().int().min(0).max(2_147_483_647);
 

@@ -3,9 +3,9 @@ import { sha256CanonicalJson } from '@api/modules/analyses/canonical-json';
 import { BatteryEstimationError } from './battery-estimation.errors';
 
 export const BATTERY_FORMULA_VERSION = 'battery-formula-mvp-v1';
-export const BATTERY_FACTOR_CONFIG_VERSION = 'battery-factor-config-mvp-v1';
+export const BATTERY_FACTOR_CONFIG_VERSION = 'battery-factor-config-mvp-v2';
 export const BATTERY_DISTRIBUTION_STRATEGY_VERSION = 'duration-weighted-route-factor-mvp-v1';
-export const BATTERY_RESERVE_POLICY_VERSION = 'battery-reserve-policy-mvp-v1';
+export const BATTERY_RESERVE_POLICY_VERSION = 'battery-reserve-policy-mvp-v2';
 export const BATTERY_CONFIDENCE_VERSION = 'battery-confidence-mvp-v1';
 
 export type ConsumptionBandConfig = Readonly<{

@@ -22,6 +22,7 @@ type IdResponse = Readonly<{ id: string }>;
 
 type FlightPlanResponse = Readonly<{
   id: string;
+  reservePercent: string;
   routeVersion: number;
 }>;
 
@@ -1026,12 +1027,19 @@ async function run(): Promise<void> {
       {
         batteryId: standardBattery.id,
         name: 'Queue completion M5 plan',
+        reservePercent: 30,
         scheduledAt,
         userDroneId: standardDrone.body.id,
       },
       owner.accessToken,
     );
     assert.equal(successfulPlan.status, 201);
+    assert.equal(successfulPlan.body.reservePercent, '30.00');
+    assert.equal(
+      (await dataSource.getRepository(FlightPlan).findOneByOrFail({ id: successfulPlan.body.id }))
+        .reservePercent,
+      '30.00',
+    );
     const successfulRoute = await request<FlightPlanResponse>(
       'PUT',
       `/flight-plans/${successfulPlan.body.id}/waypoints`,
@@ -1075,6 +1083,8 @@ async function run(): Promise<void> {
     const successfulStored = await dataSource.getRepository(FlightAnalysis).findOneByOrFail({
       id: successfulSubmission.body.id,
     });
+    assert.equal(successfulSource.snapshot.route.reservePercent, 30);
+    assert.equal(successfulStored.inputSnapshot.route.reservePercent, 30);
     assert.equal(successfulSource.inputHash, successfulStored.inputHash);
     const successfulSnapshotDifference = firstJsonDifference(
       successfulSource.snapshot,
@@ -1144,9 +1154,8 @@ async function run(): Promise<void> {
     }
     const reserve = (batteryEstimate as Readonly<Record<string, unknown>>).reserve;
     if (typeof reserve !== 'object' || reserve === null) throw new Error('Expected reserve result');
-    assert.ok(Number((reserve as Readonly<Record<string, unknown>>).percent) >= 20);
-    assert.ok(Number((reserve as Readonly<Record<string, unknown>>).percent) <= 25);
-    assert.equal(Number((reserve as Readonly<Record<string, unknown>>).thresholdPercent), 20);
+    assert.equal(Number((reserve as Readonly<Record<string, unknown>>).percent), 30);
+    assert.equal(Number((reserve as Readonly<Record<string, unknown>>).thresholdPercent), 30);
     assert.ok(
       batteryTimeline.every(
         (point) =>

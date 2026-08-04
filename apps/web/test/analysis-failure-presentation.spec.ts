@@ -60,6 +60,17 @@ describe('analysis failure presentation', () => {
     });
   });
 
+  it('maps a legacy invalid reserve failure to the battery input', () => {
+    expect(
+      getAnalysisFailurePresentation(failed('BATTERY_RESERVE_CONFIG_INVALID'), eligible),
+    ).toMatchObject({
+      actionLabel: 'Chỉnh pin và thời gian',
+      retryMode: 'edit-plan',
+      targetSection: 'battery',
+      title: 'Cần kiểm tra tỷ lệ pin dự phòng',
+    });
+  });
+
   it('uses save-and-retry only for actual local unsaved changes', () => {
     const dirty: AnalysisEligibility = {
       eligible: false,

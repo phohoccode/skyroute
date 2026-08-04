@@ -31,6 +31,11 @@ const batteryFailureCodes = new Set([
   'BATTERY_ESTIMATION_UNAVAILABLE',
 ]);
 
+const invalidReserveFailureCodes = new Set([
+  'BATTERY_RESERVE_CONFIG_INVALID',
+  'BATTERY_RESERVE_INPUT_INVALID',
+]);
+
 const administrationFailureCodes = new Set([
   'WEATHER_PROVIDER_CONFIGURATION_INVALID',
   'WEATHER_PROVIDER_RESPONSE_INVALID',
@@ -65,6 +70,16 @@ export function getAnalysisFailurePresentation(
   }
 
   const code = state.failure?.code ?? 'UNKNOWN';
+  if (invalidReserveFailureCodes.has(code)) {
+    return {
+      actionLabel: 'Chỉnh pin và thời gian',
+      description: 'Tỷ lệ pin dự phòng trong kế hoạch không hợp lệ.',
+      nextAction: 'Chọn tỷ lệ từ 0% đến 100%, lưu kế hoạch rồi bắt đầu một phân tích mới.',
+      retryMode: 'edit-plan',
+      targetSection: 'battery',
+      title: 'Cần kiểm tra tỷ lệ pin dự phòng',
+    };
+  }
   if (routeFailureCodes.has(code)) {
     return {
       actionLabel: 'Chỉnh sửa lộ trình',

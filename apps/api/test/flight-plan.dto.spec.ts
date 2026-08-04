@@ -53,6 +53,19 @@ describe('flight plan DTOs', () => {
     ).toBe(false);
   });
 
+  it('accepts saved reserve percentages from 0 through 100 with two decimal places', () => {
+    for (const reservePercent of [0, 1, 19, 20, 21, 30, 50, 80, 99, 100, 20.5, 20.25]) {
+      expect(
+        updateFlightPlanSchema.safeParse({ expectedRouteVersion: 0, reservePercent }).success,
+      ).toBe(true);
+    }
+    for (const reservePercent of [-1, 100.01, 20.123, '20', Number.NaN]) {
+      expect(
+        updateFlightPlanSchema.safeParse({ expectedRouteVersion: 0, reservePercent }).success,
+      ).toBe(false);
+    }
+  });
+
   it('requires replacement waypoints to use contiguous zero-based order', () => {
     const base = {
       expectedRouteVersion: 0,

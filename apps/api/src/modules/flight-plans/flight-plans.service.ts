@@ -49,6 +49,7 @@ import {
 import { assertCompleteFlightPlanRoute } from './flight-plan-route-validation.service';
 import { FlightPlanStateTransitionService } from './flight-plan-state-transition.service';
 import { FlightPlanWaypointStore } from './flight-plan-waypoint.store';
+import { FLIGHT_PLAN_RESERVE_PERCENT } from './flight-plan-reserve.constants';
 import { RouteCalculationService } from './route-calculation.service';
 import { ReadyEligibilityService } from './ready-eligibility.service';
 
@@ -107,7 +108,9 @@ export class FlightPlansService {
         name: input.name,
         status: FlightPlanStatus.DRAFT,
         scheduledAt: new Date(input.scheduledAt),
-        reservePercent: formatReservePercent(input.reservePercent ?? 20),
+        reservePercent: formatReservePercent(
+          input.reservePercent ?? FLIGHT_PLAN_RESERVE_PERCENT.default,
+        ),
         routeVersion: 0,
         archivedAt: null,
       });

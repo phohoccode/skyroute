@@ -1477,6 +1477,10 @@ export function RouteEditor({
                   isRouteDirty={isRouteDirty}
                   isRunning={false}
                   onRetry={() => void batteryQuery.refetch()}
+                  onEditBatterySettings={() => {
+                    onAnalysisOpenChange(false);
+                    onEditAnalysisInput('battery');
+                  }}
                   onSelectTimelinePoint={(timelineKey) => {
                     setSelectedBatteryTimelineKey(timelineKey);
                     onAnalysisOpenChange(false);

@@ -302,7 +302,10 @@ describe('FlightPlanWizard', () => {
     fireEvent.change(screen.getByLabelText('Thời gian dự kiến theo giờ địa phương'), {
       target: { value: '2030-01-01T10:00' },
     });
-    fireEvent.change(screen.getByLabelText('Tỷ lệ dự phòng'), { target: { value: '25' } });
+    fireEvent.change(screen.getByLabelText('Tỷ lệ pin dự phòng (%)'), {
+      target: { value: '30' },
+    });
+    expect(screen.getByText(/Mức dự phòng 30% cao hơn khoảng mặc định 20–25%/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
 
     await screen.findByText('Các điểm lộ trình');
@@ -322,7 +325,7 @@ describe('FlightPlanWizard', () => {
     expect(screen.getByLabelText('Thời gian dự kiến theo giờ địa phương')).toHaveValue(
       '2030-01-01T10:00',
     );
-    expect(screen.getByLabelText('Tỷ lệ dự phòng')).toHaveValue(25);
+    expect(screen.getByLabelText('Tỷ lệ pin dự phòng (%)')).toHaveValue(30);
 
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
     expect(await screen.findByLabelText('Vĩ độ')).toHaveValue(16.4);
@@ -504,6 +507,47 @@ describe('FlightPlanWizard', () => {
         'ELIGIBLE',
       ),
     );
+  });
+
+  it('persists a non-default reserve without replacing it with 20', async () => {
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') return Promise.resolve(batteries);
+      if (path === '/flight-plans' && init?.method === 'POST') {
+        return Promise.resolve({ ...plan(), reservePercent: '30.00' });
+      }
+      if (path === '/flight-plans/1/waypoints' && init?.method === 'PUT') {
+        return Promise.resolve({ ...completePlan(), reservePercent: '30.00' });
+      }
+      return Promise.resolve([]);
+    });
+    renderWizard();
+    await screen.findByRole('option', { name: 'Standard drone (Mẫu tiêu chuẩn)' });
+    fireEvent.change(screen.getByLabelText('Tên kế hoạch'), { target: { value: 'Reserve route' } });
+    fireEvent.change(screen.getByLabelText('Drone đang hoạt động'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    fireEvent.change(await screen.findByLabelText('Pin cho drone đã chọn'), {
+      target: { value: '11' },
+    });
+    fireEvent.change(screen.getByLabelText('Tỷ lệ pin dự phòng (%)'), {
+      target: { value: '30' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await screen.findByText('Các điểm lộ trình');
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn điểm xuất phát trên bản đồ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm hành trình trên bản đồ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Click map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo kế hoạch bay' }));
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/flight-plans/1'));
+    const createCall = request.mock.calls.find(
+      ([path, init]) =>
+        path === '/flight-plans' && (init as RequestInit | undefined)?.method === 'POST',
+    );
+    expect(JSON.parse((createCall?.[1] as RequestInit).body as string)).toMatchObject({
+      reservePercent: 30,
+    });
   });
 
   it('blocks a route speed above the selected drone limit before saving', async () => {

@@ -20,6 +20,7 @@ type BatteryResultsProps = Readonly<{
   isRouteDirty: boolean;
   isRunning: boolean;
   onRetry(): void;
+  onEditBatterySettings(): void;
   onSelectTimelinePoint(timelineKey: string): void;
   previousAnalysis: BatteryAnalysis | undefined;
   selectedTimelineKey: string | null;
@@ -382,6 +383,7 @@ export function BatteryResults({
   isRouteDirty,
   isRunning,
   onRetry,
+  onEditBatterySettings,
   onSelectTimelinePoint,
   previousAnalysis,
   selectedTimelineKey,
@@ -445,6 +447,19 @@ export function BatteryResults({
     (point) => point.eventType === 'RETURN_HOME_START',
   );
   const blockers = visibleAnalysis.findings.filter((finding) => finding.isBlocker);
+  const reserveCapacityAvailable =
+    estimate.usableCapacityMilliampHours === null
+      ? null
+      : estimate.usableCapacityMilliampHours * (1 - estimate.reserve.thresholdPercent / 100);
+  const upperRequiredCapacity =
+    estimate.usableCapacityMilliampHours === null ||
+    estimate.scenarios.upper.consumptionPercent === null
+      ? null
+      : estimate.usableCapacityMilliampHours * (estimate.scenarios.upper.consumptionPercent / 100);
+  const reserveCapacityShortfall =
+    reserveCapacityAvailable === null || upperRequiredCapacity === null
+      ? null
+      : Math.max(0, upperRequiredCapacity - reserveCapacityAvailable);
 
   return (
     <section aria-labelledby="battery-heading" className="space-y-4">
@@ -509,6 +524,48 @@ export function BatteryResults({
           <dd>{blockers.length}</dd>
         </div>
       </dl>
+      {estimate.reserve.upperPasses === false ? (
+        <section
+          aria-labelledby="battery-reserve-blocker-heading"
+          className="space-y-3 border border-destructive p-4"
+        >
+          <div>
+            <h4 className="font-semibold" id="battery-reserve-blocker-heading">
+              Pin không đủ cho lộ trình với mức dự phòng đã chọn
+            </h4>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Mức dự phòng {percentage(estimate.reserve.thresholdPercent)} chỉ cho phép dùng khoảng{' '}
+              {percentage(100 - estimate.reserve.thresholdPercent)} dung lượng pin hiệu dụng cho
+              toàn bộ lộ trình, bao gồm chặng quay về.
+            </p>
+          </div>
+          <dl className="grid gap-3 text-sm sm:grid-cols-3">
+            <div>
+              <dt className="text-muted-foreground">Dung lượng được phép dùng</dt>
+              <dd>{milliampHours(reserveCapacityAvailable)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Ước tính mức cao cần dùng</dt>
+              <dd>{milliampHours(upperRequiredCapacity)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Phần còn thiếu</dt>
+              <dd>{milliampHours(reserveCapacityShortfall)}</dd>
+            </div>
+          </dl>
+          <p className="text-sm text-muted-foreground">
+            Giảm tỷ lệ dự phòng, rút ngắn lộ trình hoặc thời gian bay treo, hoặc chọn pin phù hợp
+            hơn rồi lưu và phân tích lại.
+          </p>
+          <button
+            className="inline-flex min-h-11 items-center border px-3 text-sm font-medium"
+            onClick={onEditBatterySettings}
+            type="button"
+          >
+            Chỉnh pin và tỷ lệ dự phòng
+          </button>
+        </section>
+      ) : null}
       <section className="border p-3" aria-labelledby="battery-confidence-heading">
         <h4 className="font-semibold" id="battery-confidence-heading">
           {confidenceLabel(estimate.confidence.level)}

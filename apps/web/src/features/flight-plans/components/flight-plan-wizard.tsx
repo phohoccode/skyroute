@@ -31,6 +31,7 @@ import {
 import type { FlightPlan, RouteWaypointInput, WaypointType } from '../types';
 import {
   flightPlanFormSchema,
+  FLIGHT_PLAN_RESERVE_PERCENT,
   formatDateTimeForInput,
   localDateTimeToIso,
   type FlightPlanFormValues,
@@ -89,7 +90,7 @@ function emptyFormValues(): FlightPlanFormValues {
     userDroneId: '',
     batteryId: '',
     scheduledAt: formatDateTimeForInput(new Date().toISOString()),
-    reservePercent: 20,
+    reservePercent: FLIGHT_PLAN_RESERVE_PERCENT.default,
     waypoints: [],
   };
 }
@@ -246,6 +247,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   const droneField = form.register('userDroneId');
   const selectedDroneId = useWatch({ control: form.control, name: 'userDroneId' });
   const selectedBatteryId = useWatch({ control: form.control, name: 'batteryId' });
+  const selectedReservePercent = useWatch({ control: form.control, name: 'reservePercent' });
   const selectedRouteWaypoints = useWatch({ control: form.control, name: 'waypoints' });
   const detailQuery = useQuery({
     enabled: !isCreateMode,
@@ -878,28 +880,51 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium" htmlFor="flight-plan-reserve">
-                  Tỷ lệ dự phòng
+                  Tỷ lệ pin dự phòng (%)
                 </label>
                 <input
-                  aria-describedby={
+                  aria-describedby={[
+                    'flight-plan-reserve-help',
+                    selectedReservePercent > FLIGHT_PLAN_RESERVE_PERCENT.recommendedMaximum
+                      ? 'flight-plan-reserve-warning'
+                      : null,
                     form.formState.errors.reservePercent === undefined
-                      ? 'flight-plan-reserve-help'
-                      : 'flight-plan-reserve-help flight-plan-reserve-error'
-                  }
+                      ? null
+                      : 'flight-plan-reserve-error',
+                  ]
+                    .filter((value): value is string => value !== null)
+                    .join(' ')}
                   aria-invalid={
                     form.formState.errors.reservePercent === undefined ? undefined : true
                   }
                   className={inputClassName}
                   id="flight-plan-reserve"
-                  max="100"
-                  min="0"
+                  max={FLIGHT_PLAN_RESERVE_PERCENT.maximum}
+                  min={FLIGHT_PLAN_RESERVE_PERCENT.minimum}
                   step="0.01"
                   type="number"
                   {...form.register('reservePercent', { valueAsNumber: true })}
                 />
                 <p className="text-xs text-muted-foreground" id="flight-plan-reserve-help">
-                  Tỷ lệ pin giữ lại sau chặng quay về dự kiến.
+                  Phần pin tối thiểu bạn muốn còn lại sau khi hoàn thành chuyến bay và quay về. Giá
+                  trị càng cao thì phần pin có thể dùng cho lộ trình càng ít. Mức mặc định 20% cho
+                  phép sử dụng tối đa khoảng 80% dung lượng pin hiệu dụng.
                 </p>
+                {selectedReservePercent > FLIGHT_PLAN_RESERVE_PERCENT.recommendedMaximum &&
+                selectedReservePercent <= FLIGHT_PLAN_RESERVE_PERCENT.maximum ? (
+                  <p
+                    className="rounded-md border border-warning/40 bg-warning/5 p-3 text-sm text-warning"
+                    id="flight-plan-reserve-warning"
+                    role="status"
+                  >
+                    Mức dự phòng {selectedReservePercent}% cao hơn khoảng mặc định 20–25% và chỉ để
+                    lại khoảng{' '}
+                    {Math.max(0, 100 - selectedReservePercent)
+                      .toFixed(2)
+                      .replace(/\.00$/, '')}
+                    % dung lượng hiệu dụng cho lộ trình. Phân tích có thể kết luận pin không đủ.
+                  </p>
+                ) : null}
                 <FieldError
                   id="flight-plan-reserve-error"
                   message={form.formState.errors.reservePercent?.message}

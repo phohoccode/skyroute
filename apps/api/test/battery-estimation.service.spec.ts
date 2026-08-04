@@ -430,9 +430,11 @@ describe('BatteryEstimationService', () => {
     );
   });
 
-  it('accepts reserve endpoints and rejects non-finite or out-of-policy reserve values', () => {
-    const withReserve = (reservePercent: number): BatteryEstimationInput => {
-      const source = input();
+  it('uses the saved plan reserve across the full percentage range', () => {
+    const withReserve = (
+      reservePercent: number,
+      source: BatteryEstimationInput = input(),
+    ): BatteryEstimationInput => {
       return {
         ...source,
         inputSnapshot: {
@@ -442,9 +444,44 @@ describe('BatteryEstimationService', () => {
       };
     };
 
-    expect(service.estimate(withReserve(20)).reserve.thresholdPercent).toBe(20);
-    expect(service.estimate(withReserve(25)).reserve.thresholdPercent).toBe(25);
-    for (const invalid of [19.99, 25.01, Number.NaN, Number.POSITIVE_INFINITY]) {
+    for (const reservePercent of [0, 1, 10, 19, 20, 21, 25, 30, 50, 80, 99, 100]) {
+      const estimate = service.estimate(withReserve(reservePercent));
+      expect(estimate.reserve.thresholdPercent).toBe(reservePercent);
+      expect(estimate.reserve.thresholdFraction).toBe(reservePercent / 100);
+    }
+
+    const highReserve = service.estimate(withReserve(99));
+    expect(highReserve.status).toBe('AVAILABLE');
+    expect(highReserve.reserve.upperPasses).toBe(false);
+    expect(highReserve.blockers).toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: 'BATTERY_RETURN_RESERVE_NOT_MET' })]),
+    );
+
+    const shortRoute = input({
+      healthPercent: 100,
+      hoverSeconds: 0,
+      nominalFlightMinutes: 60,
+      travelSeconds: 60,
+    });
+    for (const reservePercent of [10, 20, 21, 30, 50]) {
+      expect(service.estimate(withReserve(reservePercent, shortRoute)).reserve.upperPasses).toBe(
+        true,
+      );
+    }
+
+    const longRoute = input({ healthPercent: 100, nominalFlightMinutes: 45 });
+    expect(service.estimate(withReserve(20, longRoute)).reserve.upperPasses).toBe(true);
+    for (const reservePercent of [50, 80, 99]) {
+      const estimate = service.estimate(withReserve(reservePercent, longRoute));
+      expect(estimate.reserve.upperPasses).toBe(false);
+      expect(estimate.blockers).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ code: 'BATTERY_RETURN_RESERVE_NOT_MET' }),
+        ]),
+      );
+    }
+
+    for (const invalid of [-0.01, 100.01, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() => service.estimate(withReserve(invalid))).toThrowError(
         expect.objectContaining({ code: 'BATTERY_RESERVE_CONFIG_INVALID' }),
       );

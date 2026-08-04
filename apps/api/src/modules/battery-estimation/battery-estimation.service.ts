@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { sha256CanonicalJson } from '@api/modules/analyses/canonical-json';
 import { SAFETY_FINDING_CODES } from '@api/modules/analyses/finding-code.catalog';
+import { FLIGHT_PLAN_RESERVE_PERCENT } from '@api/modules/flight-plans/flight-plan-reserve.constants';
 
 import {
   BATTERY_CONFIDENCE_VERSION,
@@ -266,12 +267,12 @@ export class BatteryEstimationService {
     const reservePercent = input.inputSnapshot.route.reservePercent;
     if (
       !Number.isFinite(reservePercent) ||
-      reservePercent < this.config.reserve.minimumPercent ||
-      reservePercent > this.config.reserve.maximumPercent
+      reservePercent < FLIGHT_PLAN_RESERVE_PERCENT.minimum ||
+      reservePercent > FLIGHT_PLAN_RESERVE_PERCENT.maximum
     ) {
       throw new BatteryEstimationError(
         'BATTERY_RESERVE_CONFIG_INVALID',
-        'Battery reserve must be within the configured 20 to 25 percent range.',
+        'Battery reserve must be between 0 and 100 percent.',
       );
     }
     return reservePercent;
@@ -551,7 +552,7 @@ export class BatteryEstimationService {
         code: SAFETY_FINDING_CODES.BATTERY_RETURN_RESERVE_NOT_MET,
         message: 'The upper battery estimate does not retain the configured return reserve.',
         recommendation:
-          'Adjust the route or battery, then run a new analysis before relying on this plan.',
+          'Reduce the reserve target, route distance, or hover time, or choose a suitable battery, then run a new analysis.',
         timelineKey: reserve.firstBreachTimelineKey,
       });
     }

@@ -122,6 +122,7 @@ function renderResults(overrides: Partial<ComponentProps<typeof BatteryResults>>
       isPreviousResult={false}
       isRouteDirty={false}
       isRunning={false}
+      onEditBatterySettings={vi.fn()}
       onRetry={vi.fn()}
       onSelectTimelinePoint={vi.fn()}
       previousAnalysis={undefined}
@@ -142,6 +143,54 @@ describe('BatteryResults', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/không bảo đảm vận hành an toàn/i)).toBeInTheDocument();
     expect(screen.getByText('Vi phạm được ghi nhận')).toBeInTheDocument();
+  });
+
+  it('explains a high-reserve blocker with capacity evidence and an edit action', () => {
+    const onEditBatterySettings = vi.fn();
+    const source = batteryAnalysis();
+    renderResults({
+      analysis: {
+        ...source,
+        estimate: {
+          ...source.estimate!,
+          reserve: {
+            ...source.estimate!.reserve,
+            percent: 99,
+            thresholdPercent: 99,
+            upperMarginPercent: -19,
+            upperPasses: false,
+          },
+          scenarios: {
+            ...source.estimate!.scenarios,
+            upper: { consumptionPercent: 20, finalRemainingPercent: 80 },
+          },
+          usableCapacityMilliampHours: 5_000,
+        },
+        findings: [
+          {
+            code: 'BATTERY_RETURN_RESERVE_NOT_MET',
+            isBlocker: true,
+            message: 'raw backend message',
+            recommendation: 'raw backend recommendation',
+            severity: 'CRITICAL',
+            timelineKey: 'return-home',
+          },
+        ],
+      },
+      onEditBatterySettings,
+    });
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Pin không đủ cho lộ trình với mức dự phòng đã chọn',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('50 mAh')).toBeInTheDocument();
+    expect(screen.getByText('1000 mAh')).toBeInTheDocument();
+    expect(screen.getByText('950 mAh')).toBeInTheDocument();
+    expect(screen.queryByText('raw backend message')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Chỉnh pin và tỷ lệ dự phòng' }));
+    expect(onEditBatterySettings).toHaveBeenCalledOnce();
   });
 
   it('supports keyboard timeline selection and directs the selection to the map callback', () => {
@@ -181,6 +230,7 @@ describe('BatteryResults', () => {
         isPreviousResult={false}
         isRouteDirty={false}
         isRunning={false}
+        onEditBatterySettings={vi.fn()}
         onRetry={vi.fn()}
         onSelectTimelinePoint={vi.fn()}
         previousAnalysis={undefined}
@@ -197,6 +247,7 @@ describe('BatteryResults', () => {
         isPreviousResult
         isRouteDirty
         isRunning
+        onEditBatterySettings={vi.fn()}
         onRetry={vi.fn()}
         onSelectTimelinePoint={vi.fn()}
         previousAnalysis={batteryAnalysis({ outdated: true })}

@@ -24,8 +24,9 @@ const findingLabels: Readonly<Record<string, string>> = {
 
 const findingCopy: Readonly<Record<string, FindingCopy>> = {
   BATTERY_RETURN_RESERVE_NOT_MET: {
-    message: 'Ước tính mức cao không giữ được tỷ lệ pin dự phòng quay về đã cấu hình.',
-    recommendation: 'Giảm yêu cầu nhiệm vụ hoặc dùng pin phù hợp, sau đó chạy phân tích mới.',
+    message: 'Pin không đủ cho lộ trình với mức dự phòng đã chọn.',
+    recommendation:
+      'Giảm tỷ lệ dự phòng, rút ngắn lộ trình hoặc thời gian bay treo, hoặc chọn pin phù hợp rồi phân tích lại.',
   },
   BATTERY_UPPER_CONSUMPTION_EXCEEDS_CAPACITY: {
     message: 'Ước tính mức cao vượt quá dung lượng pin khả dụng.',

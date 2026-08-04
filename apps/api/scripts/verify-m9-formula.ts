@@ -10,6 +10,7 @@ function fixture(
   overrides: {
     healthPercent?: number;
     payload?: BatteryEstimationInput['payload'];
+    reservePercent?: number;
     totalMissionSeconds?: number;
     weather?: BatteryEstimationInput['weather'];
   } = {},
@@ -136,7 +137,7 @@ function fixture(
       },
       route: {
         flightPlanId: 'plan-verify',
-        reservePercent: 20,
+        reservePercent: overrides.reservePercent ?? 20,
         routeVersion: 1,
         scheduledAt: '2030-01-01T00:00:00.000Z',
         waypoints: [
@@ -259,6 +260,7 @@ function run(): void {
     }),
   );
   const overCapacity = service.estimate(fixture({ healthPercent: 50 }));
+  const reserveMatrix = [0, 0.2, 1, 10, 19, 20, 21, 30, 50, 80, 99, 100] as const;
 
   assert.equal(standard.metadata.formulaVersion, 'battery-formula-mvp-v1');
   assert.equal(lowHealth.base.usableFlightTimeSeconds, 900);
@@ -272,6 +274,13 @@ function run(): void {
   assert.ok(
     overCapacity.scenarios !== null && overCapacity.scenarios.upper.consumptionPercent > 100,
   );
+  for (const reservePercent of reserveMatrix) {
+    const estimate = service.estimate(fixture({ reservePercent }));
+    assert.equal(estimate.status, 'AVAILABLE');
+    assert.equal(estimate.reserve.thresholdPercent, reservePercent);
+    assert.equal(estimate.reserve.thresholdFraction, reservePercent / 100);
+    assert.ok(Number.isFinite(estimate.reserve.upperFinalMargin));
+  }
   assertOrdered(fixture(), service);
   assertOrdered(
     fixture({
