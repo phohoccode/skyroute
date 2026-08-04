@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { RequestWithSession } from '@web/features/drones/types';
+import type { RequestWithSession } from '@web/features/auth/api/api-client';
 import { getAnalysis, type AnalysisState } from '../api/analysis-api';
 
 type Stream = (path: string, init?: RequestInit) => Promise<Response>;

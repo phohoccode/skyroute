@@ -185,7 +185,7 @@ const mocks = vi.hoisted(() => {
   return { MapMock, ResizeObserverMock, TerraDrawMock, TerraDrawSelectModeMock };
 });
 
-vi.mock('@web/features/flight-plans/components/maplibre-loader', () => ({
+vi.mock('@web/lib/map/maplibre-loader', () => ({
   loadMapLibre: vi.fn(async () => ({
     Map: mocks.MapMock,
     NavigationControl: class NavigationControl {},

@@ -61,5 +61,3 @@ export type DashboardResponse = Readonly<{
     updatedAt: string;
   }>[];
 }>;
-
-export type DashboardRequest = <T>(path: string, init?: RequestInit) => Promise<T>;

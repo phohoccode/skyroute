@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 import { clearProtectedQueryCache } from '@web/components/providers/query-provider';
 
 import { ApiClientError, requestJson, requestStream } from '../api/api-client';
+import type { RequestWithSession } from '../api/api-client';
 import { updateProfile as updateProfileRequest } from '../api/auth-api';
 import { authTokenStorage } from '../storage/auth-token-storage';
 import type {
@@ -30,7 +31,7 @@ type AuthContextValue = Readonly<{
   login(input: LoginInput): Promise<CurrentUser>;
   logout(): Promise<void>;
   refreshSession(): Promise<void>;
-  request<T>(path: string, init?: RequestInit): Promise<T>;
+  request: RequestWithSession;
   stream(path: string, init?: RequestInit): Promise<Response>;
   state: AuthState;
   updateProfile(input: UpdateProfileInput): Promise<CurrentUser>;

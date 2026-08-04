@@ -41,7 +41,11 @@ import {
   getFlightLogScanPresentation,
 } from '../status-presentations';
 import { buttonStyles } from '@web/components/ui/button';
-import { getFlightPlans } from '@web/features/flight-plans/api/flight-plan-api';
+import {
+  flightPlanQueryKeys,
+  flightPlanSelectionFilter,
+  getFlightPlans,
+} from '@web/features/flight-plans/api/flight-plan-api';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
 import { FlightLogAnalysisSelector } from './flight-log-analysis-selector';
 
@@ -505,8 +509,8 @@ function FlightLogMappingDialog({
   const [flightPlanId, setFlightPlanId] = useState(log.flightPlanId);
   const [analysisId, setAnalysisId] = useState(log.analysisId ?? '');
   const plansQuery = useQuery({
-    queryFn: () => getFlightPlans(request, { page: 1, pageSize: 100 }),
-    queryKey: ['flight-logs', 'mapping-plans'],
+    queryFn: () => getFlightPlans(request, flightPlanSelectionFilter),
+    queryKey: flightPlanQueryKeys.list(flightPlanSelectionFilter),
   });
   const mutation = useMutation({
     mutationFn: () =>

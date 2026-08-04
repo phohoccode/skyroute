@@ -40,7 +40,7 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
   const queryClient = useQueryClient();
   const reportQuery = useQuery({
     queryFn: () => getFlightPlanReport(request, planId),
-    queryKey: [...flightPlanQueryKeys.detail(planId), 'report'],
+    queryKey: flightPlanQueryKeys.report(planId),
   });
   const readyMutation = useMutation({
     mutationFn: () => {
@@ -55,9 +55,7 @@ export function FlightPlanReportPage({ planId }: Readonly<{ planId: string }>) {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: flightPlanQueryKeys.detail(planId) });
-      await queryClient.invalidateQueries({
-        queryKey: [...flightPlanQueryKeys.detail(planId), 'report'],
-      });
+      await queryClient.invalidateQueries({ queryKey: flightPlanQueryKeys.report(planId) });
       await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
     },
   });

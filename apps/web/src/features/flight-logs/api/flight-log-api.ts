@@ -1,4 +1,5 @@
-import type { RequestWithSession } from '@web/features/drones/types';
+import { JSON_REQUEST_HEADERS } from '@web/features/auth/api/api-client';
+import type { RequestWithSession } from '@web/features/auth/api/api-client';
 
 import type {
   CsvSchema,
@@ -19,8 +20,6 @@ export const flightLogQueryKeys = {
   list: (filter: FlightLogListFilter) => ['flight-logs', 'list', filter] as const,
   schema: ['flight-logs', 'csv-schema'] as const,
 };
-
-const jsonHeaders = { 'content-type': 'application/json' };
 
 function listPath(filter: FlightLogListFilter): string {
   const query = new URLSearchParams({
@@ -59,7 +58,7 @@ export function createManualFlightLog(
 ): Promise<FlightLog> {
   return request<FlightLog>('/flight-logs', {
     body: JSON.stringify(input),
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     method: 'POST',
   });
 }
@@ -82,7 +81,7 @@ export function updateFlightLogMapping(
 ): Promise<FlightLog> {
   return request<FlightLog>(`/flight-logs/${id}`, {
     body: JSON.stringify(input),
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     method: 'PATCH',
   });
 }
@@ -133,7 +132,7 @@ export function markFlightLogInvalid(
 ): Promise<FlightLog> {
   return request<FlightLog>(`/flight-logs/${id}/mark-invalid`, {
     body: JSON.stringify(input),
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     method: 'POST',
   });
 }

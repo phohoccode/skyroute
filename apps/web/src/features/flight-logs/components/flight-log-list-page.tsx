@@ -43,7 +43,11 @@ import {
   getFlightLogScanPresentation,
   getFlightLogSourcePresentation,
 } from '../status-presentations';
-import { getFlightPlans } from '@web/features/flight-plans/api/flight-plan-api';
+import {
+  flightPlanQueryKeys,
+  flightPlanSelectionFilter,
+  getFlightPlans,
+} from '@web/features/flight-plans/api/flight-plan-api';
 import { ApiClientError } from '@web/features/auth/api/api-client';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
@@ -315,8 +319,8 @@ function ManualLogForm({ onClose }: Readonly<{ onClose(): void }>) {
   const { request } = useAuth();
   const router = useRouter();
   const plansQuery = useQuery({
-    queryKey: ['flight-logs', 'form-plans'],
-    queryFn: () => getFlightPlans(request, { page: 1, pageSize: 100 }),
+    queryKey: flightPlanQueryKeys.list(flightPlanSelectionFilter),
+    queryFn: () => getFlightPlans(request, flightPlanSelectionFilter),
   });
   const form = useForm<ManualFormValues>({
     defaultValues: {
@@ -555,8 +559,8 @@ function CsvUploadForm({ onClose }: Readonly<{ onClose(): void }>) {
   const [fileError, setFileError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<CsvUploadField, string>>>({});
   const plansQuery = useQuery({
-    queryKey: ['flight-logs', 'form-plans'],
-    queryFn: () => getFlightPlans(request, { page: 1, pageSize: 100 }),
+    queryKey: flightPlanQueryKeys.list(flightPlanSelectionFilter),
+    queryFn: () => getFlightPlans(request, flightPlanSelectionFilter),
   });
   const schemaQuery = useQuery({
     queryKey: flightLogQueryKeys.schema,

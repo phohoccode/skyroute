@@ -1,4 +1,4 @@
-import type { RequestWithSession } from '@web/features/drones/types';
+import type { RequestWithSession } from '@web/features/auth/api/api-client';
 
 export type AnalysisState = Readonly<{
   analysisId: string;
@@ -285,6 +285,8 @@ export type BatteryAnalysis = Readonly<{
 export const analysisQueryKeys = {
   latestForPlan: (flightPlanId: string) =>
     ['flight-plans', flightPlanId, 'analyses', 'latest'] as const,
+  restrictedZones: (analysisId: string | null) =>
+    ['analysis', 'restricted-zones', analysisId] as const,
   battery: (analysisId: string) => ['analysis', 'battery', analysisId] as const,
   weather: (analysisId: string) => ['analysis', 'weather', analysisId] as const,
   terrain: (analysisId: string) => ['analysis', 'terrain', analysisId] as const,

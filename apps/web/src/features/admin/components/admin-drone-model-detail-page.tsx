@@ -28,6 +28,7 @@ import {
 } from '@web/features/admin/components/admin-ui';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { droneQueryKeys } from '@web/features/drones/api/drone-api';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 import { focusMainHeadingAfterDialogClose } from '@web/lib/focus';
@@ -68,7 +69,7 @@ export function AdminDroneModelDetailPage({ modelId }: Readonly<{ modelId: strin
         queryClient.setQueryData(adminKeys.model(updated.id), updated);
       else queryClient.setQueryData(adminKeys.model(modelId), updated);
       if (variables.selected === 'publish' || variables.selected === 'archive')
-        await queryClient.invalidateQueries({ queryKey: ['drone-models'] });
+        await queryClient.invalidateQueries({ queryKey: droneQueryKeys.models });
       focusMainHeadingAfterDialogClose();
     },
   });

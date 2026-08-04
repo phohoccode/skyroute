@@ -17,7 +17,7 @@ import type {
   Marker as MapLibreMarker,
 } from 'maplibre-gl';
 
-import { loadMapLibre, type MapLibreModule } from './maplibre-loader';
+import { loadMapLibre, type MapLibreModule } from '@web/lib/map/maplibre-loader';
 import { getMapDebugMode, isMapDebugActive, recordMapDebug } from './route-map-debug';
 import {
   getValidPositionCoordinates,

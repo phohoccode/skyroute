@@ -1,4 +1,4 @@
-import type { RequestWithSession } from '@web/features/drones/types';
+import type { RequestWithSession } from '@web/features/auth/api/api-client';
 
 export type RestrictedZoneMapBounds = Readonly<{
   east: number;

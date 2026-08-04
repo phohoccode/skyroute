@@ -11,6 +11,10 @@ type ApiErrorEnvelope = Readonly<{
   timestamp: string;
 }>;
 
+export type RequestWithSession = <T>(path: string, init?: RequestInit) => Promise<T>;
+
+export const JSON_REQUEST_HEADERS = { 'content-type': 'application/json' } as const;
+
 export type ApiClientFieldError = Readonly<{
   code: string;
   path: string;

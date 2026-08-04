@@ -1,19 +1,13 @@
-import type {
-  Battery,
-  BatteryPayload,
-  DroneModel,
-  DronePayload,
-  RequestWithSession,
-  UserDrone,
-} from '../types';
+import { JSON_REQUEST_HEADERS } from '@web/features/auth/api/api-client';
+import type { RequestWithSession } from '@web/features/auth/api/api-client';
+
+import type { Battery, BatteryPayload, DroneModel, DronePayload, UserDrone } from '../types';
 
 export const droneQueryKeys = {
   batteries: ['batteries'] as const,
   drones: ['drones'] as const,
   models: ['drone-models'] as const,
 };
-
-const jsonHeaders = { 'content-type': 'application/json' };
 
 export function getDroneModels(request: RequestWithSession): Promise<readonly DroneModel[]> {
   return request<readonly DroneModel[]>('/drone-models');
@@ -30,7 +24,7 @@ export function getBatteries(request: RequestWithSession): Promise<readonly Batt
 export function createDrone(request: RequestWithSession, input: DronePayload): Promise<UserDrone> {
   return request<UserDrone>('/drones', {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify(input),
   });
 }
@@ -42,7 +36,7 @@ export function updateDrone(
 ): Promise<UserDrone> {
   return request<UserDrone>(`/drones/${droneId}`, {
     method: 'PATCH',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify(input),
   });
 }
@@ -58,7 +52,7 @@ export function createBattery(
 ): Promise<Battery> {
   return request<Battery>(`/drones/${droneId}/batteries`, {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify(input),
   });
 }
@@ -70,7 +64,7 @@ export function updateBattery(
 ): Promise<Battery> {
   return request<Battery>(`/batteries/${batteryId}`, {
     method: 'PATCH',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify(input),
   });
 }

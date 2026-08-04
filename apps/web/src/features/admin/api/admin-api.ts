@@ -1,5 +1,5 @@
-import { ApiClientError } from '@web/features/auth/api/api-client';
-import type { RequestWithSession } from '@web/features/drones/types';
+import { ApiClientError, JSON_REQUEST_HEADERS } from '@web/features/auth/api/api-client';
+import type { RequestWithSession } from '@web/features/auth/api/api-client';
 
 export type AdminUserStatus = 'ACTIVE' | 'ARCHIVED' | 'LOCKED';
 export type AdminUser = Readonly<{
@@ -449,8 +449,6 @@ export const adminKeys = {
   operations: () => ['admin', 'operations'] as const,
 };
 
-const jsonHeaders = { 'content-type': 'application/json' };
-
 export function listAdminUsers(request: RequestWithSession, query: string, signal?: AbortSignal) {
   return request<Page<AdminUser>>(
     `/admin/users?${query}`,
@@ -498,7 +496,7 @@ export function changeAdminUserStatus(
 ) {
   return request<AdminUser>(`/admin/users/${user.id}/actions/${action}`, {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify({
       expectedUpdatedAt: user.updatedAt,
       reasonCode,
@@ -525,7 +523,7 @@ export function getAdminDroneModel(request: RequestWithSession, id: string) {
 export function createAdminDroneModel(request: RequestWithSession, input: DroneModelInput) {
   return request<AdminDroneModel>('/admin/drone-models', {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify(input),
   });
 }
@@ -536,7 +534,7 @@ export function createAdminDroneModelsBulk(
 ) {
   return request<BulkCreateDroneModelsResult>('/admin/drone-models/bulk-drafts', {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify({ items }),
   });
 }
@@ -548,7 +546,7 @@ export function updateAdminDroneModel(
 ) {
   return request<AdminDroneModel>(`/admin/drone-models/${model.id}`, {
     method: 'PATCH',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify({ ...input, expectedUpdatedAt: model.updatedAt }),
   });
 }
@@ -560,7 +558,7 @@ export function changeAdminDroneModel(
 ) {
   return request<AdminDroneModel>(`/admin/drone-models/${model.id}/actions/${action}`, {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify({ expectedUpdatedAt: model.updatedAt }),
   });
 }
@@ -572,7 +570,7 @@ export function createAdminDroneModelVersion(
 ) {
   return request<AdminDroneModel>(`/admin/drone-models/${model.id}/actions/create-version`, {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify({ expectedUpdatedAt: model.updatedAt, version }),
   });
 }
@@ -598,7 +596,7 @@ export function previewAdminRestrictedZone(
 ) {
   return request<RestrictedZonePreview>('/admin/restricted-zones/import/preview', {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify({
       geoJson: {
         type: 'Feature',
@@ -618,7 +616,7 @@ export function previewAdminRestrictedZone(
 export function createAdminRestrictedZone(request: RequestWithSession, input: RestrictedZoneInput) {
   return request<AdminRestrictedZone>('/admin/restricted-zones', {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify(input),
   });
 }
@@ -630,7 +628,7 @@ export function updateAdminRestrictedZone(
 ) {
   return request<AdminRestrictedZone>(`/admin/restricted-zones/${zone.id}`, {
     method: 'PATCH',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify({
       altitudeCeilingM: input.altitudeCeilingM,
       altitudeFloorM: input.altitudeFloorM,
@@ -654,7 +652,7 @@ export function changeAdminRestrictedZone(
 ) {
   return request<AdminRestrictedZone>(`/admin/restricted-zones/${zone.id}/actions/${action}`, {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify({
       expectedGeometryHash: zone.geometryHash,
       expectedUpdatedAt: zone.updatedAt,
@@ -669,7 +667,7 @@ export function createAdminRestrictedZoneVersion(
 ) {
   return request<AdminRestrictedZone>(`/admin/restricted-zones/${zone.id}/actions/create-version`, {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify({ expectedUpdatedAt: zone.updatedAt, version }),
   });
 }
@@ -677,7 +675,7 @@ export function createAdminRestrictedZoneVersion(
 export function previewRestrictedZoneImport(request: RequestWithSession, geoJson: unknown) {
   return request<RestrictedZoneImportPreview>('/admin/restricted-zones/import/preview', {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify({ geoJson }),
   });
 }
@@ -691,7 +689,7 @@ export function commitRestrictedZoneImport(
     Readonly<{ createdIds: readonly string[]; featureCount: number; previewHash: string }>
   >('/admin/restricted-zones/import', {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify({ geoJson, previewHash }),
   });
 }
@@ -718,7 +716,7 @@ export function getAdminSafetyRule(request: RequestWithSession, id: string) {
 export function createAdminSafetyRule(request: RequestWithSession, input: SafetyRuleDraftInput) {
   return request<AdminSafetyRuleSet>('/admin/safety-rules', {
     body: JSON.stringify(input),
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     method: 'POST',
   });
 }
@@ -742,7 +740,7 @@ export function updateAdminSafetyRule(
       scoreFormulaVersion: input.scoreFormulaVersion,
       statusPolicyVersion: input.statusPolicyVersion,
     }),
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     method: 'PATCH',
   });
 }
@@ -754,7 +752,7 @@ export function previewAdminSafetyRule(
 ) {
   return request<SafetyRulePreview>(`/admin/safety-rules/${current.id}/actions/preview`, {
     body: JSON.stringify({ ...input, expectedRevision: current.revision }),
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     method: 'POST',
   });
 }
@@ -769,7 +767,7 @@ export function publishAdminSafetyRule(
       expectedCanonicalHash: previewHash,
       expectedRevision: current.revision,
     }),
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     method: 'POST',
   });
 }
@@ -777,7 +775,7 @@ export function publishAdminSafetyRule(
 export function archiveAdminSafetyRule(request: RequestWithSession, current: AdminSafetyRuleSet) {
   return request<AdminSafetyRuleSet>(`/admin/safety-rules/${current.id}/actions/archive`, {
     body: JSON.stringify({ expectedRevision: current.revision }),
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     method: 'POST',
   });
 }
@@ -789,7 +787,7 @@ export function createAdminSafetyRuleVersion(
 ) {
   return request<AdminSafetyRuleSet>(`/admin/safety-rules/${current.id}/actions/create-version`, {
     body: JSON.stringify({ expectedRevision: current.revision, version }),
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     method: 'POST',
   });
 }

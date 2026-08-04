@@ -17,7 +17,7 @@ vi.mock('@web/features/auth/hooks/use-auth', () => ({
   }),
 }));
 
-vi.mock('@web/features/flight-plans/components/maplibre-loader', () => ({
+vi.mock('@web/lib/map/maplibre-loader', () => ({
   loadMapLibre: () => Promise.reject(new Error('Map unavailable in jsdom')),
 }));
 

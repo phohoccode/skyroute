@@ -1,4 +1,5 @@
-import type { RequestWithSession } from '@web/features/drones/types';
+import { JSON_REQUEST_HEADERS } from '@web/features/auth/api/api-client';
+import type { RequestWithSession } from '@web/features/auth/api/api-client';
 
 import type {
   FlightPlan,
@@ -15,11 +16,12 @@ export const flightPlanQueryKeys = {
   all: ['flight-plans'] as const,
   detail: (id: string) => ['flight-plans', id] as const,
   list: (filter: FlightPlanListFilter) => ['flight-plans', 'list', filter] as const,
+  report: (id: string) => ['flight-plans', id, 'report'] as const,
   routeCalculation: (id: string, routeVersion: number) =>
     ['flight-plans', id, 'route-calculation', routeVersion] as const,
 };
 
-const jsonHeaders = { 'content-type': 'application/json' };
+export const flightPlanSelectionFilter = { page: 1, pageSize: 100 } as const;
 
 function listPath(filter: FlightPlanListFilter): string {
   const query = new URLSearchParams({
@@ -75,7 +77,7 @@ export function markFlightPlanReady(
 ): Promise<FlightPlan> {
   return request<FlightPlan>(`/flight-plans/${id}/ready`, {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify(input),
   });
 }
@@ -86,7 +88,7 @@ export function createFlightPlan(
 ): Promise<FlightPlan> {
   return request<FlightPlan>('/flight-plans', {
     method: 'POST',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify({
       name: input.name,
       userDroneId: input.userDroneId,
@@ -104,7 +106,7 @@ export function updateFlightPlan(
 ): Promise<FlightPlan> {
   return request<FlightPlan>(`/flight-plans/${id}`, {
     method: 'PATCH',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify(input),
   });
 }
@@ -116,7 +118,7 @@ export function replaceFlightPlanWaypoints(
 ): Promise<FlightPlan> {
   return request<FlightPlan>(`/flight-plans/${id}/waypoints`, {
     method: 'PUT',
-    headers: jsonHeaders,
+    headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify(input),
   });
 }

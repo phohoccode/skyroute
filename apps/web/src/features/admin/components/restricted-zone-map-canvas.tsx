@@ -31,7 +31,7 @@ import type {
   GeometryEditorMode,
   LngLatCoordinate,
 } from '@web/features/admin/components/geometry-editor/geometry.types';
-import { loadMapLibre } from '@web/features/flight-plans/components/maplibre-loader';
+import { loadMapLibre } from '@web/lib/map/maplibre-loader';
 import { resolveMapStyleUrl } from '@web/lib/map/map-config';
 
 const sourceId = 'admin-restricted-zone-static-geometry';

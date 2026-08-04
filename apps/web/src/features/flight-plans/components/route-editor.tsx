@@ -389,7 +389,7 @@ export function RouteEditor({
       if (analysisId === null) throw new Error('ANALYSIS_NOT_SELECTED');
       return getRestrictedZones(request, analysisId);
     },
-    queryKey: ['analysis', 'restricted-zones', analysisId],
+    queryKey: analysisQueryKeys.restrictedZones(analysisId),
     retry: (failureCount, error) =>
       !(error instanceof ApiClientError && error.options.status === 401) && failureCount < 2,
     staleTime: 60_000,

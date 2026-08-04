@@ -1,5 +1,3 @@
-export type RequestWithSession = <T>(path: string, init?: RequestInit) => Promise<T>;
-
 export type DroneModel = Readonly<{
   cruiseSpeedMps: string;
   id: string;
