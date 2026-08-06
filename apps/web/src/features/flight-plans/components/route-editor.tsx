@@ -34,7 +34,12 @@ import {
   recordMapDebug,
   recordMapDebugEvent,
 } from './route-map-debug';
-import type { UserLocationRequestSource, UserLocationResolution } from './route-map.types';
+import {
+  useRouteWaypointCommands,
+  type HomeReplacement,
+  type RouteInteractionMode,
+  type RoutePointValues,
+} from './use-route-waypoint-commands';
 import { RouteCalculationPanel } from './route-calculation-panel';
 import { AnalysisPanel } from './analysis-panel';
 import { AnalysisModal } from './analysis-modal';
@@ -81,25 +86,9 @@ import { fieldControlStyles } from '@web/components/ui/form-controls';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { cn } from '@web/lib/utils';
 import { FieldErrorMessage } from '@web/components/shared/form-validation';
-import {
-  Dialog,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@web/components/ui/dialog';
+import { RouteEditorGuideDialog } from './route-editor-guide-dialog';
 
-type RoutePointValues = FlightPlanFormValues['waypoints'][number];
 type RouteField = FieldArrayWithId<FlightPlanFormValues, 'waypoints', 'id'>;
-type InteractionMode = 'ADD_WAYPOINT' | 'SET_HOME' | null;
-type HomeReplacement = Readonly<{
-  latitude: number;
-  longitude: number;
-  source: 'CURRENT_LOCATION' | 'MAP';
-}>;
 type ManualWaypointDraft = Readonly<{
   attempted: boolean;
   latitude: string;
@@ -244,7 +233,7 @@ export function RouteEditor({
   const points = useWatch({ control, name: 'waypoints' });
   const planName = useWatch({ control, name: 'name' });
   const scheduledAt = useWatch({ control, name: 'scheduledAt' });
-  const [interactionMode, setInteractionMode] = useState<InteractionMode>(null);
+  const [interactionMode, setInteractionMode] = useState<RouteInteractionMode>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [homeReplacement, setHomeReplacement] = useState<HomeReplacement | null>(null);
   const [manualWaypointDraft, setManualWaypointDraft] = useState<ManualWaypointDraft | null>(null);
@@ -277,7 +266,6 @@ export function RouteEditor({
     effectiveAt: string | null;
     hash: string;
   }> | null>(null);
-  const pointsRef = useRef(points);
   const cardRefs = useRef(new Map<string, HTMLElement>());
   const actionRefs = useRef(new Map<string, HTMLButtonElement>());
   const guideTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -291,11 +279,36 @@ export function RouteEditor({
   const focusPanelCloseRef = useRef(false);
   const restorePanelTriggerFocusRef = useRef(false);
   const waypointValidationSignatureRef = useRef<string | null>(null);
-  const pendingSelectionRef = useRef<string | null>(null);
   const submissionLockRef = useRef(false);
   const retryLockRef = useRef(false);
-  const focusActionRef = useRef<string | null>(null);
   const hydratedAnalysisPlanRef = useRef<string | null>(null);
+  const {
+    addWaypoint,
+    confirmHomeReplacement: applyHomeReplacement,
+    createHome,
+    focusActionRef,
+    handleMapClick,
+    handleUserLocationResolved,
+    removeWaypoint,
+    reorderWaypoint,
+    selectPoint,
+    updateCoordinates,
+  } = useRouteWaypointCommands({
+    append,
+    createPoint: onCreatePoint,
+    interactionMode,
+    move,
+    onAnnouncement: setAnnouncement,
+    onHomeReplacement: setHomeReplacement,
+    onInteractionModeChange: setInteractionMode,
+    onSelectedClientIdChange,
+    onWaypointPanelOpenChange,
+    points,
+    prepend,
+    remove,
+    selectedClientId,
+    setValue,
+  });
   const latestAnalysesQuery = useQuery({
     enabled: flightPlanId !== undefined,
     queryFn: () => {
@@ -487,10 +500,6 @@ export function RouteEditor({
   const visibleBattery = batteryQuery.data ?? previousBatteryQuery.data;
   const batteryShowsPrevious =
     batteryQuery.data === undefined && previousBatteryQuery.data !== undefined;
-
-  useEffect(() => {
-    pointsRef.current = points;
-  }, [points]);
 
   useEffect(() => {
     recordMapDebug('activeRestrictedZoneConsumers', 'restricted-zone.consumer.mounted');
@@ -725,16 +734,6 @@ export function RouteEditor({
   }, [isWaypointPanelOpen]);
 
   useEffect(() => {
-    if (selectedClientId === null) return;
-    if (points.some((point) => point.clientId === selectedClientId)) {
-      if (pendingSelectionRef.current === selectedClientId) pendingSelectionRef.current = null;
-      return;
-    }
-    if (pendingSelectionRef.current === selectedClientId) return;
-    onSelectedClientIdChange(null);
-  }, [onSelectedClientIdChange, points, selectedClientId]);
-
-  useEffect(() => {
     const pendingFocus = pendingFieldFocusRef.current;
     if (!isWaypointPanelOpen || pendingFocus === null) return;
     const index = points.findIndex((point) => point.clientId === pendingFocus.clientId);
@@ -791,50 +790,7 @@ export function RouteEditor({
     if (action === null) return;
     actionRefs.current.get(action)?.focus({ preventScroll: true });
     focusActionRef.current = null;
-  }, [points]);
-
-  const selectPoint = (clientId: string): void => {
-    onSelectedClientIdChange(clientId);
-    openWaypointPanel();
-    setInteractionMode(null);
-  };
-
-  const updateCoordinates = (clientId: string, longitude: number, latitude: number): void => {
-    const index = points.findIndex((point) => point.clientId === clientId);
-    if (index < 0) return;
-    setValue(`waypoints.${index}.longitude`, longitude, {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
-    setValue(`waypoints.${index}.latitude`, latitude, { shouldDirty: true, shouldValidate: true });
-    onSelectedClientIdChange(clientId);
-    openWaypointPanel();
-  };
-
-  const createHome = useCallback(
-    (longitude: number, latitude: number): void => {
-      const createdHome = onCreatePoint('HOME', longitude, latitude);
-      pointsRef.current = [createdHome, ...pointsRef.current];
-      pendingSelectionRef.current = createdHome.clientId;
-      prepend(createdHome, { shouldFocus: false });
-      onSelectedClientIdChange(createdHome.clientId);
-      openWaypointPanel();
-      setInteractionMode(null);
-      setAnnouncement('Đã đặt điểm xuất phát.');
-    },
-    [onCreatePoint, onSelectedClientIdChange, openWaypointPanel, prepend],
-  );
-
-  const addWaypoint = (longitude: number, latitude: number): void => {
-    const point = onCreatePoint('WAYPOINT', longitude, latitude);
-    pointsRef.current = [...pointsRef.current, point];
-    pendingSelectionRef.current = point.clientId;
-    append(point, { shouldFocus: false });
-    onSelectedClientIdChange(point.clientId);
-    openWaypointPanel();
-    setInteractionMode(null);
-    setAnnouncement(`Đã thêm điểm hành trình ${points.length}.`);
-  };
+  }, [focusActionRef, points]);
 
   const openManualWaypointDraft = (): void => {
     setManualWaypointDraft({
@@ -862,75 +818,8 @@ export function RouteEditor({
     setManualWaypointDraft(null);
   };
 
-  const handleUserLocationResolved = useCallback(
-    (
-      longitude: number,
-      latitude: number,
-      source: UserLocationRequestSource,
-    ): UserLocationResolution => {
-      const currentHome = pointsRef.current.find((point) => point.type === 'HOME');
-      if (currentHome === undefined) {
-        createHome(longitude, latitude);
-        setAnnouncement('Đã dùng vị trí hiện tại làm điểm xuất phát.');
-        return 'HOME_CREATED';
-      }
-      if (source === 'AUTO') return 'HOME_PRESERVED';
-      setHomeReplacement({ latitude, longitude, source: 'CURRENT_LOCATION' });
-      return 'HOME_REPLACEMENT_PENDING';
-    },
-    [createHome],
-  );
-
-  const confirmHomeReplacement = (): void => {
-    if (homeReplacement === null) return;
-    const currentHome = pointsRef.current.find((point) => point.type === 'HOME');
-    if (currentHome === undefined) {
-      createHome(homeReplacement.longitude, homeReplacement.latitude);
-    } else {
-      updateCoordinates(currentHome.clientId, homeReplacement.longitude, homeReplacement.latitude);
-      setAnnouncement('Đã thay điểm xuất phát.');
-    }
-    setInteractionMode(null);
-    setHomeReplacement(null);
-  };
-
-  const removeWaypoint = (index: number): void => {
-    const removed = points[index];
-    const nextPoint = points[index + 1] ?? points[index - 1] ?? null;
-    if (removed === undefined) return;
-    remove(index);
-    onSelectedClientIdChange(nextPoint?.clientId ?? null);
-    setAnnouncement(`Đã xóa ${pointLabel(removed, index)}.`);
-  };
-
-  const reorderWaypoint = (index: number, direction: 'DOWN' | 'UP'): void => {
-    const point = points[index];
-    if (point === undefined) return;
-    const nextIndex = direction === 'UP' ? index - 1 : index + 1;
-    move(index, nextIndex);
-    onSelectedClientIdChange(point.clientId);
-    focusActionRef.current = `${point.clientId}:${direction === 'UP' ? 'DOWN' : 'UP'}`;
-    setAnnouncement(
-      `Đã di chuyển điểm hành trình ${index} ${direction === 'UP' ? 'lên' : 'xuống'}.`,
-    );
-  };
-
-  const handleMapClick = (longitude: number, latitude: number): void => {
-    if (interactionMode === 'SET_HOME') {
-      const home = pointsRef.current.find((point) => point.type === 'HOME');
-      if (home === undefined) {
-        createHome(longitude, latitude);
-      } else {
-        setHomeReplacement({ latitude, longitude, source: 'MAP' });
-      }
-      setInteractionMode(null);
-      return;
-    }
-    if (interactionMode === 'ADD_WAYPOINT') addWaypoint(longitude, latitude);
-  };
-
   const hasHome = points.some((point) => point.type === 'HOME');
-  const primaryMapMode: Exclude<InteractionMode, null> = hasHome ? 'ADD_WAYPOINT' : 'SET_HOME';
+  const primaryMapMode: Exclude<RouteInteractionMode, null> = hasHome ? 'ADD_WAYPOINT' : 'SET_HOME';
   const primaryMapActionLabel = hasHome
     ? 'Thêm điểm hành trình trên bản đồ'
     : 'Chọn điểm xuất phát trên bản đồ';
@@ -1527,67 +1416,11 @@ export function RouteEditor({
           )}
         </div>
       </AnalysisModal>
-      <Dialog open={guideOpen} onOpenChange={setGuideOpen}>
-        <DialogContent
-          closeLabel="Đóng hướng dẫn tạo lộ trình"
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            guideTriggerRef.current?.focus({ preventScroll: true });
-          }}
-          size="md"
-        >
-          <DialogHeader>
-            <DialogTitle>Hướng dẫn tạo lộ trình</DialogTitle>
-            <DialogDescription>
-              Chọn điểm xuất phát và thêm các điểm hành trình theo thứ tự drone sẽ bay.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <ol className="space-y-4 text-sm">
-              <li>
-                <p className="font-medium">1. Chọn điểm xuất phát</p>
-                <p className="mt-1 text-muted-foreground">
-                  Dùng vị trí hiện tại hoặc chọn một vị trí khác trên bản đồ. Đây cũng là vị trí
-                  drone quay về sau khi hoàn thành lộ trình.
-                </p>
-              </li>
-              <li>
-                <p className="font-medium">2. Thêm điểm hành trình</p>
-                <p className="mt-1 text-muted-foreground">
-                  Chọn “Thêm điểm hành trình trên bản đồ”, sau đó nhấp vào các vị trí drone cần đi
-                  qua.
-                </p>
-              </li>
-              <li>
-                <p className="font-medium">3. Chỉnh sửa điểm</p>
-                <p className="mt-1 text-muted-foreground">
-                  Chọn marker hoặc mở bảng Điểm hành trình để sửa tọa độ, độ cao, tốc độ và thời
-                  gian bay treo.
-                </p>
-              </li>
-              <li>
-                <p className="font-medium">4. Sắp xếp hoặc xóa</p>
-                <p className="mt-1 text-muted-foreground">
-                  Dùng các nút di chuyển lên, di chuyển xuống hoặc xóa trong bảng Điểm hành trình.
-                </p>
-              </li>
-              <li>
-                <p className="font-medium">5. Lưu kế hoạch</p>
-                <p className="mt-1 text-muted-foreground">
-                  Kiểm tra lộ trình rồi lưu trước khi bắt đầu phân tích chuyến bay.
-                </p>
-              </li>
-            </ol>
-          </DialogBody>
-          <DialogFooter>
-            <DialogClose asChild>
-              <button className={buttonStyles({ variant: 'primary' })} type="button">
-                Đã hiểu
-              </button>
-            </DialogClose>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <RouteEditorGuideDialog
+        onOpenChange={setGuideOpen}
+        open={guideOpen}
+        triggerRef={guideTriggerRef}
+      />
       <ConfirmationDialog
         actionLabel="Thay điểm xuất phát"
         description={
@@ -1595,7 +1428,9 @@ export function RouteEditor({
             ? 'Điểm xuất phát hiện tại sẽ được thay bằng vị trí của bạn. Các điểm hành trình khác vẫn được giữ nguyên.'
             : 'Điểm xuất phát hiện tại sẽ được thay bằng vị trí vừa chọn trên bản đồ. Các điểm hành trình khác vẫn được giữ nguyên.'
         }
-        onConfirm={confirmHomeReplacement}
+        onConfirm={() => {
+          if (homeReplacement !== null) applyHomeReplacement(homeReplacement);
+        }}
         onOpenChange={(open) => {
           if (!open) setHomeReplacement(null);
         }}

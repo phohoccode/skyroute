@@ -1,21 +1,8 @@
 'use client';
 
-import {
-  AlertTriangle,
-  LoaderCircle,
-  LocateFixed,
-  MapPin,
-  RefreshCw,
-  ShieldBan,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, LoaderCircle, LocateFixed, MapPin, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type {
-  GeoJSONSource,
-  LayerSpecification,
-  Map as MapLibreMap,
-  Marker as MapLibreMarker,
-} from 'maplibre-gl';
+import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl';
 
 import { loadMapLibre, type MapLibreModule } from '@web/lib/map/maplibre-loader';
 import { getMapDebugMode, isMapDebugActive, recordMapDebug } from './route-map-debug';
@@ -27,41 +14,36 @@ import {
   USER_LOCATION_MESSAGES,
   type GeolocationPermissionState,
 } from './user-geolocation';
-import { getFindingMessage, getFindingRecommendation } from '@web/content/vi/domain-messages';
-import { getRestrictedZoneDataQualityLabel } from '@web/features/flight-plans/analysis-presentations';
 import {
   getPointLabel,
   getRouteCoordinates,
   getRouteLineGeoJson,
-  routeLayerId,
   routeSignature,
   routeSourceId,
   type EditableRoutePoint,
 } from './route-geojson';
 import type { UserLocationRequestSource, UserLocationResolution } from './route-map.types';
 import {
-  getEmptyRestrictedZoneGeoJson,
   getRestrictedZoneGeoJson,
   getSelectedSegmentGeoJson,
   getSelectedZoneGeoJson,
   getZoneBounds,
-  restrictedZoneLabelLayerId,
   restrictedZoneOutlineLayerId,
   restrictedZoneProhibitedFillLayerId,
-  restrictedZoneSelectedLayerId,
-  restrictedZoneSelectedSegmentLayerId,
   restrictedZoneSelectedSegmentSourceId,
   restrictedZoneSourceId,
   restrictedZoneWarningFillLayerId,
 } from './restricted-zone-map';
+import {
+  ensureRouteMapStyleLayers,
+  restrictedZoneSelectedSourceId,
+  setGeoJsonSourceData,
+} from './route-map-layers';
+import { RestrictedZoneDetails, RouteMapLegend } from './route-map-overlays';
 import type { RestrictedZoneAnalysisZone } from '../api/analysis-api';
 import type { WeatherAnalysis } from '../api/analysis-api';
-import { formatUiDateTime } from '@web/lib/date-time';
 import { mapMotionDuration } from '@web/lib/motion';
-import { StatusBadge } from '@web/components/status/status-badge';
-import { getRestrictedZoneTypePresentation } from '@web/components/status/airspace-status-presentations';
 import type { RestrictedZoneMapBounds } from '@web/features/restricted-zones/api/restricted-zone-map-api';
-import { getSeverityPresentation } from '@web/components/status/severity-presentations';
 import { isValidRouteCoordinate } from '../validation/route-coordinate';
 import {
   DEFAULT_VIETNAM_MAP_CENTER,
@@ -134,8 +116,6 @@ type GeolocationState = Readonly<{
   status: 'ERROR' | 'IDLE' | 'LOCATING' | 'SUCCESS';
 }>;
 
-const prohibitedPatternImageId = 'restricted-zone-prohibited-pattern';
-const warningPatternImageId = 'restricted-zone-warning-pattern';
 const noopClearRestrictedZoneSelection = (): void => undefined;
 const noopSelectRestrictedZone = (): void => undefined;
 const noopSelectWeatherSample = (): void => undefined;
@@ -273,212 +253,6 @@ function updateMarkerElement(
   element.dataset.pointType = point.type;
   element.dataset.selected = String(point.clientId === selectedClientId);
   element.textContent = point.type === 'HOME' ? 'H' : String(index);
-}
-
-function setGeoJsonSourceData(map: MapLibreMap, sourceId: string, data: unknown): void {
-  const source = map.getSource(sourceId);
-  if (source !== undefined && source.type === 'geojson') {
-    (source as GeoJSONSource).setData(data as Parameters<GeoJSONSource['setData']>[0]);
-    recordMapDebug('setDataCount', 'source.setData', { sourceId });
-  }
-}
-
-function asGeoJsonData(data: unknown): Parameters<GeoJSONSource['setData']>[0] {
-  return data as Parameters<GeoJSONSource['setData']>[0];
-}
-
-function createPatternImage(kind: 'PROHIBITED' | 'WARNING'): ImageData | null {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 8;
-  canvas.height = 8;
-  const context = canvas.getContext('2d');
-  if (context === null) return null;
-
-  const image = context.createImageData(8, 8);
-  const [red, green, blue] = kind === 'PROHIBITED' ? [127, 29, 29] : [146, 64, 14];
-  for (let y = 0; y < 8; y += 1) {
-    for (let x = 0; x < 8; x += 1) {
-      if ((x + y) % 5 > 1) continue;
-      const offset = (y * 8 + x) * 4;
-      image.data[offset] = red;
-      image.data[offset + 1] = green;
-      image.data[offset + 2] = blue;
-      image.data[offset + 3] = 220;
-    }
-  }
-  return image;
-}
-
-function registerPattern(
-  map: MapLibreMap,
-  imageId: string,
-  kind: 'PROHIBITED' | 'WARNING',
-): boolean {
-  if (typeof map.hasImage !== 'function' || typeof map.addImage !== 'function') return false;
-  if (map.hasImage(imageId)) return true;
-  const image = createPatternImage(kind);
-  if (image === null) return false;
-  try {
-    map.addImage(imageId, image, { pixelRatio: 1 });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function getFirstBasemapSymbolLayerId(map: MapLibreMap): string | undefined {
-  return map.getStyle().layers?.find((layer) => layer.type === 'symbol')?.id;
-}
-
-function addLayerBeforeBasemapLabels(
-  map: MapLibreMap,
-  layer: LayerSpecification,
-  beforeId: string | undefined,
-): void {
-  map.addLayer(layer, beforeId);
-  recordMapDebug('addLayerCount', 'layer.added', { layerId: layer.id });
-}
-
-function ensureRestrictedZoneLayers(map: MapLibreMap): void {
-  const beforeBasemapLabels = getFirstBasemapSymbolLayerId(map);
-  if (map.getSource(restrictedZoneSourceId) === undefined) {
-    map.addSource(restrictedZoneSourceId, {
-      data: asGeoJsonData(getEmptyRestrictedZoneGeoJson()),
-      type: 'geojson',
-    });
-    recordMapDebug('addSourceCount', 'source.added', { sourceId: restrictedZoneSourceId });
-  }
-  if (map.getSource(restrictedZoneSelectedSegmentSourceId) === undefined) {
-    map.addSource(restrictedZoneSelectedSegmentSourceId, {
-      data: asGeoJsonData(getSelectedSegmentGeoJson([], undefined)),
-      type: 'geojson',
-    });
-    recordMapDebug('addSourceCount', 'source.added', {
-      sourceId: restrictedZoneSelectedSegmentSourceId,
-    });
-  }
-  if (map.getSource('restricted-zone-selected') === undefined) {
-    map.addSource('restricted-zone-selected', {
-      data: asGeoJsonData(getEmptyRestrictedZoneGeoJson()),
-      type: 'geojson',
-    });
-    recordMapDebug('addSourceCount', 'source.added', { sourceId: 'restricted-zone-selected' });
-  }
-
-  const prohibitedPatternAvailable = registerPattern(map, prohibitedPatternImageId, 'PROHIBITED');
-  const warningPatternAvailable = registerPattern(map, warningPatternImageId, 'WARNING');
-  if (map.getLayer(restrictedZoneProhibitedFillLayerId) === undefined) {
-    addLayerBeforeBasemapLabels(
-      map,
-      {
-        filter: ['==', ['get', 'type'], 'PROHIBITED'],
-        id: restrictedZoneProhibitedFillLayerId,
-        paint: {
-          'fill-color': '#b91c1c',
-          'fill-opacity': prohibitedPatternAvailable ? 0.22 : 0.34,
-          ...(prohibitedPatternAvailable ? { 'fill-pattern': prohibitedPatternImageId } : {}),
-        },
-        source: restrictedZoneSourceId,
-        type: 'fill',
-      },
-      beforeBasemapLabels,
-    );
-  }
-  if (map.getLayer(restrictedZoneWarningFillLayerId) === undefined) {
-    addLayerBeforeBasemapLabels(
-      map,
-      {
-        filter: ['==', ['get', 'type'], 'WARNING'],
-        id: restrictedZoneWarningFillLayerId,
-        paint: {
-          'fill-color': '#d97706',
-          'fill-opacity': warningPatternAvailable ? 0.2 : 0.32,
-          ...(warningPatternAvailable ? { 'fill-pattern': warningPatternImageId } : {}),
-        },
-        source: restrictedZoneSourceId,
-        type: 'fill',
-      },
-      beforeBasemapLabels,
-    );
-  }
-  if (map.getLayer(restrictedZoneOutlineLayerId) === undefined) {
-    addLayerBeforeBasemapLabels(
-      map,
-      {
-        id: restrictedZoneOutlineLayerId,
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          'line-color': ['case', ['==', ['get', 'type'], 'PROHIBITED'], '#7f1d1d', '#92400e'],
-          'line-dasharray': [
-            'case',
-            ['==', ['get', 'type'], 'PROHIBITED'],
-            ['literal', [2, 1]],
-            ['literal', [1, 2]],
-          ],
-          'line-width': 2,
-        },
-        source: restrictedZoneSourceId,
-        type: 'line',
-      },
-      beforeBasemapLabels,
-    );
-  }
-  if (map.getLayer(restrictedZoneLabelLayerId) === undefined) {
-    map.addLayer({
-      id: restrictedZoneLabelLayerId,
-      layout: {
-        'text-field': ['get', 'label'],
-        'text-max-width': 12,
-        'text-size': 11,
-      },
-      paint: { 'text-color': '#111827', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
-      source: restrictedZoneSourceId,
-      type: 'symbol',
-    });
-    recordMapDebug('addLayerCount', 'layer.added', { layerId: restrictedZoneLabelLayerId });
-  }
-  if (getMapDebugMode() === 'HIDE_RESTRICTED_ZONES') {
-    for (const layerId of [
-      restrictedZoneProhibitedFillLayerId,
-      restrictedZoneWarningFillLayerId,
-      restrictedZoneOutlineLayerId,
-      restrictedZoneLabelLayerId,
-      restrictedZoneSelectedLayerId,
-      restrictedZoneSelectedSegmentLayerId,
-    ]) {
-      if (map.getLayer(layerId) !== undefined) map.setLayoutProperty(layerId, 'visibility', 'none');
-    }
-  }
-}
-
-function ensureRestrictedZoneSelectionLayers(map: MapLibreMap): void {
-  const beforeBasemapLabels = getFirstBasemapSymbolLayerId(map);
-  if (map.getLayer(restrictedZoneSelectedLayerId) === undefined) {
-    addLayerBeforeBasemapLabels(
-      map,
-      {
-        id: restrictedZoneSelectedLayerId,
-        paint: { 'line-color': '#111827', 'line-width': 4 },
-        source: 'restricted-zone-selected',
-        type: 'line',
-      },
-      beforeBasemapLabels,
-    );
-  }
-  if (map.getLayer(restrictedZoneSelectedSegmentLayerId) === undefined) {
-    addLayerBeforeBasemapLabels(
-      map,
-      {
-        id: restrictedZoneSelectedSegmentLayerId,
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#0f172a', 'line-dasharray': [1, 1], 'line-width': 6 },
-        source: restrictedZoneSelectedSegmentSourceId,
-        type: 'line',
-      },
-      beforeBasemapLabels,
-    );
-  }
 }
 
 export function RouteMap({
@@ -656,28 +430,7 @@ export function RouteMap({
           if (!active) return;
           try {
             recordMapDebug('styleLoadCount', 'style.loaded');
-            ensureRestrictedZoneLayers(mapInstance);
-            if (mapInstance.getSource(routeSourceId) === undefined) {
-              mapInstance.addSource(routeSourceId, {
-                data: getRouteLineGeoJson([]),
-                type: 'geojson',
-              });
-              recordMapDebug('addSourceCount', 'source.added', { sourceId: routeSourceId });
-            }
-            if (mapInstance.getLayer(routeLayerId) === undefined) {
-              addLayerBeforeBasemapLabels(
-                mapInstance,
-                {
-                  id: routeLayerId,
-                  layout: { 'line-cap': 'round', 'line-join': 'round' },
-                  paint: { 'line-color': '#2563eb', 'line-width': 4 },
-                  source: routeSourceId,
-                  type: 'line',
-                },
-                getFirstBasemapSymbolLayerId(mapInstance),
-              );
-            }
-            ensureRestrictedZoneSelectionLayers(mapInstance);
+            ensureRouteMapStyleLayers(mapInstance);
           } catch {
             showMapError('STYLE');
             return;
@@ -857,10 +610,7 @@ export function RouteMap({
 
     const signature = routeSignature(points);
     if (lastRouteSignatureRef.current !== signature) {
-      const source = map.getSource(routeSourceId);
-      if (source !== undefined && source.type === 'geojson') {
-        (source as GeoJSONSource).setData(getRouteLineGeoJson(points));
-      }
+      setGeoJsonSourceData(map, routeSourceId, getRouteLineGeoJson(points));
       lastRouteSignatureRef.current = signature;
     }
 
@@ -1044,14 +794,14 @@ export function RouteMap({
       recordMapDebug(
         'setDataCount',
         'source.setData.skipped',
-        { sourceId: 'restricted-zone-selected' },
+        { sourceId: restrictedZoneSelectedSourceId },
         0,
       );
       return;
     }
     const selectionVersion = `${restrictedZoneDataVersion}:${selectedRestrictedZoneId ?? 'none'}`;
     if (lastRestrictedZoneSelectionVersionRef.current === selectionVersion) return;
-    setGeoJsonSourceData(map, 'restricted-zone-selected', getSelectedZoneGeoJson(selectedZone));
+    setGeoJsonSourceData(map, restrictedZoneSelectedSourceId, getSelectedZoneGeoJson(selectedZone));
     lastRestrictedZoneSelectionVersionRef.current = selectionVersion;
   }, [renderVersion, restrictedZoneDataVersion, selectedRestrictedZoneId, selectedZone]);
 
@@ -1315,129 +1065,13 @@ export function RouteMap({
           data-testid="route-map-canvas-host"
           ref={containerRef}
         />
-        <details
-          className="absolute left-3 top-3 z-10 max-w-64 border bg-background/95 p-2 text-xs"
-          open
-        >
-          <summary className="cursor-pointer font-medium">Chú giải bản đồ</summary>
-          <ul className="mt-2 space-y-2" aria-label="Chú giải khu vực hạn chế">
-            <li className="flex items-center gap-2">
-              <span aria-hidden="true" className="border-2 border-dashed border-destructive px-1">
-                |||
-              </span>{' '}
-              <StatusBadge presentation={getRestrictedZoneTypePresentation('PROHIBITED')} />
-            </li>
-            <li className="flex items-center gap-2">
-              <span aria-hidden="true" className="border border-dotted border-warning px-1">
-                |||
-              </span>{' '}
-              <StatusBadge presentation={getRestrictedZoneTypePresentation('WARNING')} />
-            </li>
-            <li className="flex items-center gap-2">
-              <span aria-hidden="true" className="border-b-4 border-primary w-5" /> Lộ trình
-            </li>
-            <li className="flex items-center gap-2">
-              <span aria-hidden="true" className="route-map-marker scale-75">
-                H
-              </span>{' '}
-              Điểm xuất phát
-            </li>
-            <li className="flex items-center gap-2">
-              <span aria-hidden="true" className="weather-map-marker shrink-0 scale-75">
-                {'\u2191'}
-              </span>{' '}
-              Mẫu thời tiết; nội dung cho biết hướng gió được báo cáo
-            </li>
-            <li className="flex items-center gap-2">
-              <span aria-hidden="true" className="battery-map-marker scale-75">
-                B
-              </span>{' '}
-              Sự kiện dòng thời gian pin đã chọn
-            </li>
-          </ul>
-        </details>
-        {selectedZone === undefined ? null : (
-          <aside
-            aria-label="Chi tiết khu vực hạn chế"
-            className="absolute bottom-3 left-3 z-10 max-h-[calc(100%-7rem)] max-w-sm overflow-y-auto border bg-background/95 p-3 text-sm"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <p className="flex gap-2 font-medium">
-                {selectedZone.type === 'PROHIBITED' ? (
-                  <ShieldBan aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                ) : (
-                  <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                )}
-                {selectedZone.name}
-              </p>
-              <button
-                aria-label="Đóng chi tiết khu vực hạn chế"
-                className="inline-flex size-11 items-center justify-center border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={onClearRestrictedZoneSelection}
-                type="button"
-              >
-                <X aria-hidden="true" className="size-4" />
-              </button>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <StatusBadge presentation={getRestrictedZoneTypePresentation(selectedZone.type)} />
-              <StatusBadge presentation={getSeverityPresentation(selectedZone.severity)} />
-            </div>
-            <p className="mt-1 text-muted-foreground">
-              Nguồn: {selectedZone.source.name} v{selectedZone.source.version}; có hiệu lực từ{' '}
-              {formatUiDateTime(selectedZone.validity.from)}
-              {selectedZone.validity.until === null
-                ? '.'
-                : ` đến ${formatUiDateTime(selectedZone.validity.until)}.`}
-            </p>
-            <p className="mt-1 text-muted-foreground">
-              Dự kiến vào{' '}
-              {restrictedZoneScheduledAt === null
-                ? 'thời gian bay đã phân tích'
-                : formatUiDateTime(restrictedZoneScheduledAt)}
-              . Lấy lúc {formatUiDateTime(selectedZone.freshness.fetchedAt)}; chất lượng dữ liệu:{' '}
-              {getRestrictedZoneDataQualityLabel(selectedZone.dataQuality)}.
-            </p>
-            {selectedZone.source.reference === null ? null : (
-              <p className="mt-1 text-muted-foreground">
-                Tham chiếu nguồn: {selectedZone.source.reference}
-              </p>
-            )}
-            {selectedFinding === undefined ? null : (
-              <div className="mt-3 border-t pt-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge
-                    presentation={getSeverityPresentation(
-                      selectedFinding.isBlocker ? 'BLOCKING' : selectedFinding.severity,
-                    )}
-                  />
-                  <p>{getFindingMessage(selectedFinding.code, selectedFinding.code)}</p>
-                </div>
-                <p className="mt-1 text-muted-foreground">
-                  {selectedFinding.relationship === 'INTERSECTION'
-                    ? 'Giao cắt lộ trình'
-                    : 'Khoảng cách gần'}
-                  {selectedFinding.distanceMeters === null
-                    ? ''
-                    : `, ${selectedFinding.distanceMeters.toFixed(1)} m`}
-                  .
-                </p>
-                <p className="mt-1 text-muted-foreground">
-                  {selectedFinding.segment?.isReturnHome
-                    ? 'Quay về điểm xuất phát'
-                    : selectedFinding.segment === null
-                      ? 'Không có bối cảnh lộ trình'
-                      : `Chặng ${selectedFinding.segment.index + 1}`}
-                </p>
-                {selectedFinding.recommendation === null ? null : (
-                  <p className="mt-1">
-                    {getFindingRecommendation(selectedFinding.code, selectedFinding.recommendation)}
-                  </p>
-                )}
-              </div>
-            )}
-          </aside>
-        )}
+        <RouteMapLegend />
+        <RestrictedZoneDetails
+          findingKey={selectedRestrictedZoneFindingKey}
+          onClose={onClearRestrictedZoneSelection}
+          scheduledAt={restrictedZoneScheduledAt}
+          zone={selectedZone}
+        />
         {mapRenderState === 'LOADING' ? (
           <div
             className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-background/80 p-5"

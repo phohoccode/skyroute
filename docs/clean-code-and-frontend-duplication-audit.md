@@ -279,3 +279,126 @@ manual browser QA do browser binding không khả dụng.
 - Manual browser QA còn bị chặn bởi môi trường, nên visual, keyboard, responsive
   và WebGL runtime chưa được xác nhận trong lượt này.
 - M15 release acceptance vẫn chưa hoàn tất theo `docs/tasks.md`.
+
+## 22. Refactor các component frontend lớn
+
+Đợt tiếp theo được chia theo điểm dừng review trong yêu cầu: Route Map và Route Editor được xử lý
+trước; Flight Plan Wizard, Drone Management và Flight Logs chỉ bắt đầu sau khi diff giai đoạn này
+được kiểm tra. Baseline là branch `main`, HEAD
+`6902362 fix(flight-plans): support configurable battery reserve percentages`, worktree sạch.
+
+### Số liệu trước và sau giai đoạn 1
+
+| Component | LOC trước | LOC sau | Effect trước/sau | Trách nhiệm trước | Trách nhiệm sau |
+| --- | ---: | ---: | ---: | --- | --- |
+| `route-map.tsx` | 1.543 | 1.180 | 14/14 | MapLibre instance, style source/layer, marker/data update, geolocation, overlay UI | MapLibre instance, marker/data update, geolocation và composition overlay |
+| `route-editor.tsx` | 1.608 | 1.443 | 15/13 | Query/analysis, waypoint command, selection/focus, map, inspector và dialog | Query/analysis, map/inspector composition và focus UI |
+
+LOC không phải thước đo duy nhất. Phần được chuyển ra gồm `route-map-layers.ts` 260 dòng,
+`route-map-overlays.tsx` 144 dòng, `use-route-waypoint-commands.ts` 247 dòng và
+`route-editor-guide-dialog.tsx` 90 dòng. Tổng source tăng nhẹ do contract/type và test boundary rõ
+hơn; hai effect waypoint được chuyển vào hook cùng concern thay vì bị xóa.
+
+### Route Map
+
+**Vấn đề trước:** `RouteMap` vừa sở hữu MapLibre instance, vừa khai báo toàn bộ source/layer và
+pattern image, vừa chứa legend và chi tiết Restricted Zone. Style reload phải đọc qua một block lớn
+để xác định tính idempotent; presentation import trộn với lifecycle import.
+
+**Boundary mới:** `route-map-layers.ts` sở hữu stable source/layer IDs, source creation, layer
+creation, debug visibility và `setGeoJsonSourceData`. `ensureRouteMapStyleLayers` là một entry point
+idempotent cho `style.load`. `route-map-overlays.tsx` sở hữu legend và zone detail thuần trình bày.
+`RouteMap` vẫn là owner duy nhất tạo/xóa MapLibre instance và đăng ký/cleanup listener.
+
+**Source/layer lifecycle:** style load chỉ gọi `ensureRouteMapStyleLayers`; rerender waypoint,
+Restricted Zone hoặc selection chỉ gọi `setData` trên source ổn định. Không có `removeSource`,
+`removeLayer`, map `key` hoặc query-cache access trong controls. Listener vẫn được cleanup bằng đúng
+reference đã đăng ký.
+
+**Tests:** 34 Route Map regression tests tiếp tục bao phủ một map instance, style reload idempotent,
+listener cleanup, resize, geolocation, marker drag, route/restricted-zone `setData`, viewport
+coalescing và không request do rerender không liên quan.
+
+**Rủi ro còn lại:** 14 effect đồng bộ external MapLibre/geolocation system vẫn nằm trong owner.
+Không tách nóng từng effect thành nhiều hook vì sẽ phân tán cùng map refs và cleanup ownership; chỉ
+nên tiếp tục khi có browser/WebGL visual regression ổn định.
+
+### Route Editor
+
+**Vấn đề trước:** thao tác add/update/remove/reorder/home/geolocation thay đổi React Hook Form,
+selection, pending selection, announcement và map mode trực tiếp trong component. Guard HOME và
+move bounds dựa một phần vào trạng thái disabled của JSX.
+
+**Boundary mới:** `useRouteWaypointCommands` là command boundary cho `addWaypoint`,
+`updateCoordinates`, `removeWaypoint`, `reorderWaypoint`, `createHome`, home replacement và map/user
+location. React Hook Form vẫn là source of truth; hook chỉ giữ ref mới nhất để callback MapLibre và
+geolocation không dùng draft cũ. Selection pending và stale-selection cleanup cùng nằm trong hook.
+`route-editor-guide-dialog.tsx` tách presentation/focus-return của help workflow khỏi orchestration.
+
+**Command contract:** pure helper kiểm tra selection sau delete và move target không cho di chuyển
+HOME hoặc vượt route bounds. Command giữ client ID, gọi field-array API không mutate, đánh dấu dirty
+và validate khi cập nhật tọa độ, đồng thời phát announcement và selection nhất quán.
+
+**State ownership sau refactor:** form state thuộc React Hook Form; query/analysis state thuộc
+TanStack Query và `useAnalysisProgress`; map/geolocation external state thuộc `RouteMap`; panel,
+dialog và focus state vẫn thuộc Route Editor UI. Không thêm context hoặc copy API response vào local
+state.
+
+**Tests:** 31 Route Editor regression tests giữ add/drag/manual/reorder/delete, HOME, geolocation,
+dirty save, analysis submit/retry/modal và focus behavior. Bốn pure command tests mới bảo vệ delete
+selection, immutable move target, HOME và boundary guard. Route Map test được chạy cùng Route Editor
+để chứng minh UI state không remount map.
+
+**Rủi ro còn lại:** query/result orchestration vẫn lớn và có 11 query, 5 mutation. Analysis UI đã
+có `AnalysisModal`, `AnalysisPanel`, result components và `useAnalysisProgress`; tách query owner
+tiếp trong cùng diff sẽ tăng blast radius mà không có browser analysis regression đầy đủ.
+
+### Flight Plan Wizard
+
+Chưa refactor trong giai đoạn 1. Baseline 1.074 dòng, 7 effect, 7 query và 2 mutation. Boundary dự
+kiến vẫn là step definitions/validation/navigation sau khi Route Map và Route Editor được review.
+
+### Drone Management
+
+Chưa refactor trong giai đoạn 1. Baseline 1.271 dòng, 6 query và 4 mutation. Form/card/detail đã có
+ranh giới function nội bộ nhưng còn chung file; cần tách selection, mutation và dialog theo workflow
+sau review.
+
+### Flight Logs
+
+Chưa refactor trong giai đoạn 1. List page 1.069 dòng; detail page 754 dòng. Manual/upload/list và
+detail status/polling sẽ được xử lý ở giai đoạn riêng để giữ quarantine và terminal-status contract.
+
+### Duplication và abstraction
+
+Không tạo universal map/editor component. Route Map và Restricted Zone geometry editor tiếp tục giữ
+riêng vì geometry và lifecycle khác nhau. `route-map-layers.ts` và waypoint command hook là boundary
+kỹ thuật/domain của một feature, không phải shared abstraction giả có boolean mode. Shared UI hiện
+có (`ConfirmationDialog`, dialog primitive, form message) tiếp tục được dùng mà không bọc thêm.
+
+### Validation giai đoạn 1
+
+Baseline focused test pass 5 file, 108 test. Baseline `format:check`, lint, typecheck và web build
+pass. Full web baseline có 542/543 test pass; failure có sẵn, ngoài phạm vi, tại
+`status-badge.spec.tsx` vì component dùng `whitespace-nowrap` trong khi test yêu cầu `break-words`.
+Focused sau refactor pass 3 file, 69 test; web typecheck và `git diff --check` pass. Kết quả full
+validation cuối của worktree được ghi ở báo cáo thực thi của lượt này; failure baseline không được
+che hoặc sửa lẫn vào refactor.
+
+| Validation cuối | Kết quả |
+| --- | --- |
+| `pnpm format` / `pnpm format:check` | Pass |
+| `pnpm lint` | Pass, không warning sau khi loại import cũ và khai báo dependency ref |
+| `pnpm typecheck` | API source/test/scripts và web pass |
+| Route Map + Route Editor focused | 3 file, 69 test pass |
+| `pnpm --filter @skyroute/web test` | 78/79 file, 546/547 test pass; chỉ còn đúng status-badge baseline failure |
+| `pnpm build` | Pass sau khi dừng Next dev đang giữ `.next/types`; API và 28 web route build thành công |
+| `test:e2e:map` với API/Web local và `NEXT_PUBLIC_MAP_DEBUG=1` | 2 real-Chrome test pass: map lifecycle/request metrics và wizard không remount/submit khi vào route step |
+| `audit:form-validation-ui` | Pass |
+| `verify:ui-dialogs:static` | Baseline failure ngoài diff: `file-dropzone.tsx` dùng `absolute inset-0` ngoài allowlist |
+| `verify:m14-accessibility-planner` | Build và 6 file/59 test pass, sau đó baseline static assertion lỗi vì verifier vẫn tìm label trong file form cũ đã được tách từ trước |
+| `git diff --check` | Pass |
+
+Không có browser binding tương tác trong môi trường Codex nên không tuyên bố manual QA desktop,
+mobile, 200% zoom, keyboard hoặc screen reader. Playwright Chrome runtime nêu trên là automated E2E,
+không thay thế ma trận manual accessibility/visual.
