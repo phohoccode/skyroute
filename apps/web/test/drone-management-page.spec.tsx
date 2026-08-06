@@ -89,14 +89,33 @@ const battery: Battery = {
   },
 };
 
+const customBattery: Battery = {
+  ...battery,
+  id: '21',
+  userDroneId: '2',
+  name: 'Custom battery',
+  effectiveSpecifications: {
+    ...battery.effectiveSpecifications,
+    flightTimeBasis: {
+      ...battery.effectiveSpecifications.flightTimeBasis,
+      nominalMinutes: '35.000',
+      effectiveMinutes: '28.000',
+      source: 'USER_PROVIDED_CONFIGURATION',
+      sourceLabel: 'User-provided configuration',
+    },
+  },
+};
+
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-  return render(
+  const result = render(
     <QueryClientProvider client={queryClient}>
       <DroneManagementPage />
     </QueryClientProvider>,
   );
+
+  return { ...result, queryClient };
 }
 
 function submitButton(name: string): HTMLButtonElement {
@@ -161,6 +180,21 @@ describe('DroneManagementPage', () => {
 
     expect(await screen.findByText('Chưa có drone')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Thêm drone' })).not.toHaveLength(0);
+    expect(request).not.toHaveBeenCalledWith('/batteries');
+  });
+
+  it('returns focus to the action that opened a form dialog', async () => {
+    respondWith([drone], [battery]);
+    renderPage();
+
+    const addButton = await screen.findByRole('button', { name: 'Thêm drone' });
+    addButton.focus();
+    fireEvent.click(addButton);
+    expect(screen.getByRole('dialog', { name: 'Thêm drone' })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    await waitFor(() => expect(addButton).toHaveFocus());
   });
 
   it('renders an actionable retry after a safe list error', async () => {
@@ -270,7 +304,7 @@ describe('DroneManagementPage', () => {
   });
 
   it('keeps a clear selected drone and translates configuration sources in master-detail', async () => {
-    respondWith([drone, customDrone], [battery]);
+    respondWith([drone, customDrone], [battery, customBattery]);
     renderPage();
 
     const selectedButton = await screen.findByRole('button', { name: 'Đang xem Survey drone' });
@@ -295,6 +329,88 @@ describe('DroneManagementPage', () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText('Thông số do bạn nhập').length).toBeGreaterThan(0);
     expect(screen.queryByText('User-provided configuration')).not.toBeInTheDocument();
+    const customDetail = screen.getByRole('region', { name: 'Custom unit' });
+    expect(within(customDetail).getByText('Custom battery')).toBeInTheDocument();
+    expect(within(customDetail).queryByText('Main battery')).not.toBeInTheDocument();
+  });
+
+  it('keeps selection by ID across refetch and derives the selected record from fresh query data', async () => {
+    let drones = [drone, customDrone];
+    request.mockImplementation((path: string) => {
+      if (path === '/drone-models') return Promise.resolve([model]);
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') return Promise.resolve([battery]);
+      return Promise.resolve(undefined);
+    });
+    const { queryClient } = renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem chi tiết Custom unit' }));
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Custom unit' }),
+    ).toBeInTheDocument();
+
+    drones = [
+      { ...drone, displayName: 'Survey drone refreshed' },
+      { ...customDrone, displayName: 'Custom unit refreshed' },
+    ];
+    await queryClient.invalidateQueries({ queryKey: ['drones'] });
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Custom unit refreshed' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đang xem Custom unit refreshed' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('falls back safely when the selected drone disappears after refetch', async () => {
+    let drones = [drone, customDrone];
+    request.mockImplementation((path: string) => {
+      if (path === '/drone-models') return Promise.resolve([model]);
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') return Promise.resolve([battery]);
+      return Promise.resolve(undefined);
+    });
+    const { queryClient } = renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem chi tiết Custom unit' }));
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Custom unit' }),
+    ).toBeInTheDocument();
+
+    drones = [drone];
+    await queryClient.invalidateQueries({ queryKey: ['drones'] });
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Survey drone' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đang xem Survey drone' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('does not reset an edited drone draft during a background refetch', async () => {
+    let drones = [drone];
+    request.mockImplementation((path: string) => {
+      if (path === '/drone-models') return Promise.resolve([model]);
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') return Promise.resolve([battery]);
+      return Promise.resolve(undefined);
+    });
+    const { queryClient } = renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Chỉnh sửa Survey drone' }));
+    fireEvent.change(screen.getByLabelText('Tên drone'), { target: { value: 'Unsaved draft' } });
+
+    drones = [{ ...drone, displayName: 'Server refresh' }];
+    await queryClient.invalidateQueries({ queryKey: ['drones'] });
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Chỉnh sửa Server refresh' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Tên drone')).toHaveValue('Unsaved draft');
   });
 
   it('shows localized effective values and supports default and explicit zero battery health', async () => {
@@ -388,6 +504,95 @@ describe('DroneManagementPage', () => {
     expect(await screen.findByText('Drone này chưa có pin')).toBeInTheDocument();
   });
 
+  it('keeps the drone form open with its values when the save mutation fails', async () => {
+    respondWith([], []);
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/drone-models') return Promise.resolve([model]);
+      if (path === '/drones' && init?.method === undefined) return Promise.resolve([]);
+      if (path === '/batteries') return Promise.resolve([]);
+      if (path === '/drones' && init?.method === 'POST') {
+        return Promise.reject(
+          new ApiClientError('raw failure', {
+            code: 'SERVER_ERROR',
+            correlationId: null,
+            status: 500,
+          }),
+        );
+      }
+      return Promise.resolve(undefined);
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm drone' }));
+    fireEvent.change(screen.getByLabelText('Tên drone'), { target: { value: 'Keep this draft' } });
+    fireEvent.change(screen.getByLabelText('Mẫu đang hoạt động trong danh mục'), {
+      target: { value: '10' },
+    });
+    fireEvent.click(submitButton('Thêm drone'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dịch vụ tạm thời không khả dụng.');
+    expect(screen.getByRole('dialog', { name: 'Thêm drone' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Tên drone')).toHaveValue('Keep this draft');
+    expect(screen.queryByText('raw failure')).not.toBeInTheDocument();
+  });
+
+  it('keeps the battery form open with its values when the save mutation fails', async () => {
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/drone-models') return Promise.resolve([model]);
+      if (path === '/drones') return Promise.resolve([drone]);
+      if (path === '/batteries') return Promise.resolve([battery]);
+      if (path === '/batteries/20' && init?.method === 'PATCH') {
+        return Promise.reject(
+          new ApiClientError('raw battery failure', {
+            code: 'SERVER_ERROR',
+            correlationId: null,
+            status: 500,
+          }),
+        );
+      }
+      return Promise.resolve(undefined);
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Chỉnh sửa Main battery' }));
+    fireEvent.change(screen.getByLabelText('Tên/Nhãn pin'), {
+      target: { value: 'Unsaved battery draft' },
+    });
+    fireEvent.click(submitButton('Lưu pin'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dịch vụ tạm thời không khả dụng.');
+    expect(screen.getByRole('dialog', { name: 'Chỉnh sửa Main battery' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Tên/Nhãn pin')).toHaveValue('Unsaved battery draft');
+    expect(screen.queryByText('raw battery failure')).not.toBeInTheDocument();
+  });
+
+  it('keeps archive confirmation open when the mutation fails', async () => {
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/drone-models') return Promise.resolve([model]);
+      if (path === '/drones' && init?.method === undefined) return Promise.resolve([drone]);
+      if (path === '/batteries') return Promise.resolve([battery]);
+      if (path === '/drones/1' && init?.method === 'DELETE') {
+        return Promise.reject(
+          new ApiClientError('raw archive failure', {
+            code: 'CONFLICT',
+            correlationId: null,
+            status: 409,
+          }),
+        );
+      }
+      return Promise.resolve(undefined);
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Lưu trữ Survey drone' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ drone' }));
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'Thay đổi này xung đột với dữ liệu hiện tại.',
+    );
+    expect(screen.queryByText('raw archive failure')).not.toBeInTheDocument();
+  });
+
   it('renders archived inventory as read-only with explicit lifecycle labels', async () => {
     const archivedDrone = { ...drone, archived: true };
     const archivedBattery = { ...battery, archived: true };
@@ -395,7 +600,7 @@ describe('DroneManagementPage', () => {
     renderPage();
 
     const detail = await screen.findByRole('region', { name: 'Survey drone' });
-    expect(within(detail).getAllByText('Đã lưu trữ')).toHaveLength(2);
+    await waitFor(() => expect(within(detail).getAllByText('Đã lưu trữ')).toHaveLength(2));
     expect(within(detail).getByRole('button', { name: 'Chỉnh sửa Survey drone' })).toBeDisabled();
     expect(within(detail).getByRole('button', { name: 'Lưu trữ Survey drone' })).toBeDisabled();
     expect(within(detail).getByRole('button', { name: 'Thêm pin' })).toBeDisabled();

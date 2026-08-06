@@ -393,9 +393,87 @@ chưa được sửa; đây là review gate bắt buộc trước khi bắt đ�
 
 ### Drone Management
 
-Chưa refactor trong giai đoạn 1. Baseline 1.271 dòng, 6 query và 4 mutation. Form/card/detail đã có
-ranh giới function nội bộ nhưng còn chung file; cần tách selection, mutation và dialog theo workflow
-sau review.
+**Baseline và responsibility map trước:** phase bắt đầu tại branch `clean-code`, HEAD `6531db3`,
+worktree sạch. `drone-management-page.tsx` có 1.270 dòng, sáu `useState` (hai form error, selected ID
+và ba dialog/confirmation state), ba query, ba mutation instance xử lý sáu command, hai React Hook
+Form và một archive flow. Page vừa sở hữu HTTP/query cache, selection, editor object, mutation
+invalidation, form/dialog, card/list/detail, loading/error/empty và responsive composition. Không có
+effect; pin được tải một lần từ endpoint owner-scoped `GET /batteries` rồi lọc theo drone ở client.
+
+```text
+DroneManagementPage
+├─ models/drones/batteries queries
+├─ selected drone ID và battery filter
+├─ create/edit Drone form
+├─ create/edit Battery form
+├─ save/archive mutations và cache invalidation
+├─ archive confirmation
+└─ list/card/detail/loading/error/empty presentation
+```
+
+**Boundary sau:** page còn 203 dòng và chủ yếu compose `useDroneManagementQueries`,
+`useDroneManagementSelection`, `useDroneManagementMutations`, hai form dialog, hai inventory panel
+và archive dialog. Form state/error ở `DroneFormDialog` và `BatteryFormDialog`; presentation không
+gọi query hoặc mutation. `form-submit-lock.ts` giữ duplicate-submit contract chung của đúng hai form,
+không tạo CRUD/form framework. Editor state là discriminated union chứa ID, không giữ response object.
+
+```text
+DroneManagementPage
+├─ useDroneManagementQueries (owner duy nhất của 3 query)
+├─ useDroneManagementSelection (requested ID + record/batteries derived)
+├─ useDroneManagementMutations (6 command, cache lifecycle)
+├─ DroneListPanel / DroneDetailPanel (presentation)
+├─ DroneFormDialog / BatteryFormDialog (RHF + Zod + form errors)
+└─ ArchiveInventoryDialog (confirmation/pending/error)
+```
+
+**Query và selection ownership:** `useDroneManagementQueries` là consumer duy nhất của catalog,
+Drone inventory và Battery inventory trong route. Query pin chỉ bật khi owner có ít nhất một drone;
+backend hiện không có filter pin theo drone nên cache vẫn dùng key canonical
+`droneQueryKeys.batteries`, phục vụ cả card count và Wizard. Panel không fetch lại và luôn lọc bằng
+resolved selected ID, vì vậy không gắn pin cũ cho drone mới; đổi selection không tạo request cần
+cancel. Selected record luôn được tìm lại trong query data. Initial selection dùng record đầu như
+behavior cũ, ID hợp lệ được giữ qua reorder/refetch, record biến mất fallback về record đầu, list
+rỗng trả `null`, create chọn ID mới sau invalidation và archive xóa requested ID an toàn.
+
+**Mutation và dialog ownership:** API client chỉ giữ HTTP contract. Mutation hook sở hữu create/update
+Drone, create/update Battery, archive hai loại, invalidation đúng resource và dashboard. Form dialog
+giữ pending, safe error mapping và draft khi request lỗi; background refetch không gọi `reset` và
+không remount form khi ID edit giữ nguyên. Archive failure giữ confirmation mở, success cập nhật cache
+và selection. `useDialogTriggerFocus` trả focus về action mở Drone/Battery form; archive giữ contract
+focus heading hiện có. Payload không thêm owner/status, công thức và presentation pin không đổi.
+
+**Duplication và abstraction:** list/detail dùng chung feature-local presentation functions và shared
+`StatusBadge`, `ConfirmationDialog`, form messages, button styles. Drone và Battery form vẫn tách riêng
+vì field, payload và create/update semantics khác nhau; không tạo universal entity dialog, generic CRUD
+mutation factory, global store hoặc status registry. `DroneFormDialog` (400 dòng) và inventory panels
+(443 dòng) còn lớn nhưng mỗi file có một concern liền mạch; chỉ nên tách tiếp khi có consumer hoặc
+workflow độc lập mới.
+
+| Component/boundary | LOC trước | LOC sau | Effect trước/sau | Query trước/sau | Mutation trước/sau |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Page owner | 1.270 | 203 | 0/0 | 3/0 trực tiếp | 3/0 trực tiếp |
+| Query hook | 0 | 37 | 0/0 | 0/3 | 0/0 |
+| Mutation hook | 0 | 84 | 0/0 | 0/0 | 0/3 |
+| Selection hook | 0 | 40 | 0/0 | 0/0 | 0/0 |
+
+Tổng source tăng do import/type và boundary rõ hơn; LOC không được dùng như bằng chứng duy nhất.
+Characterization bổ sung bảo vệ selection/refetch/fallback, battery context, form draft khi background
+refetch hoặc API lỗi, archive failure và focus return. Focused Drone suite pass 4 file/26 test trước
+focus fix; cuối phase Drone + button semantics pass 5 file/36 test. Full web pass 81/82 file,
+563/564 test; failure duy nhất vẫn là baseline `status-badge.spec.tsx` yêu cầu `break-words` trong khi
+component ngoài diff dùng `whitespace-nowrap`. Format, lint, typecheck, form audit, internal-code audit,
+button-color audit và root production build pass. Vietnamese verifier vẫn chỉ fail baseline ngoài diff
+do `occurrences` trong hai file Admin.
+
+Playwright Chrome với API/MySQL thật pass 1/1: mỗi inventory API query một lần khi load, chọn đúng
+drone/pin, create/edit Drone, injected 500 giữ dialog và draft, create/edit/archive pin, archive Drone,
+focus return bằng keyboard, viewport `390x844`, không horizontal overflow và page scale 200%. Fixture
+được xóa trong `afterAll`. In-app browser binding không khả dụng nên không tuyên bố manual QA bằng mắt;
+desktop flow được Playwright chạy ở viewport mặc định, mobile/keyboard/zoom là automated browser QA.
+
+**Điểm dừng review:** phase Drone Management hoàn tất tại đây. Flight Logs chưa được sửa; cần review
+diff, ownership và kết quả trên trước khi bắt đầu phase tiếp theo.
 
 ### Flight Logs
 

@@ -58,7 +58,7 @@ describe('button color semantics', () => {
   it('keeps archive actions cautionary and active map modes color-independent', () => {
     const sourceRoot = resolve(__dirname, '../src');
     const archiveSources = [
-      'features/drones/components/drone-management-page.tsx',
+      'features/drones/components/drone-inventory-panels.tsx',
       'features/flight-plans/components/flight-plan-list-page.tsx',
       'features/admin/components/admin-users-page.tsx',
       'features/admin/components/admin-drone-model-detail-page.tsx',
