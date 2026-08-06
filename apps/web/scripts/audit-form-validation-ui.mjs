@@ -51,7 +51,15 @@ const requiredMarkers = new Map([
   ['components/ui/file-dropzone.tsx', ['aria-invalid', 'border-destructive']],
   [
     'features/flight-plans/components/flight-plan-wizard.tsx',
-    ['FormErrorSummary', 'handleInvalidFinalSave', 'itemLabel'],
+    ['FormErrorSummary', 'useFlightPlanWizardNavigation', 'validationErrors'],
+  ],
+  [
+    'features/flight-plans/components/flight-plan-wizard-validation.ts',
+    ['collectFlightPlanWizardIssues', 'itemLabel', 'targetId'],
+  ],
+  [
+    'features/flight-plans/components/use-flight-plan-wizard-navigation.ts',
+    ['getFirstInvalidFlightPlanFieldId', 'handleInvalidFinalSave', 'requestAnimationFrame'],
   ],
   [
     'features/flight-logs/components/flight-log-list-page.tsx',

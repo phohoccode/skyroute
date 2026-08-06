@@ -293,6 +293,7 @@ trước; Flight Plan Wizard, Drone Management và Flight Logs chỉ bắt đầ
 | --- | ---: | ---: | ---: | --- | --- |
 | `route-map.tsx` | 1.543 | 1.180 | 14/14 | MapLibre instance, style source/layer, marker/data update, geolocation, overlay UI | MapLibre instance, marker/data update, geolocation và composition overlay |
 | `route-editor.tsx` | 1.608 | 1.443 | 15/13 | Query/analysis, waypoint command, selection/focus, map, inspector và dialog | Query/analysis, map/inspector composition và focus UI |
+| `flight-plan-wizard.tsx` | 1.073 | 641 | 7/7 | Step index, validation routing, hydrate/default values, query/save orchestration và toàn bộ step UI | Query/save orchestration, hydrate effects và composition các step |
 
 LOC không phải thước đo duy nhất. Phần được chuyển ra gồm `route-map-layers.ts` 260 dòng,
 `route-map-overlays.tsx` 144 dòng, `use-route-waypoint-commands.ts` 247 dòng và
@@ -355,8 +356,40 @@ tiếp trong cùng diff sẽ tăng blast radius mà không có browser analysis 
 
 ### Flight Plan Wizard
 
-Chưa refactor trong giai đoạn 1. Baseline 1.074 dòng, 7 effect, 7 query và 2 mutation. Boundary dự
-kiến vẫn là step definitions/validation/navigation sau khi Route Map và Route Editor được review.
+**Baseline và vấn đề trước:** phase này bắt đầu từ HEAD `d3af633` với worktree sạch. Wizard có 1.073
+dòng và dùng numeric step `1 | 2 | 3` ở navigation, guard, validation redirect và JSX. Cùng file sở
+hữu default/hydrate mapping, validation presentation, fieldset Drone, fieldset Pin/thời gian, Route
+form/footer, query và persistence. Những regression trước đây về submit khi vào Route, mất battery
+khi hydrate/refetch và duplicate create khiến transaction boundary cần được giữ nguyên.
+
+**Boundary mới:** `flight-plan-wizard-steps.ts` định nghĩa ID ổn định `drone`, `battery-time`,
+`route`, thứ tự và field chỉ được validate khi Continue. `useFlightPlanWizardNavigation` sở hữu step
+state, summary, Back/Continue và redirect tới field lỗi đầu tiên khi final validation thất bại.
+`flight-plan-wizard-validation.ts` chuyển lỗi React Hook Form thành summary target bằng pure
+mapping. `flight-plan-wizard-values.ts` sở hữu default values, persisted-plan hydration, route point
+client ID và speed specification.
+
+Ba boundary presentation là `flight-plan-wizard-fields.tsx`,
+`flight-plan-wizard-navigation.tsx` và `flight-plan-wizard-route-step.tsx`. Các field dùng trực tiếp
+`FormProvider`; không copy form value sang local state. Route step nhận `RouteEditor` qua composition
+thay vì bọc API/query contract vào giant prop object. Owner còn 641 dòng và tiếp tục là nơi duy nhất
+sở hữu query, create/update/replace persistence, conflict recovery, dirty exit và analysis-save
+orchestration.
+
+**Behavior được giữ:** Continue luôn là `type="button"`, chỉ trigger fields của step hiện tại và
+không nằm trong final form. Route chỉ submit khi submitter có đúng explicit intent. Final action vẫn
+validate toàn form, guard battery/drone reference và speed limit trước mutation. Create draft sau
+route failure vẫn được tái sử dụng, duplicate submit vẫn bị chặn bởi form identity, battery hydrate
+và refetch không làm mất selection. Route Editor/Map không bị sửa trong phase này.
+
+**Tests:** hai pure suite mới bảo vệ stable step order/fields, navigation boundary, invalid-step
+routing, nested waypoint error target, persisted battery hydration, numeric route mapping và unique
+client ID. Characterization suite hiện có tiếp tục bảo vệ validation/focus, create/edit hydrate,
+battery compatibility/refetch, Back/Continue, explicit final submit, route order, conflict/retry,
+dirty exit và double-submit lock. Focused Wizard + Route Editor + Route Map pass 6 file, 92 test.
+
+**Điểm dừng review:** phase Flight Plan Wizard hoàn tất tại đây. Drone Management và Flight Logs
+chưa được sửa; đây là review gate bắt buộc trước khi bắt đầu phase tiếp theo.
 
 ### Drone Management
 
@@ -398,6 +431,29 @@ che hoặc sửa lẫn vào refactor.
 | `verify:ui-dialogs:static` | Baseline failure ngoài diff: `file-dropzone.tsx` dùng `absolute inset-0` ngoài allowlist |
 | `verify:m14-accessibility-planner` | Build và 6 file/59 test pass, sau đó baseline static assertion lỗi vì verifier vẫn tìm label trong file form cũ đã được tách từ trước |
 | `git diff --check` | Pass |
+
+### Validation phase Flight Plan Wizard
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| Baseline focused Wizard + Drone + Flight Logs | 3 file, 43 test pass |
+| Baseline `format:check` / lint / typecheck / web build | Pass |
+| Baseline full web | 78/79 file, 546/547 test pass; chỉ lỗi có sẵn `status-badge.spec.tsx` |
+| Focused Wizard + Route Editor + Route Map | 6 file, 92 test pass |
+| `pnpm format` / `pnpm format:check` | Pass |
+| `pnpm lint` | Pass, không warning |
+| `pnpm typecheck` | API source/test/scripts và web pass |
+| Full web sau refactor | 80/81 file, 552/553 test pass; chỉ còn đúng baseline `status-badge.spec.tsx` (`break-words` so với `whitespace-nowrap`) |
+| Full API | 113/113 file, 521/521 test pass; chỉ có cảnh báo Node 20 support horizon từ AWS SDK |
+| `pnpm build` | Pass; API NestJS và web Next.js production build, 28 route thành công |
+| `test:e2e:map` với API/Web/MySQL thật | 2/2 Chrome test pass; create Wizard không POST khi vào Route, MapLibre runtime/lifecycle pass và fixture được cleanup |
+| `audit:form-validation-ui` | Pass sau khi verifier được cập nhật để kiểm tra composition, validation mapping và navigation hook tại đúng file owner mới |
+| `verify:ui-language-vi` | Baseline failure ngoài diff: verifier vẫn bắt từ `occurrences` trong `admin-api.ts` và `safety-rule-draft.ts` |
+| Docker infrastructure | MySQL, Redis, object storage và ClamAV healthy; không reset volume |
+| `git diff --check` | Pass |
+
+Không có manual browser session trong phase này. Playwright dùng Chrome thật ở viewport mobile cho
+create Wizard nhưng không thay thế manual QA đầy đủ về screen reader và toàn bộ ma trận responsive.
 
 Không có browser binding tương tác trong môi trường Codex nên không tuyên bố manual QA desktop,
 mobile, 200% zoom, keyboard hoặc screen reader. Playwright Chrome runtime nêu trên là automated E2E,

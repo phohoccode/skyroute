@@ -3,18 +3,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FormProvider, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  CircleAlert,
-  LoaderCircle,
-  RefreshCw,
-  Save,
-} from 'lucide-react';
+import { ArrowLeft, CheckCircle2, CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useRouter } from 'nextjs-toploader/app';
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import type { FieldErrors, FieldPath } from 'react-hook-form';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import type { FieldPath } from 'react-hook-form';
 
 import {
   createFlightPlan,
@@ -28,38 +20,42 @@ import {
   getFlightPlanErrorMessage,
   isRouteVersionConflict,
 } from '../errors/flight-plan-error-messages';
-import type { FlightPlan, RouteWaypointInput, WaypointType } from '../types';
+import type { FlightPlan, RouteWaypointInput } from '../types';
 import {
   flightPlanFormSchema,
-  FLIGHT_PLAN_RESERVE_PERCENT,
-  formatDateTimeForInput,
   localDateTimeToIso,
   type FlightPlanFormValues,
 } from '../validation/flight-plan-schemas';
 import { RouteEditor, type AnalysisInputSection, type SavedAnalysisTarget } from './route-editor';
+import {
+  FINAL_FLIGHT_PLAN_WIZARD_STEP,
+  INITIAL_FLIGHT_PLAN_WIZARD_STEP,
+} from './flight-plan-wizard-steps';
+import { FlightPlanBatteryTimeStep, FlightPlanDroneStep } from './flight-plan-wizard-fields';
+import {
+  FlightPlanWizardContinueActions,
+  FlightPlanWizardProgress,
+} from './flight-plan-wizard-navigation';
+import { FlightPlanWizardRouteStep } from './flight-plan-wizard-route-step';
+import { useFlightPlanWizardNavigation } from './use-flight-plan-wizard-navigation';
+import {
+  createEmptyFlightPlanFormValues,
+  createFlightPlanFormValues,
+  createFlightPlanRoutePoint,
+  getFlightPlanSpeedSpecification,
+} from './flight-plan-wizard-values';
 import { getBatteries, getDrones, droneQueryKeys } from '@web/features/drones/api/drone-api';
-import type { UserDrone } from '@web/features/drones/types';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { dashboardQueryKeys } from '@web/features/dashboard/api/dashboard-api';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { cn } from '@web/lib/utils';
 import { getUiTimeZone } from '@web/lib/date-time';
-import {
-  FieldErrorMessage,
-  FormErrorSummary,
-  FormLevelError,
-  type FormValidationIssue,
-} from '@web/components/shared/form-validation';
+import { FormErrorSummary, FormLevelError } from '@web/components/shared/form-validation';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { buttonStyles } from '@web/components/ui/button';
-import { fieldControlStyles } from '@web/components/ui/form-controls';
 
-const inputClassName = fieldControlStyles();
 const secondaryButtonClassName = buttonStyles();
-const primaryButtonClassName = buttonStyles({ variant: 'primary' });
 
-type WizardStep = 1 | 2 | 3;
-type RoutePointValues = FlightPlanFormValues['waypoints'][number];
 export type FlightPlanRouteFocus = Readonly<{
   segmentIndex?: number;
   timelineKey?: string;
@@ -69,151 +65,9 @@ type FlightPlanWizardProps =
   | Readonly<{ mode: 'create' }>
   | Readonly<{ focus?: FlightPlanRouteFocus; mode: 'edit'; planId: string }>;
 const submittingForms = new WeakSet<HTMLFormElement>();
-let nextRouteClientId = 0;
-
-function routePoint(type: WaypointType, longitude: number, latitude: number): RoutePointValues {
-  nextRouteClientId += 1;
-  return {
-    altitudeMeters: 0,
-    clientId: `route-point-${nextRouteClientId}`,
-    hoverSeconds: 0,
-    latitude,
-    longitude,
-    speedMps: 1,
-    type,
-  };
-}
-
-function emptyFormValues(): FlightPlanFormValues {
-  return {
-    name: '',
-    userDroneId: '',
-    batteryId: '',
-    scheduledAt: formatDateTimeForInput(new Date().toISOString()),
-    reservePercent: FLIGHT_PLAN_RESERVE_PERCENT.default,
-    waypoints: [],
-  };
-}
-
-function valuesFromPlan(plan: FlightPlan): FlightPlanFormValues {
-  return {
-    name: plan.name,
-    userDroneId: plan.userDroneId,
-    batteryId: plan.batteryId,
-    scheduledAt: formatDateTimeForInput(plan.scheduledAt),
-    reservePercent: Number(plan.reservePercent),
-    waypoints: plan.waypoints.map((waypoint) => ({
-      ...routePoint(waypoint.type, waypoint.longitude, waypoint.latitude),
-      altitudeMeters: Number(waypoint.altitudeMeters),
-      hoverSeconds: Number(waypoint.hoverSeconds),
-      speedMps: Number(waypoint.speedMps),
-    })),
-  };
-}
-
-function getSpeedSpecification(
-  drone: UserDrone | undefined,
-): Readonly<{ maximumSpeedMps: number }> | undefined {
-  if (drone === undefined) return undefined;
-  if (drone.configuration.type === 'STANDARD') {
-    return {
-      maximumSpeedMps: Number(drone.configuration.droneModel.maxSpeedMps),
-    };
-  }
-
-  return {
-    maximumSpeedMps: drone.configuration.specs.maxSpeedMps,
-  };
-}
-
-function FieldError({ message, id }: Readonly<{ id: string; message: string | undefined }>) {
-  return <FieldErrorMessage id={id} message={message} />;
-}
 
 function FormError({ message }: Readonly<{ message: string | undefined }>) {
   return message === undefined ? null : <FormLevelError>{message}</FormLevelError>;
-}
-
-const wizardFieldPresentation: Readonly<
-  Record<string, Readonly<{ itemLabel: string; targetId: string }>>
-> = {
-  batteryId: { itemLabel: 'Pin', targetId: 'flight-plan-battery' },
-  name: { itemLabel: 'Tên kế hoạch', targetId: 'flight-plan-name' },
-  reservePercent: { itemLabel: 'Tỷ lệ dự phòng', targetId: 'flight-plan-reserve' },
-  scheduledAt: { itemLabel: 'Thời gian dự kiến', targetId: 'flight-plan-scheduled-at' },
-  userDroneId: { itemLabel: 'Drone', targetId: 'flight-plan-drone' },
-  waypoints: { itemLabel: 'Lộ trình', targetId: 'flight-plan-route-editor' },
-};
-
-const waypointFieldLabels: Readonly<Record<string, string>> = {
-  altitudeMeters: 'Độ cao',
-  clientId: 'Điểm hành trình',
-  hoverSeconds: 'Thời gian bay treo',
-  latitude: 'Vĩ độ',
-  longitude: 'Kinh độ',
-  speedMps: 'Tốc độ',
-  type: 'Loại điểm',
-};
-
-function wizardIssue(path: string, message: string): FormValidationIssue {
-  const direct = wizardFieldPresentation[path];
-  if (direct !== undefined) return { id: `wizard-${path}`, message, ...direct };
-
-  const waypointMatch = /^waypoints\.(\d+)\.([A-Za-z]+)$/.exec(path);
-  if (waypointMatch !== null) {
-    const index = Number(waypointMatch[1]);
-    const field = waypointMatch[2] ?? '';
-    return {
-      id: `wizard-${path}`,
-      itemLabel: `Điểm ${index + 1} - ${waypointFieldLabels[field] ?? 'Dữ liệu điểm'}`,
-      message,
-      targetId: path,
-    };
-  }
-
-  return {
-    id: `wizard-${path || 'form'}`,
-    itemLabel: 'Kế hoạch bay',
-    message,
-    targetId: 'flight-plan-route-editor',
-  };
-}
-
-function collectWizardIssues(value: unknown, path = ''): FormValidationIssue[] {
-  if (typeof value !== 'object' || value === null) return [];
-  const record = value as Readonly<Record<string, unknown>>;
-  if (typeof record.message === 'string') return [wizardIssue(path, record.message)];
-
-  return Object.entries(record).flatMap(([key, child]) => {
-    if (key === 'ref' || key === 'type' || key === 'types') return [];
-    return collectWizardIssues(child, path.length === 0 ? key : `${path}.${key}`);
-  });
-}
-
-function StepIndicator({ step }: Readonly<{ step: WizardStep }>) {
-  const steps: readonly Readonly<{ id: WizardStep; label: string }>[] = [
-    { id: 1, label: 'Drone' },
-    { id: 2, label: 'Pin và thời gian' },
-    { id: 3, label: 'Lộ trình' },
-  ];
-
-  return (
-    <ol aria-label="Các bước lập kế hoạch bay" className="grid gap-2 sm:grid-cols-3">
-      {steps.map((item) => (
-        <li
-          className={cn(
-            'border px-3 py-2 text-sm font-medium',
-            item.id === step
-              ? 'border-primary bg-accent text-accent-foreground'
-              : 'text-muted-foreground',
-          )}
-          key={item.id}
-        >
-          {item.id}. {item.label}
-        </li>
-      ))}
-    </ol>
-  );
 }
 
 export function FlightPlanWizard(props: FlightPlanWizardProps) {
@@ -223,13 +77,11 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   const { request } = useAuth();
   const queryClient = useQueryClient();
   const router = useRouter();
-  const [step, setStep] = useState<WizardStep>(1);
   const [persistedPlan, setPersistedPlan] = useState<FlightPlan | null>(null);
   const [waypointPanelOpen, setWaypointPanelOpen] = useState(false);
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [saveConfirmation, setSaveConfirmation] = useState(false);
-  const [validationErrors, setValidationErrors] = useState<readonly FormValidationIssue[]>([]);
   const [confirmation, setConfirmation] = useState<'exit' | 'reload' | null>(null);
   const [confirmationError, setConfirmationError] = useState<string | null>(null);
   const [reloadingLatest, setReloadingLatest] = useState(false);
@@ -239,15 +91,21 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   const conflictRef = useRef<HTMLDivElement | null>(null);
   const validationSummaryRef = useRef<HTMLDivElement | null>(null);
   const form = useForm<FlightPlanFormValues>({
-    defaultValues: emptyFormValues(),
+    defaultValues: createEmptyFlightPlanFormValues(),
     mode: 'onChange',
     resolver: zodResolver(flightPlanFormSchema),
   });
+  const {
+    continueFromCurrentStep,
+    currentStep,
+    goBack,
+    goToStep,
+    handleInvalidFinalSave,
+    validationErrors,
+  } = useFlightPlanWizardNavigation(form);
   const waypoints = useFieldArray({ control: form.control, name: 'waypoints' });
-  const droneField = form.register('userDroneId');
   const selectedDroneId = useWatch({ control: form.control, name: 'userDroneId' });
   const selectedBatteryId = useWatch({ control: form.control, name: 'batteryId' });
-  const selectedReservePercent = useWatch({ control: form.control, name: 'reservePercent' });
   const selectedRouteWaypoints = useWatch({ control: form.control, name: 'waypoints' });
   const detailQuery = useQuery({
     enabled: !isCreateMode,
@@ -266,7 +124,6 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   const batteries = batteriesQuery.data ?? [];
   const selectedDrone = drones.find((drone) => drone.id === selectedDroneId);
   const selectedBattery = batteries.find((battery) => battery.id === selectedBatteryId);
-  const selectedBatteries = batteries.filter((battery) => battery.userDroneId === selectedDroneId);
   const batteryReferenceError =
     !batteriesQuery.isSuccess || selectedBatteryId === ''
       ? undefined
@@ -275,7 +132,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
         : selectedBattery.userDroneId !== selectedDroneId
           ? 'Pin đã chọn không thuộc drone này. Hãy chọn pin của drone đã chọn.'
           : undefined;
-  const speedSpecification = getSpeedSpecification(selectedDrone);
+  const speedSpecification = getFlightPlanSpeedSpecification(selectedDrone);
   const activePlan = persistedPlan ?? detailQuery.data ?? null;
   const calculationPlan = activePlan?.routeComplete ? activePlan : null;
   const calculationQuery = useQuery({
@@ -331,7 +188,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
 
   useEffect(() => {
     if (detailQuery.data === undefined || initializedPlan.current) return;
-    form.reset(valuesFromPlan(detailQuery.data));
+    form.reset(createFlightPlanFormValues(detailQuery.data));
     setPersistedPlan(detailQuery.data);
     initializedPlan.current = true;
   }, [detailQuery.data, form]);
@@ -347,19 +204,12 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       order === undefined
         ? undefined
         : form.getValues('waypoints').find((_waypoint, index) => index === order);
-    setStep(3);
+    goToStep(FINAL_FLIGHT_PLAN_WIZARD_STEP);
     setWaypointPanelOpen(point !== undefined);
     setAnalysisOpen(routeFocus.timelineKey !== undefined);
     setSelectedClientId(point?.clientId ?? null);
     appliedFocus.current = true;
-  }, [activePlan, form, isCreateMode, routeFocus]);
-
-  const handleDroneChange = (event: ChangeEvent<HTMLSelectElement>): void => {
-    if (event.target.value !== form.getValues('userDroneId')) {
-      form.setValue('batteryId', '', { shouldDirty: true, shouldValidate: true });
-    }
-    droneField.onChange(event);
-  };
+  }, [activePlan, form, goToStep, isCreateMode, routeFocus]);
 
   const saveMutation = useMutation({
     mutationFn: async (input: FlightPlanFormValues): Promise<FlightPlan> => {
@@ -404,7 +254,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       const selectedIndex = input.waypoints.findIndex(
         (waypoint) => waypoint.clientId === selectedClientId,
       );
-      const canonicalValues = valuesFromPlan(plan);
+      const canonicalValues = createFlightPlanFormValues(plan);
       form.clearErrors('root');
       form.reset(canonicalValues);
       setPersistedPlan(plan);
@@ -432,64 +282,10 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
     conflictRef.current?.focus({ preventScroll: true });
   }, [routeConflict]);
 
-  const continueFromStep = async (): Promise<void> => {
-    const fields: Record<Exclude<WizardStep, 3>, readonly FieldPath<FlightPlanFormValues>[]> = {
-      1: ['name', 'userDroneId'],
-      2: ['batteryId', 'scheduledAt', 'reservePercent'],
-    };
-    if (step === 3) return;
-    if (step === 2 && batteryReferenceError !== undefined) {
-      form.setError('batteryId', { message: batteryReferenceError, type: 'battery-reference' });
-      setValidationErrors([wizardIssue('batteryId', batteryReferenceError)]);
-      requestAnimationFrame(() => form.setFocus('batteryId'));
-      return;
-    }
-    const valid = await form.trigger(fields[step], { shouldFocus: true });
-    if (valid) {
-      setValidationErrors([]);
-      setStep((step + 1) as WizardStep);
-      return;
-    }
-    setValidationErrors(
-      fields[step].flatMap((field) => {
-        const message = form.getFieldState(field).error?.message;
-        return message === undefined ? [] : [wizardIssue(field, message)];
-      }),
-    );
-  };
-
-  const handleInvalidFinalSave = (errors: FieldErrors<FlightPlanFormValues>): void => {
-    const metadataError = errors.name ?? errors.userDroneId;
-    const scheduleError = errors.batteryId ?? errors.scheduledAt ?? errors.reservePercent;
-    const nextStep: WizardStep =
-      metadataError === undefined ? (scheduleError === undefined ? 3 : 2) : 1;
-    setValidationErrors(collectWizardIssues(errors));
-    setStep(nextStep);
-    requestAnimationFrame(() => {
-      const firstFieldId =
-        nextStep === 1
-          ? errors.name === undefined
-            ? 'flight-plan-drone'
-            : 'flight-plan-name'
-          : nextStep === 2
-            ? errors.batteryId !== undefined
-              ? 'flight-plan-battery'
-              : errors.scheduledAt !== undefined
-                ? 'flight-plan-scheduled-at'
-                : 'flight-plan-reserve'
-            : undefined;
-      const firstField =
-        firstFieldId === undefined
-          ? document.querySelector<HTMLElement>('[aria-invalid="true"]')
-          : document.getElementById(firstFieldId);
-      firstField?.focus({ preventScroll: false });
-    });
-  };
-
   const saveFinalRoute = async (input: FlightPlanFormValues): Promise<FlightPlan | null> => {
     if (batteryReferenceError !== undefined) {
       form.setError('batteryId', { message: batteryReferenceError, type: 'battery-reference' });
-      setStep(2);
+      goToStep('battery-time');
       return null;
     }
     const maximumSpeedMps = speedSpecification?.maximumSpeedMps;
@@ -501,7 +297,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       form.setError(`waypoints.${invalidSpeedIndex}.speedMps`, {
         message: `Tốc độ không được vượt quá ${maximumSpeedMps} m/s.`,
       });
-      setStep(3);
+      goToStep(FINAL_FLIGHT_PLAN_WIZARD_STEP);
       return null;
     }
     return saveMutation.mutateAsync(input);
@@ -518,8 +314,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   };
 
   const editAnalysisInput = (section: AnalysisInputSection): void => {
-    const nextStep: WizardStep = section === 'route' ? 3 : 2;
-    setStep(nextStep);
+    goToStep(section === 'route' ? FINAL_FLIGHT_PLAN_WIZARD_STEP : 'battery-time');
     if (section === 'route') setWaypointPanelOpen(true);
     requestAnimationFrame(() => {
       const targetId =
@@ -533,12 +328,14 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   };
 
   const createFlightPlanFromFinalAction = async (input: FlightPlanFormValues): Promise<void> => {
-    if (!isCreateMode || step !== 3 || activePlan !== null) return;
+    if (!isCreateMode || currentStep !== FINAL_FLIGHT_PLAN_WIZARD_STEP || activePlan !== null) {
+      return;
+    }
     await saveFinalRoute(input);
   };
 
   const updateFlightPlanFromFinalAction = async (input: FlightPlanFormValues): Promise<void> => {
-    if (step !== 3 || activePlan === null) return;
+    if (currentStep !== FINAL_FLIGHT_PLAN_WIZARD_STEP || activePlan === null) return;
     await saveFinalRoute(input);
   };
 
@@ -547,7 +344,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const intent = activePlan === null ? 'create-flight-plan' : 'save-flight-plan';
     const isExplicitFinalAction = submitter?.name === 'intent' && submitter.value === intent;
-    if (step !== 3 || !isExplicitFinalAction) return;
+    if (currentStep !== FINAL_FLIGHT_PLAN_WIZARD_STEP || !isExplicitFinalAction) return;
 
     const currentForm = event.currentTarget;
     if (submittingForms.has(currentForm)) return;
@@ -570,7 +367,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       const selectedPoint = form
         .getValues('waypoints')
         .find((waypoint) => waypoint.clientId === selectedClientId);
-      const latestValues = valuesFromPlan(latestPlan);
+      const latestValues = createFlightPlanFormValues(latestPlan);
       const matchingPoint = latestValues.waypoints.find(
         (waypoint) =>
           selectedPoint !== undefined &&
@@ -654,7 +451,10 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
     <FormProvider {...form}>
       <section
         aria-labelledby="flight-plan-editor-heading"
-        className={cn('mx-auto w-full', step === 3 ? 'max-w-none' : 'max-w-6xl')}
+        className={cn(
+          'mx-auto w-full',
+          currentStep === FINAL_FLIGHT_PLAN_WIZARD_STEP ? 'max-w-none' : 'max-w-6xl',
+        )}
       >
         <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
           <div>
@@ -694,7 +494,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
           </div>
         </header>
         <div className="mt-6 space-y-6">
-          <StepIndicator step={step} />
+          <FlightPlanWizardProgress currentStep={currentStep} />
           {referenceError ? (
             <FormError message="Dữ liệu drone hoặc pin không khả dụng. Hãy tải lại trang trước khi lưu." />
           ) : null}
@@ -736,233 +536,40 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
             </div>
           ) : null}
           <FormErrorSummary errors={validationErrors} summaryRef={validationSummaryRef} />
-          {step === 1 ? (
-            <fieldset className="motion-step-enter space-y-5" disabled={isSaving}>
-              <div className="space-y-2">
-                <label className="text-sm font-medium" htmlFor="flight-plan-name">
-                  Tên kế hoạch
-                </label>
-                <input
-                  aria-describedby={
-                    form.formState.errors.name === undefined ? undefined : 'flight-plan-name-error'
-                  }
-                  aria-invalid={form.formState.errors.name === undefined ? undefined : true}
-                  className={inputClassName}
-                  id="flight-plan-name"
-                  {...form.register('name')}
-                />
-                <FieldError
-                  id="flight-plan-name-error"
-                  message={form.formState.errors.name?.message}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium" htmlFor="flight-plan-drone">
-                  Drone đang hoạt động
-                </label>
-                <select
-                  aria-describedby={
-                    form.formState.errors.userDroneId === undefined
-                      ? undefined
-                      : 'flight-plan-drone-error'
-                  }
-                  aria-invalid={form.formState.errors.userDroneId === undefined ? undefined : true}
-                  className={inputClassName}
-                  disabled={dronesQuery.isLoading || drones.length === 0}
-                  id="flight-plan-drone"
-                  {...droneField}
-                  onChange={handleDroneChange}
-                >
-                  <option value="">
-                    {dronesQuery.isLoading
-                      ? 'Đang tải drone đang hoạt động...'
-                      : 'Chọn drone đang hoạt động'}
-                  </option>
-                  {drones.map((drone) => (
-                    <option key={drone.id} value={drone.id}>
-                      {drone.displayName} (
-                      {drone.configuration.type === 'STANDARD'
-                        ? 'Mẫu tiêu chuẩn'
-                        : 'Cấu hình tùy chỉnh'}
-                      )
-                    </option>
-                  ))}
-                </select>
-                {!dronesQuery.isLoading && drones.length === 0 ? (
-                  <p className="text-sm text-muted-foreground" role="status">
-                    Không có drone đang hoạt động. Hãy thêm drone trước khi tạo kế hoạch.
-                  </p>
-                ) : null}
-                <FieldError
-                  id="flight-plan-drone-error"
-                  message={form.formState.errors.userDroneId?.message}
-                />
-              </div>
-            </fieldset>
+          {currentStep === INITIAL_FLIGHT_PLAN_WIZARD_STEP ? (
+            <FlightPlanDroneStep
+              drones={drones}
+              isLoading={dronesQuery.isLoading}
+              isSaving={isSaving}
+            />
           ) : null}
-          {step === 2 ? (
-            <fieldset className="motion-step-enter grid gap-5 md:grid-cols-2" disabled={isSaving}>
-              <div className="space-y-2">
-                <label className="text-sm font-medium" htmlFor="flight-plan-battery">
-                  Pin cho drone đã chọn
-                </label>
-                <select
-                  aria-describedby={
-                    form.formState.errors.batteryId === undefined
-                      ? undefined
-                      : 'flight-plan-battery-error'
-                  }
-                  aria-invalid={form.formState.errors.batteryId === undefined ? undefined : true}
-                  className={inputClassName}
-                  disabled={
-                    selectedDrone === undefined ||
-                    batteriesQuery.isLoading ||
-                    selectedBatteries.length === 0
-                  }
-                  id="flight-plan-battery"
-                  {...form.register('batteryId')}
-                >
-                  <option value="">
-                    {selectedDrone === undefined
-                      ? 'Hãy chọn drone trước'
-                      : batteriesQuery.isLoading
-                        ? 'Đang tải pin...'
-                        : 'Chọn pin'}
-                  </option>
-                  {batteryReferenceError !== undefined ? (
-                    <option disabled value={selectedBatteryId}>
-                      {selectedBattery === undefined
-                        ? 'Pin đã chọn không khả dụng'
-                        : 'Pin đã chọn thuộc drone khác'}
-                    </option>
-                  ) : null}
-                  {selectedBatteries.map((battery) => (
-                    <option key={battery.id} value={battery.id}>
-                      {battery.name}
-                    </option>
-                  ))}
-                </select>
-                {selectedDrone !== undefined &&
-                !batteriesQuery.isLoading &&
-                selectedBatteries.length === 0 ? (
-                  <p className="text-sm text-muted-foreground" role="status">
-                    Drone này chưa có pin đang hoạt động.
-                  </p>
-                ) : null}
-                <FieldError
-                  id="flight-plan-battery-error"
-                  message={form.formState.errors.batteryId?.message}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium" htmlFor="flight-plan-scheduled-at">
-                  Thời gian dự kiến theo giờ địa phương
-                </label>
-                <input
-                  aria-describedby={
-                    form.formState.errors.scheduledAt === undefined
-                      ? 'flight-plan-scheduled-at-help'
-                      : 'flight-plan-scheduled-at-help flight-plan-scheduled-at-error'
-                  }
-                  aria-invalid={form.formState.errors.scheduledAt === undefined ? undefined : true}
-                  className={inputClassName}
-                  id="flight-plan-scheduled-at"
-                  type="datetime-local"
-                  {...form.register('scheduledAt')}
-                />
-                <p className="text-xs text-muted-foreground" id="flight-plan-scheduled-at-help">
-                  Được lưu dưới dạng timestamp ISO theo múi giờ địa phương.
-                </p>
-                <FieldError
-                  id="flight-plan-scheduled-at-error"
-                  message={form.formState.errors.scheduledAt?.message}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium" htmlFor="flight-plan-reserve">
-                  Tỷ lệ pin dự phòng (%)
-                </label>
-                <input
-                  aria-describedby={[
-                    'flight-plan-reserve-help',
-                    selectedReservePercent > FLIGHT_PLAN_RESERVE_PERCENT.recommendedMaximum
-                      ? 'flight-plan-reserve-warning'
-                      : null,
-                    form.formState.errors.reservePercent === undefined
-                      ? null
-                      : 'flight-plan-reserve-error',
-                  ]
-                    .filter((value): value is string => value !== null)
-                    .join(' ')}
-                  aria-invalid={
-                    form.formState.errors.reservePercent === undefined ? undefined : true
-                  }
-                  className={inputClassName}
-                  id="flight-plan-reserve"
-                  max={FLIGHT_PLAN_RESERVE_PERCENT.maximum}
-                  min={FLIGHT_PLAN_RESERVE_PERCENT.minimum}
-                  step="0.01"
-                  type="number"
-                  {...form.register('reservePercent', { valueAsNumber: true })}
-                />
-                <p className="text-xs text-muted-foreground" id="flight-plan-reserve-help">
-                  Phần pin tối thiểu bạn muốn còn lại sau khi hoàn thành chuyến bay và quay về. Giá
-                  trị càng cao thì phần pin có thể dùng cho lộ trình càng ít. Mức mặc định 20% cho
-                  phép sử dụng tối đa khoảng 80% dung lượng pin hiệu dụng.
-                </p>
-                {selectedReservePercent > FLIGHT_PLAN_RESERVE_PERCENT.recommendedMaximum &&
-                selectedReservePercent <= FLIGHT_PLAN_RESERVE_PERCENT.maximum ? (
-                  <p
-                    className="rounded-md border border-warning/40 bg-warning/5 p-3 text-sm text-warning"
-                    id="flight-plan-reserve-warning"
-                    role="status"
-                  >
-                    Mức dự phòng {selectedReservePercent}% cao hơn khoảng mặc định 20–25% và chỉ để
-                    lại khoảng{' '}
-                    {Math.max(0, 100 - selectedReservePercent)
-                      .toFixed(2)
-                      .replace(/\.00$/, '')}
-                    % dung lượng hiệu dụng cho lộ trình. Phân tích có thể kết luận pin không đủ.
-                  </p>
-                ) : null}
-                <FieldError
-                  id="flight-plan-reserve-error"
-                  message={form.formState.errors.reservePercent?.message}
-                />
-              </div>
-            </fieldset>
+          {currentStep === 'battery-time' ? (
+            <FlightPlanBatteryTimeStep
+              batteries={batteries}
+              batteryReferenceError={batteryReferenceError}
+              drones={drones}
+              isLoading={batteriesQuery.isLoading}
+              isSaving={isSaving}
+            />
           ) : null}
-          {step < 3 ? (
-            <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
-              <button
-                className={secondaryButtonClassName}
-                disabled={step === 1 || isSaving}
-                onClick={() => {
-                  setValidationErrors([]);
-                  setStep((step - 1) as WizardStep);
-                }}
-                type="button"
-              >
-                <ArrowLeft aria-hidden="true" className="size-4" />
-                Quay lại
-              </button>
-              <button
-                className={primaryButtonClassName}
-                disabled={isSaving || referenceError}
-                key="wizard-continue"
-                onClick={() => void continueFromStep()}
-                type="button"
-              >
-                Tiếp tục
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </button>
-            </div>
+          {currentStep !== FINAL_FLIGHT_PLAN_WIZARD_STEP ? (
+            <FlightPlanWizardContinueActions
+              currentStep={currentStep}
+              disabled={isSaving || referenceError}
+              isSaving={isSaving}
+              onBack={goBack}
+              onContinue={() => void continueFromCurrentStep(batteryReferenceError)}
+            />
           ) : (
-            <form
-              className="motion-step-enter space-y-6"
-              data-testid="flight-plan-final-form"
-              noValidate
+            <FlightPlanWizardRouteStep
+              isCreate={activePlan === null}
+              isSaving={isSaving}
+              onBack={goBack}
               onSubmit={handleFinalSaveSubmit}
+              referenceError={referenceError}
+              showDraftSaveFailure={
+                persistedPlan !== null && !persistedPlan.routeComplete && saveMutation.isError
+              }
             >
               <RouteEditor
                 analysisOpen={analysisOpen}
@@ -984,7 +591,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 focusTimelineKey={routeFocus?.timelineKey}
                 move={waypoints.move}
                 onAnalysisOpenChange={setAnalysisDrawerOpen}
-                onCreatePoint={routePoint}
+                onCreatePoint={createFlightPlanRoutePoint}
                 onEditAnalysisInput={editAnalysisInput}
                 onRetryCalculation={() => void calculationQuery.refetch()}
                 onSaveForAnalysis={saveForAnalysis}
@@ -997,46 +604,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 selectedClientId={selectedClientId}
                 setValue={form.setValue}
               />
-              <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
-                <button
-                  className={secondaryButtonClassName}
-                  disabled={isSaving}
-                  onClick={() => {
-                    setValidationErrors([]);
-                    setStep(2);
-                  }}
-                  type="button"
-                >
-                  <ArrowLeft aria-hidden="true" className="size-4" />
-                  Quay lại
-                </button>
-                <button
-                  className={primaryButtonClassName}
-                  disabled={isSaving || referenceError}
-                  key="wizard-final-save"
-                  name="intent"
-                  type="submit"
-                  value={activePlan === null ? 'create-flight-plan' : 'save-flight-plan'}
-                >
-                  {isSaving ? (
-                    <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-                  ) : (
-                    <Save aria-hidden="true" className="size-4" />
-                  )}
-                  {isSaving
-                    ? 'Đang lưu lộ trình...'
-                    : activePlan === null
-                      ? 'Tạo kế hoạch bay'
-                      : 'Lưu kế hoạch bay'}
-                </button>
-              </div>
-              {persistedPlan !== null && !persistedPlan.routeComplete && saveMutation.isError ? (
-                <p className="text-sm text-warning" role="status">
-                  Đã tạo bản nháp nhưng chưa lưu được lộ trình. Hãy sửa lộ trình và thử lại; hệ
-                  thống sẽ không tạo kế hoạch trùng.
-                </p>
-              ) : null}
-            </form>
+            </FlightPlanWizardRouteStep>
           )}
         </div>
       </section>
