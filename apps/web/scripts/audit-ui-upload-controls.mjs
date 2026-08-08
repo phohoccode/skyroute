@@ -67,7 +67,7 @@ for (const marker of [
 }
 
 const requiredConsumers = [
-  'features/flight-logs/components/flight-log-list-page.tsx',
+  'features/flight-logs/components/flight-log-upload-form.tsx',
   'features/admin/components/admin-restricted-zones-page.tsx',
   'features/admin/components/restricted-zone-map-editor.tsx',
 ];

@@ -116,7 +116,8 @@ const requiredConsumers = [
   'features/admin/components/admin-provider-status-page.tsx',
   'features/admin/components/admin-restricted-zones-page.tsx',
   'features/dashboard/components/dashboard-page.tsx',
-  'features/flight-logs/components/flight-log-list-page.tsx',
+  'features/flight-logs/components/flight-logs-list.tsx',
+  'features/flight-logs/components/flight-log-detail-sections.tsx',
   'features/flight-plans/components/flight-plan-list-page.tsx',
   'features/flight-plans/components/route-map.tsx',
 ];

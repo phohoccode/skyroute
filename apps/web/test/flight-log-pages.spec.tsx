@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -212,6 +212,8 @@ describe('Flight Log pages', () => {
     expect(
       screen.getByText('Bảo mật: Không phát hiện mã độc').closest('[data-variant]'),
     ).toHaveAttribute('data-variant', 'success');
+    expect(screen.getByRole('option', { name: 'Thủ công' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Tải lên CSV' })).toBeInTheDocument();
     const detailLink = screen.getByRole('link', { name: 'Xem chi tiết' });
     expect(detailLink.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.change(screen.getByLabelText('Tìm nhật ký chuyến bay'), {
@@ -224,6 +226,33 @@ describe('Flight Log pages', () => {
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       ),
     );
+  });
+
+  it.each([
+    ['Thêm nhật ký thủ công', 'Thêm nhật ký chuyến bay thủ công'],
+    ['Nhập từ tệp CSV', 'Tải lên CSV nhật ký chuyến bay'],
+  ])('returns focus to the %s trigger after closing its editor', async (triggerName, heading) => {
+    request.mockImplementation((path: string) => {
+      if (path === '/flight-logs?page=1&pageSize=20')
+        return Promise.resolve({ items: [], page: 1, pageSize: 20, total: 0 });
+      if (path === '/flight-plans?page=1&pageSize=100')
+        return Promise.resolve({ items: [], page: 1, pageSize: 100, total: 0, totalPages: 1 });
+      if (path === '/flight-logs/csv-schema')
+        return Promise.resolve({
+          maxFileBytes: 1_048_576,
+          requiredHeaders: ['timestamp'],
+          version: 'flight-log-csv-mvp-v1',
+        });
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<FlightLogListPage />);
+    const trigger = screen.getByRole('button', { name: triggerName });
+
+    fireEvent.click(trigger);
+    expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it('loads analysis options from the selected plan and never asks for a raw analysis ID', async () => {
@@ -737,5 +766,81 @@ describe('Flight Log pages', () => {
     expect(screen.getByText(/Dữ liệu vị trí có thay đổi bất thường/)).toBeInTheDocument();
     expect(screen.queryByText('database_password=secret')).not.toBeInTheDocument();
     expect(screen.queryByText('CSV_GPS_JUMP_SUSPECTED')).not.toBeInTheDocument();
+  });
+
+  it('retries a failed list request without showing an empty state during initial loading', async () => {
+    request
+      .mockRejectedValueOnce(new Error('network unavailable'))
+      .mockResolvedValueOnce({ items: [], page: 1, pageSize: 20, total: 0 });
+    renderPage(<FlightLogListPage />);
+
+    expect(screen.queryByText('Chưa có nhật ký chuyến bay')).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Không thể tải nhật ký chuyến bay. Hãy thử lại.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+
+    expect(await screen.findByText('Chưa có nhật ký chuyến bay')).toBeVisible();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps manual form values when creation fails', async () => {
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/flight-logs?page=1&pageSize=20')
+        return Promise.resolve({ items: [], page: 1, pageSize: 20, total: 0 });
+      if (path === '/flight-plans?page=1&pageSize=100')
+        return Promise.resolve({
+          items: [{ id: 'plan-1', name: 'Harbor survey' }],
+          page: 1,
+          pageSize: 100,
+          total: 1,
+          totalPages: 1,
+        });
+      if (path === '/flight-plans/plan-1/analyses/options')
+        return Promise.resolve({
+          flightPlan: { id: 'plan-1', name: 'Harbor survey', routeVersion: 3 },
+          items: [],
+        });
+      if (path === '/flight-logs' && init?.method === 'POST')
+        return Promise.reject(new Error('database unavailable'));
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<FlightLogListPage initialEditor="manual" />);
+
+    await screen.findByRole('option', { name: 'Harbor survey' });
+    fireEvent.change(screen.getByLabelText('Kế hoạch bay'), { target: { value: 'plan-1' } });
+    fireEvent.change(screen.getByLabelText('Tiêu đề'), { target: { value: 'Nhật ký giữ lại' } });
+    fireEvent.change(screen.getByLabelText('Bắt đầu lúc'), {
+      target: { value: '2026-07-21T12:00' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo nhật ký thủ công' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Không thể tạo nhật ký chuyến bay thủ công. Hãy thử lại.',
+    );
+    expect(screen.getByLabelText('Tiêu đề')).toHaveValue('Nhật ký giữ lại');
+    expect(screen.getByRole('heading', { name: 'Thêm nhật ký chuyến bay thủ công' })).toBeVisible();
+  });
+
+  it('keeps quality state and invalidation dialog unchanged when mark-invalid fails', async () => {
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/flight-logs/log-1/mark-invalid' && init?.method === 'POST')
+        return Promise.reject(new Error('write unavailable'));
+      if (path === '/flight-logs/log-1') return Promise.resolve(detailLog);
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+    renderPage(<FlightLogDetailPage id="log-1" />);
+
+    await screen.findByText('Harbor flight 21 July');
+    fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu không hợp lệ' }));
+    const dialog = screen.getByRole('alertdialog', {
+      name: 'Đánh dấu nhật ký chuyến bay không hợp lệ?',
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Đánh dấu không hợp lệ' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Không thể đánh dấu nhật ký chuyến bay này không hợp lệ. Hãy thử lại.',
+    );
+    expect(screen.getByText('Chất lượng: Chưa hoàn chỉnh')).toBeVisible();
   });
 });

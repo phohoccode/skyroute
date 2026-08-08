@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config test/vitest.config.ts",
     "test:e2e:map": "playwright test e2e/flight-plan-map-runtime.spec.ts",
+    "test:e2e:flight-logs": "playwright test e2e/flight-log-runtime.spec.ts",
     "test:watch": "vitest --config test/vitest.config.ts",
     "test:coverage": "vitest run --coverage --config test/vitest.config.ts",
     "test:ci": "vitest run --config test/vitest.config.ts",

@@ -477,8 +477,87 @@ diff, ownership và kết quả trên trước khi bắt đầu phase tiếp the
 
 ### Flight Logs
 
-Chưa refactor trong giai đoạn 1. List page 1.069 dòng; detail page 754 dòng. Manual/upload/list và
-detail status/polling sẽ được xử lý ở giai đoạn riêng để giữ quarantine và terminal-status contract.
+Phase Flight Logs đã hoàn tất ở review gate trên hai route `/flight-logs` và `/flight-logs/:id`,
+không mở lại Route Map, Route Editor, Flight Plan Wizard hoặc Drone Management.
+
+#### Responsibility map trước refactor
+
+```text
+FlightLogListPage (1.069 dòng)
+├─ query danh sách, filter và pagination
+├─ manual-entry form, schema và mutation
+├─ CSV form, file validation, preview và upload mutation
+├─ flight-plan và analysis option query
+├─ table/card responsive
+└─ status presentation
+
+FlightLogDetailPage (754 dòng)
+├─ detail query và polling
+├─ malware scan, processing và quality presentation
+├─ prediction/actual comparison
+├─ confirmation eligibility và blocker presentation
+├─ confirm, mark-invalid và mapping mutation
+└─ dialog, error và reason-code mapping
+```
+
+List và detail page đều giữ quá nhiều server-state, form-state, mutation lifecycle và presentation
+branch. Detail polling nằm cùng cây JSX lớn nên khó chứng minh chỉ có một query owner và dừng đúng
+terminal state.
+
+#### Responsibility map sau refactor
+
+| Boundary | LOC | Trách nhiệm |
+| --- | ---: | --- |
+| `flight-log-list-page.tsx` | 162 | Filter/page/editor state cấp trang và composition |
+| `flight-log-detail-page.tsx` | 162 | Detail composition và trạng thái mở dialog |
+| `flight-log-manual-form.tsx` | 256 | Manual schema binding, validation và create mutation |
+| `flight-log-upload-form.tsx` | 312 | CSV schema, file validation, preview và upload mutation |
+| `flight-logs-list.tsx` | 320 | Filter controls, loading/error/empty và table/card presentation |
+| `flight-log-detail-sections.tsx` | 436 | Security, processing, quality, actual và comparison sections |
+| `flight-log-detail-dialogs.tsx` | 154 | Mapping và mark-invalid dialog lifecycle |
+| `use-flight-log-queries.ts` | 43 | List/detail query ownership và detail polling policy |
+| `use-flight-log-action-mutations.ts` | 37 | Confirm, mark-invalid, mapping và targeted invalidation |
+| `use-flight-log-input-options.ts` | 27 | Plan, analysis và CSV schema query ownership |
+| `flight-log-form-schema.ts` | 123 | Manual và CSV schema riêng, không tạo generic form abstraction |
+
+`useFlightLogsQuery` là owner duy nhất của list query. `useFlightLogDetailQuery` là owner duy nhất của
+detail query và dùng chính query đó để poll mỗi 3 giây khi malware scan hoặc processing còn hoạt
+động. Polling trả `false` khi không có dữ liệu, quality không còn `INCOMPLETE`, hoặc scan/processing
+đã terminal; không có `setInterval`, query detail thứ hai hoặc timer còn sống sau unmount. AbortSignal
+từ TanStack Query được truyền đến API client, còn background refetch giữ dữ liệu thành công gần nhất.
+
+Manual entry và CSV upload giữ form/schema/mutation lifecycle riêng. Upload vẫn đi qua multipart,
+quarantine, ClamAV và processing hiện có; không có đường tắt scanner. Confirm và mark-invalid vẫn dùng
+eligibility, quality, comparison và blocker do backend trả về. Mutation chỉ invalidate detail hiện tại
+và prefix list Flight Logs. Status/reason code đi qua presentation catalog, không render raw enum.
+Đóng manual/upload editor trả focus về đúng trigger bằng `requestAnimationFrame`; form lỗi giữ nguyên
+dữ liệu người dùng.
+
+#### Validation phase Flight Logs
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| `pnpm format` / `pnpm format:check` | Pass |
+| `pnpm lint` | Pass, không warning |
+| `pnpm typecheck` | API source/test/scripts và web pass |
+| Focused Flight Logs + upload controls | 3 file, 47 test pass |
+| Full web | 82/83 file, 582/583 test pass; chỉ còn baseline `status-badge.spec.tsx` |
+| Playwright Chromium với API/MySQL/MinIO/ClamAV thật | 2/2 pass: manual create/actions và CSV quarantine-processing; terminal state không poll tiếp |
+| `pnpm build` | Pass: NestJS API và Next.js production build, 28 route thành công |
+| Form validation audit | Pass với manual/upload form owner mới |
+| Upload control audit | Pass; `FileDropzone` chỉ có một native file input dùng chung |
+| Internal-code presentation verifier | Pass |
+| Vietnamese verifier | Baseline failure ngoài diff tại hai file Admin chứa `occurrences` |
+| Status badge static audit | Flight Logs pass; còn baseline Admin và Route Map ngoài phase |
+| Docker infrastructure | MySQL, Redis, object storage và ClamAV healthy; không reset volume |
+| `git diff --check` | Pass |
+
+Manual browser binding không khả dụng. Playwright Chromium đã kiểm tra luồng thật, viewport mobile và
+200% zoom, nhưng không được báo cáo thay cho manual screen-reader hoặc toàn bộ ma trận visual và
+accessibility.
+
+**Điểm dừng review:** phase Flight Logs hoàn tất tại đây. Không commit, push hoặc tag trước khi review
+diff, ownership và validation evidence.
 
 ### Duplication và abstraction
 

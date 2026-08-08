@@ -62,7 +62,11 @@ const requiredMarkers = new Map([
     ['getFirstInvalidFlightPlanFieldId', 'handleInvalidFinalSave', 'requestAnimationFrame'],
   ],
   [
-    'features/flight-logs/components/flight-log-list-page.tsx',
+    'features/flight-logs/components/flight-log-manual-form.tsx',
+    ['FormErrorSummary', 'FormField', 'shouldFocus'],
+  ],
+  [
+    'features/flight-logs/components/flight-log-upload-form.tsx',
     ['FormErrorSummary', 'FormField', 'focusFirstInvalidField'],
   ],
   [

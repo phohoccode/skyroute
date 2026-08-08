@@ -18,6 +18,7 @@ export const flightLogQueryKeys = {
   analysisOptions: (flightPlanId: string) =>
     ['flight-logs', 'analysis-options', flightPlanId] as const,
   list: (filter: FlightLogListFilter) => ['flight-logs', 'list', filter] as const,
+  lists: ['flight-logs', 'list'] as const,
   schema: ['flight-logs', 'csv-schema'] as const,
 };
 
@@ -44,8 +45,15 @@ export function getFlightLogs(
   );
 }
 
-export function getFlightLog(request: RequestWithSession, id: string): Promise<FlightLogDetail> {
-  return request<FlightLogDetail>(`/flight-logs/${id}`);
+export function getFlightLog(
+  request: RequestWithSession,
+  id: string,
+  signal?: AbortSignal,
+): Promise<FlightLogDetail> {
+  return request<FlightLogDetail>(
+    `/flight-logs/${id}`,
+    signal === undefined ? undefined : { signal },
+  );
 }
 
 export function getFlightLogCsvSchema(request: RequestWithSession): Promise<CsvSchema> {

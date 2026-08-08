@@ -3,15 +3,13 @@
 import { useEffect, useId, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
 
 import { buttonStyles } from '@web/components/ui/button';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
-import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { formatUiDateTime } from '@web/lib/date-time';
 
-import { flightLogQueryKeys, getFlightLogAnalysisOptions } from '../api/flight-log-api';
 import type { FlightLogAnalysisOption } from '../types';
+import { useFlightLogAnalysisOptions } from '../hooks/use-flight-log-input-options';
 
 const secondaryButtonClassName = buttonStyles();
 
@@ -33,15 +31,10 @@ export function FlightLogAnalysisSelector({
   onChange,
   value,
 }: Props) {
-  const { request } = useAuth();
   const id = useId();
   const helperId = `${id}-helper`;
   const autoSelectedOption = useRef<string | null>(null);
-  const query = useQuery({
-    enabled: flightPlanId.length > 0,
-    queryFn: ({ signal }) => getFlightLogAnalysisOptions(request, flightPlanId, signal),
-    queryKey: flightLogQueryKeys.analysisOptions(flightPlanId),
-  });
+  const query = useFlightLogAnalysisOptions(flightPlanId);
   const selectable = useMemo(
     () => query.data?.items.filter((option) => option.selectable) ?? [],
     [query.data],
