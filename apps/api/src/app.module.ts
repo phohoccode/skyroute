@@ -29,6 +29,7 @@ import { AuthModule } from '@api/modules/auth/auth.module';
 import { AnalysesModule } from '@api/modules/analyses/analyses.module';
 import { DroneCatalogModule } from '@api/modules/drone-catalog/drone-catalog.module';
 import { FlightPlansModule } from '@api/modules/flight-plans/flight-plans.module';
+import { FlightPlanTemplatesModule } from '@api/modules/flight-plan-templates/flight-plan-templates.module';
 import { FlightLogsModule } from '@api/modules/flight-logs/flight-logs.module';
 import { HealthModule } from '@api/modules/health/health.module';
 import { RestrictedZonesModule } from '@api/modules/restricted-zones/restricted-zones.module';
@@ -77,6 +78,7 @@ import { GeocodingModule } from '@api/modules/geocoding/geocoding.module';
     DroneCatalogModule,
     UserDronesModule,
     FlightPlansModule,
+    FlightPlanTemplatesModule,
     FlightLogsModule,
     AnalysesModule,
     RestrictedZonesModule,

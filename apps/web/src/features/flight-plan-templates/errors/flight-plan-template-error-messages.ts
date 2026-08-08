@@ -1,0 +1,44 @@
+import { ApiClientError } from '@web/features/auth/api/api-client';
+
+export type FlightPlanTemplateAction = 'create' | 'delete' | 'load' | 'update' | 'use';
+
+export function getFlightPlanTemplateErrorMessage(
+  error: unknown,
+  action: FlightPlanTemplateAction,
+): string {
+  if (error instanceof ApiClientError) {
+    switch (error.options.code) {
+      case 'FLIGHT_PLAN_TEMPLATE_NOT_FOUND':
+        return 'Mẫu kế hoạch không còn khả dụng.';
+      case 'FLIGHT_PLAN_TEMPLATE_SOURCE_INCOMPLETE':
+        return 'Kế hoạch nguồn cần có điểm xuất phát và ít nhất một điểm hành trình.';
+      case 'FLIGHT_PLAN_NOT_FOUND':
+        return 'Kế hoạch nguồn không còn khả dụng.';
+      case 'USER_DRONE_UNAVAILABLE':
+        return 'Drone đã chọn không còn khả dụng. Hãy chọn drone đang hoạt động khác.';
+      case 'BATTERY_UNAVAILABLE':
+        return 'Pin đã chọn không còn khả dụng. Hãy chọn pin đang hoạt động khác.';
+      case 'BATTERY_DRONE_MISMATCH':
+        return 'Hãy chọn pin được gán cho drone đã chọn.';
+      case 'WAYPOINT_SPEED_EXCEEDS_DRONE_LIMIT':
+        return 'Tốc độ trong mẫu vượt giới hạn của drone đã chọn. Hãy điều chỉnh lộ trình hoặc chọn drone phù hợp.';
+      case 'API_NOT_CONFIGURED':
+        return 'SkyRoute chưa được cấu hình đầy đủ. Hãy liên hệ quản trị viên.';
+      default:
+        if (error.options.status === 0) {
+          return 'Không có kết nối mạng. Hãy kiểm tra kết nối rồi thử lại.';
+        }
+        if (error.options.status >= 500) {
+          return 'Dịch vụ tạm thời không khả dụng. Hãy thử lại sau ít phút.';
+        }
+    }
+  }
+  const label: Record<FlightPlanTemplateAction, string> = {
+    create: 'lưu mẫu kế hoạch',
+    delete: 'xóa mẫu kế hoạch',
+    load: 'tải mẫu kế hoạch',
+    update: 'cập nhật mẫu kế hoạch',
+    use: 'tạo kế hoạch từ mẫu',
+  };
+  return `Không thể ${label[action]}. Hãy thử lại.`;
+}

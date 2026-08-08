@@ -1,6 +1,6 @@
-# SKYROUTE MVP IMPLEMENTATION TASKS
+# SKYROUTE IMPLEMENTATION TASKS
 
-> Checklist này chỉ chứa phạm vi MVP được xác định trong `spec.md` và `constitution.md`. Không chứa task Giai đoạn 2, sau MVP hoặc nghiên cứu.
+> Checklist gồm phạm vi MVP được xác định trong `spec.md` và một milestone Giai đoạn 2 được phê duyệt riêng cho Flight Plan Template Core. Không bao gồm Community Sharing hoặc các hạng mục sau MVP khác.
 
 ## Quy ước
 
@@ -303,6 +303,24 @@ M0-M14             -> M15 MVP acceptance and release
 - [ ] [P0] `M15.10` Kiểm tra disclaimer tại landing/report, tạo release checklist và tag MVP.
 
 **Hoàn thành khi:** toàn bộ tiêu chí nghiệm thu MVP đạt, E2E chính pass và tài liệu đủ để chạy/deploy/rollback.
+
+# M16 — Flight Plan Template Core (Giai đoạn 2 được phê duyệt)
+
+**Depends on:** `M1`, `M2`, `M3`, `M4`. M15 không phải dependency kỹ thuật của milestone này theo phê duyệt change management.
+**Ngoài phạm vi:** public marketplace, community sharing, publish/public visibility, like/rating/comment, tìm kiếm công khai, clone template user khác, moderation và version history nâng cao.
+
+- [x] [P0] `M16.1` Audit Flight Plan/Waypoint, wizard, ownership, validation, query key và UI primitive hiện có; cập nhật `spec.md`, `plan.md`, `tasks.md` trước khi code.
+- [x] [P0] `M16.2` Tạo migration forward-only cho `flight_plan_templates`, `flight_plan_template_waypoints` và provenance nullable `flight_plans.source_template_id`, gồm index/FK/unique/check/down an toàn.
+- [x] [P0] `M16.3` Implement entity, DTO và response contract cho create/list/detail/update metadata/soft delete/use template; route snapshot bất biến và không chứa device/provider/analysis output.
+- [x] [P0] `M16.4` Implement service/controller/module với authentication, ownership masking, transaction, source route completeness và tái sử dụng Flight Plan dependency/speed/waypoint validation.
+- [x] [P0] `M16.5` Bổ sung API tests cho DTO, snapshot immutability, ownership, metadata-only update, soft delete, device lifecycle/mismatch, speed limit, rollback và provenance; bổ sung migration verifier.
+- [x] [P0] `M16.6` Tạo typed API/query keys và routes `/flight-plan-templates`, `/flight-plan-templates/[id]`, `/flight-plan-templates/[id]/use` với list/detail/read-only route preview và đầy đủ loading/empty/error/retry states.
+- [x] [P0] `M16.7` Thêm action/dialog lưu Flight Plan thành template; form sửa metadata và xác nhận xóa có validation, submit lock và cache invalidation.
+- [x] [P0] `M16.8` Tái sử dụng Flight Plan Wizard cho use-template: prefill route/name/reserve, yêu cầu drone/pin/time hiện hành, submit đúng một lần và điều hướng đến DRAFT mới.
+- [x] [P0] `M16.9` Bổ sung frontend tests cho navigation, list/search/page, create/detail/update/delete, read-only preview, wizard prefill/use, errors, accessibility cơ bản và cache invalidation.
+- [ ] [P0] `M16.10` Chạy migration check, format, lint, type-check, focused/full tests, verifier, production build và manual browser QA nếu khả dụng; đối chiếu toàn bộ acceptance criteria tại `spec.md` mục 4.13.
+
+**Hoàn thành khi:** user quản lý được template của chính mình, snapshot không đổi theo plan nguồn, dùng template tạo đúng một Flight Plan DRAFT mới với device/time hiện hành, mọi IDOR bị chặn và toàn bộ validation bắt buộc pass.
 
 # Task đầu tiên đề xuất
 

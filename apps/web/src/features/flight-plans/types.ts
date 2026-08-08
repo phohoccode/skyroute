@@ -32,6 +32,7 @@ export type FlightPlan = Readonly<{
   id: string;
   name: string;
   reservePercent: string;
+  sourceTemplateId?: string | null;
   routeComplete: boolean;
   routeVersion: number;
   scheduledAt: string;

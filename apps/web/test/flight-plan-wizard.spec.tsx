@@ -251,6 +251,63 @@ describe('FlightPlanWizard', () => {
     expect(flightPlanMutationCalls()).toHaveLength(0);
   });
 
+  it('prefills a template route and creates exactly one plan through the template endpoint', async () => {
+    const template = {
+      id: '7',
+      sourceFlightPlanId: '3',
+      name: 'Mẫu tuyến A',
+      description: null,
+      reservePercent: '25.00',
+      waypointCount: 2,
+      createdAt: '2026-08-01T00:00:00.000Z',
+      updatedAt: '2026-08-01T00:00:00.000Z',
+      waypoints: completePlan().waypoints,
+    };
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') return Promise.resolve(batteries);
+      if (path === '/flight-plan-templates/7/use' && init?.method === 'POST') {
+        return Promise.resolve(completePlan(1));
+      }
+      if (path === '/flight-plan-templates/7') return Promise.resolve(template);
+      return Promise.resolve([]);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <FlightPlanWizard mode="template" templateId="7" />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByLabelText('Tên kế hoạch')).toHaveValue('Mẫu tuyến A');
+    fireEvent.change(screen.getByLabelText('Drone đang hoạt động'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    fireEvent.change(await screen.findByLabelText('Pin cho drone đã chọn'), {
+      target: { value: '11' },
+    });
+    expect(screen.getByLabelText('Tỷ lệ pin dự phòng (%)')).toHaveValue(25);
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await screen.findByText('Các điểm lộ trình');
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo kế hoạch bay' }));
+
+    await waitFor(() =>
+      expect(
+        request.mock.calls.filter(([path]) => path === '/flight-plan-templates/7/use'),
+      ).toHaveLength(1),
+    );
+    expect(request.mock.calls.some(([path]) => path === '/flight-plans')).toBe(false);
+    expect(request.mock.calls.some(([path]) => path === '/flight-plans/1/waypoints')).toBe(false);
+    const useCall = request.mock.calls.find(([path]) => path === '/flight-plan-templates/7/use');
+    const body = JSON.parse(String((useCall?.[1] as RequestInit).body)) as {
+      waypoints: readonly { order: number; type: string }[];
+    };
+    expect(body.waypoints).toEqual([
+      expect.objectContaining({ order: 0, type: 'HOME' }),
+      expect.objectContaining({ order: 1, type: 'WAYPOINT' }),
+    ]);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/flight-plans/1'));
+  });
+
   it('shows standard and custom labels, resets the battery when the drone changes, and exposes the speed limit', async () => {
     renderWizard();
     const droneSelect = await screen.findByLabelText('Drone đang hoạt động');

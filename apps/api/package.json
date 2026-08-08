@@ -75,7 +75,8 @@
     "benchmark:m14-spatial": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/benchmark-m14-spatial.ts",
     "verify:m14-performance": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m14-performance.ts",
     "verify:m14-operations": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m14-operations.ts",
-    "verify:m14-accessibility-planner": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m14-accessibility-planner.ts"
+    "verify:m14-accessibility-planner": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m14-accessibility-planner.ts",
+    "verify:m16-template-core": "pnpm exec vitest run --config test/vitest.config.ts test/flight-plan-template.dto.spec.ts test/flight-plan-template-schema.spec.ts test/flight-plan-template.service.spec.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.990.0",

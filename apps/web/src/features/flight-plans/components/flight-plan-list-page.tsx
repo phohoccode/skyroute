@@ -36,6 +36,7 @@ import {
 } from '@web/features/flight-plans/status-presentations';
 import { buttonStyles } from '@web/components/ui/button';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
+import { CreateFlightPlanTemplateDialog } from '@web/features/flight-plan-templates/components/create-flight-plan-template-dialog';
 
 const inputClassName = fieldControlStyles({ size: 'sm' });
 const secondaryButtonClassName = buttonStyles();
@@ -144,6 +145,12 @@ function FlightPlanRow({
           )}
           {isCloning ? 'Đang sao chép...' : 'Sao chép'}
         </button>
+        {plan.routeComplete ? (
+          <CreateFlightPlanTemplateDialog
+            sourceFlightPlanId={plan.id}
+            sourceFlightPlanName={plan.name}
+          />
+        ) : null}
         <button
           className={secondaryButtonClassName}
           disabled={isCloning || isArchiving}
@@ -204,6 +211,12 @@ function FlightPlanTableRow({
             )}
             {isCloning ? 'Đang sao chép...' : 'Sao chép'}
           </button>
+          {plan.routeComplete ? (
+            <CreateFlightPlanTemplateDialog
+              sourceFlightPlanId={plan.id}
+              sourceFlightPlanName={plan.name}
+            />
+          ) : null}
           <button
             className={cautionButtonClassName}
             disabled={isCloning || isArchiving}
@@ -253,9 +266,9 @@ export function FlightPlanListPage() {
     onSuccess: async () => {
       setArchiveTarget(null);
       setMutationError(null);
-      focusMainHeadingAfterDialogClose();
       await queryClient.invalidateQueries({ queryKey: flightPlanQueryKeys.all });
       await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
+      focusMainHeadingAfterDialogClose();
     },
     onError: (error: unknown) => setMutationError(getFlightPlanErrorMessage(error, 'archive')),
   });

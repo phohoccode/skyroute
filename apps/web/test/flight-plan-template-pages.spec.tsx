@@ -1,0 +1,245 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiClientError } from '@web/features/auth/api/api-client';
+import { CreateFlightPlanTemplateDialog } from '@web/features/flight-plan-templates/components/create-flight-plan-template-dialog';
+import { FlightPlanTemplateDetailPage } from '@web/features/flight-plan-templates/components/flight-plan-template-detail-page';
+import { FlightPlanTemplateListPage } from '@web/features/flight-plan-templates/components/flight-plan-template-list-page';
+import type { FlightPlanTemplate } from '@web/features/flight-plan-templates/types';
+
+const request = vi.fn();
+const replace = vi.fn();
+
+vi.mock('@web/features/auth/hooks/use-auth', () => ({ useAuth: () => ({ request }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
+vi.mock(
+  '@web/features/flight-plan-templates/components/flight-plan-template-route-preview',
+  () => ({ FlightPlanTemplateRoutePreview: () => <div>Bản đồ mẫu chỉ đọc</div> }),
+);
+
+const template: FlightPlanTemplate = {
+  id: '7',
+  sourceFlightPlanId: '3',
+  name: 'Khảo sát tuyến A',
+  description: 'Tuyến kiểm tra định kỳ',
+  reservePercent: '25.00',
+  waypointCount: 2,
+  createdAt: '2026-08-01T00:00:00.000Z',
+  updatedAt: '2026-08-02T00:00:00.000Z',
+  waypoints: [
+    {
+      id: '1',
+      order: 0,
+      latitude: 10,
+      longitude: 106,
+      altitudeMeters: '30.000',
+      speedMps: '5.000',
+      hoverSeconds: '0.00',
+      type: 'HOME',
+    },
+    {
+      id: '2',
+      order: 1,
+      latitude: 10.1,
+      longitude: 106.1,
+      altitudeMeters: '40.000',
+      speedMps: '6.000',
+      hoverSeconds: '10.00',
+      type: 'WAYPOINT',
+    },
+  ],
+};
+
+function renderPage(children: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
+}
+
+describe('Flight Plan Template pages', () => {
+  beforeEach(() => {
+    request.mockReset();
+    replace.mockReset();
+  });
+
+  it('renders private list states and deletes only after confirmation', async () => {
+    request.mockImplementation((path: string) => {
+      if (path.startsWith('/flight-plan-templates?')) {
+        return Promise.resolve({
+          items: [template],
+          page: 1,
+          pageSize: 20,
+          total: 1,
+          totalPages: 1,
+        });
+      }
+      return Promise.resolve(undefined);
+    });
+    renderPage(<FlightPlanTemplateListPage />);
+    expect(screen.getByRole('status', { name: 'Đang tải mẫu kế hoạch' })).toBeInTheDocument();
+    expect(await screen.findByText('Khảo sát tuyến A')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa mẫu Khảo sát tuyến A' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Xóa mẫu Khảo sát tuyến A?');
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa mẫu' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/flight-plan-templates/7', { method: 'DELETE' }),
+    );
+  });
+
+  it('creates a snapshot through a validated dialog and locks server-owned fields', async () => {
+    request.mockResolvedValue(template);
+    renderPage(
+      <CreateFlightPlanTemplateDialog
+        sourceFlightPlanId="3"
+        sourceFlightPlanName="Kế hoạch nguồn"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thành mẫu' }));
+    fireEvent.change(screen.getByLabelText('Tên mẫu'), { target: { value: 'Mẫu mới' } });
+    fireEvent.change(screen.getByLabelText('Mô tả (không bắt buộc)'), {
+      target: { value: 'Mô tả' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu mẫu' }));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(String((request.mock.calls[0]?.[1] as RequestInit).body)) as Record<
+      string,
+      unknown
+    >;
+    expect(body).toEqual({ sourceFlightPlanId: '3', name: 'Mẫu mới', description: 'Mô tả' });
+    expect(body).not.toHaveProperty('ownerId');
+  });
+
+  it('opens with valid prefilled metadata and no empty error alert', () => {
+    renderPage(
+      <CreateFlightPlanTemplateDialog
+        sourceFlightPlanId="3"
+        sourceFlightPlanName="Quay núi Yên Tử"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thành mẫu' }));
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tên mẫu')).toHaveValue('Quay núi Yên Tử');
+    expect(screen.getByLabelText('Mô tả (không bắt buộc)')).toHaveValue('');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows an accessible inline name error and focuses the invalid field', async () => {
+    renderPage(
+      <CreateFlightPlanTemplateDialog
+        sourceFlightPlanId="3"
+        sourceFlightPlanName="Kế hoạch nguồn"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thành mẫu' }));
+    const nameInput = screen.getByLabelText('Tên mẫu');
+    fireEvent.change(nameInput, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu mẫu' }));
+
+    const inlineError = await screen.findByRole('alert');
+    expect(inlineError).toHaveTextContent('Nhập tên mẫu kế hoạch.');
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+    expect(nameInput).toHaveAttribute('aria-describedby', inlineError.id);
+    expect(nameInput).toHaveFocus();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('keeps form data after an API error and clears the alert after a successful retry', async () => {
+    request
+      .mockRejectedValueOnce(
+        new ApiClientError('raw backend error', {
+          code: 'FLIGHT_PLAN_TEMPLATE_SOURCE_INCOMPLETE',
+          correlationId: 'template-request-1',
+          status: 409,
+        }),
+      )
+      .mockResolvedValueOnce(template);
+    renderPage(
+      <CreateFlightPlanTemplateDialog
+        sourceFlightPlanId="3"
+        sourceFlightPlanName="Kế hoạch nguồn"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thành mẫu' }));
+    fireEvent.change(screen.getByLabelText('Tên mẫu'), { target: { value: 'Mẫu giữ dữ liệu' } });
+    fireEvent.change(screen.getByLabelText('Mô tả (không bắt buộc)'), {
+      target: { value: 'Không xóa khi lỗi' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu mẫu' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Kế hoạch nguồn cần có điểm xuất phát và ít nhất một điểm hành trình.',
+    );
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tên mẫu')).toHaveValue('Mẫu giữ dữ liệu');
+    expect(screen.getByLabelText('Mô tả (không bắt buộc)')).toHaveValue('Không xóa khi lỗi');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu mẫu' }));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('locks duplicate submissions while the create request is pending', async () => {
+    let resolveRequest: ((value: FlightPlanTemplate) => void) | undefined;
+    request.mockReturnValue(
+      new Promise<FlightPlanTemplate>((resolve) => {
+        resolveRequest = resolve;
+      }),
+    );
+    renderPage(
+      <CreateFlightPlanTemplateDialog
+        sourceFlightPlanId="3"
+        sourceFlightPlanName="Kế hoạch nguồn"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thành mẫu' }));
+    const submitButton = screen.getByRole('button', { name: 'Lưu mẫu' });
+    fireEvent.click(submitButton);
+
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(String((request.mock.calls[0]?.[1] as RequestInit).body)) as Record<
+      string,
+      unknown
+    >;
+    expect(body).not.toHaveProperty('description');
+    expect(screen.getByRole('button', { name: 'Đang lưu mẫu...' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Đang lưu mẫu...' }));
+    expect(request).toHaveBeenCalledTimes(1);
+
+    resolveRequest?.(template);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('loads read-only route details and updates metadata without route fields', async () => {
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/flight-plan-templates/7' && init?.method === 'PATCH') {
+        return Promise.resolve({ ...template, name: 'Mẫu đã đổi' });
+      }
+      return Promise.resolve(template);
+    });
+    renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
+    expect(await screen.findByText('Bản đồ mẫu chỉ đọc')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Tọa độ' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Tên mẫu'), { target: { value: 'Mẫu đã đổi' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        '/flight-plan-templates/7',
+        expect.objectContaining({ method: 'PATCH' }),
+      ),
+    );
+    const patchCall = request.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'PATCH',
+    );
+    const body = JSON.parse(String((patchCall?.[1] as RequestInit).body)) as Record<
+      string,
+      unknown
+    >;
+    expect(body).toEqual({ name: 'Mẫu đã đổi', description: 'Tuyến kiểm tra định kỳ' });
+    expect(body).not.toHaveProperty('waypoints');
+  });
+});

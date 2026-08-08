@@ -703,6 +703,34 @@ VÀ THIẾT KẾ UI/UX**
 </tbody>
 </table>
 
+## 4.13. Flight Plan Template Core
+
+**Mức ưu tiên:** Giai đoạn 2 - phạm vi được phê duyệt riêng \| **Mục tiêu:** Cho phép người dùng tái sử dụng một snapshot lộ trình của chính mình mà không phụ thuộc vào Flight Plan nguồn hoặc mở rộng sang tính năng cộng đồng.
+
+| **Hạng mục** | **Đặc tả** |
+|---|---|
+| Tác nhân | User/Pilot hoặc Admin đã đăng nhập, chỉ thao tác trên template và Flight Plan thuộc sở hữu của chính mình. |
+| Tạo template | Người dùng tạo template từ một Flight Plan đang hoạt động, có Home Point và ít nhất một waypoint hợp lệ. Template lưu snapshot tên, mô tả tùy chọn, reserve mặc định và toàn bộ route/waypoint gồm thứ tự, tọa độ, loại điểm, độ cao, tốc độ, thời gian hover. |
+| Tính bất biến | Route snapshot của template không thay đổi khi Flight Plan nguồn được sửa, phân tích, lưu trữ hoặc đổi trạng thái. Template Core không cung cấp chỉnh sửa route snapshot hay lịch sử phiên bản nâng cao; muốn lấy route mới, người dùng tạo template mới. |
+| Quản lý metadata | Chủ sở hữu có thể xem danh sách, tìm kiếm, phân trang, xem chi tiết, đổi tên, cập nhật mô tả và xóa template. Xóa là soft delete để không phá provenance của Flight Plan đã tạo từ template. |
+| Dùng template | Người dùng chọn template của mình, sau đó chọn drone ACTIVE, pin ACTIVE thuộc drone đó, thời gian dự kiến, tên kế hoạch và reserve. Backend tạo Flight Plan `DRAFT` mới cùng waypoint snapshot trong một transaction và thực hiện lại toàn bộ validation hiện hành. |
+| Thiết bị và dữ liệu động | Template không lưu hoặc tái sử dụng `userDroneId`, `batteryId`, `scheduledAt`, analysis, weather, terrain, restricted-zone result, Safety Score hay report. Flight Plan mới phải dùng tài nguyên hiện hành của user và chạy analysis mới. |
+| Authorization | Tất cả API yêu cầu authentication và lọc theo `ownerId` ở backend. Không tiết lộ sự tồn tại của template người khác; truy cập, sửa, xóa hoặc dùng template không thuộc sở hữu trả lỗi not found chuẩn hóa. Client không được gửi `ownerId`. |
+| Validation | Tên sau trim dài 1-160 ký tự; mô tả tối đa 1000 ký tự; ID là số dương; route snapshot phải hoàn chỉnh, thứ tự liên tục từ 0, tọa độ và thông số waypoint hợp lệ. Khi dùng template phải kiểm tra ownership/lifecycle drone-pin, battery-drone match và speed limit của drone đích. |
+| UI/UX | Có mục “Mẫu kế hoạch” trong Workspace, danh sách có loading/empty/error/retry/search/pagination, trang chi tiết có route preview chỉ đọc và metadata, dialog tạo từ Flight Plan, form sửa metadata, xác nhận xóa, CTA “Dùng mẫu” dẫn vào wizard hiện có với route được prefill. |
+| Error handling | Không hiển thị raw backend error. UI phân biệt not found/không còn khả dụng, route không hợp lệ, drone hoặc pin không khả dụng, speed vượt giới hạn, conflict và network/API unavailable; mutation khóa submit lặp và invalidates cache liên quan. |
+| Backward compatibility | Migration chỉ thêm bảng/cột nullable; Flight Plan hiện có không thay đổi hành vi. `sourceTemplateId` của Flight Plan mới là provenance nullable và không tham gia analysis input hoặc state machine. |
+
+**Ngoài phạm vi:** public template marketplace, community sharing, like/rating/comment, tìm kiếm công khai, clone template của user khác, moderation, publish workflow, social profile và version history nâng cao.
+
+**Tiêu chí nghiệm thu:**
+
+1. User tạo được template từ route hoàn chỉnh của mình; route template không đổi sau khi sửa Flight Plan nguồn.
+2. User list/search/page, xem chi tiết, sửa metadata và xóa được template của mình; mọi truy cập chéo owner bị chặn ở backend.
+3. “Dùng mẫu” tạo đúng một Flight Plan `DRAFT` mới với route snapshot, drone/pin/thời gian do user chọn và provenance tới template.
+4. Template không sao chép analysis/provider/safety output; Flight Plan mới phải phân tích lại theo dữ liệu hiện hành.
+5. Migration forward-only, test ownership/validation/snapshot/transaction và UI states pass; lint, type-check và build pass.
+
 # 5. Luồng nghiệp vụ tổng thể
 
 ## 5.1 Luồng tạo và đánh giá kế hoạch bay

@@ -41,6 +41,7 @@ import { useFlightPlanWizardNavigation } from './use-flight-plan-wizard-navigati
 import {
   createEmptyFlightPlanFormValues,
   createFlightPlanFormValues,
+  createFlightPlanTemplateFormValues,
   createFlightPlanRoutePoint,
   getFlightPlanSpeedSpecification,
 } from './flight-plan-wizard-values';
@@ -53,6 +54,12 @@ import { getUiTimeZone } from '@web/lib/date-time';
 import { FormErrorSummary, FormLevelError } from '@web/components/shared/form-validation';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { buttonStyles } from '@web/components/ui/button';
+import {
+  flightPlanTemplateQueryKeys,
+  getFlightPlanTemplate,
+  createFlightPlanFromTemplate,
+} from '@web/features/flight-plan-templates/api/flight-plan-template-api';
+import { getFlightPlanTemplateErrorMessage } from '@web/features/flight-plan-templates/errors/flight-plan-template-error-messages';
 
 const secondaryButtonClassName = buttonStyles();
 
@@ -63,6 +70,7 @@ export type FlightPlanRouteFocus = Readonly<{
 }>;
 type FlightPlanWizardProps =
   | Readonly<{ mode: 'create' }>
+  | Readonly<{ mode: 'template'; templateId: string }>
   | Readonly<{ focus?: FlightPlanRouteFocus; mode: 'edit'; planId: string }>;
 const submittingForms = new WeakSet<HTMLFormElement>();
 
@@ -71,8 +79,9 @@ function FormError({ message }: Readonly<{ message: string | undefined }>) {
 }
 
 export function FlightPlanWizard(props: FlightPlanWizardProps) {
-  const isCreateMode = props.mode === 'create';
-  const planId = isCreateMode ? undefined : props.planId;
+  const isCreateMode = props.mode !== 'edit';
+  const planId = props.mode === 'edit' ? props.planId : undefined;
+  const templateId = props.mode === 'template' ? props.templateId : undefined;
   const routeFocus = props.mode === 'edit' ? props.focus : undefined;
   const { request } = useAuth();
   const queryClient = useQueryClient();
@@ -108,9 +117,14 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   const selectedBatteryId = useWatch({ control: form.control, name: 'batteryId' });
   const selectedRouteWaypoints = useWatch({ control: form.control, name: 'waypoints' });
   const detailQuery = useQuery({
-    enabled: !isCreateMode,
+    enabled: props.mode === 'edit',
     queryKey: flightPlanQueryKeys.detail(planId ?? 'new'),
     queryFn: () => getFlightPlan(request, planId as string),
+  });
+  const templateQuery = useQuery({
+    enabled: props.mode === 'template',
+    queryKey: flightPlanTemplateQueryKeys.detail(templateId ?? 'new'),
+    queryFn: () => getFlightPlanTemplate(request, templateId as string),
   });
   const dronesQuery = useQuery({
     queryKey: droneQueryKeys.drones,
@@ -194,6 +208,12 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   }, [detailQuery.data, form]);
 
   useEffect(() => {
+    if (templateQuery.data === undefined || initializedPlan.current) return;
+    form.reset(createFlightPlanTemplateFormValues(templateQuery.data));
+    initializedPlan.current = true;
+  }, [form, templateQuery.data]);
+
+  useEffect(() => {
     if (isCreateMode || routeFocus === undefined || appliedFocus.current || activePlan === null) {
       return;
     }
@@ -222,10 +242,25 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
         scheduledAt,
         reservePercent: input.reservePercent,
       };
+      const route: readonly RouteWaypointInput[] = input.waypoints.map((waypoint, index) => ({
+        altitudeMeters: waypoint.altitudeMeters,
+        hoverSeconds: waypoint.hoverSeconds,
+        latitude: waypoint.latitude,
+        longitude: waypoint.longitude,
+        order: index,
+        speedMps: waypoint.speedMps,
+        type: index === 0 ? 'HOME' : 'WAYPOINT',
+      }));
       let plan: FlightPlan;
       if (activePlan === null) {
         if (!isCreateMode) {
           throw new Error('Cần tải kế hoạch bay trước khi cập nhật.');
+        }
+        if (props.mode === 'template') {
+          return createFlightPlanFromTemplate(request, props.templateId, {
+            ...metadata,
+            waypoints: route,
+          });
         }
         plan = await createFlightPlan(request, metadata);
       } else {
@@ -236,15 +271,6 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       }
 
       setPersistedPlan(plan);
-      const route: readonly RouteWaypointInput[] = input.waypoints.map((waypoint, index) => ({
-        altitudeMeters: waypoint.altitudeMeters,
-        hoverSeconds: waypoint.hoverSeconds,
-        latitude: waypoint.latitude,
-        longitude: waypoint.longitude,
-        order: index,
-        speedMps: waypoint.speedMps,
-        type: index === 0 ? 'HOME' : 'WAYPOINT',
-      }));
       return replaceFlightPlanWaypoints(request, plan.id, {
         expectedRouteVersion: plan.routeVersion,
         waypoints: route,
@@ -262,11 +288,19 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       setSaveConfirmation(true);
       await queryClient.invalidateQueries({ queryKey: flightPlanQueryKeys.all });
       await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
+      if (props.mode === 'template') {
+        await queryClient.invalidateQueries({ queryKey: flightPlanTemplateQueryKeys.all });
+      }
       queryClient.setQueryData(flightPlanQueryKeys.detail(plan.id), plan);
       if (isCreateMode) router.replace(`/flight-plans/${plan.id}`);
     },
     onError: (error: unknown) => {
-      form.setError('root', { message: getFlightPlanErrorMessage(error, 'save') });
+      form.setError('root', {
+        message:
+          props.mode === 'template'
+            ? getFlightPlanTemplateErrorMessage(error, 'use')
+            : getFlightPlanErrorMessage(error, 'save'),
+      });
     },
   });
 
@@ -417,10 +451,12 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       setConfirmation('exit');
       return;
     }
-    router.push('/flight-plans');
+    router.push(
+      props.mode === 'template' ? `/flight-plan-templates/${props.templateId}` : '/flight-plans',
+    );
   };
 
-  if (detailQuery.isLoading) {
+  if (detailQuery.isLoading || templateQuery.isLoading) {
     return (
       <div
         aria-label="Đang tải kế hoạch bay"
@@ -429,12 +465,13 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       />
     );
   }
-  if (detailQuery.isError) {
+  if (detailQuery.isError || templateQuery.isError) {
+    const error = detailQuery.error ?? templateQuery.error;
     return (
       <QueryErrorState
-        error={detailQuery.error}
-        onRetry={() => void detailQuery.refetch()}
-        resourceName="kế hoạch bay"
+        error={error}
+        onRetry={() => void (detailQuery.isError ? detailQuery.refetch() : templateQuery.refetch())}
+        resourceName={props.mode === 'template' ? 'mẫu kế hoạch' : 'kế hoạch bay'}
       />
     );
   }
@@ -459,7 +496,11 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
         <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
           <div>
             <h1 className="text-2xl font-semibold" id="flight-plan-editor-heading">
-              {activePlan === null ? 'Kế hoạch bay mới' : `Chỉnh sửa ${activePlan.name}`}
+              {props.mode === 'template'
+                ? `Tạo kế hoạch từ ${templateQuery.data?.name ?? 'mẫu'}`
+                : activePlan === null
+                  ? 'Kế hoạch bay mới'
+                  : `Chỉnh sửa ${activePlan.name}`}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Dùng giờ địa phương ({getUiTimeZone()}) và lưu cùng lộ trình hoàn chỉnh.
@@ -579,7 +620,10 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
                 control={form.control}
                 errors={form.formState.errors}
                 fields={waypoints.fields}
-                fitInitialRoute={activePlan !== null && activePlan.waypoints.length > 0}
+                fitInitialRoute={
+                  (activePlan !== null && activePlan.waypoints.length > 0) ||
+                  props.mode === 'template'
+                }
                 isCalculationLoading={calculationQuery.isLoading}
                 isCalculationOutdated={isCalculationOutdated}
                 isRouteDirty={isDirty}
@@ -622,7 +666,11 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
             return;
           }
           setConfirmation(null);
-          router.push('/flight-plans');
+          router.push(
+            props.mode === 'template'
+              ? `/flight-plan-templates/${props.templateId}`
+              : '/flight-plans',
+          );
         }}
         onOpenChange={(open) => !open && setConfirmation(null)}
         open={confirmation !== null}

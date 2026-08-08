@@ -112,7 +112,7 @@ export const updateFlightPlanSchema = z
     }
   });
 
-const waypointInputSchema = z
+export const waypointInputSchema = z
   .object({
     order: z.number().int().min(0).max(2_147_483_647),
     latitude: z.number().finite().min(-90).max(90),

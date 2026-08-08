@@ -16,6 +16,7 @@ import type {
   ListFlightPlansDto,
   MarkFlightPlanReadyDto,
   UpdateFlightPlanDto,
+  WaypointInputDto,
 } from './dto/flight-plan.dto';
 import {
   replaceWaypointsExpectedRouteVersionSchema,
@@ -105,6 +106,7 @@ export class FlightPlansService {
         ownerId: principal.userId,
         userDroneId: dependencies.userDrone.id,
         batteryId: dependencies.battery.id,
+        sourceTemplateId: null,
         name: input.name,
         status: FlightPlanStatus.DRAFT,
         scheduledAt: new Date(input.scheduledAt),
@@ -279,6 +281,7 @@ export class FlightPlansService {
           ownerId: principal.userId,
           userDroneId: dependencies.userDrone.id,
           batteryId: dependencies.battery.id,
+          sourceTemplateId: null,
           name: cloneName(source.name),
           status: FlightPlanStatus.DRAFT,
           scheduledAt: source.scheduledAt,
@@ -290,6 +293,52 @@ export class FlightPlansService {
       await this.waypointStore.clone(manager, source.id, clone.id);
 
       return this.toResponse(manager, clone);
+    });
+  }
+
+  public async getTemplateSourceSnapshot(
+    principal: AuthenticatedPrincipal,
+    id: FlightPlanId,
+  ): Promise<FlightPlanResponse> {
+    return this.dataSource.transaction(async (manager) =>
+      this.toResponse(manager, await this.loadOwnedPlan(manager, id, principal.userId, true, true)),
+    );
+  }
+
+  public async createFromTemplate(
+    principal: AuthenticatedPrincipal,
+    sourceTemplateId: string,
+    input: CreateFlightPlanDto,
+    waypoints: readonly WaypointInputDto[],
+  ): Promise<FlightPlanResponse> {
+    return this.dataSource.transaction(async (manager) => {
+      assertCompleteFlightPlanRoute(waypoints);
+      const dependencies = await this.resolveDependencies(
+        manager,
+        principal.userId,
+        input.userDroneId,
+        input.batteryId,
+        true,
+      );
+      assertWaypointSpeedsWithinDroneLimit(dependencies.userDrone, waypoints);
+      const flightPlan = await manager.getRepository(FlightPlan).save(
+        manager.getRepository(FlightPlan).create({
+          ownerId: principal.userId,
+          userDroneId: dependencies.userDrone.id,
+          batteryId: dependencies.battery.id,
+          sourceTemplateId,
+          name: input.name,
+          status: FlightPlanStatus.DRAFT,
+          scheduledAt: new Date(input.scheduledAt),
+          reservePercent: formatReservePercent(
+            input.reservePercent ?? FLIGHT_PLAN_RESERVE_PERCENT.default,
+          ),
+          routeVersion: 1,
+          archivedAt: null,
+        }),
+      );
+      await this.waypointStore.replace(manager, flightPlan.id, waypoints);
+      return this.toResponse(manager, flightPlan);
     });
   }
 

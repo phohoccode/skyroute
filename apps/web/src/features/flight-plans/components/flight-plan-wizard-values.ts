@@ -1,4 +1,5 @@
 import type { UserDrone } from '@web/features/drones/types';
+import type { FlightPlanTemplate } from '@web/features/flight-plan-templates/types';
 
 import type { FlightPlan, WaypointType } from '../types';
 import {
@@ -47,6 +48,23 @@ export function createFlightPlanFormValues(plan: FlightPlan): FlightPlanFormValu
     scheduledAt: formatDateTimeForInput(plan.scheduledAt),
     userDroneId: plan.userDroneId,
     waypoints: plan.waypoints.map((waypoint) => ({
+      ...createFlightPlanRoutePoint(waypoint.type, waypoint.longitude, waypoint.latitude),
+      altitudeMeters: Number(waypoint.altitudeMeters),
+      hoverSeconds: Number(waypoint.hoverSeconds),
+      speedMps: Number(waypoint.speedMps),
+    })),
+  };
+}
+
+export function createFlightPlanTemplateFormValues(
+  template: FlightPlanTemplate,
+): FlightPlanFormValues {
+  const empty = createEmptyFlightPlanFormValues();
+  return {
+    ...empty,
+    name: template.name,
+    reservePercent: Number(template.reservePercent),
+    waypoints: template.waypoints.map((waypoint) => ({
       ...createFlightPlanRoutePoint(waypoint.type, waypoint.longitude, waypoint.latitude),
       altitudeMeters: Number(waypoint.altitudeMeters),
       hoverSeconds: Number(waypoint.hoverSeconds),

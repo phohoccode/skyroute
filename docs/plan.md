@@ -1,6 +1,6 @@
 # SKYROUTE IMPLEMENTATION PLAN
 
-> Kế hoạch kỹ thuật được dẫn xuất từ `spec.md` phiên bản 1.0 và chỉ áp dụng cho phạm vi MVP. Mục tiêu là triển khai một hệ thống có thể kiểm thử, truy vết và nghiệm thu theo `spec.md` mục 11.
+> Kế hoạch kỹ thuật được dẫn xuất từ `spec.md` phiên bản 1.0. Các mục 1-14 áp dụng cho MVP; mục 15 mở phạm vi Giai đoạn 2 đã được phê duyệt riêng cho Flight Plan Template Core.
 
 ## 1. Phạm vi kế hoạch
 
@@ -14,7 +14,7 @@ Kế hoạch này bao phủ:
 - Flight Log nhập tay/CSV, predicted vs actual;
 - Admin, audit, test, observability và deployment.
 
-Kế hoạch hiện tại không chứa hạng mục Giai đoạn 2, sau MVP hoặc nghiên cứu. Terrain chỉ được triển khai ở mức MVP giới hạn được mô tả trong `spec.md` mục 4.8.
+Ngoài Flight Plan Template Core tại mục 15, kế hoạch hiện tại không chứa hạng mục Giai đoạn 2, sau MVP hoặc nghiên cứu. Terrain chỉ được triển khai ở mức MVP giới hạn được mô tả trong `spec.md` mục 4.8.
 
 ## 2. Kiến trúc tổng thể
 
@@ -531,3 +531,46 @@ Task đầu tiên là `M0.1 — Khởi tạo workspace cho apps/web và apps/api
 ## 14. Điều kiện hoàn tất MVP
 
 MVP hoàn tất khi toàn bộ tiêu chí nghiệm thu trong `spec.md` mục 11 đạt, E2E chính pass, không có lỗ hổng RBAC/ownership đã biết, report có truy vết dữ liệu và hệ thống xử lý được provider thiếu dữ liệu mà không đưa ra kết luận sai.
+
+## 15. Giai đoạn 2 được phê duyệt — Flight Plan Template Core
+
+### 15.1 Phạm vi và dependency
+
+Template Core phụ thuộc trực tiếp vào Identity/ownership (`M1`), Drone/Battery lifecycle (`M2`), Flight Plan/Waypoint transaction và validation (`M3-M4`) cùng app shell/query provider hiện có. Các acceptance task M15 không phải dependency kỹ thuật của phạm vi này. Community Sharing, marketplace, publish/public visibility và mọi social interaction không thuộc kế hoạch này.
+
+### 15.2 Data model và tính bất biến
+
+- `FlightPlanTemplate`: `id`, `ownerId`, `sourceFlightPlanId`, `name`, `description` nullable, `reservePercent`, `deletedAt`, `createdAt`, `updatedAt`; primary/foreign key dùng `BIGINT UNSIGNED`, timestamp dùng `DATETIME(3)` và table dùng InnoDB/`utf8mb4`.
+- `FlightPlanTemplateWaypoint`: `id`, `templateId`, `order`, `geometry POINT SRID 4326`, `altitudeMeters`, `speedMps`, `hoverSeconds`, `type`. Unique `(templateId, order)` và child dùng cascade khi parent thực sự bị xóa; API chỉ soft delete parent.
+- `FlightPlan.sourceTemplateId` nullable ghi provenance. Foreign key `ON DELETE SET NULL`; soft delete template giữ nguyên liên kết trong vận hành bình thường.
+- Snapshot route được ghi một lần trong transaction tạo template và không có endpoint sửa. Sửa Flight Plan nguồn không cập nhật template. Metadata template được update riêng.
+- Template không giữ foreign key đến drone/pin và không giữ scheduled time, analysis, report hoặc provider snapshot.
+
+Migration là forward-only: thêm hai bảng và một cột nullable/index/FK trên `flight_plans`; không backfill và không khóa hành vi record hiện có. `down()` chỉ gỡ các object mới theo thứ tự foreign key an toàn.
+
+### 15.3 Backend contract
+
+- `POST /flight-plan-templates` — tạo snapshot từ `{ sourceFlightPlanId, name, description? }`.
+- `GET /flight-plan-templates` — list của owner, hỗ trợ `page`, `pageSize`, `search`.
+- `GET /flight-plan-templates/:id` — detail cùng waypoint snapshot.
+- `PATCH /flight-plan-templates/:id` — chỉ cập nhật `name`/`description`.
+- `DELETE /flight-plan-templates/:id` — soft delete template thuộc owner.
+- `POST /flight-plan-templates/:id/use` — tạo Flight Plan mới từ `{ name, userDroneId, batteryId, scheduledAt, reservePercent?, waypoints? }`; `waypoints` mặc định là snapshot và chỉ được gửi khi user chỉnh bản prefill trong wizard.
+
+Controller dùng Zod validation tại boundary; service luôn lấy `ownerId` từ authenticated principal. Query detail/mutation phải chứa điều kiện owner và deleted state để chống IDOR. Create-from-template tái sử dụng Flight Plan dependency validation, route validation, speed-limit policy và waypoint persistence trong transaction; kết quả luôn là `DRAFT`, `routeVersion = 1`, không sao chép READY provenance hoặc analysis.
+
+### 15.4 Frontend UX
+
+- Routes: `/flight-plan-templates`, `/flight-plan-templates/[id]`, `/flight-plan-templates/[id]/use`.
+- Flight Plan list cung cấp action mở dialog “Lưu thành mẫu”; dialog chỉ nhận metadata và không làm thay đổi plan nguồn.
+- Template list/detail dùng TanStack Query key riêng, loading/empty/error/retry, search/pagination, metadata edit/delete có confirmation và double-submit lock.
+- Detail dùng MapLibre route preview read-only và danh sách waypoint có label/units; không cung cấp chỉnh sửa route snapshot.
+- Use route tái sử dụng `FlightPlanWizard`; form được prefill name/reserve/waypoints từ template nhưng yêu cầu user chọn drone, battery và thời gian hiện hành. Final submit gọi endpoint `/use` đúng một lần, sau đó invalidates template/flight-plan/dashboard caches và điều hướng đến Flight Plan mới.
+
+### 15.5 Testing và acceptance
+
+- Unit/API integration: DTO, ownership/not-found masking, source completeness, immutable snapshot, metadata-only update, soft delete, active drone/battery, mismatch, speed limit, transaction rollback và provenance.
+- Migration verifier: tables, columns, types, indexes, unique/FK/check constraints và safe down order.
+- Frontend: list states/search/pagination, create dialog, detail/read-only route, metadata update/delete, use wizard prefill, validation/error mapping, submit lock/cache invalidation và navigation permission boundary.
+- E2E/runtime: create template, mutate source and confirm snapshot unchanged, use template with current device inputs, confirm a new DRAFT route and no copied analysis.
+- Completion requires format check, lint, strict type-check, focused/full tests, migration check, production build and manual browser QA when available.
