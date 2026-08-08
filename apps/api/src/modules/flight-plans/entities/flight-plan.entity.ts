@@ -36,6 +36,7 @@ import { Waypoint } from './waypoint.entity';
 @Index('idx_flight_plans_user_drone_id', ['userDroneId'])
 @Index('idx_flight_plans_battery_id', ['batteryId'])
 @Index('idx_flight_plans_source_template_id', ['sourceTemplateId'])
+@Index('idx_flight_plans_source_template_version_id', ['sourceTemplateVersionId'])
 @Index('idx_flight_plans_scheduled_at', ['scheduledAt'])
 @Index('idx_flight_plans_archived_at', ['archivedAt'])
 export class FlightPlan {
@@ -53,6 +54,9 @@ export class FlightPlan {
 
   @Column({ name: 'source_template_id', type: 'bigint', unsigned: true, nullable: true })
   public sourceTemplateId!: string | null;
+
+  @Column({ name: 'source_template_version_id', type: 'bigint', unsigned: true, nullable: true })
+  public sourceTemplateVersionId!: string | null;
 
   @Column({ type: 'varchar', length: 160 })
   public name!: string;

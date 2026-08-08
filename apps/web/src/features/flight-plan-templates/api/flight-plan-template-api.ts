@@ -13,11 +13,13 @@ import type {
 export const flightPlanTemplateQueryKeys = {
   all: ['flight-plan-templates'] as const,
   detail: (id: string) => ['flight-plan-templates', id] as const,
-  list: (filter: FlightPlanTemplateListFilter) =>
-    ['flight-plan-templates', 'list', filter] as const,
+  mine: (filter: FlightPlanTemplateListFilter) =>
+    ['flight-plan-templates', 'mine', filter] as const,
+  public: (filter: FlightPlanTemplateListFilter) =>
+    ['flight-plan-templates', 'public', filter] as const,
 };
 
-function listPath(filter: FlightPlanTemplateListFilter): string {
+function listPath(filter: FlightPlanTemplateListFilter, mine: boolean): string {
   const query = new URLSearchParams({
     page: String(filter.page),
     pageSize: String(filter.pageSize),
@@ -25,16 +27,27 @@ function listPath(filter: FlightPlanTemplateListFilter): string {
   if (filter.search !== undefined && filter.search.trim().length > 0) {
     query.set('search', filter.search.trim());
   }
-  return `/flight-plan-templates?${query.toString()}`;
+  return `/flight-plan-templates${mine ? '/mine' : ''}?${query.toString()}`;
 }
 
-export function getFlightPlanTemplates(
+export function getPublicFlightPlanTemplates(
   request: RequestWithSession,
   filter: FlightPlanTemplateListFilter,
   signal?: AbortSignal,
 ): Promise<FlightPlanTemplateListPage> {
   return request<FlightPlanTemplateListPage>(
-    listPath(filter),
+    listPath(filter, false),
+    signal === undefined ? undefined : { signal },
+  );
+}
+
+export function getMyFlightPlanTemplates(
+  request: RequestWithSession,
+  filter: FlightPlanTemplateListFilter,
+  signal?: AbortSignal,
+): Promise<FlightPlanTemplateListPage> {
+  return request<FlightPlanTemplateListPage>(
+    listPath(filter, true),
     signal === undefined ? undefined : { signal },
   );
 }
@@ -71,6 +84,37 @@ export function updateFlightPlanTemplate(
 
 export function deleteFlightPlanTemplate(request: RequestWithSession, id: string): Promise<void> {
   return request<void>(`/flight-plan-templates/${id}`, { method: 'DELETE' });
+}
+
+function transitionFlightPlanTemplate(
+  request: RequestWithSession,
+  id: string,
+  action: 'archive' | 'publish' | 'unpublish',
+): Promise<FlightPlanTemplate> {
+  return request<FlightPlanTemplate>(`/flight-plan-templates/${id}/${action}`, {
+    method: 'POST',
+  });
+}
+
+export function publishFlightPlanTemplate(
+  request: RequestWithSession,
+  id: string,
+): Promise<FlightPlanTemplate> {
+  return transitionFlightPlanTemplate(request, id, 'publish');
+}
+
+export function unpublishFlightPlanTemplate(
+  request: RequestWithSession,
+  id: string,
+): Promise<FlightPlanTemplate> {
+  return transitionFlightPlanTemplate(request, id, 'unpublish');
+}
+
+export function archiveFlightPlanTemplate(
+  request: RequestWithSession,
+  id: string,
+): Promise<FlightPlanTemplate> {
+  return transitionFlightPlanTemplate(request, id, 'archive');
 }
 
 export function createFlightPlanFromTemplate(

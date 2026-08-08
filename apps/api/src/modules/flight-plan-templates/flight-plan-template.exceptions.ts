@@ -19,3 +19,12 @@ export class FlightPlanTemplateSourceIncompleteException extends ConflictExcepti
     });
   }
 }
+
+export class FlightPlanTemplateStateConflictException extends ConflictException {
+  public constructor(message = 'Flight plan template state does not allow this action') {
+    super({
+      code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_STATE_CONFLICT,
+      message,
+    });
+  }
+}

@@ -1,6 +1,7 @@
 import { ApiClientError } from '@web/features/auth/api/api-client';
 
-export type FlightPlanTemplateAction = 'create' | 'delete' | 'load' | 'update' | 'use';
+export type FlightPlanTemplateAction =
+  'archive' | 'create' | 'load' | 'publish' | 'unpublish' | 'update' | 'use';
 
 export function getFlightPlanTemplateErrorMessage(
   error: unknown,
@@ -12,6 +13,8 @@ export function getFlightPlanTemplateErrorMessage(
         return 'Mẫu kế hoạch không còn khả dụng.';
       case 'FLIGHT_PLAN_TEMPLATE_SOURCE_INCOMPLETE':
         return 'Kế hoạch nguồn cần có điểm xuất phát và ít nhất một điểm hành trình.';
+      case 'FLIGHT_PLAN_TEMPLATE_STATE_CONFLICT':
+        return 'Trạng thái hiện tại của mẫu không cho phép thao tác này. Hãy tải lại và thử lại.';
       case 'FLIGHT_PLAN_NOT_FOUND':
         return 'Kế hoạch nguồn không còn khả dụng.';
       case 'USER_DRONE_UNAVAILABLE':
@@ -34,9 +37,11 @@ export function getFlightPlanTemplateErrorMessage(
     }
   }
   const label: Record<FlightPlanTemplateAction, string> = {
+    archive: 'lưu trữ mẫu kế hoạch',
     create: 'lưu mẫu kế hoạch',
-    delete: 'xóa mẫu kế hoạch',
     load: 'tải mẫu kế hoạch',
+    publish: 'công bố mẫu kế hoạch',
+    unpublish: 'hủy công bố mẫu kế hoạch',
     update: 'cập nhật mẫu kế hoạch',
     use: 'tạo kế hoạch từ mẫu',
   };

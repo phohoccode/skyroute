@@ -536,41 +536,46 @@ MVP hoàn tất khi toàn bộ tiêu chí nghiệm thu trong `spec.md` mục 11 
 
 ### 15.1 Phạm vi và dependency
 
-Template Core phụ thuộc trực tiếp vào Identity/ownership (`M1`), Drone/Battery lifecycle (`M2`), Flight Plan/Waypoint transaction và validation (`M3-M4`) cùng app shell/query provider hiện có. Các acceptance task M15 không phải dependency kỹ thuật của phạm vi này. Community Sharing, marketplace, publish/public visibility và mọi social interaction không thuộc kế hoạch này.
+Template Core phụ thuộc trực tiếp vào Identity/ownership (`M1`), Drone/Battery lifecycle (`M2`), Flight Plan/Waypoint transaction và validation (`M3-M4`) cùng app shell/query provider hiện có. Các acceptance task M15 không phải dependency kỹ thuật của phạm vi này. Phase 1B bổ sung publish/unpublish và public discovery có kiểm soát; marketplace, rating/review/favorite/trending và mọi social interaction vẫn ngoài phạm vi.
 
 ### 15.2 Data model và tính bất biến
 
-- `FlightPlanTemplate`: `id`, `ownerId`, `sourceFlightPlanId`, `name`, `description` nullable, `reservePercent`, `deletedAt`, `createdAt`, `updatedAt`; primary/foreign key dùng `BIGINT UNSIGNED`, timestamp dùng `DATETIME(3)` và table dùng InnoDB/`utf8mb4`.
-- `FlightPlanTemplateWaypoint`: `id`, `templateId`, `order`, `geometry POINT SRID 4326`, `altitudeMeters`, `speedMps`, `hoverSeconds`, `type`. Unique `(templateId, order)` và child dùng cascade khi parent thực sự bị xóa; API chỉ soft delete parent.
-- `FlightPlan.sourceTemplateId` nullable ghi provenance. Foreign key `ON DELETE SET NULL`; soft delete template giữ nguyên liên kết trong vận hành bình thường.
-- Snapshot route được ghi một lần trong transaction tạo template và không có endpoint sửa. Sửa Flight Plan nguồn không cập nhật template. Metadata template được update riêng.
+- `FlightPlanTemplate`: metadata và lifecycle gồm `id`, `ownerId`, `sourceFlightPlanId`, `currentVersionId`, `name`, `description`, `status`, `publishedAt`, `archivedAt`, `deletedAt`, `createdAt`, `updatedAt`.
+- `FlightPlanTemplateVersion`: `id`, `templateId`, `versionNumber`, `reservePercent`, `createdAt`; unique `(templateId, versionNumber)`. Version là immutable.
+- `FlightPlanTemplateVersionWaypoint`: `id`, `versionId`, `order`, `geometry POINT SRID 4326`, `altitudeMeters`, `speedMps`, `hoverSeconds`, `type`; unique `(versionId, order)`.
+- `FlightPlan.sourceTemplateId` và `sourceTemplateVersionId` nullable ghi provenance. Foreign key dùng `ON DELETE SET NULL`; archive/soft delete không phá liên kết.
+- Snapshot route chỉ tồn tại trong version. Phase 1B chưa có endpoint sửa route hoặc tạo version mới; metadata/lifecycle update không thay đổi version.
 - Template không giữ foreign key đến drone/pin và không giữ scheduled time, analysis, report hoặc provider snapshot.
 
-Migration là forward-only: thêm hai bảng và một cột nullable/index/FK trên `flight_plans`; không backfill và không khóa hành vi record hiện có. `down()` chỉ gỡ các object mới theo thứ tự foreign key an toàn.
+Migration Phase 1B là forward-only: thêm lifecycle, bảng version/version-waypoint và provenance version; backfill mỗi template hiện có thành `DRAFT` version 1, copy route cũ, đặt `currentVersionId`, sau đó loại bỏ nguồn waypoint cũ. Không record nào tự publish. `down()` phải khôi phục snapshot hiện hành vào cấu trúc Phase 1A trước khi gỡ object mới.
 
 ### 15.3 Backend contract
 
 - `POST /flight-plan-templates` — tạo snapshot từ `{ sourceFlightPlanId, name, description? }`.
-- `GET /flight-plan-templates` — list của owner, hỗ trợ `page`, `pageSize`, `search`.
-- `GET /flight-plan-templates/:id` — detail cùng waypoint snapshot.
+- `GET /flight-plan-templates` — public discovery chỉ `PUBLISHED`, hỗ trợ `page`, `pageSize`, `search`.
+- `GET /flight-plan-templates/mine` — list của owner ở mọi lifecycle chưa soft-delete.
+- `GET /flight-plan-templates/:id` — owner xem template của mình; non-owner chỉ xem `PUBLISHED`, cùng current version route.
 - `PATCH /flight-plan-templates/:id` — chỉ cập nhật `name`/`description`.
-- `DELETE /flight-plan-templates/:id` — soft delete template thuộc owner.
+- `POST /flight-plan-templates/:id/publish` — owner xác nhận công bố `DRAFT -> PUBLISHED`.
+- `POST /flight-plan-templates/:id/unpublish` — owner đưa `PUBLISHED -> DRAFT`.
+- `POST /flight-plan-templates/:id/archive` — owner đưa `DRAFT/PUBLISHED -> ARCHIVED`; không hard delete.
 - `POST /flight-plan-templates/:id/use` — tạo Flight Plan mới từ `{ name, userDroneId, batteryId, scheduledAt, reservePercent?, waypoints? }`; `waypoints` mặc định là snapshot và chỉ được gửi khi user chỉnh bản prefill trong wizard.
 
-Controller dùng Zod validation tại boundary; service luôn lấy `ownerId` từ authenticated principal. Query detail/mutation phải chứa điều kiện owner và deleted state để chống IDOR. Create-from-template tái sử dụng Flight Plan dependency validation, route validation, speed-limit policy và waypoint persistence trong transaction; kết quả luôn là `DRAFT`, `routeVersion = 1`, không sao chép READY provenance hoặc analysis.
+Controller dùng Zod validation tại boundary; service lấy principal từ auth, không nhận owner/status tùy ý từ client. Public response dùng DTO riêng và không chứa source plan/owner email/private resource. Mutation luôn owner-only; non-owner chỉ detail/use khi `PUBLISHED`. Create-from-template khóa đúng current version trong transaction, tái sử dụng Flight Plan validation và ghi cả template/version provenance; kết quả luôn là `DRAFT`, `routeVersion = 1`, không sao chép READY provenance hoặc analysis.
 
 ### 15.4 Frontend UX
 
 - Routes: `/flight-plan-templates`, `/flight-plan-templates/[id]`, `/flight-plan-templates/[id]/use`.
 - Flight Plan list cung cấp action mở dialog “Lưu thành mẫu”; dialog chỉ nhận metadata và không làm thay đổi plan nguồn.
-- Template list/detail dùng TanStack Query key riêng, loading/empty/error/retry, search/pagination, metadata edit/delete có confirmation và double-submit lock.
+- Template list có tab “Khám phá” và “Mẫu của tôi”, query key `public`/`mine` tách biệt, loading/empty/error/retry/search/pagination; private cache bị xóa khi auth session đổi.
+- Owner detail có metadata edit, publish privacy confirmation, unpublish và archive với double-submit lock. Public detail chỉ đọc, có disclaimer và không render private actions.
 - Detail dùng MapLibre route preview read-only và danh sách waypoint có label/units; không cung cấp chỉnh sửa route snapshot.
 - Use route tái sử dụng `FlightPlanWizard`; form được prefill name/reserve/waypoints từ template nhưng yêu cầu user chọn drone, battery và thời gian hiện hành. Final submit gọi endpoint `/use` đúng một lần, sau đó invalidates template/flight-plan/dashboard caches và điều hướng đến Flight Plan mới.
 
 ### 15.5 Testing và acceptance
 
-- Unit/API integration: DTO, ownership/not-found masking, source completeness, immutable snapshot, metadata-only update, soft delete, active drone/battery, mismatch, speed limit, transaction rollback và provenance.
+- Unit/API integration: DTO privacy, lifecycle transition/idempotency, owner/non-owner matrix, source completeness, immutable version, metadata-only update, archive, active drone/battery, mismatch, speed limit, transaction rollback và template/version provenance.
 - Migration verifier: tables, columns, types, indexes, unique/FK/check constraints và safe down order.
-- Frontend: list states/search/pagination, create dialog, detail/read-only route, metadata update/delete, use wizard prefill, validation/error mapping, submit lock/cache invalidation và navigation permission boundary.
-- E2E/runtime: create template, mutate source and confirm snapshot unchanged, use template with current device inputs, confirm a new DRAFT route and no copied analysis.
+- Frontend: public/mine tabs, cache isolation, lifecycle badges/actions, privacy confirmation, public detail/disclaimer, use wizard prefill, validation/error mapping, submit lock và permission boundary.
+- E2E/runtime hai tài khoản: A tạo DRAFT (B không thấy), A publish (B discover/detail/use), B không mutation được, A unpublish (B mất quyền), route/version bất biến và plan mới không có copied analysis.
 - Completion requires format check, lint, strict type-check, focused/full tests, migration check, production build and manual browser QA when available.

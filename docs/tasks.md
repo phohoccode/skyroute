@@ -307,7 +307,7 @@ M0-M14             -> M15 MVP acceptance and release
 # M16 — Flight Plan Template Core (Giai đoạn 2 được phê duyệt)
 
 **Depends on:** `M1`, `M2`, `M3`, `M4`. M15 không phải dependency kỹ thuật của milestone này theo phê duyệt change management.
-**Ngoài phạm vi:** public marketplace, community sharing, publish/public visibility, like/rating/comment, tìm kiếm công khai, clone template user khác, moderation và version history nâng cao.
+**Ngoài phạm vi:** marketplace, favorite, like/rating/review/comment, trending/ranking, social profile, moderation UI và version-history UI nâng cao. Phase 1B public discovery chỉ đọc đối với template được owner chủ động publish.
 
 - [x] [P0] `M16.1` Audit Flight Plan/Waypoint, wizard, ownership, validation, query key và UI primitive hiện có; cập nhật `spec.md`, `plan.md`, `tasks.md` trước khi code.
 - [x] [P0] `M16.2` Tạo migration forward-only cho `flight_plan_templates`, `flight_plan_template_waypoints` và provenance nullable `flight_plans.source_template_id`, gồm index/FK/unique/check/down an toàn.
@@ -318,9 +318,17 @@ M0-M14             -> M15 MVP acceptance and release
 - [x] [P0] `M16.7` Thêm action/dialog lưu Flight Plan thành template; form sửa metadata và xác nhận xóa có validation, submit lock và cache invalidation.
 - [x] [P0] `M16.8` Tái sử dụng Flight Plan Wizard cho use-template: prefill route/name/reserve, yêu cầu drone/pin/time hiện hành, submit đúng một lần và điều hướng đến DRAFT mới.
 - [x] [P0] `M16.9` Bổ sung frontend tests cho navigation, list/search/page, create/detail/update/delete, read-only preview, wizard prefill/use, errors, accessibility cơ bản và cache invalidation.
-- [ ] [P0] `M16.10` Chạy migration check, format, lint, type-check, focused/full tests, verifier, production build và manual browser QA nếu khả dụng; đối chiếu toàn bộ acceptance criteria tại `spec.md` mục 4.13.
+- [x] [P0] `M16.10` Chạy migration check, format, lint, type-check, focused/full tests, verifier, production build và manual browser QA nếu khả dụng; đối chiếu toàn bộ acceptance criteria tại `spec.md` mục 4.13.
+- [x] [P0] `M16.11` Phê duyệt và cập nhật change gate Phase 1B trong constitution/spec/plan/tasks và tài liệu Template Core trước khi code.
+- [x] [P0] `M16.12` Tạo migration forward-only cho lifecycle, immutable template versions/version waypoints và `source_template_version_id`; backfill template hiện có thành DRAFT version 1, không tự publish.
+- [x] [P0] `M16.13` Implement entity/DTO/policy lifecycle `DRAFT/PUBLISHED/HIDDEN/ARCHIVED`, public response privacy và transition publish/unpublish/archive owner-only.
+- [x] [P0] `M16.14` Implement public discovery, mine list, permission-aware detail/use và provenance template/version; ngăn IDOR và mutation chéo owner.
+- [x] [P0] `M16.15` Bổ sung backend/migration tests cho backfill, immutable version, lifecycle matrix, public DTO privacy, cross-user access/use và transaction rollback.
+- [x] [P0] `M16.16` Implement frontend tab “Khám phá”/“Mẫu của tôi”, public/private query keys, status badges, owner actions, privacy confirmation, public detail/disclaimer và auth cache isolation.
+- [x] [P0] `M16.17` Bổ sung frontend tests cho discovery/mine states, lifecycle actions, permission rendering, public DTO privacy, use flow và cache invalidation.
+- [x] [P0] `M16.18` Chạy migration/runtime E2E hai tài khoản, full validation/build/verifier và cập nhật inventory; chỉ hoàn tất Phase 1B khi toàn bộ acceptance criteria pass.
 
-**Hoàn thành khi:** user quản lý được template của chính mình, snapshot không đổi theo plan nguồn, dùng template tạo đúng một Flight Plan DRAFT mới với device/time hiện hành, mọi IDOR bị chặn và toàn bộ validation bắt buộc pass.
+**Hoàn thành khi:** Phase 1A vẫn hoạt động; owner quản lý/publish được template, non-owner chỉ discover/detail/use `PUBLISHED`, version snapshot và provenance bất biến, DTO công khai không rò dữ liệu riêng, mọi IDOR bị chặn và toàn bộ validation bắt buộc pass.
 
 # Task đầu tiên đề xuất
 

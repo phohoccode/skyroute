@@ -2,25 +2,29 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CircleAlert, Play, RefreshCw, Trash2 } from 'lucide-react';
+import { Archive, ArrowLeft, CircleAlert, Globe2, GlobeLock, Play, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'nextjs-toploader/app';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { FieldErrorMessage, FormLevelError } from '@web/components/shared/form-validation';
+import { StatusBadge } from '@web/components/status/status-badge';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { Button, buttonStyles } from '@web/components/ui/button';
 import { Input, Textarea } from '@web/components/ui/form-controls';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 
 import {
-  deleteFlightPlanTemplate,
+  archiveFlightPlanTemplate,
   flightPlanTemplateQueryKeys,
   getFlightPlanTemplate,
+  publishFlightPlanTemplate,
+  unpublishFlightPlanTemplate,
   updateFlightPlanTemplate,
 } from '../api/flight-plan-template-api';
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
+import { flightPlanTemplateStatusPresentations } from '../template-status-presentation';
+import type { FlightPlanTemplateAction } from '../errors/flight-plan-template-error-messages';
 import {
   flightPlanTemplateMetadataSchema,
   type FlightPlanTemplateMetadataValues,
@@ -30,11 +34,35 @@ import { FlightPlanTemplateRoutePreview } from './flight-plan-template-route-pre
 const linkButtonClassName = buttonStyles();
 const primaryLinkClassName = buttonStyles({ variant: 'primary' });
 
+type LifecycleAction = 'archive' | 'publish' | 'unpublish';
+
+const lifecycleDialogContent: Readonly<
+  Record<LifecycleAction, Readonly<{ actionLabel: string; description: string; title: string }>>
+> = {
+  publish: {
+    actionLabel: 'Công bố mẫu',
+    title: 'Công bố mẫu kế hoạch?',
+    description:
+      'Tên, mô tả và lộ trình của mẫu sẽ được chia sẻ để người dùng SkyRoute khác có thể xem và dùng làm điểm bắt đầu.',
+  },
+  unpublish: {
+    actionLabel: 'Hủy công bố',
+    title: 'Hủy công bố mẫu?',
+    description:
+      'Người dùng khác sẽ không thể tìm thấy hoặc dùng mẫu cho kế hoạch mới. Kế hoạch đã tạo trước đó không bị thay đổi.',
+  },
+  archive: {
+    actionLabel: 'Lưu trữ mẫu',
+    title: 'Lưu trữ mẫu?',
+    description:
+      'Mẫu sẽ chuyển sang chỉ đọc và không thể dùng cho kế hoạch mới. Kế hoạch đã tạo trước đó không bị thay đổi.',
+  },
+};
+
 export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ templateId: string }>) {
   const { request } = useAuth();
-  const router = useRouter();
   const queryClient = useQueryClient();
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [lifecycleAction, setLifecycleAction] = useState<LifecycleAction | null>(null);
   const form = useForm<FlightPlanTemplateMetadataValues>({
     defaultValues: { name: '', description: '' },
     resolver: zodResolver(flightPlanTemplateMetadataSchema),
@@ -64,11 +92,16 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
     onError: (error: unknown) =>
       form.setError('root', { message: getFlightPlanTemplateErrorMessage(error, 'update') }),
   });
-  const deleteMutation = useMutation({
-    mutationFn: () => deleteFlightPlanTemplate(request, templateId),
-    onSuccess: async () => {
+  const lifecycleMutation = useMutation({
+    mutationFn: (action: LifecycleAction) => {
+      if (action === 'publish') return publishFlightPlanTemplate(request, templateId);
+      if (action === 'unpublish') return unpublishFlightPlanTemplate(request, templateId);
+      return archiveFlightPlanTemplate(request, templateId);
+    },
+    onSuccess: async (template) => {
+      setLifecycleAction(null);
+      queryClient.setQueryData(flightPlanTemplateQueryKeys.detail(template.id), template);
       await queryClient.invalidateQueries({ queryKey: flightPlanTemplateQueryKeys.all });
-      router.replace('/flight-plan-templates');
     },
   });
   const formErrorMessage = form.formState.errors.root?.message?.trim();
@@ -94,6 +127,9 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
   }
 
   const template = templateQuery.data;
+  const canUse =
+    template.status === 'PUBLISHED' || (template.isOwner && template.status === 'DRAFT');
+  const lifecycleDialog = lifecycleAction === null ? null : lifecycleDialogContent[lifecycleAction];
   return (
     <section aria-labelledby="template-detail-heading" className="mx-auto max-w-6xl space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
@@ -107,19 +143,68 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
           <h1 className="mt-2 text-2xl font-semibold" id="template-detail-heading">
             {template.name}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Snapshot chỉ đọc gồm {template.waypointCount} điểm lộ trình.
-          </p>
+          {template.status === 'PUBLISHED' ? (
+            <p className="mt-1 break-words text-sm text-muted-foreground">
+              Bởi {template.author.displayName}
+            </p>
+          ) : null}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <StatusBadge presentation={flightPlanTemplateStatusPresentations[template.status]} />
+            <p className="text-sm text-muted-foreground">
+              Snapshot phiên bản {template.versionNumber} gồm {template.waypointCount} điểm lộ
+              trình.
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link className={primaryLinkClassName} href={`/flight-plan-templates/${template.id}/use`}>
-            <Play aria-hidden="true" className="size-4" /> Dùng mẫu
-          </Link>
-          <button className={linkButtonClassName} onClick={() => setDeleteOpen(true)} type="button">
-            <Trash2 aria-hidden="true" className="size-4" /> Xóa
-          </button>
+          {canUse ? (
+            <Link
+              className={primaryLinkClassName}
+              href={`/flight-plan-templates/${template.id}/use`}
+            >
+              <Play aria-hidden="true" className="size-4" /> Dùng mẫu
+            </Link>
+          ) : null}
+          {!template.isOwner || template.status !== 'DRAFT' ? null : (
+            <button
+              className={linkButtonClassName}
+              onClick={() => setLifecycleAction('publish')}
+              type="button"
+            >
+              <Globe2 aria-hidden="true" className="size-4" /> Công bố
+            </button>
+          )}
+          {!template.isOwner || template.status !== 'PUBLISHED' ? null : (
+            <button
+              className={linkButtonClassName}
+              onClick={() => setLifecycleAction('unpublish')}
+              type="button"
+            >
+              <GlobeLock aria-hidden="true" className="size-4" /> Hủy công bố
+            </button>
+          )}
+          {!template.isOwner ||
+          (template.status !== 'DRAFT' && template.status !== 'PUBLISHED') ? null : (
+            <button
+              className={linkButtonClassName}
+              onClick={() => setLifecycleAction('archive')}
+              type="button"
+            >
+              <Archive aria-hidden="true" className="size-4" /> Lưu trữ
+            </button>
+          )}
         </div>
       </header>
+
+      {template.isOwner ? null : (
+        <div className="border-l-4 border-l-primary bg-muted/40 p-4 text-sm">
+          <p className="font-medium">Mẫu công khai chỉ là điểm bắt đầu.</p>
+          <p className="mt-1 text-muted-foreground">
+            Hãy chọn drone, pin và thời gian của bạn, kiểm tra lại lộ trình và chạy phân tích mới
+            trước chuyến bay.
+          </p>
+        </div>
+      )}
 
       <FlightPlanTemplateRoutePreview template={template} />
 
@@ -153,71 +238,93 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
           </table>
         </div>
 
-        <form
-          className="space-y-4"
-          onSubmit={form.handleSubmit((values) => updateMutation.mutate(values))}
-        >
-          <h2 className="text-lg font-semibold">Thông tin mẫu</h2>
-          {formErrorMessage ? <FormLevelError>{formErrorMessage}</FormLevelError> : null}
-          <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="template-detail-name">
-              Tên mẫu
-            </label>
-            <Input
-              aria-describedby={nameError === undefined ? undefined : 'template-detail-name-error'}
-              aria-invalid={nameError === undefined ? undefined : true}
-              id="template-detail-name"
-              maxLength={160}
-              {...form.register('name')}
-            />
-            <FieldErrorMessage id="template-detail-name-error" message={nameError} />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="template-detail-description">
-              Mô tả
-            </label>
-            <Textarea
-              aria-describedby={
-                descriptionError === undefined ? undefined : 'template-detail-description-error'
-              }
-              aria-invalid={descriptionError === undefined ? undefined : true}
-              id="template-detail-description"
-              maxLength={1000}
-              {...form.register('description')}
-            />
-            <FieldErrorMessage id="template-detail-description-error" message={descriptionError} />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Pin dự phòng mặc định: {Number(template.reservePercent)}%
-          </p>
-          <Button
-            pending={updateMutation.isPending}
-            pendingLabel="Đang lưu..."
-            type="submit"
-            variant="primary"
+        {template.isOwner && template.status !== 'ARCHIVED' && template.status !== 'HIDDEN' ? (
+          <form
+            className="space-y-4"
+            onSubmit={form.handleSubmit((values) => updateMutation.mutate(values))}
           >
-            Lưu thông tin
-          </Button>
-        </form>
+            <h2 className="text-lg font-semibold">Thông tin mẫu</h2>
+            {formErrorMessage ? <FormLevelError>{formErrorMessage}</FormLevelError> : null}
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="template-detail-name">
+                Tên mẫu
+              </label>
+              <Input
+                aria-describedby={
+                  nameError === undefined ? undefined : 'template-detail-name-error'
+                }
+                aria-invalid={nameError === undefined ? undefined : true}
+                id="template-detail-name"
+                maxLength={160}
+                {...form.register('name')}
+              />
+              <FieldErrorMessage id="template-detail-name-error" message={nameError} />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="template-detail-description">
+                Mô tả
+              </label>
+              <Textarea
+                aria-describedby={
+                  descriptionError === undefined ? undefined : 'template-detail-description-error'
+                }
+                aria-invalid={descriptionError === undefined ? undefined : true}
+                id="template-detail-description"
+                maxLength={1000}
+                {...form.register('description')}
+              />
+              <FieldErrorMessage
+                id="template-detail-description-error"
+                message={descriptionError}
+              />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Pin dự phòng mặc định: {Number(template.reservePercent)}%
+            </p>
+            <Button
+              pending={updateMutation.isPending}
+              pendingLabel="Đang lưu..."
+              type="submit"
+              variant="primary"
+            >
+              Lưu thông tin
+            </Button>
+          </form>
+        ) : (
+          <aside className="space-y-3 border-l pl-5">
+            <h2 className="text-lg font-semibold">Thông tin mẫu</h2>
+            <p className="text-sm text-muted-foreground">
+              {template.description ?? 'Không có mô tả.'}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Pin dự phòng mặc định: {Number(template.reservePercent)}%
+            </p>
+          </aside>
+        )}
       </div>
 
-      <ConfirmationDialog
-        actionLabel="Xóa mẫu"
-        description="Mẫu sẽ không còn dùng được. Kế hoạch đã tạo trước đó không bị thay đổi."
-        intent="destructive"
-        onConfirm={() => deleteMutation.mutate()}
-        onOpenChange={setDeleteOpen}
-        open={deleteOpen}
-        pending={deleteMutation.isPending}
-        pendingLabel="Đang xóa..."
-        title={`Xóa mẫu ${template.name}?`}
-      >
-        {deleteMutation.isError ? (
-          <p className="text-sm text-destructive" role="alert">
-            {getFlightPlanTemplateErrorMessage(deleteMutation.error, 'delete')}
-          </p>
-        ) : null}
-      </ConfirmationDialog>
+      {lifecycleDialog === null || lifecycleAction === null ? null : (
+        <ConfirmationDialog
+          actionLabel={lifecycleDialog.actionLabel}
+          description={lifecycleDialog.description}
+          intent={lifecycleAction === 'archive' ? 'destructive' : 'default'}
+          onConfirm={() => lifecycleMutation.mutate(lifecycleAction)}
+          onOpenChange={(open) => !open && setLifecycleAction(null)}
+          open
+          pending={lifecycleMutation.isPending}
+          pendingLabel="Đang xử lý..."
+          title={`${lifecycleDialog.title.replace('?', '')} ${template.name}?`}
+        >
+          {lifecycleMutation.isError ? (
+            <p className="text-sm text-destructive" role="alert">
+              {getFlightPlanTemplateErrorMessage(
+                lifecycleMutation.error,
+                lifecycleAction as FlightPlanTemplateAction,
+              )}
+            </p>
+          ) : null}
+        </ConfirmationDialog>
+      )}
     </section>
   );
 }

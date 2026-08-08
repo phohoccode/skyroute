@@ -21,6 +21,7 @@ export type FlightPlanListResponse = Readonly<{
   name: string;
   reservePercent: string;
   sourceTemplateId: string | null;
+  sourceTemplateVersionId: string | null;
   routeComplete: boolean;
   routeVersion: number;
   scheduledAt: Date;
@@ -50,6 +51,7 @@ export function toFlightPlanListResponse(
     scheduledAt: flightPlan.scheduledAt,
     reservePercent: flightPlan.reservePercent,
     sourceTemplateId: flightPlan.sourceTemplateId,
+    sourceTemplateVersionId: flightPlan.sourceTemplateVersionId,
     routeVersion: flightPlan.routeVersion,
     routeComplete,
     archived: flightPlan.archivedAt !== null,

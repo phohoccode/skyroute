@@ -40,16 +40,16 @@ function waypointType(row: WaypointRow): WaypointType {
 export class FlightPlanTemplateWaypointStore {
   public async list(
     manager: EntityManager,
-    templateId: string,
+    versionId: string,
   ): Promise<readonly WaypointResponse[]> {
     const result = rows(
       (await manager.query(
         `SELECT \`id\`, \`order\`, \`altitude_meters\`, \`speed_mps\`, \`hover_seconds\`, \`type\`,
                 ST_AsText(\`geometry\`, 'axis-order=long-lat') AS \`geometry_wkt\`
-           FROM \`flight_plan_template_waypoints\`
-          WHERE \`template_id\` = ?
+           FROM \`flight_plan_template_version_waypoints\`
+          WHERE \`version_id\` = ?
           ORDER BY \`order\` ASC, \`id\` ASC`,
-        [templateId],
+        [versionId],
       )) as unknown,
     );
 
@@ -70,19 +70,20 @@ export class FlightPlanTemplateWaypointStore {
 
   public async replace(
     manager: EntityManager,
-    templateId: string,
+    versionId: string,
     waypoints: readonly WaypointInputDto[],
   ): Promise<void> {
-    await manager.query('DELETE FROM `flight_plan_template_waypoints` WHERE `template_id` = ?', [
-      templateId,
-    ]);
+    await manager.query(
+      'DELETE FROM `flight_plan_template_version_waypoints` WHERE `version_id` = ?',
+      [versionId],
+    );
     for (const waypoint of waypoints) {
       await manager.query(
-        `INSERT INTO \`flight_plan_template_waypoints\`
-          (\`template_id\`, \`order\`, \`geometry\`, \`altitude_meters\`, \`speed_mps\`, \`hover_seconds\`, \`type\`)
+        `INSERT INTO \`flight_plan_template_version_waypoints\`
+          (\`version_id\`, \`order\`, \`geometry\`, \`altitude_meters\`, \`speed_mps\`, \`hover_seconds\`, \`type\`)
          VALUES (?, ?, ${WAYPOINT_GEOMETRY_FROM_WKT_SQL}, ?, ?, ?, ?)`,
         [
-          templateId,
+          versionId,
           waypoint.order,
           toWaypointPointWkt(waypoint),
           waypoint.altitudeMeters.toFixed(3),

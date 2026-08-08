@@ -44,6 +44,7 @@ che một blocker và không phải chứng nhận an toàn.
 - Đăng ký, đăng nhập, làm mới phiên, đăng xuất, cập nhật tên hiển thị và đổi mật khẩu.
 - Quản lý drone, cấu hình tùy chỉnh và pin; dữ liệu luôn được giới hạn theo quyền sở hữu.
 - Tạo, sửa, sao chép và lưu trữ kế hoạch bay.
+- Lưu Flight Plan thành template riêng tư, chủ động công bố/hủy công bố, khám phá template đã công bố và tạo kế hoạch mới từ snapshot bất biến.
 - Chọn drone, pin, thời gian dự kiến và tỷ lệ pin dự phòng.
 - Thiết kế lộ trình trên MapLibre với Home Point, waypoint, kéo thả, sắp xếp và chỉnh thông số.
 - Xem khu vực hạn chế đã phát hành trên bản đồ và trong kết quả phân tích.
@@ -80,6 +81,21 @@ che một blocker và không phải chứng nhận an toàn.
 ```
 
 Thay đổi lộ trình hoặc input phân tích làm tăng phiên bản và khiến kết quả cũ trở thành lỗi thời.
+
+### Mẫu kế hoạch bay
+
+```text
+Flight Plan có route hoàn chỉnh
+→ Lưu thành mẫu DRAFT riêng tư
+→ Công bố có xác nhận
+→ Người dùng khác khám phá và xem route chỉ đọc
+→ Dùng mẫu với drone, pin và thời gian của chính mình
+→ Tạo Flight Plan DRAFT mới và chạy phân tích mới
+```
+
+Template chỉ giữ snapshot route cần tái sử dụng. Hệ thống không sao chép thiết bị, thời gian bay,
+weather, analysis, Safety Score hoặc report. Marketplace, rating/review/favorite và các tính năng
+social không thuộc Template Core.
 
 ### Nhật ký chuyến bay
 

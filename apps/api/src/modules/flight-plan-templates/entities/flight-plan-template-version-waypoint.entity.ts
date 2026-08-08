@@ -2,18 +2,18 @@ import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } 
 
 import { WaypointType } from '@api/modules/flight-plans/entities/flight-plan.enums';
 
-import { FlightPlanTemplate } from './flight-plan-template.entity';
+import { FlightPlanTemplateVersion } from './flight-plan-template-version.entity';
 
-@Entity({ name: 'flight_plan_template_waypoints' })
-@Index('uq_flight_plan_template_waypoints_template_order', ['templateId', 'order'], {
+@Entity({ name: 'flight_plan_template_version_waypoints' })
+@Index('uq_flight_plan_template_version_waypoints_version_order', ['versionId', 'order'], {
   unique: true,
 })
-export class FlightPlanTemplateWaypoint {
+export class FlightPlanTemplateVersionWaypoint {
   @PrimaryGeneratedColumn({ type: 'bigint', unsigned: true })
   public id!: string;
 
-  @Column({ name: 'template_id', type: 'bigint', unsigned: true })
-  public templateId!: string;
+  @Column({ name: 'version_id', type: 'bigint', unsigned: true })
+  public versionId!: string;
 
   @Column({ name: 'order', type: 'int', unsigned: true })
   public order!: number;
@@ -33,10 +33,10 @@ export class FlightPlanTemplateWaypoint {
   @Column({ type: 'enum', enum: WaypointType })
   public type!: WaypointType;
 
-  @ManyToOne(() => FlightPlanTemplate, (template) => template.waypoints, {
+  @ManyToOne(() => FlightPlanTemplateVersion, (version) => version.waypoints, {
     onDelete: 'CASCADE',
     onUpdate: 'RESTRICT',
   })
-  @JoinColumn({ name: 'template_id', referencedColumnName: 'id' })
-  public template!: FlightPlanTemplate;
+  @JoinColumn({ name: 'version_id', referencedColumnName: 'id' })
+  public version!: FlightPlanTemplateVersion;
 }

@@ -65,6 +65,23 @@ export class FlightPlanTemplatesController {
     return this.templates.list(principal, filter);
   }
 
+  @Get('mine')
+  public listMine(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Query(new ZodValidationPipe(listFlightPlanTemplatesSchema))
+    filter: ListFlightPlanTemplatesDto,
+  ): Promise<
+    Readonly<{
+      items: readonly FlightPlanTemplateListItemResponse[];
+      page: number;
+      pageSize: number;
+      total: number;
+      totalPages: number;
+    }>
+  > {
+    return this.templates.listMine(principal, filter);
+  }
+
   @Get(':id')
   public getById(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
@@ -81,6 +98,30 @@ export class FlightPlanTemplatesController {
     input: UpdateFlightPlanTemplateDto,
   ): Promise<FlightPlanTemplateResponse> {
     return this.templates.update(principal, id, input);
+  }
+
+  @Post(':id/publish')
+  public publish(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+  ): Promise<FlightPlanTemplateResponse> {
+    return this.templates.publish(principal, id);
+  }
+
+  @Post(':id/unpublish')
+  public unpublish(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+  ): Promise<FlightPlanTemplateResponse> {
+    return this.templates.unpublish(principal, id);
+  }
+
+  @Post(':id/archive')
+  public archive(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+  ): Promise<FlightPlanTemplateResponse> {
+    return this.templates.archive(principal, id);
   }
 
   @Delete(':id')

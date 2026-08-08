@@ -6,15 +6,22 @@ import type {
 } from '@web/features/flight-plans/types';
 
 export type FlightPlanTemplateListItem = Readonly<{
+  author: Readonly<{ displayName: string }>;
   createdAt: string;
   description: string | null;
   id: string;
+  isOwner: boolean;
   name: string;
+  publishedAt: string | null;
   reservePercent: string;
-  sourceFlightPlanId: string | null;
+  status: FlightPlanTemplateStatus;
   updatedAt: string;
+  versionId: string;
+  versionNumber: number;
   waypointCount: number;
 }>;
+
+export type FlightPlanTemplateStatus = 'ARCHIVED' | 'DRAFT' | 'HIDDEN' | 'PUBLISHED';
 
 export type FlightPlanTemplate = FlightPlanTemplateListItem &
   Readonly<{ waypoints: readonly FlightPlanWaypoint[] }>;

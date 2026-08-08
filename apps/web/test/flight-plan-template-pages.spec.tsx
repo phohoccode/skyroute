@@ -12,7 +12,12 @@ import type { FlightPlanTemplate } from '@web/features/flight-plan-templates/typ
 const request = vi.fn();
 const replace = vi.fn();
 
-vi.mock('@web/features/auth/hooks/use-auth', () => ({ useAuth: () => ({ request }) }));
+vi.mock('@web/features/auth/hooks/use-auth', () => ({
+  useAuth: () => ({
+    request,
+    user: { displayName: 'Người xem B', email: 'viewer-b@example.test', id: '22', role: 'USER' },
+  }),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
 vi.mock(
   '@web/features/flight-plan-templates/components/flight-plan-template-route-preview',
@@ -20,11 +25,16 @@ vi.mock(
 );
 
 const template: FlightPlanTemplate = {
+  author: { displayName: 'Nguyễn Quốc Việt' },
   id: '7',
-  sourceFlightPlanId: '3',
+  isOwner: true,
   name: 'Khảo sát tuyến A',
   description: 'Tuyến kiểm tra định kỳ',
+  status: 'DRAFT',
+  publishedAt: null,
   reservePercent: '25.00',
+  versionId: '11',
+  versionNumber: 1,
   waypointCount: 2,
   createdAt: '2026-08-01T00:00:00.000Z',
   updatedAt: '2026-08-02T00:00:00.000Z',
@@ -63,9 +73,9 @@ describe('Flight Plan Template pages', () => {
     replace.mockReset();
   });
 
-  it('renders private list states and deletes only after confirmation', async () => {
+  it('separates public discovery from private templates and archives only after confirmation', async () => {
     request.mockImplementation((path: string) => {
-      if (path.startsWith('/flight-plan-templates?')) {
+      if (path.startsWith('/flight-plan-templates/mine?')) {
         return Promise.resolve({
           items: [template],
           page: 1,
@@ -74,17 +84,61 @@ describe('Flight Plan Template pages', () => {
           totalPages: 1,
         });
       }
+      if (path.startsWith('/flight-plan-templates?')) {
+        return Promise.resolve({ items: [], page: 1, pageSize: 20, total: 0, totalPages: 0 });
+      }
       return Promise.resolve(undefined);
     });
     renderPage(<FlightPlanTemplateListPage />);
     expect(screen.getByRole('status', { name: 'Đang tải mẫu kế hoạch' })).toBeInTheDocument();
+    expect(await screen.findByText('Chưa có mẫu được công bố')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Mẫu của tôi' }));
     expect(await screen.findByText('Khảo sát tuyến A')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa mẫu Khảo sát tuyến A' }));
-    expect(screen.getByRole('alertdialog')).toHaveTextContent('Xóa mẫu Khảo sát tuyến A?');
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa mẫu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ mẫu Khảo sát tuyến A' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Lưu trữ mẫu Khảo sát tuyến A?');
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ mẫu' }));
     await waitFor(() =>
-      expect(request).toHaveBeenCalledWith('/flight-plan-templates/7', { method: 'DELETE' }),
+      expect(request).toHaveBeenCalledWith('/flight-plan-templates/7/archive', { method: 'POST' }),
     );
+  });
+
+  it('shows the real owner on public cards without leaking identity fields or duplicating mine attribution', async () => {
+    request.mockImplementation((path: string) => {
+      if (path.startsWith('/flight-plan-templates/mine?')) {
+        return Promise.resolve({
+          items: [template],
+          page: 1,
+          pageSize: 20,
+          total: 1,
+          totalPages: 1,
+        });
+      }
+      return Promise.resolve({
+        items: [
+          {
+            ...template,
+            isOwner: false,
+            status: 'PUBLISHED',
+            publishedAt: '2026-08-03T00:00:00.000Z',
+          },
+        ],
+        page: 1,
+        pageSize: 20,
+        total: 1,
+        totalPages: 1,
+      });
+    });
+
+    renderPage(<FlightPlanTemplateListPage />);
+
+    expect(await screen.findByText('Bởi Nguyễn Quốc Việt')).toBeInTheDocument();
+    expect(screen.queryByText(/viewer-b@example\.test/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Người xem B')).not.toBeInTheDocument();
+    expect(screen.queryByText('owner-1')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Mẫu của tôi' }));
+    expect(await screen.findByText('Khảo sát tuyến A')).toBeInTheDocument();
+    expect(screen.queryByText(/^Bởi /)).not.toBeInTheDocument();
   });
 
   it('creates a snapshot through a validated dialog and locks server-owned fields', async () => {
@@ -224,6 +278,7 @@ describe('Flight Plan Template pages', () => {
     expect(await screen.findByText('Bản đồ mẫu chỉ đọc')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Tọa độ' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Tên mẫu')).toHaveValue('Khảo sát tuyến A'));
     fireEvent.change(screen.getByLabelText('Tên mẫu'), { target: { value: 'Mẫu đã đổi' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin' }));
     await waitFor(() =>
@@ -241,5 +296,56 @@ describe('Flight Plan Template pages', () => {
     >;
     expect(body).toEqual({ name: 'Mẫu đã đổi', description: 'Tuyến kiểm tra định kỳ' });
     expect(body).not.toHaveProperty('waypoints');
+  });
+
+  it('renders a published template for discovery without owner mutations or private fields', async () => {
+    request.mockResolvedValue({
+      ...template,
+      isOwner: false,
+      status: 'PUBLISHED',
+      publishedAt: '2026-08-03T00:00:00.000Z',
+    });
+    renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
+
+    expect(await screen.findByText('Mẫu công khai chỉ là điểm bắt đầu.')).toBeInTheDocument();
+    expect(screen.getByText('Bởi Nguyễn Quốc Việt')).toBeInTheDocument();
+    expect(screen.queryByText('Người xem B')).not.toBeInTheDocument();
+    expect(screen.queryByText(/viewer-b@example\.test/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Dùng mẫu' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lưu thông tin' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hủy công bố' })).not.toBeInTheDocument();
+    expect(JSON.stringify(template)).not.toContain('sourceFlightPlanId');
+  });
+
+  it('renders the canonical public-safe author fallback', async () => {
+    request.mockResolvedValue({
+      ...template,
+      author: { displayName: 'Người dùng SkyRoute' },
+      isOwner: false,
+      status: 'PUBLISHED',
+    });
+
+    renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
+
+    expect(await screen.findByText('Bởi Người dùng SkyRoute')).toBeInTheDocument();
+  });
+
+  it('requires explicit privacy confirmation before publishing an owner draft', async () => {
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path.endsWith('/publish') && init?.method === 'POST') {
+        return Promise.resolve({ ...template, status: 'PUBLISHED' });
+      }
+      return Promise.resolve(template);
+    });
+    renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Công bố' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'người dùng SkyRoute khác có thể xem và dùng',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Công bố mẫu' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/flight-plan-templates/7/publish', { method: 'POST' }),
+    );
   });
 });

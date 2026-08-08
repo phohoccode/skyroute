@@ -107,6 +107,7 @@ export class FlightPlansService {
         userDroneId: dependencies.userDrone.id,
         batteryId: dependencies.battery.id,
         sourceTemplateId: null,
+        sourceTemplateVersionId: null,
         name: input.name,
         status: FlightPlanStatus.DRAFT,
         scheduledAt: new Date(input.scheduledAt),
@@ -282,6 +283,7 @@ export class FlightPlansService {
           userDroneId: dependencies.userDrone.id,
           batteryId: dependencies.battery.id,
           sourceTemplateId: null,
+          sourceTemplateVersionId: null,
           name: cloneName(source.name),
           status: FlightPlanStatus.DRAFT,
           scheduledAt: source.scheduledAt,
@@ -308,10 +310,12 @@ export class FlightPlansService {
   public async createFromTemplate(
     principal: AuthenticatedPrincipal,
     sourceTemplateId: string,
+    sourceTemplateVersionId: string,
     input: CreateFlightPlanDto,
     waypoints: readonly WaypointInputDto[],
+    entityManager?: EntityManager,
   ): Promise<FlightPlanResponse> {
-    return this.dataSource.transaction(async (manager) => {
+    const create = async (manager: EntityManager): Promise<FlightPlanResponse> => {
       assertCompleteFlightPlanRoute(waypoints);
       const dependencies = await this.resolveDependencies(
         manager,
@@ -327,6 +331,7 @@ export class FlightPlansService {
           userDroneId: dependencies.userDrone.id,
           batteryId: dependencies.battery.id,
           sourceTemplateId,
+          sourceTemplateVersionId,
           name: input.name,
           status: FlightPlanStatus.DRAFT,
           scheduledAt: new Date(input.scheduledAt),
@@ -339,7 +344,10 @@ export class FlightPlansService {
       );
       await this.waypointStore.replace(manager, flightPlan.id, waypoints);
       return this.toResponse(manager, flightPlan);
-    });
+    };
+    return entityManager === undefined
+      ? this.dataSource.transaction(create)
+      : create(entityManager);
   }
 
   public async replaceWaypoints(

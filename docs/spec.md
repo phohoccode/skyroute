@@ -705,31 +705,34 @@ VÀ THIẾT KẾ UI/UX**
 
 ## 4.13. Flight Plan Template Core
 
-**Mức ưu tiên:** Giai đoạn 2 - phạm vi được phê duyệt riêng \| **Mục tiêu:** Cho phép người dùng tái sử dụng một snapshot lộ trình của chính mình mà không phụ thuộc vào Flight Plan nguồn hoặc mở rộng sang tính năng cộng đồng.
+**Mức ưu tiên:** Giai đoạn 2 - Phase 1A/1B được phê duyệt riêng \| **Mục tiêu:** Cho phép người dùng lưu snapshot lộ trình, công bố có chủ đích và tái sử dụng template an toàn mà không mở rộng sang marketplace hoặc tương tác social.
 
 | **Hạng mục** | **Đặc tả** |
 |---|---|
-| Tác nhân | User/Pilot hoặc Admin đã đăng nhập, chỉ thao tác trên template và Flight Plan thuộc sở hữu của chính mình. |
-| Tạo template | Người dùng tạo template từ một Flight Plan đang hoạt động, có Home Point và ít nhất một waypoint hợp lệ. Template lưu snapshot tên, mô tả tùy chọn, reserve mặc định và toàn bộ route/waypoint gồm thứ tự, tọa độ, loại điểm, độ cao, tốc độ, thời gian hover. |
-| Tính bất biến | Route snapshot của template không thay đổi khi Flight Plan nguồn được sửa, phân tích, lưu trữ hoặc đổi trạng thái. Template Core không cung cấp chỉnh sửa route snapshot hay lịch sử phiên bản nâng cao; muốn lấy route mới, người dùng tạo template mới. |
-| Quản lý metadata | Chủ sở hữu có thể xem danh sách, tìm kiếm, phân trang, xem chi tiết, đổi tên, cập nhật mô tả và xóa template. Xóa là soft delete để không phá provenance của Flight Plan đã tạo từ template. |
-| Dùng template | Người dùng chọn template của mình, sau đó chọn drone ACTIVE, pin ACTIVE thuộc drone đó, thời gian dự kiến, tên kế hoạch và reserve. Backend tạo Flight Plan `DRAFT` mới cùng waypoint snapshot trong một transaction và thực hiện lại toàn bộ validation hiện hành. |
+| Tác nhân | User/Pilot hoặc Admin đã đăng nhập. Chủ sở hữu quản lý lifecycle/metadata của template; người dùng khác chỉ xem và dùng template đang `PUBLISHED`. |
+| Tạo template | “Lưu thành mẫu” từ Flight Plan thuộc sở hữu luôn tạo template `DRAFT`. Flight Plan nguồn phải đang hoạt động, có Home Point và ít nhất một waypoint hợp lệ. Version đầu lưu reserve mặc định và route/waypoint gồm thứ tự, tọa độ, loại điểm, độ cao, tốc độ, thời gian hover. |
+| Lifecycle | Trạng thái gồm `DRAFT`, `PUBLISHED`, `HIDDEN`, `ARCHIVED`. Owner có thể `DRAFT -> PUBLISHED`, `PUBLISHED -> DRAFT` (unpublish) và `DRAFT/PUBLISHED -> ARCHIVED`. `HIDDEN` được dành cho cơ chế vận hành/moderation tương lai, không có action UI trong Phase 1B. Publish phải có xác nhận rõ rằng route sẽ được người dùng khác xem và dùng. |
+| Version và tính bất biến | Mỗi template trỏ tới một `currentVersionId`; route nằm trong `FlightPlanTemplateVersion` bất biến. Sửa Flight Plan nguồn không thay đổi version. Phase 1B không cung cấp UI lịch sử hoặc chỉnh route/version mới, nhưng schema version hóa ngăn hai nguồn snapshot và giữ provenance chính xác. |
+| Quản lý metadata | Owner có danh sách riêng, tìm kiếm, phân trang, xem chi tiết, đổi tên, cập nhật mô tả, publish, unpublish và archive. Archive thay cho hard delete để không phá provenance. User khác không được mutation. |
+| Public discovery | Danh sách “Khám phá” chỉ trả template `PUBLISHED` của mọi owner và metadata công khai tối thiểu. Không trả source plan ID, owner ID/email, tài nguyên riêng hoặc dữ liệu phân tích. Tên hiển thị owner chỉ được trả theo chính sách identity công khai hiện hành. |
+| Dùng template | Owner dùng được `DRAFT` hoặc `PUBLISHED`; user khác chỉ dùng được `PUBLISHED`. Người dùng phải chọn drone ACTIVE của mình, pin ACTIVE thuộc drone đó, thời gian dự kiến, tên và reserve. Backend tạo Flight Plan `DRAFT` mới từ đúng version hiện hành trong một transaction và chạy lại validation. |
 | Thiết bị và dữ liệu động | Template không lưu hoặc tái sử dụng `userDroneId`, `batteryId`, `scheduledAt`, analysis, weather, terrain, restricted-zone result, Safety Score hay report. Flight Plan mới phải dùng tài nguyên hiện hành của user và chạy analysis mới. |
-| Authorization | Tất cả API yêu cầu authentication và lọc theo `ownerId` ở backend. Không tiết lộ sự tồn tại của template người khác; truy cập, sửa, xóa hoặc dùng template không thuộc sở hữu trả lỗi not found chuẩn hóa. Client không được gửi `ownerId`. |
+| Authorization | Tất cả API yêu cầu authentication. Owner xem mọi trạng thái chưa bị xóa; non-owner chỉ xem/dùng `PUBLISHED`. Update/publish/unpublish/archive luôn kiểm tra owner server-side. `DRAFT`, `HIDDEN`, `ARCHIVED` của owner khác được che bằng not found; client không gửi `ownerId`, status tùy ý hoặc version ID để vượt quyền. |
 | Validation | Tên sau trim dài 1-160 ký tự; mô tả tối đa 1000 ký tự; ID là số dương; route snapshot phải hoàn chỉnh, thứ tự liên tục từ 0, tọa độ và thông số waypoint hợp lệ. Khi dùng template phải kiểm tra ownership/lifecycle drone-pin, battery-drone match và speed limit của drone đích. |
-| UI/UX | Có mục “Mẫu kế hoạch” trong Workspace, danh sách có loading/empty/error/retry/search/pagination, trang chi tiết có route preview chỉ đọc và metadata, dialog tạo từ Flight Plan, form sửa metadata, xác nhận xóa, CTA “Dùng mẫu” dẫn vào wizard hiện có với route được prefill. |
+| UI/UX | `/flight-plan-templates` có tab “Khám phá” và “Mẫu của tôi” với query/cache tách biệt, loading/empty/error/retry/search/pagination. Detail hiển thị route chỉ đọc, trạng thái, owner công khai nếu có, disclaimer và action theo quyền. Publish dùng confirmation riêng tư; “Dùng mẫu” mở wizard hiện có với route được prefill nhưng không prefill thiết bị/thời gian. |
 | Error handling | Không hiển thị raw backend error. UI phân biệt not found/không còn khả dụng, route không hợp lệ, drone hoặc pin không khả dụng, speed vượt giới hạn, conflict và network/API unavailable; mutation khóa submit lặp và invalidates cache liên quan. |
-| Backward compatibility | Migration chỉ thêm bảng/cột nullable; Flight Plan hiện có không thay đổi hành vi. `sourceTemplateId` của Flight Plan mới là provenance nullable và không tham gia analysis input hoặc state machine. |
+| Backward compatibility | Migration forward-only chuyển template hiện có thành `DRAFT`, tạo version 1 từ snapshot cũ, đặt `currentVersionId` và không tự publish. Flight Plan hiện có giữ nguyên hành vi. Plan mới lưu cả `sourceTemplateId` và `sourceTemplateVersionId`; provenance nullable không tham gia analysis input/state machine. |
 
-**Ngoài phạm vi:** public template marketplace, community sharing, like/rating/comment, tìm kiếm công khai, clone template của user khác, moderation, publish workflow, social profile và version history nâng cao.
+**Ngoài phạm vi:** marketplace, favorites, like/rating/review/comment, trending/ranking, social profile, tìm kiếm theo cộng đồng nâng cao, moderation UI, clone/edit template của người khác và UI lịch sử phiên bản nâng cao.
 
 **Tiêu chí nghiệm thu:**
 
-1. User tạo được template từ route hoàn chỉnh của mình; route template không đổi sau khi sửa Flight Plan nguồn.
-2. User list/search/page, xem chi tiết, sửa metadata và xóa được template của mình; mọi truy cập chéo owner bị chặn ở backend.
-3. “Dùng mẫu” tạo đúng một Flight Plan `DRAFT` mới với route snapshot, drone/pin/thời gian do user chọn và provenance tới template.
-4. Template không sao chép analysis/provider/safety output; Flight Plan mới phải phân tích lại theo dữ liệu hiện hành.
-5. Migration forward-only, test ownership/validation/snapshot/transaction và UI states pass; lint, type-check và build pass.
+1. Lưu từ Flight Plan tạo `DRAFT` version 1; route không đổi sau khi sửa Flight Plan nguồn và template cũ được migrate thành `DRAFT` không tự publish.
+2. Owner quản lý metadata/lifecycle trong “Mẫu của tôi”; publish có xác nhận privacy. Non-owner không thể xem template private hoặc thực hiện mutation.
+3. “Khám phá” chỉ hiển thị `PUBLISHED`; public DTO không rò source plan, owner email, device, analysis hoặc dữ liệu riêng.
+4. Owner dùng được `DRAFT/PUBLISHED`; user khác chỉ dùng được `PUBLISHED`. “Dùng mẫu” tạo đúng một Flight Plan `DRAFT` mới với device/time của người dùng và provenance tới template/version.
+5. Template không sao chép analysis/provider/safety output; Flight Plan mới phải phân tích lại theo dữ liệu hiện hành.
+6. Migration, authorization/privacy, immutable version, cross-user E2E và UI states pass; lint, type-check, test và build pass.
 
 # 5. Luồng nghiệp vụ tổng thể
 

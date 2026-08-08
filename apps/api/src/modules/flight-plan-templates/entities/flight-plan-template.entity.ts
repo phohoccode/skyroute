@@ -13,7 +13,8 @@ import {
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 import { User } from '@api/modules/users/entities/user.entity';
 
-import { FlightPlanTemplateWaypoint } from './flight-plan-template-waypoint.entity';
+import { FlightPlanTemplateStatus } from './flight-plan-template.enums';
+import { FlightPlanTemplateVersion } from './flight-plan-template-version.entity';
 
 @Entity({ name: 'flight_plan_templates' })
 @Index('idx_flight_plan_templates_owner_deleted_updated_id', [
@@ -23,6 +24,12 @@ import { FlightPlanTemplateWaypoint } from './flight-plan-template-waypoint.enti
   'id',
 ])
 @Index('idx_flight_plan_templates_source_flight_plan_id', ['sourceFlightPlanId'])
+@Index('idx_flight_plan_templates_public_status_updated_id', [
+  'status',
+  'deletedAt',
+  'updatedAt',
+  'id',
+])
 export class FlightPlanTemplate {
   @PrimaryGeneratedColumn({ type: 'bigint', unsigned: true })
   public id!: string;
@@ -39,8 +46,17 @@ export class FlightPlanTemplate {
   @Column({ type: 'varchar', length: 1000, nullable: true })
   public description!: string | null;
 
-  @Column({ name: 'reserve_percent', type: 'decimal', precision: 5, scale: 2 })
-  public reservePercent!: string;
+  @Column({ type: 'enum', enum: FlightPlanTemplateStatus, default: FlightPlanTemplateStatus.DRAFT })
+  public status!: FlightPlanTemplateStatus;
+
+  @Column({ name: 'current_version_id', type: 'bigint', unsigned: true, nullable: true })
+  public currentVersionId!: string | null;
+
+  @Column({ name: 'published_at', type: 'datetime', precision: 3, nullable: true })
+  public publishedAt!: Date | null;
+
+  @Column({ name: 'archived_at', type: 'datetime', precision: 3, nullable: true })
+  public archivedAt!: Date | null;
 
   @Column({ name: 'deleted_at', type: 'datetime', precision: 3, nullable: true })
   public deletedAt!: Date | null;
@@ -59,6 +75,6 @@ export class FlightPlanTemplate {
   @JoinColumn({ name: 'source_flight_plan_id', referencedColumnName: 'id' })
   public sourceFlightPlan!: FlightPlan | null;
 
-  @OneToMany(() => FlightPlanTemplateWaypoint, (waypoint) => waypoint.template)
-  public waypoints!: FlightPlanTemplateWaypoint[];
+  @OneToMany(() => FlightPlanTemplateVersion, (version) => version.template)
+  public versions!: FlightPlanTemplateVersion[];
 }

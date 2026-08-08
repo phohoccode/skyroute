@@ -1,32 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import { getMetadataArgsStorage, type QueryRunner } from 'typeorm';
 
-import { CreateFlightPlanTemplateCore1784553000000 } from '@api/database/migrations/1784553000000-CreateFlightPlanTemplateCore';
+import { AddFlightPlanTemplatePublishing1784554000000 } from '@api/database/migrations/1784554000000-AddFlightPlanTemplatePublishing';
 import { FlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/flight-plan-template.entity';
-import { FlightPlanTemplateWaypoint } from '@api/modules/flight-plan-templates/entities/flight-plan-template-waypoint.entity';
+import { FlightPlanTemplateVersion } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version.entity';
+import { FlightPlanTemplateVersionWaypoint } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version-waypoint.entity';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 
-describe('flight plan template schema', () => {
-  it('maps private templates, immutable waypoint snapshots and nullable provenance', () => {
+describe('flight plan template publishing schema', () => {
+  it('maps lifecycle, immutable versions and version provenance', () => {
     const metadata = getMetadataArgsStorage();
     expect(metadata.tables.find((item) => item.target === FlightPlanTemplate)?.name).toBe(
       'flight_plan_templates',
     );
-    expect(metadata.tables.find((item) => item.target === FlightPlanTemplateWaypoint)?.name).toBe(
-      'flight_plan_template_waypoints',
+    expect(metadata.tables.find((item) => item.target === FlightPlanTemplateVersion)?.name).toBe(
+      'flight_plan_template_versions',
     );
     expect(
-      metadata
-        .filterIndices(FlightPlanTemplateWaypoint)
-        .find((item) => item.name === 'uq_flight_plan_template_waypoints_template_order'),
-    ).toMatchObject({ columns: ['templateId', 'order'], unique: true });
+      metadata.tables.find((item) => item.target === FlightPlanTemplateVersionWaypoint)?.name,
+    ).toBe('flight_plan_template_version_waypoints');
     expect(
-      metadata.filterColumns(FlightPlan).find((item) => item.propertyName === 'sourceTemplateId')
-        ?.options,
+      metadata
+        .filterIndices(FlightPlanTemplateVersionWaypoint)
+        .find((item) => item.name === 'uq_flight_plan_template_version_waypoints_version_order'),
+    ).toMatchObject({ columns: ['versionId', 'order'], unique: true });
+    expect(
+      metadata
+        .filterColumns(FlightPlan)
+        .find((item) => item.propertyName === 'sourceTemplateVersionId')?.options,
     ).toMatchObject({ nullable: true, type: 'bigint', unsigned: true });
   });
 
-  it('uses a forward-only InnoDB migration with safe rollback order', async () => {
+  it('backfills DRAFT version 1 and restores the Phase 1A route on rollback', async () => {
     const queries: string[] = [];
     const queryRunner = {
       query: (query: string) => {
@@ -34,22 +39,20 @@ describe('flight plan template schema', () => {
         return Promise.resolve([]);
       },
     } as unknown as QueryRunner;
-    const migration = new CreateFlightPlanTemplateCore1784553000000();
+    const migration = new AddFlightPlanTemplatePublishing1784554000000();
     await migration.up(queryRunner);
     const schema = queries.join('\n');
-    expect(schema).toContain('CREATE TABLE `flight_plan_templates`');
-    expect(schema).toContain('CREATE TABLE `flight_plan_template_waypoints`');
-    expect(schema).toContain('POINT SRID 4326 NOT NULL');
-    expect(schema).toContain('ON DELETE CASCADE ON UPDATE RESTRICT');
-    expect(schema).toContain('`source_template_id` BIGINT UNSIGNED NULL');
-    expect(schema).toContain('ON DELETE SET NULL ON UPDATE RESTRICT');
-    expect(schema).toContain('ENGINE=InnoDB');
+    expect(schema).toContain("ENUM('DRAFT', 'PUBLISHED', 'HIDDEN', 'ARCHIVED')");
+    expect(schema).toContain('CREATE TABLE `flight_plan_template_versions`');
+    expect(schema).toContain('CREATE TABLE `flight_plan_template_version_waypoints`');
+    expect(schema).toContain('SELECT `id`, 1, `reserve_percent`, `created_at`');
+    expect(schema).toContain('DROP TABLE `flight_plan_template_waypoints`');
+    expect(schema).toContain('`source_template_version_id` BIGINT UNSIGNED NULL');
 
     await migration.down(queryRunner);
-    expect(queries.slice(-3)).toEqual([
-      expect.stringContaining('DROP FOREIGN KEY `fk_flight_plans_source_template_id`'),
-      'DROP TABLE `flight_plan_template_waypoints`',
-      'DROP TABLE `flight_plan_templates`',
-    ]);
+    const rollback = queries.join('\n');
+    expect(rollback).toContain('CREATE TABLE `flight_plan_template_waypoints`');
+    expect(rollback).toContain('DROP TABLE `flight_plan_template_version_waypoints`');
+    expect(rollback).toContain('DROP TABLE `flight_plan_template_versions`');
   });
 });

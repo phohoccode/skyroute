@@ -1,0 +1,67 @@
+# Flight Plan Template Core
+
+## Phạm vi được phê duyệt
+
+Phase 1A cung cấp template riêng tư. Phase 1B bổ sung publish/unpublish và public discovery có kiểm soát. Đây là hạng mục Giai đoạn 2 được phê duyệt độc lập với M15. Marketplace và mọi tương tác social/community vẫn ngoài phạm vi.
+
+## Lifecycle
+
+- `DRAFT`: riêng tư; owner xem, sửa metadata, dùng và publish.
+- `PUBLISHED`: mọi user đã đăng nhập có thể discover, xem và dùng; chỉ owner được sửa metadata, unpublish hoặc archive.
+- `HIDDEN`: dành cho cơ chế vận hành tương lai; Phase 1B không cung cấp action UI/API cho user chuyển vào trạng thái này.
+- `ARCHIVED`: owner-only, chỉ đọc; không được discover hoặc dùng.
+
+Publish yêu cầu xác nhận rõ rằng tên, mô tả và route snapshot sẽ được chia sẻ cho người dùng SkyRoute khác. Unpublish ngắt quyền truy cập mới của non-owner nhưng không thay đổi Flight Plan đã tạo trước đó.
+
+## Snapshot và provenance
+
+`FlightPlanTemplate` giữ metadata/lifecycle và trỏ tới `currentVersionId`. `FlightPlanTemplateVersion` cùng waypoint con là snapshot bất biến. Phase 1B tạo version 1 khi lưu template và không cung cấp chỉnh route hoặc lịch sử version trong UI.
+
+Version chỉ chứa reserve và route fields cần tái tạo plan: thứ tự, vị trí, loại waypoint, độ cao, tốc độ và hover. Không lưu drone, battery, scheduled time, analysis, weather, terrain, restricted-zone result, Safety Score, report, flight log hoặc ghi chú riêng.
+
+Flight Plan tạo từ template lưu `sourceTemplateId` và `sourceTemplateVersionId`. Người dùng luôn chọn thiết bị/thời gian hiện hành và phải chạy analysis mới.
+
+## Authorization và privacy
+
+| Hành động | Owner | Non-owner |
+|---|---|---|
+| Xem DRAFT | Có | Không |
+| Xem PUBLISHED | Có | Có |
+| Sửa metadata | Có, trừ ARCHIVED | Không |
+| Publish/unpublish/archive | Có theo transition | Không |
+| Dùng template | DRAFT/PUBLISHED | Chỉ PUBLISHED |
+
+Public DTO trả attribution presentation tối thiểu dưới dạng `author: { displayName }`, lấy từ owner hiện tại và dùng fallback `Người dùng SkyRoute` khi identity không còn khả dụng. DTO không trả `sourceFlightPlanId`, owner ID/email, role, profile riêng tư, device data, session data hoặc analysis output. Template private của user khác được che bằng not found. Backend là nơi quyết định quyền; frontend chỉ ẩn action để cải thiện UX.
+
+## API contract
+
+- `POST /flight-plan-templates`: tạo DRAFT version 1 từ Flight Plan của owner.
+- `GET /flight-plan-templates`: list public PUBLISHED.
+- `GET /flight-plan-templates/mine`: list riêng của owner.
+- `GET /flight-plan-templates/:id`: detail theo permission.
+- `PATCH /flight-plan-templates/:id`: owner cập nhật name/description.
+- `POST /flight-plan-templates/:id/publish`: owner publish DRAFT.
+- `POST /flight-plan-templates/:id/unpublish`: owner đưa PUBLISHED về DRAFT.
+- `POST /flight-plan-templates/:id/archive`: owner archive DRAFT/PUBLISHED.
+- `POST /flight-plan-templates/:id/use`: tạo DRAFT plan từ current version theo permission.
+
+List hỗ trợ `page`, `pageSize`, `search`; response dùng pagination envelope hiện có. Public list và detail dùng cùng contract `author.displayName`; backend join owner theo query template và chỉ chọn identity presentation cần thiết, không phát sinh user request theo từng item. Lifecycle conflict trả API error chuẩn, không trả raw database error.
+
+## Migration và tương thích ngược
+
+Migration Phase 1B không sửa migration đã chạy. Mọi template Phase 1A được backfill thành `DRAFT`, version 1; waypoint cũ được copy sang version waypoint và `currentVersionId` được đặt sau khi dữ liệu hợp lệ. Không template nào tự publish. Flight Plan cũ có provenance version nullable và giữ nguyên hành vi.
+
+## Frontend UX
+
+`/flight-plan-templates` có “Khám phá” và “Mẫu của tôi”. Public/mine query keys tách biệt; cache riêng tư bị xóa khi session đổi. Card Khám phá và detail công khai hiển thị `Bởi {author.displayName}` từ response template; không suy ra tác giả từ current user và không tạo link profile. Tab Mẫu của tôi không lặp attribution. Detail công khai hiển thị route chỉ đọc, disclaimer rằng template chỉ là điểm bắt đầu và cần chọn thiết bị/thời gian, kiểm tra route và phân tích lại. Owner có action metadata/publish/unpublish/archive với confirmation và submit lock.
+
+## Acceptance criteria
+
+1. DRAFT không xuất hiện hoặc truy cập được bởi non-owner.
+2. PUBLISHED xuất hiện trong discovery và dùng được bởi user khác nhưng không mutation được.
+3. Unpublish/archive thu hồi quyền truy cập mới của non-owner.
+4. Route version không đổi khi plan nguồn hoặc metadata thay đổi.
+5. Plan tạo từ template ghi đúng template/version, dùng device/time của user và không sao chép analysis.
+6. Public response không rò dữ liệu riêng.
+7. Migration/backfill, backend/frontend tests, E2E hai tài khoản, lint, type-check và build đều pass.
+8. Public list/detail hiển thị đúng owner display name qua allowlisted author DTO, có fallback an toàn và không rò email/internal user ID.
