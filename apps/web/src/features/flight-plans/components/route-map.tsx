@@ -22,7 +22,11 @@ import {
   routeSourceId,
   type EditableRoutePoint,
 } from './route-geojson';
-import type { UserLocationRequestSource, UserLocationResolution } from './route-map.types';
+import type {
+  RouteSearchPreview,
+  UserLocationRequestSource,
+  UserLocationResolution,
+} from './route-map.types';
 import {
   getRestrictedZoneGeoJson,
   getSelectedSegmentGeoJson,
@@ -94,6 +98,7 @@ export type RouteMapProps = Readonly<{
   restrictedZoneDataState?: RestrictedZoneMapDataState;
   restrictedZoneDataVersion?: string;
   restrictedZones?: readonly RestrictedZoneAnalysisZone[];
+  searchPreview?: RouteSearchPreview | null;
   selectedWeatherSampleKey?: string | null;
   selectedTerrainLocation?: TerrainFocusLocation | null;
   selectedBatteryLocation?: BatteryFocusLocation | null;
@@ -107,6 +112,10 @@ type MarkerRecord = Readonly<{
 }>;
 type WeatherMarkerRecord = Readonly<{
   element: HTMLButtonElement;
+  marker: MapLibreMarker;
+}>;
+type SearchPreviewMarkerRecord = Readonly<{
+  id: string;
   marker: MapLibreMarker;
 }>;
 type BasemapErrorKind = 'IMPORT' | 'NETWORK' | 'RESOURCE' | 'STYLE' | 'WEBGL';
@@ -255,6 +264,16 @@ function updateMarkerElement(
   element.textContent = point.type === 'HOME' ? 'H' : String(index);
 }
 
+function createSearchPreviewMarkerElement(label: string): HTMLDivElement {
+  const element = document.createElement('div');
+  element.className = 'route-search-preview-marker';
+  element.dataset.testid = 'route-search-preview-marker';
+  element.setAttribute('aria-hidden', 'true');
+  element.title = `Vị trí xem trước: ${label}`;
+  element.textContent = 'P';
+  return element;
+}
+
 export function RouteMap({
   autoLocateUser = false,
   fitInitialRoute,
@@ -279,6 +298,7 @@ export function RouteMap({
   restrictedZoneDataState = 'READY',
   restrictedZoneDataVersion = 'none',
   restrictedZones = [],
+  searchPreview = null,
   selectedWeatherSampleKey = null,
   selectedTerrainLocation = null,
   selectedBatteryLocation = null,
@@ -291,6 +311,7 @@ export function RouteMap({
   const markersRef = useRef(new Map<string, MarkerRecord>());
   const weatherMarkersRef = useRef(new Map<string, WeatherMarkerRecord>());
   const batteryMarkerRef = useRef<MarkerRecord | null>(null);
+  const searchPreviewMarkerRef = useRef<SearchPreviewMarkerRecord | null>(null);
   const userLocationMarkerRef = useRef<MapLibreMarker | null>(null);
   const geolocationRequestRef = useRef(0);
   const geolocationPendingRef = useRef(false);
@@ -529,6 +550,8 @@ export function RouteMap({
       weatherMarkers.clear();
       batteryMarkerRef.current?.marker.remove();
       batteryMarkerRef.current = null;
+      searchPreviewMarkerRef.current?.marker.remove();
+      searchPreviewMarkerRef.current = null;
       userLocationMarkerRef.current?.remove();
       userLocationMarkerRef.current = null;
       geolocationRequestRef.current += 1;
@@ -643,6 +666,36 @@ export function RouteMap({
       zoom: Math.max(map.getZoom(), 12),
     });
   }, [points, selectedClientId]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const mapLibre = mapLibreRef.current;
+    const current = searchPreviewMarkerRef.current;
+    if (searchPreview === null) {
+      current?.marker.remove();
+      searchPreviewMarkerRef.current = null;
+      return;
+    }
+    if (map === null || mapLibre === null || !loadedRef.current) return;
+
+    if (current?.id === searchPreview.id) {
+      current.marker.setLngLat([searchPreview.longitude, searchPreview.latitude]);
+      return;
+    }
+    current?.marker.remove();
+    const marker = new mapLibre.Marker({
+      element: createSearchPreviewMarkerElement(searchPreview.label),
+    })
+      .setLngLat([searchPreview.longitude, searchPreview.latitude])
+      .addTo(map);
+    searchPreviewMarkerRef.current = { id: searchPreview.id, marker };
+    recordMapDebug('cameraMutationCount', 'camera.ease-to', { source: 'place-search-preview' });
+    map.easeTo({
+      center: [searchPreview.longitude, searchPreview.latitude],
+      duration: mapMotionDuration(),
+      zoom: Math.max(map.getZoom(), 14),
+    });
+  }, [renderVersion, searchPreview]);
 
   useEffect(() => {
     const map = mapRef.current;

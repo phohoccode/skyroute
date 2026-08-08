@@ -22,6 +22,8 @@ import {
   type RestrictedZoneMapResponse,
 } from '@web/features/restricted-zones/api/restricted-zone-map-api';
 
+const authHarness = vi.hoisted(() => ({ request: vi.fn(), stream: vi.fn() }));
+
 vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
   LazyRouteMap: ({
     onMapClick,
@@ -35,6 +37,7 @@ vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
     restrictedZoneDataVersion,
     restrictedZoneScheduledAt,
     restrictedZones,
+    searchPreview,
     toolbarActions,
   }: Readonly<{
     onMapClick(longitude: number, latitude: number): void;
@@ -48,6 +51,7 @@ vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
     restrictedZoneDataVersion: string;
     restrictedZoneScheduledAt: string | null;
     restrictedZones: readonly unknown[];
+    searchPreview?: Readonly<{ id: string; latitude: number; longitude: number }> | null;
     toolbarActions?: ReactNode;
   }>) => (
     <div data-testid="mock-route-map">
@@ -109,6 +113,7 @@ vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
       <output data-testid="restricted-zone-map-version">{restrictedZoneDataVersion}</output>
       <output data-testid="restricted-zone-map-count">{restrictedZones.length}</output>
       <output data-testid="restricted-zone-map-time">{restrictedZoneScheduledAt}</output>
+      <output data-testid="search-preview">{searchPreview?.id ?? 'none'}</output>
       {points.map((point) => (
         <button key={point.clientId} onClick={() => onSelectPoint(point.clientId)} type="button">
           Select {point.clientId}
@@ -188,7 +193,7 @@ vi.mock('@web/features/flight-plans/components/weather-results', () => ({
 }));
 
 vi.mock('@web/features/auth/hooks/use-auth', () => ({
-  useAuth: () => ({ request: vi.fn(), stream: vi.fn() }),
+  useAuth: () => ({ request: authHarness.request, stream: authHarness.stream }),
 }));
 
 const routeCalculation: RouteCalculation = {
@@ -379,6 +384,8 @@ function deferred<T>() {
 
 describe('RouteEditor', () => {
   beforeEach(() => {
+    authHarness.request.mockReset();
+    authHarness.stream.mockReset();
     progressHarness.connection = null;
     progressHarness.state = null;
     progressHarness.trackedAnalysisId = null;
@@ -439,6 +446,100 @@ describe('RouteEditor', () => {
         },
       ],
     });
+  });
+
+  it('keeps a searched place as a clean preview until explicit waypoint confirmation', async () => {
+    authHarness.request.mockResolvedValue({
+      attributions: [],
+      items: [
+        {
+          country: 'Việt Nam',
+          displayName: 'Chợ Bến Thành, Thành phố Hồ Chí Minh, Việt Nam',
+          id: 'maptiler:poi.ben-thanh',
+          latitude: 10.7725,
+          locality: 'Thành phố Hồ Chí Minh',
+          longitude: 106.6983,
+          name: 'Chợ Bến Thành',
+          region: null,
+          type: 'poi',
+        },
+      ],
+    });
+    render(<RouteEditorHarness />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm địa điểm' }));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Chợ Bến Thành' } });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 330)));
+    fireEvent.click(await screen.findByRole('option', { name: /Chợ Bến Thành/ }));
+
+    expect(screen.getByTestId('search-preview')).toHaveTextContent('maptiler:poi.ben-thanh');
+    expect(screen.getByTestId('route-dirty')).toHaveTextContent('false');
+    expect(screen.queryByRole('button', { name: 'Select new-2' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm điểm hành trình' }));
+    expect(screen.getByTestId('search-preview')).toHaveTextContent('none');
+    expect(screen.getByRole('button', { name: 'Select new-2' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Vĩ độ')).toHaveValue(10.7725);
+    expect(screen.getByLabelText('Kinh độ')).toHaveValue(106.6983);
+    expect(screen.getByLabelText('Độ cao (m)')).toHaveValue(10);
+    expect(screen.getByLabelText('Tốc độ (m/s)')).toHaveValue(2);
+    expect(screen.getByTestId('route-dirty')).toHaveTextContent('true');
+  });
+
+  it('cancels a searched place preview without changing route state', async () => {
+    authHarness.request.mockResolvedValue({
+      attributions: [],
+      items: [
+        {
+          country: null,
+          displayName: 'Đà Nẵng',
+          id: 'maptiler:place.danang',
+          latitude: 16.0544,
+          locality: 'Đà Nẵng',
+          longitude: 108.2022,
+          name: 'Đà Nẵng',
+          region: null,
+          type: 'place',
+        },
+      ],
+    });
+    render(<RouteEditorHarness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm địa điểm' }));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Đà Nẵng' } });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 330)));
+    fireEvent.click(await screen.findByRole('option', { name: /Đà Nẵng/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    expect(screen.getByTestId('search-preview')).toHaveTextContent('none');
+    expect(screen.getByTestId('route-dirty')).toHaveTextContent('false');
+    expect(screen.queryByRole('button', { name: 'Select new-2' })).toBeNull();
+  });
+
+  it('closes an open waypoint inspector when a new search result enters preview', async () => {
+    authHarness.request.mockResolvedValue({
+      attributions: [],
+      items: [
+        {
+          country: 'Việt Nam',
+          displayName: 'Hải đăng Vũng Tàu, Việt Nam',
+          id: 'maptiler:poi.lighthouse',
+          latitude: 10.333,
+          locality: 'Vũng Tàu',
+          longitude: 107.076,
+          name: 'Hải đăng Vũng Tàu',
+          region: null,
+          type: 'poi',
+        },
+      ],
+    });
+    render(<RouteEditorHarness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Select home' }));
+    expect(screen.getByRole('complementary', { name: 'Điểm hành trình' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm địa điểm' }));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Hải đăng Vũng Tàu' } });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 330)));
+    fireEvent.click(await screen.findByRole('option', { name: /Hải đăng Vũng Tàu/ }));
+    expect(screen.queryByRole('complementary', { name: 'Điểm hành trình' })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Thêm điểm hành trình$/ })).toBeVisible();
   });
 
   it('loads published zones for the map viewport and planned flight time before analysis', async () => {

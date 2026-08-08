@@ -7,10 +7,11 @@ export type SecurityRateLimitAction =
   | 'ANALYSIS_RETRY'
   | 'ANALYSIS_AUXILIARY'
   | 'FLIGHT_LOG_UPLOAD'
+  | 'GEOCODING_SEARCH'
   | 'RESTRICTED_ZONE_IMPORT';
 
 export type SecurityRateLimitPolicy = Readonly<{
-  errorCode: 'ANALYSIS_RATE_LIMITED' | 'UPLOAD_RATE_LIMITED';
+  errorCode: 'ANALYSIS_RATE_LIMITED' | 'GEOCODING_RATE_LIMITED' | 'UPLOAD_RATE_LIMITED';
   limit: number;
   ttlMs: number;
 }>;
@@ -43,6 +44,11 @@ export const securityRateLimitConfig = registerAs('securityRateLimit', () => {
         errorCode: 'UPLOAD_RATE_LIMITED',
         limit: environment.UPLOAD_RATE_LIMIT_CSV_LIMIT,
         ttlMs: environment.UPLOAD_RATE_LIMIT_CSV_TTL_SECONDS * 1_000,
+      },
+      GEOCODING_SEARCH: {
+        errorCode: 'GEOCODING_RATE_LIMITED',
+        limit: environment.GEOCODING_RATE_LIMIT_SEARCH_LIMIT,
+        ttlMs: environment.GEOCODING_RATE_LIMIT_SEARCH_TTL_SECONDS * 1_000,
       },
       RESTRICTED_ZONE_IMPORT: {
         errorCode: 'UPLOAD_RATE_LIMITED',

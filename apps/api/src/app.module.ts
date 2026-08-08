@@ -11,6 +11,7 @@ import { analysisQueueConfig } from '@api/config/analysis-queue.config';
 import { authRateLimitConfig } from '@api/config/auth-rate-limit.config';
 import { environmentFilePaths, validateEnvironment } from '@api/config/environment';
 import { healthConfig } from '@api/config/health.config';
+import { geocodingConfig } from '@api/config/geocoding.config';
 import { flightLogCsvConfig } from '@api/config/flight-log-csv.config';
 import { flightLogProcessingConfig } from '@api/config/flight-log-processing.config';
 import { flightLogMalwareScanConfig } from '@api/config/flight-log-malware-scan.config';
@@ -38,6 +39,7 @@ import { AuditModule } from '@api/modules/audit/audit.module';
 import { AdminModule } from '@api/modules/admin/admin.module';
 import { DashboardModule } from '@api/modules/dashboard/dashboard.module';
 import { OperationsModule } from '@api/common/operations/operations.module';
+import { GeocodingModule } from '@api/modules/geocoding/geocoding.module';
 
 @Module({
   imports: [
@@ -49,6 +51,7 @@ import { OperationsModule } from '@api/common/operations/operations.module';
         appConfig,
         analysisQueueConfig,
         authRateLimitConfig,
+        geocodingConfig,
         healthConfig,
         flightLogCsvConfig,
         flightLogProcessingConfig,
@@ -82,6 +85,7 @@ import { OperationsModule } from '@api/common/operations/operations.module';
     AuditModule,
     AdminModule,
     DashboardModule,
+    GeocodingModule,
   ],
 })
 export class AppModule implements NestModule {

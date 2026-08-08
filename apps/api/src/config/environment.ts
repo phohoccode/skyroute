@@ -64,6 +64,18 @@ const weatherRequestTimeoutSchema = z.coerce
   .min(100, 'must be between 100 and 30000 milliseconds')
   .max(30_000, 'must be between 100 and 30000 milliseconds')
   .default(5_000);
+const geocodingRequestTimeoutSchema = z.coerce
+  .number()
+  .int()
+  .min(100, 'must be between 100 and 30000 milliseconds')
+  .max(30_000, 'must be between 100 and 30000 milliseconds')
+  .default(5_000);
+const geocodingCountryBiasSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z]{2}$/, 'must be a two-letter ISO country code')
+  .default('vn');
 const weatherSampleLimitSchema = z.coerce.number().int().min(1).max(12).default(6);
 const weatherFetchConcurrencySchema = z.coerce.number().int().min(1).max(4).default(2);
 const weatherCacheTtlSchema = z.coerce.number().int().min(60).max(86_400).default(900);
@@ -208,6 +220,8 @@ const applicationEnvironmentSchema = z
     UPLOAD_RATE_LIMIT_CSV_TTL_SECONDS: rateLimitTtlSchema.default(3_600),
     UPLOAD_RATE_LIMIT_RESTRICTED_ZONE_LIMIT: rateLimitValueSchema.default(10),
     UPLOAD_RATE_LIMIT_RESTRICTED_ZONE_TTL_SECONDS: rateLimitTtlSchema.default(3_600),
+    GEOCODING_RATE_LIMIT_SEARCH_LIMIT: rateLimitValueSchema.default(30),
+    GEOCODING_RATE_LIMIT_SEARCH_TTL_SECONDS: rateLimitTtlSchema.default(60),
     ANALYSIS_WORKER_ENABLED: booleanSchema.optional(),
     ANALYSIS_WORKER_CONCURRENCY: analysisWorkerConcurrencySchema,
     ANALYSIS_QUEUE_PREFIX: analysisQueuePrefixSchema,
@@ -228,6 +242,11 @@ const applicationEnvironmentSchema = z
     WEATHER_PRECIPITATION_WARNING_MM: weatherPrecipitationSchema,
     WEATHER_PRECIPITATION_WARNING_PROBABILITY_PERCENT: weatherProbabilitySchema,
     WEATHER_LOW_VISIBILITY_WARNING_METERS: weatherVisibilitySchema,
+    GEOCODING_PROVIDER: z.literal('MAPTILER').default('MAPTILER'),
+    GEOCODING_API_BASE_URL: weatherApiBaseUrlSchema.default('https://api.maptiler.com/geocoding'),
+    GEOCODING_API_KEY: z.string().trim().default(''),
+    GEOCODING_REQUEST_TIMEOUT_MS: geocodingRequestTimeoutSchema,
+    GEOCODING_COUNTRY_BIAS: geocodingCountryBiasSchema,
     ELEVATION_PROVIDER: z.literal('OPEN_METEO').default('OPEN_METEO'),
     ELEVATION_API_BASE_URL: elevationApiBaseUrlSchema,
     ELEVATION_REQUEST_TIMEOUT_MS: elevationRequestTimeoutSchema,
@@ -346,6 +365,13 @@ const applicationEnvironmentSchema = z
         code: 'custom',
         message: 'must use HTTPS when NODE_ENV=production',
         path: ['ELEVATION_API_BASE_URL'],
+      });
+    }
+    if (new URL(environment.GEOCODING_API_BASE_URL).protocol !== 'https:') {
+      context.addIssue({
+        code: 'custom',
+        message: 'must use HTTPS when NODE_ENV=production',
+        path: ['GEOCODING_API_BASE_URL'],
       });
     }
 

@@ -23,6 +23,7 @@ const config = {
     ANALYSIS_RETRY: { errorCode: 'ANALYSIS_RATE_LIMITED', limit: 1, ttlMs: 3_600_000 },
     ANALYSIS_AUXILIARY: { errorCode: 'ANALYSIS_RATE_LIMITED', limit: 3, ttlMs: 60_000 },
     FLIGHT_LOG_UPLOAD: { errorCode: 'UPLOAD_RATE_LIMITED', limit: 1, ttlMs: 3_600_000 },
+    GEOCODING_SEARCH: { errorCode: 'GEOCODING_RATE_LIMITED', limit: 3, ttlMs: 60_000 },
     RESTRICTED_ZONE_IMPORT: { errorCode: 'UPLOAD_RATE_LIMITED', limit: 1, ttlMs: 3_600_000 },
   },
 } as ConfigType<typeof securityRateLimitConfig>;
@@ -88,6 +89,7 @@ describe('sensitive operation rate limiting', () => {
     ['ANALYSIS_CREATE', 'ANALYSIS_RATE_LIMITED'],
     ['ANALYSIS_RETRY', 'ANALYSIS_RATE_LIMITED'],
     ['FLIGHT_LOG_UPLOAD', 'UPLOAD_RATE_LIMITED'],
+    ['GEOCODING_SEARCH', 'GEOCODING_RATE_LIMITED'],
     ['RESTRICTED_ZONE_IMPORT', 'UPLOAD_RATE_LIMITED'],
   ] as const)('returns a safe 429 envelope contract for %s', async (action, code) => {
     const guard = new SecurityRateLimitGuard(new Reflector(), config, {

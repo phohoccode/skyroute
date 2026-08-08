@@ -54,13 +54,16 @@ database.
 - JWT, password hashing and refresh-session settings;
 - authentication, analysis and upload rate limits;
 - Redis, BullMQ workers, retries, timeouts, retention and alert thresholds;
-- weather and terrain provider URLs, budgets, sampling and cache policy;
+- weather, terrain and geocoding provider URLs, credentials, budgets, sampling and cache policy;
 - S3-compatible object storage credentials;
 - CSV bounds, malware scanning, quarantine retention and cleanup settings.
 
 Database passwords, JWT signing material and object-storage access keys are secrets. Supply them
 through the deployment platform's secret manager in production. Open-Meteo endpoints currently do
-not require provider credentials; do not add query-string keys to their configured URLs.
+not require provider credentials; do not add query-string keys to their configured URLs. MapTiler
+geocoding does require `GEOCODING_API_KEY`; keep it in the API environment or deployment secret
+manager and never expose it through a `NEXT_PUBLIC_*` variable. The configured base URL must not
+contain credentials or query parameters.
 
 ## Web configuration
 

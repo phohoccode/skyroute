@@ -87,6 +87,8 @@ import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { cn } from '@web/lib/utils';
 import { FieldErrorMessage } from '@web/components/shared/form-validation';
 import { RouteEditorGuideDialog } from './route-editor-guide-dialog';
+import { RoutePlaceSearchDialog } from './route-place-search-dialog';
+import type { GeocodingSearchItem } from '@web/features/geocoding/api/geocoding-api';
 
 type RouteField = FieldArrayWithId<FlightPlanFormValues, 'waypoints', 'id'>;
 type ManualWaypointDraft = Readonly<{
@@ -193,6 +195,16 @@ function mergeRestrictedZones(
   });
 }
 
+function getMapBoundsCenter(
+  bounds: RestrictedZoneMapBounds | null,
+): Readonly<{ latitude: number; longitude: number }> | null {
+  if (bounds === null) return null;
+  return {
+    latitude: (bounds.north + bounds.south) / 2,
+    longitude: (bounds.east + bounds.west) / 2,
+  };
+}
+
 const emptyRestrictedZones: readonly RestrictedZoneAnalysisZone[] = [];
 
 export function RouteEditor({
@@ -237,6 +249,7 @@ export function RouteEditor({
   const [guideOpen, setGuideOpen] = useState(false);
   const [homeReplacement, setHomeReplacement] = useState<HomeReplacement | null>(null);
   const [manualWaypointDraft, setManualWaypointDraft] = useState<ManualWaypointDraft | null>(null);
+  const [placePreview, setPlacePreview] = useState<GeocodingSearchItem | null>(null);
   const [analysisId, setAnalysisId] = useState<string | null>(null);
   const [previousAnalysisId, setPreviousAnalysisId] = useState<string | null>(null);
   const [selectedRestrictedZoneId, setSelectedRestrictedZoneId] = useState<string | null>(null);
@@ -819,6 +832,20 @@ export function RouteEditor({
   };
 
   const hasHome = points.some((point) => point.type === 'HOME');
+  const searchProximity = getMapBoundsCenter(restrictedZoneMapBounds);
+  const selectPlacePreview = (item: GeocodingSearchItem): void => {
+    setInteractionMode(null);
+    setManualWaypointDraft(null);
+    setPlacePreview(item);
+    onWaypointPanelOpenChange(false);
+    setAnnouncement(`Đang xem trước ${item.name}.`);
+  };
+  const confirmPlacePreview = (): void => {
+    if (placePreview === null) return;
+    if (hasHome) addWaypoint(placePreview.longitude, placePreview.latitude);
+    else createHome(placePreview.longitude, placePreview.latitude);
+    setPlacePreview(null);
+  };
   const primaryMapMode: Exclude<RouteInteractionMode, null> = hasHome ? 'ADD_WAYPOINT' : 'SET_HOME';
   const primaryMapActionLabel = hasHome
     ? 'Thêm điểm hành trình trên bản đồ'
@@ -876,11 +903,26 @@ export function RouteEditor({
               setSelectedRestrictedZoneFindingKey(findingKey ?? zone?.findings[0]?.key ?? null);
             }}
             points={points}
+            searchPreview={
+              placePreview === null
+                ? null
+                : {
+                    id: placePreview.id,
+                    label: placePreview.name,
+                    latitude: placePreview.latitude,
+                    longitude: placePreview.longitude,
+                  }
+            }
             selectedClientId={selectedClientId}
             selectedRestrictedZoneFindingKey={selectedRestrictedZoneFindingKey}
             selectedRestrictedZoneId={selectedRestrictedZoneId}
             toolbarActions={
               <>
+                <RoutePlaceSearchDialog
+                  disabled={isSaving}
+                  onSelect={selectPlacePreview}
+                  proximity={searchProximity}
+                />
                 <button
                   aria-pressed={interactionMode === primaryMapMode}
                   className={cn(
@@ -960,6 +1002,41 @@ export function RouteEditor({
             })()}
             weatherSamples={visibleWeather?.samples ?? []}
           />
+          {placePreview === null ? null : (
+            <section
+              aria-label="Vị trí đang xem trước"
+              className="motion-feedback-enter mt-3 flex flex-col gap-3 border border-primary/40 bg-primary/5 p-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <p className="font-medium">{placePreview.name}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{placePreview.displayName}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {placePreview.latitude.toFixed(5)}, {placePreview.longitude.toFixed(5)}
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <button
+                  className={secondaryButtonClassName}
+                  disabled={isSaving}
+                  onClick={() => {
+                    setPlacePreview(null);
+                    setAnnouncement('Đã hủy vị trí xem trước.');
+                  }}
+                  type="button"
+                >
+                  Hủy
+                </button>
+                <button
+                  className={buttonStyles({ variant: 'primary' })}
+                  disabled={isSaving}
+                  onClick={confirmPlacePreview}
+                  type="button"
+                >
+                  {hasHome ? 'Thêm điểm hành trình' : 'Dùng làm điểm xuất phát'}
+                </button>
+              </div>
+            </section>
+          )}
         </section>
         {isWaypointPanelOpen ? null : (
           <button

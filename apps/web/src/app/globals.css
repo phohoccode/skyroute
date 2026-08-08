@@ -208,7 +208,8 @@
 
 .route-map-marker,
 .weather-map-marker,
-.battery-map-marker {
+.battery-map-marker,
+.route-search-preview-marker {
   transition-duration: var(--motion-duration-fast);
   transition-property: background-color, color, box-shadow, transform;
   transition-timing-function: var(--motion-ease-standard);
@@ -251,6 +252,21 @@
 .route-map-marker:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+.route-search-preview-marker {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 3px solid var(--primary);
+  border-radius: 9999px;
+  background: var(--background);
+  color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--background) 85%, transparent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .weather-map-marker {

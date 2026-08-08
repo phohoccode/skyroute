@@ -291,17 +291,20 @@ phải được cấp qua secret manager, không dùng giá trị local.
 
 ### Worker, scanner và provider
 
-| Biến                                           |         Bắt buộc | Ý nghĩa                            | Ví dụ an toàn       |
-| ---------------------------------------------- | ---------------: | ---------------------------------- | ------------------- |
-| `ANALYSIS_WORKER_ENABLED`                      |               Có | Chạy analysis worker trong API     | `true`              |
-| `FLIGHT_LOG_PROCESSING_WORKER_ENABLED`         |               Có | Chạy CSV processing worker         | `true`              |
-| `FLIGHT_LOG_SCAN_WORKER_ENABLED`               |               Có | Chạy malware scan worker           | `true`              |
-| `FLIGHT_LOG_MALWARE_SCANNER_MODE`              | Có ở setup chuẩn | Chọn `CLAMAV` hoặc test adapter    | `CLAMAV`            |
-| `FLIGHT_LOG_SCAN_HOST`, `FLIGHT_LOG_SCAN_PORT` |       Với ClamAV | Địa chỉ `clamd`                    | `127.0.0.1`, `3310` |
-| `WEATHER_PROVIDER`                             |               Có | Weather adapter duy nhất của MVP   | `OPEN_METEO`        |
-| `WEATHER_API_BASE_URL`                         |               Có | Open-Meteo Forecast API            | URL trong template  |
-| `ELEVATION_PROVIDER`                           |               Có | Elevation adapter duy nhất của MVP | `OPEN_METEO`        |
-| `ELEVATION_API_BASE_URL`                       |               Có | Open-Meteo Elevation API           | URL trong template  |
+| Biến                                           |         Bắt buộc | Ý nghĩa                            | Ví dụ an toàn        |
+| ---------------------------------------------- | ---------------: | ---------------------------------- | -------------------- |
+| `ANALYSIS_WORKER_ENABLED`                      |               Có | Chạy analysis worker trong API     | `true`               |
+| `FLIGHT_LOG_PROCESSING_WORKER_ENABLED`         |               Có | Chạy CSV processing worker         | `true`               |
+| `FLIGHT_LOG_SCAN_WORKER_ENABLED`               |               Có | Chạy malware scan worker           | `true`               |
+| `FLIGHT_LOG_MALWARE_SCANNER_MODE`              | Có ở setup chuẩn | Chọn `CLAMAV` hoặc test adapter    | `CLAMAV`             |
+| `FLIGHT_LOG_SCAN_HOST`, `FLIGHT_LOG_SCAN_PORT` |       Với ClamAV | Địa chỉ `clamd`                    | `127.0.0.1`, `3310`  |
+| `WEATHER_PROVIDER`                             |               Có | Weather adapter duy nhất của MVP   | `OPEN_METEO`         |
+| `WEATHER_API_BASE_URL`                         |               Có | Open-Meteo Forecast API            | URL trong template   |
+| `ELEVATION_PROVIDER`                           |               Có | Elevation adapter duy nhất của MVP | `OPEN_METEO`         |
+| `ELEVATION_API_BASE_URL`                       |               Có | Open-Meteo Elevation API           | URL trong template   |
+| `GEOCODING_PROVIDER`                           |               Có | Place-search adapter               | `MAPTILER`           |
+| `GEOCODING_API_BASE_URL`                       |               Có | MapTiler Geocoding API             | URL trong template   |
+| `GEOCODING_API_KEY`                            | Khi bật tìm kiếm | Khóa server-side, không public     | Cấp qua secret store |
 
 Template API còn chứa timeout, retry, concurrency, retention, rate limit, sampling và threshold.
 Không cần thay đổi các giá trị đó để chạy local lần đầu; đọc chú thích trong template trước khi
@@ -562,6 +565,7 @@ Chi tiết: [Malware scanning](docs/flight-log-malware-scanning.md) và
 - [Audit luồng lập kế hoạch bay](docs/flight-planning-end-to-end-audit.md)
 - [Weather provider](docs/m7-weather-provider.md)
 - [Terrain foundation](docs/m8-terrain-foundation.md)
+- [Place search and geocoding](docs/place-search-geocoding.md)
 - [Battery formula](docs/m9-battery-formula-foundation.md)
 - [Safety Rule administration](docs/safety-rule-administration.md)
 - [Restricted Zone administration](docs/restricted-zone-administration.md)

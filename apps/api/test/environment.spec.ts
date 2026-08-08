@@ -46,6 +46,10 @@ describe('environment validation', () => {
     expect(environment.WEATHER_PROVIDER).toBe('OPEN_METEO');
     expect(environment.WEATHER_API_BASE_URL).toBe('https://api.open-meteo.com/v1/forecast');
     expect(environment.WEATHER_REQUEST_TIMEOUT_MS).toBe(5000);
+    expect(environment.GEOCODING_PROVIDER).toBe('MAPTILER');
+    expect(environment.GEOCODING_API_BASE_URL).toBe('https://api.maptiler.com/geocoding');
+    expect(environment.GEOCODING_REQUEST_TIMEOUT_MS).toBe(5000);
+    expect(environment.GEOCODING_COUNTRY_BIAS).toBe('vn');
     expect(environment.TERRAIN_MIN_CLEARANCE_METERS).toBe(30);
     expect(environment.TERRAIN_MIN_COVERAGE_RATIO).toBe(0.8);
     expect(environment.FLIGHT_LOG_SCAN_CONNECTION_TIMEOUT_MS).toBe(2000);
@@ -157,6 +161,21 @@ describe('environment validation', () => {
         WEATHER_API_BASE_URL: 'https://weather.example.test/v1/forecast?api_key=not-allowed',
       }),
     ).toThrow('WEATHER_API_BASE_URL');
+  });
+
+  it('rejects geocoding URLs containing credentials or query parameters', () => {
+    expect(() =>
+      parseApplicationEnvironment({
+        ...validEnvironment,
+        GEOCODING_API_BASE_URL: 'https://user:pass@geocoding.example.test/search',
+      }),
+    ).toThrow('GEOCODING_API_BASE_URL');
+    expect(() =>
+      parseApplicationEnvironment({
+        ...validEnvironment,
+        GEOCODING_API_BASE_URL: 'https://geocoding.example.test/search?key=not-allowed',
+      }),
+    ).toThrow('GEOCODING_API_BASE_URL');
   });
 
   it('rejects missing and weak JWT access secrets', () => {

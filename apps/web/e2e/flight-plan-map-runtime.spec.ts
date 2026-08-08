@@ -152,6 +152,9 @@ async function cleanupRuntimeFixture(): Promise<void> {
   });
   try {
     if (fixtureIds.planId !== null) {
+      await connection.execute('DELETE FROM waypoints WHERE flight_plan_id = ?', [
+        fixtureIds.planId,
+      ]);
       await connection.execute('DELETE FROM flight_plans WHERE id = ? AND owner_id = ?', [
         fixtureIds.planId,
         fixtureIds.userId,
@@ -589,5 +592,105 @@ test.describe('flight plan MapLibre runtime diagnostics', () => {
         path: await video.path(),
       });
     }
+  });
+
+  test('searches, previews, confirms, saves, and reloads route points without remounting MapLibre', async ({
+    context,
+  }, testInfo) => {
+    const page = await context.newPage();
+    observeRuntimeErrors(page);
+    await page.setViewportSize({ height: 720, width: 1280 });
+    await page.addInitScript(() => {
+      window.__SKYROUTE_MAP_DEBUG__ = { mode: 'NORMAL' };
+    });
+    await setSession(page, authentication);
+    let geocodingRequests = 0;
+    await page.route('**/geocoding/search?**', async (route) => {
+      geocodingRequests += 1;
+      const query = new URL(route.request().url()).searchParams.get('q') ?? '';
+      const second = query.includes('Hải đăng');
+      await route.fulfill({
+        body: JSON.stringify({
+          attributions: [
+            { label: 'MapTiler', url: 'https://www.maptiler.com/copyright/' },
+            {
+              label: 'OpenStreetMap contributors',
+              url: 'https://www.openstreetmap.org/copyright',
+            },
+          ],
+          items: [
+            {
+              country: 'Việt Nam',
+              displayName: second
+                ? 'Hải đăng Vũng Tàu, Bà Rịa - Vũng Tàu, Việt Nam'
+                : 'Bãi Sau, Vũng Tàu, Bà Rịa - Vũng Tàu, Việt Nam',
+              id: second ? 'fixture:lighthouse' : 'fixture:back-beach',
+              latitude: second ? 10.333 : 10.3405,
+              locality: 'Vũng Tàu',
+              longitude: second ? 107.076 : 107.0948,
+              name: second ? 'Hải đăng Vũng Tàu' : 'Bãi Sau',
+              region: 'Bà Rịa - Vũng Tàu',
+              type: 'poi',
+            },
+          ],
+        }),
+        contentType: 'application/json',
+        headers: {
+          'access-control-allow-origin': webBaseUrl,
+          'access-control-allow-credentials': 'true',
+        },
+        status: 200,
+      });
+    });
+
+    await page.goto(`/flight-plans/${fixtureIds.planId}`);
+    await waitForMap(page, false);
+    await page.locator('.maplibregl-canvas').evaluate((canvas: HTMLCanvasElement) => {
+      canvas.dataset.placeSearchMapIdentity = 'primary';
+    });
+    const initialRouteMarkers = await page.locator('.route-map-marker').count();
+
+    await page.getByRole('button', { name: 'Tìm địa điểm' }).click();
+    await page.getByRole('combobox').fill('Bãi Sau Vũng Tàu');
+    await expect(page.getByRole('option', { name: /Bãi Sau/ })).toBeVisible();
+    await page.getByRole('option', { name: /Bãi Sau/ }).click();
+    await expect(page.locator('.route-search-preview-marker')).toBeVisible();
+    expect(await page.locator('.route-map-marker').count()).toBe(initialRouteMarkers);
+    await expect(page.locator('[data-place-search-map-identity="primary"]')).toBeVisible();
+    await page.getByRole('button', { name: 'Dùng làm điểm xuất phát' }).click();
+    await expect(page.locator('.route-search-preview-marker')).toHaveCount(0);
+    await expect(page.locator('.route-map-marker')).toHaveCount(initialRouteMarkers + 1);
+
+    await page.getByRole('button', { name: 'Tìm địa điểm' }).click();
+    await page.getByRole('combobox').fill('Hải đăng Vũng Tàu');
+    await page.getByRole('option', { name: /Hải đăng Vũng Tàu/ }).click();
+    await expect(page.locator('.route-search-preview-marker')).toBeVisible();
+    await page.getByRole('button', { exact: true, name: 'Thêm điểm hành trình' }).click();
+    await expect(page.locator('.route-map-marker')).toHaveCount(initialRouteMarkers + 2);
+    await expect(page.getByRole('group', { name: /Chi tiết Điểm hành trình 1/ })).toBeVisible();
+    expect(geocodingRequests).toBe(2);
+
+    const saveResponse = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().method() === 'PUT' &&
+        url.pathname === `/flight-plans/${fixtureIds.planId}/waypoints`
+      );
+    });
+    await page.getByRole('button', { name: 'Lưu kế hoạch bay' }).click();
+    expect((await saveResponse).ok()).toBe(true);
+    await page.reload();
+    await waitForMap(page, false);
+    await expect(page.locator('.route-map-marker')).toHaveCount(initialRouteMarkers + 2);
+    const finalSnapshot = await snapshotDebug(page);
+    expectNoApplicationRuntimeErrors(finalSnapshot);
+
+    const screenshotPath = testInfo.outputPath('map-place-search.png');
+    await page.screenshot({ path: screenshotPath });
+    await testInfo.attach('map-place-search', {
+      contentType: 'image/png',
+      path: screenshotPath,
+    });
+    await page.close();
   });
 });

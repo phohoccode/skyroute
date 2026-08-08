@@ -7,6 +7,7 @@ import {
   RESTRICTED_ZONE_VIEWPORT_SETTLE_MS,
   RouteMap,
 } from '@web/features/flight-plans/components/route-map';
+import { routeSourceId } from '@web/features/flight-plans/components/route-geojson';
 
 const mapHarness = vi.hoisted(() => {
   type Handler = (...arguments_: unknown[]) => void;
@@ -1588,5 +1589,62 @@ describe('RouteMap', () => {
       />,
     );
     expect(mapHarness.maps).toHaveLength(1);
+  });
+
+  it('previews a searched place without changing route data or recreating the map', async () => {
+    const { rerender } = render(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        searchPreview={{
+          id: 'maptiler:place.danang',
+          label: 'Đà Nẵng',
+          latitude: 16.0544,
+          longitude: 108.2022,
+        }}
+        selectedClientId={null}
+      />,
+    );
+    await waitFor(() => expect(mapHarness.maps).toHaveLength(1));
+    const map = mapHarness.maps[0];
+    map?.emit('style.load');
+    await waitFor(() =>
+      expect(
+        mapHarness.markers.find(
+          (marker) => marker.element?.dataset.testid === 'route-search-preview-marker',
+        ),
+      ).toBeDefined(),
+    );
+    const routeSourceCallsBefore = map?.getSource(routeSourceId)?.setData.mock.calls.length;
+    expect(map?.easeTo).toHaveBeenCalledWith(
+      expect.objectContaining({ center: [108.2022, 16.0544], zoom: 14 }),
+    );
+
+    rerender(
+      <RouteMap
+        fitInitialRoute={false}
+        isEditable
+        interactionMode={null}
+        layoutVersion={0}
+        onMapClick={vi.fn()}
+        onPointDragEnd={vi.fn()}
+        onSelectPoint={vi.fn()}
+        points={[]}
+        searchPreview={null}
+        selectedClientId={null}
+      />,
+    );
+    const previewMarker = mapHarness.markers.find(
+      (marker) => marker.element?.dataset.testid === 'route-search-preview-marker',
+    );
+    expect(previewMarker?.remove).toHaveBeenCalledOnce();
+    expect(mapHarness.maps).toHaveLength(1);
+    expect(map?.getSource(routeSourceId)?.setData.mock.calls.length).toBe(routeSourceCallsBefore);
   });
 });
