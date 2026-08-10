@@ -13,7 +13,7 @@ import {
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 import { User } from '@api/modules/users/entities/user.entity';
 
-import { FlightPlanTemplateStatus } from './flight-plan-template.enums';
+import { FlightPlanTemplateCategory, FlightPlanTemplateStatus } from './flight-plan-template.enums';
 import { FlightPlanTemplateVersion } from './flight-plan-template-version.entity';
 
 @Entity({ name: 'flight_plan_templates' })
@@ -24,10 +24,17 @@ import { FlightPlanTemplateVersion } from './flight-plan-template-version.entity
   'id',
 ])
 @Index('idx_flight_plan_templates_source_flight_plan_id', ['sourceFlightPlanId'])
-@Index('idx_flight_plan_templates_public_status_updated_id', [
+@Index('idx_flight_plan_templates_public_status_published_id', [
   'status',
   'deletedAt',
-  'updatedAt',
+  'publishedAt',
+  'id',
+])
+@Index('idx_flight_plan_templates_public_category_published_id', [
+  'status',
+  'category',
+  'deletedAt',
+  'publishedAt',
   'id',
 ])
 export class FlightPlanTemplate {
@@ -46,11 +53,31 @@ export class FlightPlanTemplate {
   @Column({ type: 'varchar', length: 1000, nullable: true })
   public description!: string | null;
 
+  @Column({
+    type: 'enum',
+    enum: FlightPlanTemplateCategory,
+    default: FlightPlanTemplateCategory.OTHER,
+  })
+  public category!: FlightPlanTemplateCategory;
+
+  @Column({ name: 'location_label', type: 'varchar', length: 255, nullable: true })
+  public locationLabel!: string | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  public locality!: string | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  public region!: string | null;
+
   @Column({ type: 'enum', enum: FlightPlanTemplateStatus, default: FlightPlanTemplateStatus.DRAFT })
   public status!: FlightPlanTemplateStatus;
 
   @Column({ name: 'current_version_id', type: 'bigint', unsigned: true, nullable: true })
   public currentVersionId!: string | null;
+
+  @ManyToOne(() => FlightPlanTemplateVersion, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'current_version_id', referencedColumnName: 'id' })
+  public currentVersion!: FlightPlanTemplateVersion | null;
 
   @Column({ name: 'published_at', type: 'datetime', precision: 3, nullable: true })
   public publishedAt!: Date | null;

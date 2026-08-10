@@ -1,0 +1,209 @@
+'use client';
+
+import { Archive, CircleAlert, MapPin, RefreshCw, Route, Timer, Users } from 'lucide-react';
+import Link from 'next/link';
+
+import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { StatusBadge } from '@web/components/status/status-badge';
+import { buttonStyles } from '@web/components/ui/button';
+import { formatUiDateTime } from '@web/lib/date-time';
+
+import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
+import { flightPlanTemplateStatusPresentations } from '../template-status-presentation';
+import {
+  formatTemplateDistance,
+  formatTemplateDuration,
+  templateCategoryLabels,
+} from '../template-discovery';
+import type { FlightPlanTemplateListItem, FlightPlanTemplateListPage } from '../types';
+
+const buttonClassName = buttonStyles();
+const primaryButtonClassName = buttonStyles({ variant: 'primary' });
+
+export function FlightPlanTemplateResults({
+  data,
+  error,
+  hasFilter,
+  isFetching,
+  isLoading,
+  onArchive,
+  onSelect,
+  onPageChange,
+  onRetry,
+  page,
+  view,
+}: Readonly<{
+  data?: FlightPlanTemplateListPage;
+  error: unknown;
+  hasFilter: boolean;
+  isFetching: boolean;
+  isLoading: boolean;
+  onArchive(template: FlightPlanTemplateListItem): void;
+  onSelect(id: string): void;
+  onPageChange(page: number): void;
+  onRetry(): void;
+  page: number;
+  view: 'mine' | 'public';
+}>) {
+  const totalPages = Math.max(1, data?.totalPages ?? 1);
+  return (
+    <>
+      <div aria-busy={isFetching} className="motion-data-region mt-4">
+        {isLoading ? <CollectionSkeleton label="Đang tải mẫu kế hoạch" /> : null}
+        {error !== null ? (
+          <div className="border p-5" role="alert">
+            <p className="flex gap-2 text-sm text-destructive">
+              <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
+              {getFlightPlanTemplateErrorMessage(error, 'load')}
+            </p>
+            <button className={`${buttonClassName} mt-4`} onClick={onRetry} type="button">
+              <RefreshCw aria-hidden="true" className="size-4" /> Thử lại
+            </button>
+          </div>
+        ) : null}
+        {data?.items.length === 0 ? (
+          <div className="border p-6 text-sm text-muted-foreground" role="status">
+            <p className="font-medium text-foreground">
+              {hasFilter
+                ? 'Không có mẫu phù hợp'
+                : view === 'public'
+                  ? 'Chưa có mẫu được công bố'
+                  : 'Bạn chưa có mẫu kế hoạch'}
+            </p>
+            <p className="mt-1">
+              {hasFilter
+                ? 'Hãy thay đổi từ khóa hoặc bộ lọc để xem mẫu khác.'
+                : view === 'public'
+                  ? 'Hãy quay lại sau hoặc mở Mẫu của tôi để công bố một mẫu.'
+                  : 'Mở một kế hoạch có lộ trình hoàn chỉnh và chọn “Lưu thành mẫu”.'}
+            </p>
+          </div>
+        ) : null}
+        {data !== undefined && data.items.length > 0 ? (
+          <>
+            <p className="mb-3 text-sm text-muted-foreground" role="status">
+              {data.total} kết quả
+            </p>
+            <ul className="grid gap-3 md:grid-cols-2">
+              {data.items.map((template) => (
+                <li
+                  className="border p-5"
+                  id={`template-card-${template.id}`}
+                  key={template.id}
+                  onFocusCapture={() => onSelect(template.id)}
+                  onMouseEnter={() => onSelect(template.id)}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <Link
+                        className="font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        href={`/flight-plan-templates/${template.id}`}
+                      >
+                        {template.name}
+                      </Link>
+                      {view === 'public' ? (
+                        <p className="mt-1 break-words text-sm text-muted-foreground">
+                          Bởi {template.author.displayName}
+                        </p>
+                      ) : null}
+                    </div>
+                    {view === 'mine' ? (
+                      <StatusBadge
+                        presentation={flightPlanTemplateStatusPresentations[template.status]}
+                      />
+                    ) : null}
+                  </div>
+                  <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">
+                    {template.description ?? 'Không có mô tả.'}
+                  </p>
+                  <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-1.5">
+                      <MapPin aria-hidden="true" className="size-3.5" />
+                      <dt className="sr-only">Địa điểm</dt>
+                      <dd className="truncate">{template.location?.label ?? 'Chưa xác định'}</dd>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Route aria-hidden="true" className="size-3.5" />
+                      <dt className="sr-only">Khoảng cách</dt>
+                      <dd>{formatTemplateDistance(template.routeSummary.distanceMeters)}</dd>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Timer aria-hidden="true" className="size-3.5" />
+                      <dt className="sr-only">Thời lượng</dt>
+                      <dd>{formatTemplateDuration(template.routeSummary.durationSeconds)}</dd>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Users aria-hidden="true" className="size-3.5" />
+                      <dt className="sr-only">Số lần sử dụng</dt>
+                      <dd>{template.usageCount} lượt dùng</dd>
+                    </div>
+                  </dl>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    {templateCategoryLabels[template.category]} · {template.waypointCount} điểm ·
+                    Phiên bản {template.versionNumber} · Cập nhật{' '}
+                    {formatUiDateTime(template.updatedAt)}
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Link
+                      className={buttonClassName}
+                      href={`/flight-plan-templates/${template.id}`}
+                    >
+                      Xem chi tiết
+                    </Link>
+                    {template.status === 'ARCHIVED' || template.status === 'HIDDEN' ? null : (
+                      <Link
+                        className={primaryButtonClassName}
+                        href={`/flight-plan-templates/${template.id}/use`}
+                      >
+                        Dùng mẫu
+                      </Link>
+                    )}
+                    {view !== 'mine' || template.status === 'ARCHIVED' ? null : (
+                      <button
+                        aria-label={`Lưu trữ mẫu ${template.name}`}
+                        className={buttonClassName}
+                        onClick={() => onArchive(template)}
+                        type="button"
+                      >
+                        <Archive aria-hidden="true" className="size-4" /> Lưu trữ
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </div>
+
+      {data === undefined || totalPages <= 1 ? null : (
+        <nav
+          aria-label="Phân trang mẫu kế hoạch"
+          className="mt-4 flex items-center justify-between"
+        >
+          <p className="text-sm text-muted-foreground">
+            Trang {page} trên {totalPages}
+          </p>
+          <div className="flex gap-2">
+            <button
+              className={buttonClassName}
+              disabled={page === 1 || isFetching}
+              onClick={() => onPageChange(Math.max(1, page - 1))}
+              type="button"
+            >
+              Trước
+            </button>
+            <button
+              className={buttonClassName}
+              disabled={page >= totalPages || isFetching}
+              onClick={() => onPageChange(page + 1)}
+              type="button"
+            >
+              Tiếp theo
+            </button>
+          </div>
+        </nav>
+      )}
+    </>
+  );
+}

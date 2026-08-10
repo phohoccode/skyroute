@@ -4,3 +4,16 @@ export enum FlightPlanTemplateStatus {
   HIDDEN = 'HIDDEN',
   ARCHIVED = 'ARCHIVED',
 }
+
+export enum FlightPlanTemplateCategory {
+  SCENIC = 'SCENIC',
+  COASTAL = 'COASTAL',
+  MOUNTAIN = 'MOUNTAIN',
+  URBAN = 'URBAN',
+  OTHER = 'OTHER',
+}
+
+export enum FlightPlanTemplateDiscoverySort {
+  NEWEST = 'NEWEST',
+  MOST_USED = 'MOST_USED',
+}

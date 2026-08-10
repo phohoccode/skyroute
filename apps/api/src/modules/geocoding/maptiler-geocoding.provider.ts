@@ -6,6 +6,7 @@ import { geocodingConfig } from '@api/config/geocoding.config';
 
 import {
   type GeocodingProvider,
+  type GeocodingReverseInput,
   type GeocodingSearchInput,
   type GeocodingSearchItem,
   type GeocodingSearchResponse,
@@ -90,21 +91,17 @@ export class MapTilerGeocodingProvider implements GeocodingProvider {
       const fallbackResponse = await this.fetchResponse(this.createSearchUrl(input));
       payload = await this.parseResponse(fallbackResponse);
     }
-    const unique = new Map<string, GeocodingSearchItem>();
-    for (const feature of payload.features) {
-      const item = normalizeFeature(feature);
-      const key = `${item.longitude}:${item.latitude}:${item.displayName}`;
-      if (!unique.has(key)) unique.set(key, item);
-      if (unique.size >= input.limit) break;
-    }
+    return this.toResponse(payload, input.limit);
+  }
 
-    return {
-      attributions: [
-        { label: 'MapTiler', url: 'https://www.maptiler.com/copyright/' },
-        { label: 'OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' },
-      ],
-      items: [...unique.values()],
-    };
+  public async reverse(input: GeocodingReverseInput): Promise<GeocodingSearchResponse> {
+    if (this.config.apiKey.length === 0) {
+      throw new GeocodingProviderError('GEOCODING_PROVIDER_CONFIGURATION_INVALID');
+    }
+    return this.toResponse(
+      await this.parseResponse(await this.fetchResponse(this.createReverseUrl(input))),
+      1,
+    );
   }
 
   private createSearchUrl(input: GeocodingSearchInput, country?: string): URL {
@@ -120,6 +117,36 @@ export class MapTilerGeocodingProvider implements GeocodingProvider {
       url.searchParams.set('proximity', `${input.longitude},${input.latitude}`);
     }
     return url;
+  }
+
+  private createReverseUrl(input: GeocodingReverseInput): URL {
+    const baseUrl = this.config.apiBaseUrl.replace(/\/$/, '');
+    const url = new URL(`${baseUrl}/${input.longitude},${input.latitude}.json`);
+    url.searchParams.set('key', this.config.apiKey);
+    url.searchParams.set('limit', '1');
+    url.searchParams.set('language', 'vi');
+    url.searchParams.set('autocomplete', 'false');
+    return url;
+  }
+
+  private toResponse(
+    payload: z.infer<typeof mapTilerResponseSchema>,
+    limit: number,
+  ): GeocodingSearchResponse {
+    const unique = new Map<string, GeocodingSearchItem>();
+    for (const feature of payload.features) {
+      const item = normalizeFeature(feature);
+      const key = `${item.longitude}:${item.latitude}:${item.displayName}`;
+      if (!unique.has(key)) unique.set(key, item);
+      if (unique.size >= limit) break;
+    }
+    return {
+      attributions: [
+        { label: 'MapTiler', url: 'https://www.maptiler.com/copyright/' },
+        { label: 'OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' },
+      ],
+      items: [...unique.values()],
+    };
   }
 
   private async fetchResponse(url: URL): Promise<Response> {

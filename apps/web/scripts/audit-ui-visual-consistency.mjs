@@ -24,6 +24,10 @@ const roundedFullAllowlist = new Map([
     'features/flight-plans/components/route-map.tsx',
     'the user geolocation dot is a semantic map position marker',
   ],
+  [
+    'features/flight-plan-templates/components/flight-plan-template-discovery-map-canvas.tsx',
+    'template centroid dots are semantic map position markers',
+  ],
 ]);
 const elevationAllowlist = new Map([
   ['components/navigation/app-top-loader.tsx', 'the loader explicitly disables package shadow'],

@@ -1,25 +1,48 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DataSource, EntityManager } from 'typeorm';
 
-import { FlightPlanTemplateStatus } from '@api/modules/flight-plan-templates/entities/flight-plan-template.enums';
+import {
+  FlightPlanTemplateCategory,
+  FlightPlanTemplateDiscoverySort,
+  FlightPlanTemplateStatus,
+} from '@api/modules/flight-plan-templates/entities/flight-plan-template.enums';
 import { FlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/flight-plan-template.entity';
 import { FlightPlanTemplateVersion } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version.entity';
 import { FlightPlanTemplatesService } from '@api/modules/flight-plan-templates/flight-plan-templates.service';
 import { FlightPlanTemplateNotFoundException } from '@api/modules/flight-plan-templates/flight-plan-template.exceptions';
+import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 import { User } from '@api/modules/users/entities/user.entity';
 import { UserRole } from '@api/modules/users/entities/user.enums';
 
 const principal = { role: UserRole.USER, sessionId: 'session-1', userId: 'user-2' } as const;
 
 function publishedTemplate() {
+  const currentVersion = {
+    id: 'version-1',
+    templateId: 'template-1',
+    versionNumber: 1,
+    reservePercent: '25.00',
+    routeDistanceMeters: '1200.000',
+    routeDurationSeconds: '300.000',
+    waypointCount: 2,
+    centroidLatitude: '10.0500000',
+    centroidLongitude: '106.0500000',
+    routeBounds: { east: 106.1, north: 10.1, south: 10, west: 106 },
+    createdAt: new Date('2026-08-01T00:00:00.000Z'),
+  } as FlightPlanTemplateVersion;
   return {
     id: 'template-1',
     ownerId: 'owner-1',
     sourceFlightPlanId: 'plan-1',
     name: 'Template',
     description: null,
+    category: FlightPlanTemplateCategory.SCENIC,
+    locationLabel: 'Ho Chi Minh City, Vietnam',
+    locality: 'Ho Chi Minh City',
+    region: 'Southern Vietnam',
     status: FlightPlanTemplateStatus.PUBLISHED,
     currentVersionId: 'version-1',
+    currentVersion,
     publishedAt: new Date('2026-08-01T00:00:00.000Z'),
     archivedAt: null,
     deletedAt: null,
@@ -43,6 +66,12 @@ function useTestDependencies(template: FlightPlanTemplate | null) {
     templateId: 'template-1',
     versionNumber: 1,
     reservePercent: '25.00',
+    routeDistanceMeters: '1200.000',
+    routeDurationSeconds: '300.000',
+    waypointCount: 2,
+    centroidLatitude: '10.0500000',
+    centroidLongitude: '106.0500000',
+    routeBounds: { east: 106.1, north: 10.1, south: 10, west: 106 },
     createdAt: new Date('2026-08-01T00:00:00.000Z'),
   } as FlightPlanTemplateVersion;
   const manager = {
@@ -51,7 +80,9 @@ function useTestDependencies(template: FlightPlanTemplate | null) {
         ? { createQueryBuilder: () => query, save: vi.fn((value) => Promise.resolve(value)) }
         : entity === FlightPlanTemplateVersion
           ? { findOneBy: vi.fn().mockResolvedValue(version) }
-          : {},
+          : entity === FlightPlan
+            ? { countBy: vi.fn().mockResolvedValue(0) }
+            : {},
     query: vi.fn().mockResolvedValue([
       {
         id: 'snapshot-waypoint-1',
@@ -76,14 +107,21 @@ function useTestDependencies(template: FlightPlanTemplate | null) {
   const dataSource = {
     transaction: (work: (value: EntityManager) => unknown) => work(manager),
   } as DataSource;
-  return { dataSource, manager, query };
+  const geocoding = {
+    reverse: vi.fn().mockResolvedValue({ attributions: [], items: [] }),
+  };
+  return { dataSource, geocoding, manager, query };
 }
 
 describe('FlightPlanTemplatesService', () => {
   it('lets another user use only a published immutable version without runtime analysis data', async () => {
-    const { dataSource, manager } = useTestDependencies(publishedTemplate());
+    const { dataSource, geocoding, manager } = useTestDependencies(publishedTemplate());
     const flightPlans = { createFromTemplate: vi.fn().mockResolvedValue({ id: 'plan-2' }) };
-    const service = new FlightPlanTemplatesService(dataSource, flightPlans as never);
+    const service = new FlightPlanTemplatesService(
+      dataSource,
+      flightPlans as never,
+      geocoding as never,
+    );
 
     await service.use(principal, 'template-1', {
       name: 'Kế hoạch mới',
@@ -112,8 +150,8 @@ describe('FlightPlanTemplatesService', () => {
   });
 
   it('masks private cross-owner templates as not found', async () => {
-    const { dataSource, query } = useTestDependencies(null);
-    const service = new FlightPlanTemplatesService(dataSource, {} as never);
+    const { dataSource, geocoding, query } = useTestDependencies(null);
+    const service = new FlightPlanTemplatesService(dataSource, {} as never, geocoding as never);
 
     await expect(service.getById(principal, '99')).rejects.toBeInstanceOf(
       FlightPlanTemplateNotFoundException,
@@ -126,8 +164,8 @@ describe('FlightPlanTemplatesService', () => {
   });
 
   it('returns the joined owner display name on public detail without private user fields', async () => {
-    const { dataSource, query } = useTestDependencies(publishedTemplate());
-    const service = new FlightPlanTemplatesService(dataSource, {} as never);
+    const { dataSource, geocoding, query } = useTestDependencies(publishedTemplate());
+    const service = new FlightPlanTemplatesService(dataSource, {} as never, geocoding as never);
 
     const result = await service.getById(principal, 'template-1');
 
@@ -142,8 +180,8 @@ describe('FlightPlanTemplatesService', () => {
     draft.ownerId = principal.userId;
     draft.status = FlightPlanTemplateStatus.DRAFT;
     draft.publishedAt = null;
-    const { dataSource } = useTestDependencies(draft);
-    const service = new FlightPlanTemplatesService(dataSource, {} as never);
+    const { dataSource, geocoding } = useTestDependencies(draft);
+    const service = new FlightPlanTemplatesService(dataSource, {} as never, geocoding as never);
 
     const result = await service.publish(principal, draft.id);
 
@@ -160,6 +198,28 @@ describe('FlightPlanTemplatesService', () => {
     expect(result).not.toHaveProperty('ownerId');
   });
 
+  it('publishes without location when reverse geocoding is unavailable', async () => {
+    const draft = publishedTemplate();
+    draft.ownerId = principal.userId;
+    draft.status = FlightPlanTemplateStatus.DRAFT;
+    draft.publishedAt = null;
+    draft.locationLabel = null;
+    draft.locality = null;
+    draft.region = null;
+    const { dataSource, geocoding } = useTestDependencies(draft);
+    geocoding.reverse.mockRejectedValue(new Error('provider unavailable'));
+    const service = new FlightPlanTemplatesService(dataSource, {} as never, geocoding as never);
+
+    const result = await service.publish(principal, draft.id);
+
+    expect(geocoding.reverse).toHaveBeenCalledWith({ latitude: 10.05, longitude: 106.05 });
+    expect(result).toMatchObject({
+      id: draft.id,
+      location: null,
+      status: FlightPlanTemplateStatus.PUBLISHED,
+    });
+  });
+
   it('maps each public list item to its joined owner without per-item user queries', async () => {
     const ownerA = { id: 'owner-1', displayName: 'Nguyễn Quốc Việt' } as User;
     const ownerB = { id: 'owner-2', displayName: 'Trần Minh Anh' } as User;
@@ -170,13 +230,24 @@ describe('FlightPlanTemplatesService', () => {
       id: 'template-2',
       ownerId: ownerB.id,
       currentVersionId: 'version-2',
+      currentVersion: {
+        ...publishedTemplate().currentVersion,
+        id: 'version-2',
+        templateId: 'template-2',
+        waypointCount: 3,
+      },
       owner: ownerB,
     } as FlightPlanTemplate;
     const query = {
+      addSelect: vi.fn().mockReturnThis(),
       addOrderBy: vi.fn().mockReturnThis(),
       andWhere: vi.fn().mockReturnThis(),
       clone: vi.fn(),
-      getMany: vi.fn().mockResolvedValue([templateA, templateB]),
+      getRawAndEntities: vi.fn().mockResolvedValue({
+        entities: [templateA, templateB],
+        raw: [{ usageCount: '4' }, { usageCount: '2' }],
+      }),
+      innerJoinAndSelect: vi.fn().mockReturnThis(),
       leftJoinAndSelect: vi.fn().mockReturnThis(),
       orderBy: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
@@ -186,43 +257,18 @@ describe('FlightPlanTemplatesService', () => {
     };
     query.clone.mockReturnValue({ getCount: vi.fn().mockResolvedValue(2) });
     const templateRepository = { createQueryBuilder: vi.fn().mockReturnValue(query) };
-    const versionRepository = {
-      findBy: vi.fn().mockResolvedValue([
-        {
-          id: 'version-1',
-          templateId: 'template-1',
-          versionNumber: 1,
-          reservePercent: '20.00',
-        },
-        {
-          id: 'version-2',
-          templateId: 'template-2',
-          versionNumber: 1,
-          reservePercent: '20.00',
-        },
-      ]),
-    };
-    const countQuery = {
-      addSelect: vi.fn().mockReturnThis(),
-      from: vi.fn().mockReturnThis(),
-      getRawMany: vi.fn().mockResolvedValue([
-        { versionId: 'version-1', waypointCount: '2' },
-        { versionId: 'version-2', waypointCount: '3' },
-      ]),
-      groupBy: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-      where: vi.fn().mockReturnThis(),
-    };
-    const getRepository = vi.fn((entity: unknown) =>
-      entity === FlightPlanTemplate ? templateRepository : versionRepository,
-    );
+    const getRepository = vi.fn(() => templateRepository);
     const dataSource = {
-      createQueryBuilder: vi.fn().mockReturnValue(countQuery),
       getRepository,
     } as unknown as DataSource;
-    const service = new FlightPlanTemplatesService(dataSource, {} as never);
+    const geocoding = { reverse: vi.fn() };
+    const service = new FlightPlanTemplatesService(dataSource, {} as never, geocoding as never);
 
-    const result = await service.list(principal, { page: 1, pageSize: 20 });
+    const result = await service.list(principal, {
+      page: 1,
+      pageSize: 20,
+      sort: FlightPlanTemplateDiscoverySort.NEWEST,
+    });
 
     expect(result.items).toEqual([
       expect.objectContaining({
@@ -232,7 +278,82 @@ describe('FlightPlanTemplatesService', () => {
       expect.objectContaining({ author: { displayName: 'Trần Minh Anh' }, id: 'template-2' }),
     ]);
     expect(query.leftJoinAndSelect).toHaveBeenCalledWith('template.owner', 'owner');
-    expect(query.select).toHaveBeenCalledWith(['template', 'owner.id', 'owner.displayName']);
+    expect(query.innerJoinAndSelect).toHaveBeenCalledWith('template.currentVersion', 'version');
+    expect(query.select).toHaveBeenCalledWith([
+      'template',
+      'owner.id',
+      'owner.displayName',
+      'version',
+    ]);
     expect(getRepository).not.toHaveBeenCalledWith(User);
+  });
+
+  it('applies bounded public discovery filters and deterministic most-used ordering', async () => {
+    const query = {
+      addOrderBy: vi.fn().mockReturnThis(),
+      addSelect: vi.fn().mockReturnThis(),
+      andWhere: vi.fn().mockReturnThis(),
+      clone: vi.fn(),
+      getRawAndEntities: vi.fn().mockResolvedValue({ entities: [], raw: [] }),
+      innerJoinAndSelect: vi.fn().mockReturnThis(),
+      leftJoinAndSelect: vi.fn().mockReturnThis(),
+      orderBy: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      skip: vi.fn().mockReturnThis(),
+      take: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+    };
+    query.clone.mockReturnValue({ getCount: vi.fn().mockResolvedValue(0) });
+    const dataSource = {
+      getRepository: vi.fn().mockReturnValue({ createQueryBuilder: () => query }),
+    } as unknown as DataSource;
+    const service = new FlightPlanTemplatesService(
+      dataSource,
+      {} as never,
+      { reverse: vi.fn() } as never,
+    );
+
+    await service.list(principal, {
+      category: FlightPlanTemplateCategory.MOUNTAIN,
+      maxDistanceMeters: 10_000,
+      maxDurationSeconds: 3_600,
+      minDistanceMeters: 1_000,
+      minDurationSeconds: 300,
+      page: 2,
+      pageSize: 10,
+      q: 'Da Lat',
+      sort: FlightPlanTemplateDiscoverySort.MOST_USED,
+    });
+
+    expect(query.andWhere).toHaveBeenCalledWith(expect.stringContaining('LOCATE(:query'), {
+      query: 'Da Lat',
+    });
+    expect(query.andWhere).toHaveBeenCalledWith('template.status = :status', {
+      status: FlightPlanTemplateStatus.PUBLISHED,
+    });
+    expect(query.andWhere).toHaveBeenCalledWith('template.category = :category', {
+      category: FlightPlanTemplateCategory.MOUNTAIN,
+    });
+    expect(query.andWhere).toHaveBeenCalledWith(
+      'version.route_distance_meters >= :minDistanceMeters',
+      { minDistanceMeters: 1_000 },
+    );
+    expect(query.andWhere).toHaveBeenCalledWith(
+      'version.route_distance_meters <= :maxDistanceMeters',
+      { maxDistanceMeters: 10_000 },
+    );
+    expect(query.andWhere).toHaveBeenCalledWith(
+      'version.route_duration_seconds >= :minDurationSeconds',
+      { minDurationSeconds: 300 },
+    );
+    expect(query.andWhere).toHaveBeenCalledWith(
+      'version.route_duration_seconds <= :maxDurationSeconds',
+      { maxDurationSeconds: 3_600 },
+    );
+    expect(query.orderBy).toHaveBeenCalledWith('usageCount', 'DESC');
+    expect(query.addOrderBy).toHaveBeenCalledWith('template.published_at', 'DESC');
+    expect(query.addOrderBy).toHaveBeenCalledWith('template.id', 'DESC');
+    expect(query.skip).toHaveBeenCalledWith(10);
+    expect(query.take).toHaveBeenCalledWith(10);
   });
 });

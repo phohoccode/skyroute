@@ -16,13 +16,17 @@ const configuredGeocoding = {
 } as ConfigType<typeof geocodingConfig>;
 
 function createService(
-  provider: GeocodingProvider,
+  provider: Pick<GeocodingProvider, 'search'> & Partial<Pick<GeocodingProvider, 'reverse'>>,
   config: ConfigType<typeof geocodingConfig> = configuredGeocoding,
 ) {
   const log = vi.fn();
   const warn = vi.fn();
   const logger = { log, warn } as unknown as StructuredLoggerService;
-  return { log, service: new GeocodingService(provider, config, logger), warn };
+  const completeProvider: GeocodingProvider = {
+    reverse: provider.reverse ?? vi.fn().mockResolvedValue({ attributions: [], items: [] }),
+    search: provider.search,
+  };
+  return { log, service: new GeocodingService(completeProvider, config, logger), warn };
 }
 
 describe('GeocodingService', () => {
@@ -40,6 +44,18 @@ describe('GeocodingService', () => {
       longitude: 106.7,
       query: 'Bãi Sau',
     });
+  });
+
+  it('forwards canonical coordinates to reverse geocoding', async () => {
+    const reverse = vi.fn<GeocodingProvider['reverse']>().mockResolvedValue({
+      attributions: [],
+      items: [],
+    });
+    const { service } = createService({ reverse, search: vi.fn() });
+
+    await service.reverse({ latitude: 10.77, longitude: 106.7 });
+
+    expect(reverse).toHaveBeenCalledWith({ latitude: 10.77, longitude: 106.7 });
   });
 
   it('maps provider details to a safe public service-unavailable response', async () => {

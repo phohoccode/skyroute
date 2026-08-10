@@ -92,6 +92,19 @@ describe('MapTilerGeocodingProvider', () => {
     );
   });
 
+  it('requests one canonical reverse-geocoding result without autocomplete', async () => {
+    const fetcher = vi.fn<GeocodingFetch>().mockResolvedValue(response(fixture()));
+    const provider = new MapTilerGeocodingProvider(config, fetcher);
+
+    const result = await provider.reverse({ latitude: 10.7725, longitude: 106.6983 });
+
+    const url = fetcher.mock.calls[0]?.[0];
+    expect(url?.pathname).toBe('/geocoding/106.6983,10.7725.json');
+    expect(url?.searchParams.get('limit')).toBe('1');
+    expect(url?.searchParams.get('autocomplete')).toBe('false');
+    expect(result.items).toHaveLength(1);
+  });
+
   it('returns an empty canonical result without fabricating places', async () => {
     const fetcher = vi
       .fn<GeocodingFetch>()

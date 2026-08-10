@@ -140,32 +140,32 @@ vai trò đến `/forbidden`.
 
 ## 5. Bản đồ chức năng tổng quan
 
-| ID  | Nhóm      | Chức năng                              | USER  | ADMIN | Frontend | API           | Database      | Worker | Test | Trạng thái                                                |
-| --- | --------- | -------------------------------------- | ----- | ----- | -------- | ------------- | ------------- | ------ | ---- | --------------------------------------------------------- |
-| F01 | Public    | Landing, error, navigation             | Có    | Có    | Có       | Không áp dụng | Không áp dụng | Không  | Có   | Hoàn chỉnh và có test                                     |
-| F02 | Auth      | Register/login/session/logout          | Có    | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                     |
-| F03 | Auth      | Profile/password/security              | Có    | Có    | Một phần | Có            | Có            | Không  | Có   | Triển khai một phần                                       |
-| F04 | Workspace | Dashboard                              | Có    | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                     |
-| F05 | Drone     | User drone và battery                  | Có    | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                     |
-| F06 | Planning  | Flight-plan list/lifecycle             | Có    | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                     |
-| F07 | Planning  | Wizard, waypoint, route map            | Có    | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                     |
-| F08 | Analysis  | Submit, queue, retry, SSE              | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                     |
-| F09 | Analysis  | Restricted-zone route check            | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                     |
-| F10 | Analysis  | Weather                                | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                     |
-| F11 | Analysis  | Terrain                                | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                     |
-| F12 | Analysis  | Battery prediction                     | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                     |
-| F13 | Safety    | Hard rules, score, READY, report       | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                     |
-| F14 | Logs      | Manual log và CSV upload               | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                     |
-| F15 | Logs      | Prediction metrics                     | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                     |
-| F16 | Admin     | User administration                    | Không | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                     |
-| F17 | Admin     | Drone-model catalog                    | Không | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                     |
-| F18 | Admin     | Restricted-zone lifecycle/import       | Không | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                     |
-| F19 | Admin     | Safety-rule lifecycle                  | Không | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                     |
-| F20 | Admin     | Audit log                              | Không | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                     |
-| F21 | Admin     | Provider/operations status             | Không | Có    | Một phần | Có            | Có            | Có     | Có   | Triển khai một phần                                       |
-| F22 | Geometry  | Restricted-zone geometry editor        | Không | Có    | Có       | Có            | Có            | Không  | Có   | Đã triển khai nhưng validation runtime chưa được xác nhận |
-| F23 | Platform  | Shared UI/accessibility/responsive     | Có    | Có    | Có       | Không áp dụng | Không         | Không  | Có   | Hoàn chỉnh và có test                                     |
-| F24 | Planning  | Flight Plan Template publish/discovery | Có    | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test/runtime QA                          |
+| ID  | Nhóm      | Chức năng                                  | USER  | ADMIN | Frontend | API           | Database      | Worker | Test | Trạng thái                                                  |
+| --- | --------- | ------------------------------------------ | ----- | ----- | -------- | ------------- | ------------- | ------ | ---- | ----------------------------------------------------------- |
+| F01 | Public    | Landing, error, navigation                 | Có    | Có    | Có       | Không áp dụng | Không áp dụng | Không  | Có   | Hoàn chỉnh và có test                                       |
+| F02 | Auth      | Register/login/session/logout              | Có    | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                       |
+| F03 | Auth      | Profile/password/security                  | Có    | Có    | Một phần | Có            | Có            | Không  | Có   | Triển khai một phần                                         |
+| F04 | Workspace | Dashboard                                  | Có    | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                       |
+| F05 | Drone     | User drone và battery                      | Có    | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                       |
+| F06 | Planning  | Flight-plan list/lifecycle                 | Có    | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                       |
+| F07 | Planning  | Wizard, waypoint, route map                | Có    | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                       |
+| F08 | Analysis  | Submit, queue, retry, SSE                  | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                       |
+| F09 | Analysis  | Restricted-zone route check                | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                       |
+| F10 | Analysis  | Weather                                    | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                       |
+| F11 | Analysis  | Terrain                                    | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                       |
+| F12 | Analysis  | Battery prediction                         | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                       |
+| F13 | Safety    | Hard rules, score, READY, report           | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                       |
+| F14 | Logs      | Manual log và CSV upload                   | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                       |
+| F15 | Logs      | Prediction metrics                         | Có    | Có    | Có       | Có            | Có            | Có     | Có   | Hoàn chỉnh và có test                                       |
+| F16 | Admin     | User administration                        | Không | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                       |
+| F17 | Admin     | Drone-model catalog                        | Không | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                       |
+| F18 | Admin     | Restricted-zone lifecycle/import           | Không | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                       |
+| F19 | Admin     | Safety-rule lifecycle                      | Không | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                       |
+| F20 | Admin     | Audit log                                  | Không | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có test                                       |
+| F21 | Admin     | Provider/operations status                 | Không | Có    | Một phần | Có            | Có            | Có     | Có   | Triển khai một phần                                         |
+| F22 | Geometry  | Restricted-zone geometry editor            | Không | Có    | Có       | Có            | Có            | Không  | Có   | Đã triển khai nhưng validation runtime chưa được xác nhận   |
+| F23 | Platform  | Shared UI/accessibility/responsive         | Có    | Có    | Có       | Không áp dụng | Không         | Không  | Có   | Hoàn chỉnh và có test                                       |
+| F24 | Planning  | Flight Plan Template và advanced discovery | Có    | Có    | Có       | Có            | Có            | Không  | Có   | Phase 1B hoàn tất; Phase 2A implemented, browser QA pending |
 
 ### Các chuỗi end-to-end
 
@@ -687,6 +687,15 @@ analysis output.
 - Runtime MySQL/API hai tài khoản đã xác minh DRAFT private, PUBLISHED discover/use, mutation chéo
   owner bị chặn, provenance version đúng và unpublish thu hồi quyền; dữ liệu QA đã được xóa.
 - Manual browser QA chưa chạy vì phiên làm việc không có browser backend khả dụng.
+
+### Phase 2A Advanced Discovery
+
+Phạm vi được phê duyệt bổ sung search title/location, category, distance/duration, sort NEWEST/MOST_USED, stable pagination, URL state và map/card discovery. Location được enrich một lần từ route centroid và có thể null; discovery list không gọi external provider. Route summary là metadata deterministic của immutable version. Popularity dựa trên Flight Plan provenance thật; MOST_SAVED và toàn bộ Personal Library hoãn sang Phase 2B.
+
+- Migration `AddFlightPlanTemplateDiscovery1784555000000` đã chạy trên MySQL development: route summary của version cũ được backfill, schema/index được xác minh và `migration:check` không còn pending.
+- Runtime API với user QA tạm xác nhận `NEWEST`, `MOST_USED`, search title, category/range intersection, summary/privacy DTO, invalid range `400` và cross-owner archive `404`; user/session QA đã được xóa.
+- Full lint, type-check, 572 API tests, 610 web tests và production build pass. Focused map lifecycle test xác nhận filter/selection không remount MapLibre instance.
+- Browser binding không khả dụng nên chưa thể hoàn tất manual responsive/keyboard/browser QA. `verify:ui-language-vi` và `verify:ui-motion` còn fail ở các file baseline ngoài Flight Plan Template; visual consistency và internal-code verifier pass.
 
 ## 9. Analysis và safety report
 

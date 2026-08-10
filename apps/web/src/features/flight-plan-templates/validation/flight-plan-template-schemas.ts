@@ -1,6 +1,20 @@
 import { z } from 'zod';
 
+import type { FlightPlanTemplateCategory } from '../types';
+
+export const flightPlanTemplateCategories: readonly Readonly<{
+  label: string;
+  value: FlightPlanTemplateCategory;
+}>[] = [
+  { label: 'Cảnh quan', value: 'SCENIC' },
+  { label: 'Ven biển', value: 'COASTAL' },
+  { label: 'Đồi núi', value: 'MOUNTAIN' },
+  { label: 'Đô thị', value: 'URBAN' },
+  { label: 'Khác', value: 'OTHER' },
+];
+
 export const flightPlanTemplateMetadataSchema = z.object({
+  category: z.enum(['SCENIC', 'COASTAL', 'MOUNTAIN', 'URBAN', 'OTHER']),
   name: z.string().trim().min(1, 'Nhập tên mẫu kế hoạch.').max(160, 'Tên tối đa 160 ký tự.'),
   description: z.string().trim().max(1000, 'Mô tả tối đa 1.000 ký tự.'),
 });

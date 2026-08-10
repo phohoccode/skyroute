@@ -19,6 +19,8 @@ import type { FlightPlanResponse } from '@api/modules/flight-plans/dto/flight-pl
 import {
   createFlightPlanTemplateSchema,
   type CreateFlightPlanTemplateDto,
+  discoverFlightPlanTemplatesSchema,
+  type DiscoverFlightPlanTemplatesDto,
   flightPlanTemplateIdSchema,
   type FlightPlanTemplateId,
   listFlightPlanTemplatesSchema,
@@ -51,8 +53,8 @@ export class FlightPlanTemplatesController {
   @Get()
   public list(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
-    @Query(new ZodValidationPipe(listFlightPlanTemplatesSchema))
-    filter: ListFlightPlanTemplatesDto,
+    @Query(new ZodValidationPipe(discoverFlightPlanTemplatesSchema))
+    filter: DiscoverFlightPlanTemplatesDto,
   ): Promise<
     Readonly<{
       items: readonly FlightPlanTemplateListItemResponse[];

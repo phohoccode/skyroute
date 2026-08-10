@@ -65,3 +65,13 @@ Migration Phase 1B không sửa migration đã chạy. Mọi template Phase 1A �
 6. Public response không rò dữ liệu riêng.
 7. Migration/backfill, backend/frontend tests, E2E hai tài khoản, lint, type-check và build đều pass.
 8. Public list/detail hiển thị đúng owner display name qua allowlisted author DTO, có fallback an toàn và không rò email/internal user ID.
+
+## Phase 2A — Advanced Discovery
+
+Phase 2A mở rộng riêng tab Khám phá, không thay lifecycle/version/use contract Phase 1B. Public query hỗ trợ `q`, category, numeric distance/duration ranges, `NEWEST|MOST_USED` và offset pagination. Search location chỉ dùng metadata đã persist; list request không gọi geocoder.
+
+Template category dùng taxonomy `SCENIC`, `COASTAL`, `MOUNTAIN`, `URBAN`, `OTHER`. Immutable version giữ route distance, mission duration, waypoint count, centroid và bounds tính từ snapshot. Location label/locality/region là nullable, được reverse-geocode best-effort từ centroid khi create/publish; provider lỗi không chặn và template cũ không bị gán location giả.
+
+Public summary DTO đủ cho card/map nhưng không chứa full waypoint. `MOST_USED` đếm Flight Plan đã tạo thật qua `sourceTemplateId`; `MOST_SAVED`, Save/Unsave và Personal Library được hoãn tới Phase 2B vì chưa có persistence.
+
+Frontend giữ discovery state trong URL, debounce/cancel stale query, giữ previous data và dùng MapLibre như visualization supplemental. Map không query theo pan/zoom; card list luôn là đường truy cập đầy đủ cho keyboard/screen reader.

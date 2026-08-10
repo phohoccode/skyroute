@@ -17,6 +17,8 @@ import { FlightPlanTemplateVersionWaypoint } from './flight-plan-template-versio
   unique: true,
 })
 @Index('uq_flight_plan_template_versions_id_template', ['id', 'templateId'], { unique: true })
+@Index('idx_flight_plan_template_versions_distance', ['routeDistanceMeters'])
+@Index('idx_flight_plan_template_versions_duration', ['routeDurationSeconds'])
 export class FlightPlanTemplateVersion {
   @PrimaryGeneratedColumn({ type: 'bigint', unsigned: true })
   public id!: string;
@@ -29,6 +31,24 @@ export class FlightPlanTemplateVersion {
 
   @Column({ name: 'reserve_percent', type: 'decimal', precision: 5, scale: 2 })
   public reservePercent!: string;
+
+  @Column({ name: 'route_distance_meters', type: 'decimal', precision: 14, scale: 3 })
+  public routeDistanceMeters!: string;
+
+  @Column({ name: 'route_duration_seconds', type: 'decimal', precision: 14, scale: 3 })
+  public routeDurationSeconds!: string;
+
+  @Column({ name: 'waypoint_count', type: 'int', unsigned: true })
+  public waypointCount!: number;
+
+  @Column({ name: 'centroid_latitude', type: 'decimal', precision: 10, scale: 7 })
+  public centroidLatitude!: string;
+
+  @Column({ name: 'centroid_longitude', type: 'decimal', precision: 11, scale: 7 })
+  public centroidLongitude!: string;
+
+  @Column({ name: 'route_bounds', type: 'json' })
+  public routeBounds!: Readonly<{ east: number; north: number; south: number; west: number }>;
 
   @CreateDateColumn({ name: 'created_at', type: 'datetime', precision: 3 })
   public createdAt!: Date;

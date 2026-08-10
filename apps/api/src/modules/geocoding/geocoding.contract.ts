@@ -6,6 +6,11 @@ export type GeocodingSearchInput = Readonly<{
   query: string;
 }>;
 
+export type GeocodingReverseInput = Readonly<{
+  latitude: number;
+  longitude: number;
+}>;
+
 export type GeocodingSearchItem = Readonly<{
   country: string | null;
   displayName: string;
@@ -29,6 +34,7 @@ export type GeocodingSearchResponse = Readonly<{
 }>;
 
 export interface GeocodingProvider {
+  reverse(input: GeocodingReverseInput): Promise<GeocodingSearchResponse>;
   search(input: GeocodingSearchInput): Promise<GeocodingSearchResponse>;
 }
 

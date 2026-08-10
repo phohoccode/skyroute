@@ -97,6 +97,10 @@ Template chỉ giữ snapshot route cần tái sử dụng. Hệ thống không 
 weather, analysis, Safety Score hoặc report. Marketplace, rating/review/favorite và các tính năng
 social không thuộc Template Core.
 
+Tab Khám phá hỗ trợ tìm theo tên hoặc location đã xác định, lọc category/quãng đường/thời lượng,
+sắp xếp mới nhất hoặc được dùng nhiều nhất, giữ bộ lọc trong URL và xem kết quả trên cards cùng
+bản đồ. Số lượt dùng lấy từ Flight Plan đã tạo thật; Save/Unsave và “Đã lưu” chưa thuộc Phase 2A.
+
 ### Nhật ký chuyến bay
 
 ```text

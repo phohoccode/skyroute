@@ -1,7 +1,10 @@
 import type { WaypointResponse } from '@api/modules/flight-plans/dto/flight-plan.response';
 
 import type { FlightPlanTemplate } from '../entities/flight-plan-template.entity';
-import type { FlightPlanTemplateStatus } from '../entities/flight-plan-template.enums';
+import {
+  FlightPlanTemplateCategory,
+  type FlightPlanTemplateStatus,
+} from '../entities/flight-plan-template.enums';
 import type { FlightPlanTemplateVersion } from '../entities/flight-plan-template-version.entity';
 
 const fallbackAuthorDisplayName = 'Người dùng SkyRoute';
@@ -12,6 +15,7 @@ export type PublicFlightPlanTemplateAuthorResponse = Readonly<{
 
 export type FlightPlanTemplateListItemResponse = Readonly<{
   author: PublicFlightPlanTemplateAuthorResponse;
+  category: FlightPlanTemplateCategory;
   createdAt: Date;
   description: string | null;
   id: string;
@@ -19,10 +23,22 @@ export type FlightPlanTemplateListItemResponse = Readonly<{
   name: string;
   publishedAt: Date | null;
   reservePercent: string;
+  location: Readonly<{
+    label: string;
+    locality: string | null;
+    region: string | null;
+  }> | null;
+  routeSummary: Readonly<{
+    bounds: Readonly<{ east: number; north: number; south: number; west: number }>;
+    centroid: Readonly<{ latitude: number; longitude: number }>;
+    distanceMeters: string;
+    durationSeconds: string;
+  }>;
   status: FlightPlanTemplateStatus;
   updatedAt: Date;
   versionId: string;
   versionNumber: number;
+  usageCount: number;
   waypointCount: number;
 }>;
 
@@ -35,6 +51,7 @@ export function toFlightPlanTemplateListItemResponse(
   waypointCount: number,
   isOwner: boolean,
   authorDisplayName?: string | null,
+  usageCount = 0,
 ): FlightPlanTemplateListItemResponse {
   return {
     author: {
@@ -45,6 +62,7 @@ export function toFlightPlanTemplateListItemResponse(
           ? fallbackAuthorDisplayName
           : authorDisplayName.trim(),
     },
+    category: template.category ?? FlightPlanTemplateCategory.OTHER,
     id: template.id,
     isOwner,
     name: template.name,
@@ -52,8 +70,26 @@ export function toFlightPlanTemplateListItemResponse(
     status: template.status,
     publishedAt: template.publishedAt,
     reservePercent: version.reservePercent,
+    location:
+      template.locationLabel === null || template.locationLabel === undefined
+        ? null
+        : {
+            label: template.locationLabel,
+            locality: template.locality,
+            region: template.region,
+          },
+    routeSummary: {
+      bounds: version.routeBounds,
+      centroid: {
+        latitude: Number(version.centroidLatitude),
+        longitude: Number(version.centroidLongitude),
+      },
+      distanceMeters: version.routeDistanceMeters,
+      durationSeconds: version.routeDurationSeconds,
+    },
     versionId: version.id,
     versionNumber: version.versionNumber,
+    usageCount,
     waypointCount,
     createdAt: template.createdAt,
     updatedAt: template.updatedAt,
@@ -66,6 +102,7 @@ export function toFlightPlanTemplateResponse(
   waypoints: readonly WaypointResponse[],
   isOwner: boolean,
   authorDisplayName?: string | null,
+  usageCount = 0,
 ): FlightPlanTemplateResponse {
   return {
     ...toFlightPlanTemplateListItemResponse(
@@ -74,6 +111,7 @@ export function toFlightPlanTemplateResponse(
       waypoints.length,
       isOwner,
       authorDisplayName,
+      usageCount,
     ),
     waypoints,
   };

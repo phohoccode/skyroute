@@ -330,6 +330,23 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Hoàn thành khi:** Phase 1A vẫn hoạt động; owner quản lý/publish được template, non-owner chỉ discover/detail/use `PUBLISHED`, version snapshot và provenance bất biến, DTO công khai không rò dữ liệu riêng, mọi IDOR bị chặn và toàn bộ validation bắt buộc pass.
 
+# M17 — Flight Plan Template Advanced Discovery (Giai đoạn 2 Phase 2A)
+
+**Depends on:** `M16`; M15 không phải dependency kỹ thuật theo phê duyệt change management.
+**Ngoài phạm vi:** Save/Unsave, Personal Library, `MOST_SAVED` khi chưa có persistence, rating/review/comment, recommendation/trending, media/gallery, verified flight, social profile/feed và map viewport search.
+
+- [x] [P0] `M17.1` Audit Phase 1B, route calculation, geocoding, MapLibre/query helpers, schema/index và baseline; cập nhật constitution/spec/plan/tasks/core/inventory trước code.
+- [x] [P0] `M17.2` Tạo migration forward-only cho category, nullable location metadata và immutable route summary; backfill deterministic không gọi external provider, giữ lifecycle/current version/provenance.
+- [x] [P0] `M17.3` Implement canonical route summary và reverse-geocoding best-effort khi create/publish; lỗi provider không chặn lifecycle.
+- [x] [P0] `M17.4` Mở rộng DTO/query public cho search title/location, category, distance/duration ranges, `NEWEST|MOST_USED`, stable pagination và summary map payload; không N+1/overfetch.
+- [x] [P0] `M17.5` Bổ sung API/migration tests cho validation, filter intersection, public-only/privacy, usage aggregate, deterministic pagination/sort, location fallback và Phase 1B regression.
+- [x] [P0] `M17.6` Implement URL-state/query keys, debounce/cancel stale request, toolbar/filter/chips/result states/pagination và owner category metadata controls.
+- [x] [P0] `M17.7` Implement lazy MapLibre discovery map supplemental với centroid marker, card-marker selection, stable lifecycle và không viewport request.
+- [x] [P0] `M17.8` Bổ sung frontend tests cho URL serialization, debounce, filter/sort/page reset, previous data, card/map sync, privacy, responsive/accessibility và Phase 1B use/detail regressions.
+- [ ] [P0] `M17.9` Chạy migration/runtime cross-user/network QA, full validation/build/verifiers và cập nhật bằng chứng; dừng trước Phase 2B.
+
+**Hoàn thành khi:** discovery search/filter/sort chạy trên dữ liệu thật, map/card đồng bộ, URL share/reload được, request bounded, chỉ PUBLISHED được expose, Phase 1B không regression và toàn bộ validation bắt buộc pass.
+
 # Task đầu tiên đề xuất
 
 `M0.1 — Khởi tạo workspace cho apps/web và apps/api` là task đầu tiên.

@@ -14,6 +14,7 @@ import { GeocodingService } from './geocoding.service';
 @Module({
   imports: [SecurityRateLimitModule],
   controllers: [GeocodingController],
+  exports: [GeocodingService],
   providers: [
     GeocodingService,
     MapTilerGeocodingProvider,

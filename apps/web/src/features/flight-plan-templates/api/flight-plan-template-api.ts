@@ -2,9 +2,10 @@ import { JSON_REQUEST_HEADERS, type RequestWithSession } from '@web/features/aut
 
 import type {
   CreateFlightPlanTemplateInput,
+  FlightPlanTemplateDiscoveryFilter,
   FlightPlanTemplate,
-  FlightPlanTemplateListFilter,
   FlightPlanTemplateListPage,
+  FlightPlanTemplatePrivateListFilter,
   UpdateFlightPlanTemplateInput,
   UseFlightPlanTemplateInput,
   UseFlightPlanTemplateResponse,
@@ -13,13 +14,32 @@ import type {
 export const flightPlanTemplateQueryKeys = {
   all: ['flight-plan-templates'] as const,
   detail: (id: string) => ['flight-plan-templates', id] as const,
-  mine: (filter: FlightPlanTemplateListFilter) =>
+  mine: (filter: FlightPlanTemplatePrivateListFilter) =>
     ['flight-plan-templates', 'mine', filter] as const,
-  public: (filter: FlightPlanTemplateListFilter) =>
+  public: (filter: FlightPlanTemplateDiscoveryFilter) =>
     ['flight-plan-templates', 'public', filter] as const,
 };
 
-function listPath(filter: FlightPlanTemplateListFilter, mine: boolean): string {
+function setOptionalNumber(query: URLSearchParams, key: string, value?: number): void {
+  if (value !== undefined) query.set(key, String(value));
+}
+
+function publicListPath(filter: FlightPlanTemplateDiscoveryFilter): string {
+  const query = new URLSearchParams({
+    page: String(filter.page),
+    pageSize: String(filter.pageSize),
+    sort: filter.sort,
+  });
+  if (filter.q !== undefined && filter.q.trim().length > 0) query.set('q', filter.q.trim());
+  if (filter.category !== undefined) query.set('category', filter.category);
+  setOptionalNumber(query, 'minDistanceMeters', filter.minDistanceMeters);
+  setOptionalNumber(query, 'maxDistanceMeters', filter.maxDistanceMeters);
+  setOptionalNumber(query, 'minDurationSeconds', filter.minDurationSeconds);
+  setOptionalNumber(query, 'maxDurationSeconds', filter.maxDurationSeconds);
+  return `/flight-plan-templates?${query.toString()}`;
+}
+
+function privateListPath(filter: FlightPlanTemplatePrivateListFilter): string {
   const query = new URLSearchParams({
     page: String(filter.page),
     pageSize: String(filter.pageSize),
@@ -27,27 +47,27 @@ function listPath(filter: FlightPlanTemplateListFilter, mine: boolean): string {
   if (filter.search !== undefined && filter.search.trim().length > 0) {
     query.set('search', filter.search.trim());
   }
-  return `/flight-plan-templates${mine ? '/mine' : ''}?${query.toString()}`;
+  return `/flight-plan-templates/mine?${query.toString()}`;
 }
 
 export function getPublicFlightPlanTemplates(
   request: RequestWithSession,
-  filter: FlightPlanTemplateListFilter,
+  filter: FlightPlanTemplateDiscoveryFilter,
   signal?: AbortSignal,
 ): Promise<FlightPlanTemplateListPage> {
   return request<FlightPlanTemplateListPage>(
-    listPath(filter, false),
+    publicListPath(filter),
     signal === undefined ? undefined : { signal },
   );
 }
 
 export function getMyFlightPlanTemplates(
   request: RequestWithSession,
-  filter: FlightPlanTemplateListFilter,
+  filter: FlightPlanTemplatePrivateListFilter,
   signal?: AbortSignal,
 ): Promise<FlightPlanTemplateListPage> {
   return request<FlightPlanTemplateListPage>(
-    listPath(filter, true),
+    privateListPath(filter),
     signal === undefined ? undefined : { signal },
   );
 }

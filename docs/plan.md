@@ -579,3 +579,34 @@ Controller dùng Zod validation tại boundary; service lấy principal từ aut
 - Frontend: public/mine tabs, cache isolation, lifecycle badges/actions, privacy confirmation, public detail/disclaimer, use wizard prefill, validation/error mapping, submit lock và permission boundary.
 - E2E/runtime hai tài khoản: A tạo DRAFT (B không thấy), A publish (B discover/detail/use), B không mutation được, A unpublish (B mất quyền), route/version bất biến và plan mới không có copied analysis.
 - Completion requires format check, lint, strict type-check, focused/full tests, migration check, production build and manual browser QA when available.
+
+### 15.6 Phase 2A discovery data model
+
+- `FlightPlanTemplate.category`: enum `SCENIC | COASTAL | MOUNTAIN | URBAN | OTHER`, non-null default `OTHER` để tương thích template cũ.
+- `FlightPlanTemplate.locationLabel/locality/region`: nullable presentation metadata. Backend reverse-geocode route centroid tối đa một lần khi create hoặc publish nếu còn thiếu; lỗi provider được log an toàn và không chặn lifecycle.
+- `FlightPlanTemplateVersion.routeDistanceMeters`, `routeDurationSeconds`, `waypointCount`, `centroidLatitude`, `centroidLongitude`, `routeBounds`: immutable summary tính từ waypoint snapshot. Duration gồm outbound, return-to-home và hover theo route calculation hiện hành.
+- Migration backfill summary bằng dữ liệu waypoint nội bộ, không gọi geocoder. Location cũ để null nếu không có nguồn authoritative.
+- Index phục vụ query thật: public status/published/id, public status/category/published/id và numeric summary filters. Index `flight_plans.source_template_id` hiện có được dùng cho usage aggregate.
+
+### 15.7 Phase 2A discovery API/query
+
+`GET /flight-plan-templates` mở rộng bằng `q`, `category`, `minDistanceMeters`, `maxDistanceMeters`, `minDurationSeconds`, `maxDurationSeconds`, `sort=NEWEST|MOST_USED`, `page`, `pageSize`. Zod whitelist toàn bộ enum/range; pageSize tối đa 100. `q` tìm name/location fields bằng MySQL collation, không đưa raw sort vào SQL.
+
+Query public join owner presentation và current version summary một lần, aggregate `COUNT(flight_plans.source_template_id)` trong SQL, không load Flight Plan/waypoint rồi count ở Node. `NEWEST` dùng `published_at DESC, id DESC`; `MOST_USED` dùng aggregate DESC rồi publish/id tie-break. Count/pagination giữ intersection của mọi filter. `GET /mine` giữ search/page contract Phase 1B.
+
+Summary DTO trả `author.displayName`, category, location, route summary, `usageCount`, centroid/bounds và waypoint count; không trả full waypoint. Detail endpoint tiếp tục trả full route. `MOST_SAVED` không có trong enum/UI cho tới khi Phase 2B có saved persistence thật.
+
+### 15.8 Phase 2A location enrichment
+
+Geocoding provider có reverse lookup từ centroid. Template service gọi best-effort ngoài list query; không có N+1 provider call trong discovery. Kết quả allowlist `displayName/locality/region`; provider timeout/config/network failure trả fallback location null, không rollback template hoặc publish. Search vẫn hoạt động theo title và với những template đã có location metadata.
+
+### 15.9 Phase 2A frontend
+
+- Query state public được parse/serialize canonical vào URL; default không tạo query thừa, invalid param về safe default.
+- Shared debounce 300 ms và TanStack Query AbortSignal ngăn request từng phím/stale overwrite; query key chứa toàn bộ filter canonical và giữ previous data.
+- UI tách toolbar, active filters, cards, pagination và lazy MapLibre discovery map. Map chỉ visualize centroid của page hiện tại, marker/card có selected state, không query theo viewport và không remount khi data đổi.
+- Category cũng được thêm vào create/edit owner metadata. Public card bỏ badge PUBLISHED dư thừa, hiển thị author/location/category/distance/duration/waypoints/usage thật.
+
+### 15.10 Phase 2A testing
+
+API tests bao phủ validation, search/location/category/range combinations, deterministic sorts, usage aggregate, pagination, public-only/privacy và location fallback. Web tests bao phủ URL/debounce/cancel/query key, filter chips/reset, pagination, card/map sync, map lifecycle, empty/error/loading, responsive semantics và Phase 1B regression. Runtime dùng nhiều owner/template/provenance fixture, đo request count và dọn dữ liệu QA.

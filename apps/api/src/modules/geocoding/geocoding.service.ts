@@ -8,6 +8,7 @@ import { geocodingConfig } from '@api/config/geocoding.config';
 import {
   GEOCODING_PROVIDER,
   type GeocodingProvider,
+  type GeocodingReverseInput,
   type GeocodingSearchResponse,
 } from './geocoding.contract';
 import type { GeocodingSearchQuery } from './geocoding.dto';
@@ -43,15 +44,27 @@ export class GeocodingService implements OnModuleInit {
   }
 
   public async search(query: GeocodingSearchQuery): Promise<GeocodingSearchResponse> {
-    const startedAt = Date.now();
-    try {
-      return await this.provider.search({
+    return this.execute(() =>
+      this.provider.search({
         country: query.country,
         latitude: query.lat,
         limit: query.limit,
         longitude: query.lng,
         query: query.q,
-      });
+      }),
+    );
+  }
+
+  public async reverse(input: GeocodingReverseInput): Promise<GeocodingSearchResponse> {
+    return this.execute(() => this.provider.reverse(input));
+  }
+
+  private async execute(
+    operation: () => Promise<GeocodingSearchResponse>,
+  ): Promise<GeocodingSearchResponse> {
+    const startedAt = Date.now();
+    try {
+      return await operation();
     } catch (error: unknown) {
       const providerError = error instanceof GeocodingProviderError ? error : undefined;
       this.logger.warn(

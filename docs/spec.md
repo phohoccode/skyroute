@@ -734,6 +734,35 @@ VÀ THIẾT KẾ UI/UX**
 5. Template không sao chép analysis/provider/safety output; Flight Plan mới phải phân tích lại theo dữ liệu hiện hành.
 6. Migration, authorization/privacy, immutable version, cross-user E2E và UI states pass; lint, type-check, test và build pass.
 
+### 4.13.1. Flight Plan Template Advanced Discovery — Phase 2A
+
+**Mức ưu tiên:** Giai đoạn 2 - Phase 2A được phê duyệt riêng \| **Mục tiêu:** Biến tab “Khám phá” thành trải nghiệm tìm route bằng dữ liệu thật trên cards và bản đồ mà không mở rộng sang Personal Library hoặc social marketplace.
+
+| **Hạng mục** | **Đặc tả** |
+|---|---|
+| Search | Query `q` tìm đồng thời tên template và location metadata bằng collation Unicode accent-insensitive hiện có của MySQL 8; giới hạn 160 ký tự, không scan bằng JavaScript và không gọi geocoder cho từng template. |
+| Location | Mỗi template có location presentation nullable (`locationLabel`, `locality`, `region`) được reverse-geocode best-effort một lần từ route centroid khi tạo hoặc trước lần publish đầu tiên. Provider lỗi không chặn tạo/publish; centroid và bounds deterministic vẫn tồn tại. Migration không gọi provider và không bịa location cho template cũ. |
+| Category | Taxonomy nhỏ `SCENIC`, `COASTAL`, `MOUNTAIN`, `URBAN`, `OTHER`; template cũ backfill `OTHER`. Owner chọn category khi tạo hoặc sửa metadata. UI luôn dùng nhãn tiếng Việt canonical. |
+| Route summary | Immutable version materialize tổng distance gồm return-to-home, tổng mission duration gồm travel/hover, waypoint count, centroid và bounds từ waypoint snapshot bằng cùng công thức geodesic hiện hành; không phụ thuộc analysis hoặc thiết bị sau này. |
+| Filter | Public API kết hợp `q`, category, min/max distance, min/max duration, sort, page và pageSize. Mọi range phải hữu hạn, không âm và min không vượt max. Filter chạy trong database, chỉ trên `PUBLISHED`. |
+| Sort | `NEWEST` dùng `publishedAt DESC, id DESC`. `MOST_USED` dùng số Flight Plan thực sự tạo từ `sourceTemplateId`, tie-break bằng publish time và ID. `MOST_SAVED` không được expose vì Phase 2A chưa có saved persistence. |
+| Pagination | Tiếp tục offset pagination `page/pageSize`, pageSize tối đa 100, ordering deterministic và response có `total/totalPages`. Đổi search/filter/sort phải về trang 1. |
+| Public DTO | Summary chỉ gồm metadata card/map, public-safe author, category/location, route summary, `usageCount`, centroid/bounds và lifecycle fields cần thiết; không trả waypoint/full route, owner ID/email, source plan hoặc private data. Detail giữ full immutable route theo Phase 1B. |
+| UI/UX | Tab Khám phá lưu state canonical trong URL, debounce search 300 ms, hủy stale request qua AbortSignal, giữ previous data, có filter/sort/chip/result count/empty/error/retry và map supplemental đồng bộ marker-card. Map không query theo pan/zoom và không remount khi filter đổi. Mobile ưu tiên list với map xếp dọc; mọi action vẫn dùng được không cần tương tác map. |
+| Authorization | Giữ nguyên Phase 1B: chỉ `PUBLISHED` xuất hiện; owner identity chỉ có displayName; DRAFT/HIDDEN/ARCHIVED và mutation chéo owner tiếp tục bị chặn ở backend. |
+| Backward compatibility | Migration forward-only thêm metadata nullable/default an toàn và backfill route summary deterministic từ version waypoint. Không đổi status, `currentVersionId`, provenance hoặc tự republish template. |
+
+**Ngoài phạm vi Phase 2A:** Save/Unsave, “Đã lưu”, Personal Library, `MOST_SAVED` khi chưa có persistence, rating/review/comment, media/gallery, verified flight, recommendation, trending algorithm, social profile/feed, map viewport search và AI.
+
+**Tiêu chí nghiệm thu Phase 2A:**
+
+1. Search title/location, category và numeric distance/duration filters kết hợp đúng trên database và chỉ trả `PUBLISHED`.
+2. `NEWEST` và `MOST_USED` deterministic; usage count lấy từ provenance thật; `MOST_SAVED` không xuất hiện.
+3. List DTO không chứa full waypoints/private identity; author privacy và toàn bộ lifecycle/use-template Phase 1B không regression.
+4. URL reload/back-forward giữ state; search debounce/cancel stale request; đổi filter reset page; map/cards đồng bộ mà không phát request theo map interaction.
+5. Migration/backfill không gọi external provider, không bịa location và không thay lifecycle/current version; provider location enrichment lỗi không chặn create/publish.
+6. Backend/frontend tests, cross-user runtime, responsive/accessibility QA, format, lint, type-check, migration check và build pass.
+
 # 5. Luồng nghiệp vụ tổng thể
 
 ## 5.1 Luồng tạo và đánh giá kế hoạch bay

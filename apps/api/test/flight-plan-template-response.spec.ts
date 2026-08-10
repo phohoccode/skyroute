@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { toFlightPlanTemplateListItemResponse } from '@api/modules/flight-plan-templates/dto/flight-plan-template.response';
-import { FlightPlanTemplateStatus } from '@api/modules/flight-plan-templates/entities/flight-plan-template.enums';
+import {
+  FlightPlanTemplateCategory,
+  FlightPlanTemplateStatus,
+} from '@api/modules/flight-plan-templates/entities/flight-plan-template.enums';
 import type { FlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/flight-plan-template.entity';
 import type { FlightPlanTemplateVersion } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version.entity';
 
@@ -13,6 +16,10 @@ describe('flight plan template public response', () => {
       sourceFlightPlanId: '30',
       name: 'Public route',
       description: 'Reusable route',
+      category: FlightPlanTemplateCategory.SCENIC,
+      locationLabel: 'Ho Chi Minh City, Vietnam',
+      locality: 'Ho Chi Minh City',
+      region: 'Southern Vietnam',
       status: FlightPlanTemplateStatus.PUBLISHED,
       currentVersionId: '40',
       publishedAt: new Date('2026-08-08T00:00:00.000Z'),
@@ -24,6 +31,12 @@ describe('flight plan template public response', () => {
       templateId: '10',
       versionNumber: 1,
       reservePercent: '20.00',
+      routeDistanceMeters: '1200.000',
+      routeDurationSeconds: '300.000',
+      waypointCount: 3,
+      centroidLatitude: '10.7700000',
+      centroidLongitude: '106.7000000',
+      routeBounds: { east: 106.8, north: 10.8, south: 10.7, west: 106.6 },
       createdAt: new Date('2026-08-07T00:00:00.000Z'),
     } as FlightPlanTemplateVersion;
 
@@ -42,6 +55,19 @@ describe('flight plan template public response', () => {
       status: FlightPlanTemplateStatus.PUBLISHED,
       versionId: '40',
       waypointCount: 3,
+      category: FlightPlanTemplateCategory.SCENIC,
+      location: {
+        label: 'Ho Chi Minh City, Vietnam',
+        locality: 'Ho Chi Minh City',
+        region: 'Southern Vietnam',
+      },
+      routeSummary: {
+        bounds: { east: 106.8, north: 10.8, south: 10.7, west: 106.6 },
+        centroid: { latitude: 10.77, longitude: 106.7 },
+        distanceMeters: '1200.000',
+        durationSeconds: '300.000',
+      },
+      usageCount: 0,
     });
     expect(response).not.toHaveProperty('sourceFlightPlanId');
     expect(response).not.toHaveProperty('ownerId');

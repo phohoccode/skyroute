@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { type ReactNode, useSyncExternalStore } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiClientError } from '@web/features/auth/api/api-client';
@@ -11,6 +11,8 @@ import type { FlightPlanTemplate } from '@web/features/flight-plan-templates/typ
 
 const request = vi.fn();
 const replace = vi.fn();
+let navigationSearch = '';
+const navigationListeners = new Set<() => void>();
 
 vi.mock('@web/features/auth/hooks/use-auth', () => ({
   useAuth: () => ({
@@ -18,14 +20,41 @@ vi.mock('@web/features/auth/hooks/use-auth', () => ({
     user: { displayName: 'Người xem B', email: 'viewer-b@example.test', id: '22', role: 'USER' },
   }),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
+vi.mock('next/navigation', () => {
+  return {
+    usePathname: () => '/flight-plan-templates',
+    useSearchParams: () => {
+      const value = useSyncExternalStore(
+        (listener) => {
+          navigationListeners.add(listener);
+          return () => navigationListeners.delete(listener);
+        },
+        () => navigationSearch,
+        () => navigationSearch,
+      );
+      return new URLSearchParams(value);
+    },
+    useRouter: () => ({
+      replace: (href: string, options?: Readonly<{ scroll?: boolean }>) => {
+        replace(href, options);
+        navigationSearch = href.split('?')[1] ?? '';
+        navigationListeners.forEach((listener) => listener());
+      },
+    }),
+  };
+});
 vi.mock(
   '@web/features/flight-plan-templates/components/flight-plan-template-route-preview',
   () => ({ FlightPlanTemplateRoutePreview: () => <div>Bản đồ mẫu chỉ đọc</div> }),
 );
+vi.mock(
+  '@web/features/flight-plan-templates/components/lazy-flight-plan-template-discovery-map',
+  () => ({ LazyFlightPlanTemplateDiscoveryMap: () => <div>Bản đồ khám phá mẫu</div> }),
+);
 
 const template: FlightPlanTemplate = {
   author: { displayName: 'Nguyễn Quốc Việt' },
+  category: 'SCENIC',
   id: '7',
   isOwner: true,
   name: 'Khảo sát tuyến A',
@@ -33,11 +62,19 @@ const template: FlightPlanTemplate = {
   status: 'DRAFT',
   publishedAt: null,
   reservePercent: '25.00',
+  location: { label: 'Đà Lạt, Lâm Đồng', locality: 'Đà Lạt', region: 'Lâm Đồng' },
+  routeSummary: {
+    bounds: { east: 106.1, north: 10.1, south: 10, west: 106 },
+    centroid: { latitude: 10.05, longitude: 106.05 },
+    distanceMeters: '1200.000',
+    durationSeconds: '300.000',
+  },
   versionId: '11',
   versionNumber: 1,
   waypointCount: 2,
   createdAt: '2026-08-01T00:00:00.000Z',
   updatedAt: '2026-08-02T00:00:00.000Z',
+  usageCount: 4,
   waypoints: [
     {
       id: '1',
@@ -71,6 +108,8 @@ describe('Flight Plan Template pages', () => {
   beforeEach(() => {
     request.mockReset();
     replace.mockReset();
+    navigationSearch = '';
+    navigationListeners.forEach((listener) => listener());
   });
 
   it('separates public discovery from private templates and archives only after confirmation', async () => {
@@ -141,6 +180,60 @@ describe('Flight Plan Template pages', () => {
     expect(screen.queryByText(/^Bởi /)).not.toBeInTheDocument();
   });
 
+  it('hydrates discovery controls from the URL and sends one canonical filtered query', async () => {
+    navigationSearch =
+      'q=Da+Lat&category=MOUNTAIN&minDistanceMeters=1000&maxDistanceMeters=5000&minDurationSeconds=600&maxDurationSeconds=1800&sort=MOST_USED&page=2';
+    request.mockResolvedValue({
+      items: [{ ...template, isOwner: false, status: 'PUBLISHED' }],
+      page: 2,
+      pageSize: 20,
+      total: 21,
+      totalPages: 2,
+    });
+
+    renderPage(<FlightPlanTemplateListPage />);
+
+    expect(screen.getByLabelText('Danh mục')).toHaveValue('MOUNTAIN');
+    expect(screen.getByLabelText('Khoảng cách')).toHaveValue('BETWEEN:1000:5000');
+    expect(screen.getByLabelText('Thời lượng')).toHaveValue('BETWEEN:600:1800');
+    expect(screen.getByLabelText('Sắp xếp')).toHaveValue('MOST_USED');
+    expect(screen.getByLabelText('Tìm mẫu theo tên hoặc địa điểm')).toHaveValue('Da Lat');
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    const path = String(request.mock.calls[0]?.[0]);
+    expect(path).toContain('/flight-plan-templates?');
+    expect(path).toContain('q=Da+Lat');
+    expect(path).toContain('category=MOUNTAIN');
+    expect(path).toContain('sort=MOST_USED');
+    expect(path).toContain('page=2');
+    expect(await screen.findByText('Đà Lạt, Lâm Đồng')).toBeInTheDocument();
+    expect(screen.getByText('1,2 km')).toBeInTheDocument();
+    expect(screen.getByText('5 phút')).toBeInTheDocument();
+    expect(screen.getByText('4 lượt dùng')).toBeInTheDocument();
+    expect(screen.getByText('Bản đồ khám phá mẫu')).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /lưu nhiều/i })).not.toBeInTheDocument();
+  });
+
+  it('updates discovery URL state and resets pagination when a filter changes', async () => {
+    navigationSearch = 'page=3';
+    request.mockResolvedValue({ items: [], page: 1, pageSize: 20, total: 0, totalPages: 0 });
+    renderPage(<FlightPlanTemplateListPage />);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+
+    fireEvent.change(screen.getByLabelText('Danh mục'), { target: { value: 'COASTAL' } });
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(expect.stringContaining('category=COASTAL'), {
+        scroll: false,
+      }),
+    );
+    expect(replace.mock.calls.at(-1)?.[0]).not.toContain('page=3');
+    await waitFor(() =>
+      expect(request.mock.calls.some(([path]) => String(path).includes('category=COASTAL'))).toBe(
+        true,
+      ),
+    );
+  });
+
   it('creates a snapshot through a validated dialog and locks server-owned fields', async () => {
     request.mockResolvedValue(template);
     renderPage(
@@ -160,7 +253,12 @@ describe('Flight Plan Template pages', () => {
       string,
       unknown
     >;
-    expect(body).toEqual({ sourceFlightPlanId: '3', name: 'Mẫu mới', description: 'Mô tả' });
+    expect(body).toEqual({
+      category: 'OTHER',
+      sourceFlightPlanId: '3',
+      name: 'Mẫu mới',
+      description: 'Mô tả',
+    });
     expect(body).not.toHaveProperty('ownerId');
   });
 
@@ -294,7 +392,11 @@ describe('Flight Plan Template pages', () => {
       string,
       unknown
     >;
-    expect(body).toEqual({ name: 'Mẫu đã đổi', description: 'Tuyến kiểm tra định kỳ' });
+    expect(body).toEqual({
+      category: 'SCENIC',
+      name: 'Mẫu đã đổi',
+      description: 'Tuyến kiểm tra định kỳ',
+    });
     expect(body).not.toHaveProperty('waypoints');
   });
 

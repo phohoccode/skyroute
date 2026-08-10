@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createFlightPlanTemplateSchema,
+  discoverFlightPlanTemplatesSchema,
   listFlightPlanTemplatesSchema,
   updateFlightPlanTemplateSchema,
   useFlightPlanTemplateSchema,
 } from '@api/modules/flight-plan-templates/dto/flight-plan-template.dto';
+import {
+  FlightPlanTemplateCategory,
+  FlightPlanTemplateDiscoverySort,
+} from '@api/modules/flight-plan-templates/entities/flight-plan-template.enums';
 
 describe('flight plan template DTOs', () => {
   it('accepts only owner-independent snapshot metadata', () => {
@@ -16,6 +21,7 @@ describe('flight plan template DTOs', () => {
         description: '  Bay kiểm tra định kỳ  ',
       }),
     ).toEqual({
+      category: FlightPlanTemplateCategory.OTHER,
       sourceFlightPlanId: '10',
       name: 'Khảo sát tuyến A',
       description: 'Bay kiểm tra định kỳ',
@@ -56,6 +62,50 @@ describe('flight plan template DTOs', () => {
   it('applies bounded private-list pagination', () => {
     expect(listFlightPlanTemplatesSchema.parse({})).toEqual({ page: 1, pageSize: 20 });
     expect(listFlightPlanTemplatesSchema.safeParse({ pageSize: 101 }).success).toBe(false);
+  });
+
+  it('normalizes public discovery filters and defaults', () => {
+    expect(
+      discoverFlightPlanTemplatesSchema.parse({
+        category: FlightPlanTemplateCategory.COASTAL,
+        maxDistanceMeters: '5000',
+        minDistanceMeters: '1000',
+        q: '  Vung   Tau  ',
+        sort: FlightPlanTemplateDiscoverySort.MOST_USED,
+      }),
+    ).toEqual({
+      category: FlightPlanTemplateCategory.COASTAL,
+      maxDistanceMeters: 5000,
+      minDistanceMeters: 1000,
+      page: 1,
+      pageSize: 20,
+      q: 'Vung Tau',
+      sort: FlightPlanTemplateDiscoverySort.MOST_USED,
+    });
+    expect(discoverFlightPlanTemplatesSchema.parse({})).toMatchObject({
+      page: 1,
+      pageSize: 20,
+      sort: FlightPlanTemplateDiscoverySort.NEWEST,
+    });
+  });
+
+  it('rejects unsupported discovery values and inverted ranges', () => {
+    expect(discoverFlightPlanTemplatesSchema.safeParse({ category: 'INSPECTION' }).success).toBe(
+      false,
+    );
+    expect(discoverFlightPlanTemplatesSchema.safeParse({ sort: 'MOST_SAVED' }).success).toBe(false);
+    expect(
+      discoverFlightPlanTemplatesSchema.safeParse({
+        maxDistanceMeters: 100,
+        minDistanceMeters: 200,
+      }).success,
+    ).toBe(false);
+    expect(
+      discoverFlightPlanTemplatesSchema.safeParse({
+        maxDurationSeconds: 60,
+        minDurationSeconds: 120,
+      }).success,
+    ).toBe(false);
   });
 
   it('reuses the current Flight Plan device and schedule contract', () => {

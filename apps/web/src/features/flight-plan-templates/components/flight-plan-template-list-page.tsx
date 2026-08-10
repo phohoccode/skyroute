@@ -1,18 +1,16 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, CircleAlert, FileStack, RefreshCw, Search } from 'lucide-react';
+import { FileStack, Search } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
-import { StatusBadge } from '@web/components/status/status-badge';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { buttonStyles } from '@web/components/ui/button';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
-import { formatUiDateTime } from '@web/lib/date-time';
-import { useDebouncedSearchValue, useFirstPageOnDebouncedChange } from '@web/lib/search';
+import { useDebouncedSearchValue } from '@web/lib/search';
 
 import {
   archiveFlightPlanTemplate,
@@ -21,40 +19,98 @@ import {
   getPublicFlightPlanTemplates,
 } from '../api/flight-plan-template-api';
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
-import { flightPlanTemplateStatusPresentations } from '../template-status-presentation';
-import type { FlightPlanTemplateListItem } from '../types';
+import { readDiscoveryFilter } from '../template-discovery';
+import type { FlightPlanTemplateListItem, FlightPlanTemplatePrivateListFilter } from '../types';
+import { FlightPlanTemplateDiscoveryFilters } from './flight-plan-template-discovery-filters';
+import { FlightPlanTemplateResults } from './flight-plan-template-results';
+import { LazyFlightPlanTemplateDiscoveryMap } from './lazy-flight-plan-template-discovery-map';
 
 const pageSize = 20;
 const inputClassName = fieldControlStyles({ size: 'sm' });
-const buttonClassName = buttonStyles();
 const primaryButtonClassName = buttonStyles({ variant: 'primary' });
 
 type TemplateView = 'mine' | 'public';
+type ParameterPatch = Readonly<Record<string, string | null>>;
+
+function validPage(value: string | null): number {
+  const page = Number(value);
+  return Number.isInteger(page) && page > 0 ? page : 1;
+}
+
+function PrivateTemplateSearch({
+  initialSearch,
+  onSearchChange,
+}: Readonly<{ initialSearch: string; onSearchChange(value: string): void }>) {
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const debouncedSearch = useDebouncedSearchValue(searchInput);
+  useEffect(() => {
+    const normalized = debouncedSearch.trim().replace(/\s+/g, ' ');
+    if (normalized !== initialSearch) onSearchChange(normalized);
+  }, [debouncedSearch, initialSearch, onSearchChange]);
+  return (
+    <label className="relative block border-b py-4" htmlFor="template-search">
+      <span className="sr-only">Tìm mẫu kế hoạch</span>
+      <Search
+        aria-hidden="true"
+        className="pointer-events-none absolute left-3 top-7 size-4 text-muted-foreground"
+      />
+      <input
+        className={`${inputClassName} pl-9`}
+        id="template-search"
+        onChange={(event) => setSearchInput(event.target.value)}
+        placeholder="Tìm theo tên mẫu"
+        value={searchInput}
+      />
+    </label>
+  );
+}
 
 export function FlightPlanTemplateListPage() {
   const { request } = useAuth();
   const queryClient = useQueryClient();
-  const [view, setView] = useState<TemplateView>('public');
-  const [searchInput, setSearchInput] = useState('');
-  const search = useDebouncedSearchValue(searchInput);
-  const [page, setPage] = useState(1);
-  const queryPage = useFirstPageOnDebouncedChange(`${view}:${search}`, page, setPage);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const searchParamsString = searchParams.toString();
+  const parameters = useMemo(() => new URLSearchParams(searchParamsString), [searchParamsString]);
+  const view: TemplateView = parameters.get('view') === 'mine' ? 'mine' : 'public';
+  const discoveryFilter = useMemo(() => readDiscoveryFilter(parameters, pageSize), [parameters]);
+  const privateFilter: FlightPlanTemplatePrivateListFilter = useMemo(() => {
+    const search = parameters.get('search')?.trim();
+    return {
+      page: validPage(parameters.get('page')),
+      pageSize,
+      ...(search === undefined || search.length === 0 ? {} : { search }),
+    };
+  }, [parameters]);
+  const currentSearch =
+    view === 'public' ? (discoveryFilter.q ?? '') : (privateFilter.search ?? '');
   const [archiveTarget, setArchiveTarget] = useState<FlightPlanTemplateListItem | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
-  const filter = {
-    page: queryPage,
-    pageSize,
-    ...(search.length === 0 ? {} : { search }),
-  };
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+
+  const updateParameters = useCallback(
+    (patch: ParameterPatch) => {
+      const next = new URLSearchParams(searchParamsString);
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === null || value.length === 0) next.delete(key);
+        else next.set(key, value);
+      }
+      const query = next.toString();
+      router.replace(query.length === 0 ? pathname : `${pathname}?${query}`, { scroll: false });
+    },
+    [pathname, router, searchParamsString],
+  );
+
   const templatesQuery = useQuery({
     queryKey:
       view === 'mine'
-        ? flightPlanTemplateQueryKeys.mine(filter)
-        : flightPlanTemplateQueryKeys.public(filter),
+        ? flightPlanTemplateQueryKeys.mine(privateFilter)
+        : flightPlanTemplateQueryKeys.public(discoveryFilter),
     queryFn: ({ signal }) =>
       view === 'mine'
-        ? getMyFlightPlanTemplates(request, filter, signal)
-        : getPublicFlightPlanTemplates(request, filter, signal),
+        ? getMyFlightPlanTemplates(request, privateFilter, signal)
+        : getPublicFlightPlanTemplates(request, discoveryFilter, signal),
     placeholderData: (previous) => previous,
   });
   const archiveMutation = useMutation({
@@ -67,7 +123,16 @@ export function FlightPlanTemplateListPage() {
     onError: (error: unknown) =>
       setMutationError(getFlightPlanTemplateErrorMessage(error, 'archive')),
   });
-  const totalPages = Math.max(1, templatesQuery.data?.totalPages ?? 1);
+  const activeFilter = view === 'public' ? discoveryFilter : privateFilter;
+  const hasFilter =
+    view === 'public'
+      ? discoveryFilter.q !== undefined ||
+        discoveryFilter.category !== undefined ||
+        discoveryFilter.minDistanceMeters !== undefined ||
+        discoveryFilter.maxDistanceMeters !== undefined ||
+        discoveryFilter.minDurationSeconds !== undefined ||
+        discoveryFilter.maxDurationSeconds !== undefined
+      : privateFilter.search !== undefined;
 
   return (
     <section aria-labelledby="flight-plan-templates-heading" className="mx-auto max-w-6xl">
@@ -101,10 +166,9 @@ export function FlightPlanTemplateListPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
             key={value}
-            onClick={() => {
-              setView(value);
-              setPage(1);
-            }}
+            onClick={() =>
+              updateParameters({ page: null, view: value === 'public' ? null : value })
+            }
             role="tab"
             type="button"
           >
@@ -113,154 +177,64 @@ export function FlightPlanTemplateListPage() {
         ))}
       </div>
 
-      <label className="relative block border-b py-4" htmlFor="template-search">
-        <span className="sr-only">Tìm mẫu kế hoạch</span>
-        <Search
-          aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-7 size-4 text-muted-foreground"
+      {view === 'public' ? (
+        <FlightPlanTemplateDiscoveryFilters
+          filter={discoveryFilter}
+          initialSearch={currentSearch}
+          key={currentSearch}
+          onChange={updateParameters}
+          onSearchChange={(value) =>
+            updateParameters({ page: null, q: value.length === 0 ? null : value })
+          }
         />
-        <input
-          className={`${inputClassName} pl-9`}
-          id="template-search"
-          onChange={(event) => setSearchInput(event.target.value)}
-          placeholder="Tìm theo tên mẫu"
-          value={searchInput}
+      ) : (
+        <PrivateTemplateSearch
+          initialSearch={currentSearch}
+          key={currentSearch}
+          onSearchChange={(value) =>
+            updateParameters({ page: null, search: value.length === 0 ? null : value })
+          }
         />
-      </label>
-
-      <div aria-busy={templatesQuery.isFetching} className="motion-data-region mt-4">
-        {templatesQuery.isLoading ? <CollectionSkeleton label="Đang tải mẫu kế hoạch" /> : null}
-        {templatesQuery.isError ? (
-          <div className="border p-5" role="alert">
-            <p className="flex gap-2 text-sm text-destructive">
-              <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-              {getFlightPlanTemplateErrorMessage(templatesQuery.error, 'load')}
-            </p>
-            <button
-              className={`${buttonClassName} mt-4`}
-              onClick={() => void templatesQuery.refetch()}
-              type="button"
-            >
-              <RefreshCw aria-hidden="true" className="size-4" /> Thử lại
-            </button>
-          </div>
-        ) : null}
-        {templatesQuery.data?.items.length === 0 ? (
-          <div className="border p-6 text-sm text-muted-foreground" role="status">
-            <p className="font-medium text-foreground">
-              {search.length > 0
-                ? 'Không có mẫu phù hợp'
-                : view === 'public'
-                  ? 'Chưa có mẫu được công bố'
-                  : 'Bạn chưa có mẫu kế hoạch'}
-            </p>
-            <p className="mt-1">
-              {search.length > 0
-                ? 'Hãy thay đổi từ khóa để xem mẫu khác.'
-                : view === 'public'
-                  ? 'Hãy quay lại sau hoặc mở Mẫu của tôi để công bố một mẫu.'
-                  : 'Mở một kế hoạch có lộ trình hoàn chỉnh và chọn “Lưu thành mẫu”.'}
-            </p>
-          </div>
-        ) : null}
-        {templatesQuery.data !== undefined && templatesQuery.data.items.length > 0 ? (
-          <ul className="divide-y border">
-            {templatesQuery.data.items.map((template) => (
-              <li
-                className="grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-                key={template.id}
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      className="font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      href={`/flight-plan-templates/${template.id}`}
-                    >
-                      {template.name}
-                    </Link>
-                    <StatusBadge
-                      presentation={flightPlanTemplateStatusPresentations[template.status]}
-                    />
-                  </div>
-                  {view === 'public' ? (
-                    <p className="mt-1 break-words text-sm text-muted-foreground">
-                      Bởi {template.author.displayName}
-                    </p>
-                  ) : null}
-                  <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                    {template.description ?? 'Không có mô tả.'}
-                  </p>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {template.waypointCount} điểm · Phiên bản {template.versionNumber} · Cập nhật{' '}
-                    {formatUiDateTime(template.updatedAt)}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2 sm:justify-end">
-                  <Link className={buttonClassName} href={`/flight-plan-templates/${template.id}`}>
-                    Xem chi tiết
-                  </Link>
-                  {template.status === 'ARCHIVED' || template.status === 'HIDDEN' ? null : (
-                    <Link
-                      className={primaryButtonClassName}
-                      href={`/flight-plan-templates/${template.id}/use`}
-                    >
-                      Dùng mẫu
-                    </Link>
-                  )}
-                  {view !== 'mine' || template.status === 'ARCHIVED' ? null : (
-                    <button
-                      aria-label={`Lưu trữ mẫu ${template.name}`}
-                      className={buttonClassName}
-                      onClick={() => {
-                        setMutationError(null);
-                        setArchiveTarget(template);
-                      }}
-                      type="button"
-                    >
-                      <Archive aria-hidden="true" className="size-4" /> Lưu trữ
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
-
-      {templatesQuery.data === undefined || totalPages <= 1 ? null : (
-        <nav
-          aria-label="Phân trang mẫu kế hoạch"
-          className="mt-4 flex items-center justify-between"
-        >
-          <p className="text-sm text-muted-foreground">
-            Trang {queryPage} trên {totalPages}
-          </p>
-          <div className="flex gap-2">
-            <button
-              className={buttonClassName}
-              disabled={queryPage === 1 || templatesQuery.isFetching}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              type="button"
-            >
-              Trước
-            </button>
-            <button
-              className={buttonClassName}
-              disabled={queryPage >= totalPages || templatesQuery.isFetching}
-              onClick={() => setPage((current) => current + 1)}
-              type="button"
-            >
-              Tiếp theo
-            </button>
-          </div>
-        </nav>
       )}
+
+      {view !== 'public' || templatesQuery.data?.items.length === 0 ? null : (
+        <div className="mt-4">
+          <LazyFlightPlanTemplateDiscoveryMap
+            items={templatesQuery.data?.items ?? []}
+            onSelect={(id) => {
+              setSelectedTemplateId(id);
+              const card = document.getElementById(`template-card-${id}`);
+              const link = card?.querySelector<HTMLElement>('a');
+              link?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              link?.focus({ preventScroll: true });
+            }}
+            selectedId={selectedTemplateId}
+          />
+        </div>
+      )}
+
+      <FlightPlanTemplateResults
+        data={templatesQuery.data}
+        error={templatesQuery.isError ? templatesQuery.error : null}
+        hasFilter={hasFilter}
+        isFetching={templatesQuery.isFetching}
+        isLoading={templatesQuery.isLoading}
+        onArchive={(template) => {
+          setMutationError(null);
+          setArchiveTarget(template);
+        }}
+        onPageChange={(page) => updateParameters({ page: page === 1 ? null : String(page) })}
+        onRetry={() => void templatesQuery.refetch()}
+        onSelect={setSelectedTemplateId}
+        page={activeFilter.page}
+        view={view}
+      />
 
       {archiveTarget === null ? null : (
         <ConfirmationDialog
           actionLabel="Lưu trữ mẫu"
           description="Mẫu sẽ không còn được khám phá hoặc dùng để tạo kế hoạch mới. Các kế hoạch đã tạo không bị thay đổi."
-          intent="destructive"
+          intent="default"
           onConfirm={() => archiveMutation.mutate(archiveTarget.id)}
           onOpenChange={(open) => !open && setArchiveTarget(null)}
           open

@@ -17,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@web/components/ui/dialog';
-import { Input, Textarea } from '@web/components/ui/form-controls';
+import { fieldControlStyles, Input, Textarea } from '@web/components/ui/form-controls';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 
 import {
@@ -27,6 +27,7 @@ import {
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
 import {
   flightPlanTemplateMetadataSchema,
+  flightPlanTemplateCategories,
   type FlightPlanTemplateMetadataValues,
 } from '../validation/flight-plan-template-schemas';
 
@@ -39,12 +40,13 @@ export function CreateFlightPlanTemplateDialog({
   const fieldId = useId();
   const [open, setOpen] = useState(false);
   const form = useForm<FlightPlanTemplateMetadataValues>({
-    defaultValues: { name: sourceFlightPlanName, description: '' },
+    defaultValues: { category: 'OTHER', name: sourceFlightPlanName, description: '' },
     resolver: zodResolver(flightPlanTemplateMetadataSchema),
   });
   const mutation = useMutation({
     mutationFn: (values: FlightPlanTemplateMetadataValues) =>
       createFlightPlanTemplate(request, {
+        category: values.category,
         sourceFlightPlanId,
         name: values.name.trim(),
         ...(values.description.trim().length === 0
@@ -71,7 +73,7 @@ export function CreateFlightPlanTemplateDialog({
         if (mutation.isPending) return;
         setOpen(nextOpen);
         if (nextOpen) {
-          form.reset({ name: sourceFlightPlanName, description: '' });
+          form.reset({ category: 'OTHER', name: sourceFlightPlanName, description: '' });
         }
       }}
     >
@@ -89,6 +91,22 @@ export function CreateFlightPlanTemplateDialog({
           </DialogHeader>
           <DialogBody className="space-y-4">
             {formErrorMessage ? <FormLevelError>{formErrorMessage}</FormLevelError> : null}
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor={`${fieldId}-category`}>
+                Danh mục
+              </label>
+              <select
+                className={fieldControlStyles()}
+                id={`${fieldId}-category`}
+                {...form.register('category')}
+              >
+                {flightPlanTemplateCategories.map((category) => (
+                  <option key={category.value} value={category.value}>
+                    {category.label}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor={`${fieldId}-name`}>
                 Tên mẫu

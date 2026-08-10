@@ -11,7 +11,7 @@ import { FieldErrorMessage, FormLevelError } from '@web/components/shared/form-v
 import { StatusBadge } from '@web/components/status/status-badge';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { Button, buttonStyles } from '@web/components/ui/button';
-import { Input, Textarea } from '@web/components/ui/form-controls';
+import { fieldControlStyles, Input, Textarea } from '@web/components/ui/form-controls';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 
 import {
@@ -24,9 +24,15 @@ import {
 } from '../api/flight-plan-template-api';
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
 import { flightPlanTemplateStatusPresentations } from '../template-status-presentation';
+import {
+  formatTemplateDistance,
+  formatTemplateDuration,
+  templateCategoryLabels,
+} from '../template-discovery';
 import type { FlightPlanTemplateAction } from '../errors/flight-plan-template-error-messages';
 import {
   flightPlanTemplateMetadataSchema,
+  flightPlanTemplateCategories,
   type FlightPlanTemplateMetadataValues,
 } from '../validation/flight-plan-template-schemas';
 import { FlightPlanTemplateRoutePreview } from './flight-plan-template-route-preview';
@@ -64,7 +70,7 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
   const queryClient = useQueryClient();
   const [lifecycleAction, setLifecycleAction] = useState<LifecycleAction | null>(null);
   const form = useForm<FlightPlanTemplateMetadataValues>({
-    defaultValues: { name: '', description: '' },
+    defaultValues: { category: 'OTHER', name: '', description: '' },
     resolver: zodResolver(flightPlanTemplateMetadataSchema),
   });
   const templateQuery = useQuery({
@@ -74,6 +80,7 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
   useEffect(() => {
     if (templateQuery.data === undefined) return;
     form.reset({
+      category: templateQuery.data.category,
       name: templateQuery.data.name,
       description: templateQuery.data.description ?? '',
     });
@@ -81,11 +88,16 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
   const updateMutation = useMutation({
     mutationFn: (values: FlightPlanTemplateMetadataValues) =>
       updateFlightPlanTemplate(request, templateId, {
+        category: values.category,
         name: values.name.trim(),
         description: values.description.trim().length === 0 ? null : values.description.trim(),
       }),
     onSuccess: async (template) => {
-      form.reset({ name: template.name, description: template.description ?? '' });
+      form.reset({
+        category: template.category,
+        name: template.name,
+        description: template.description ?? '',
+      });
       queryClient.setQueryData(flightPlanTemplateQueryKeys.detail(template.id), template);
       await queryClient.invalidateQueries({ queryKey: flightPlanTemplateQueryKeys.all });
     },
@@ -155,6 +167,28 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
               trình.
             </p>
           </div>
+          <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+            <div>
+              <dt className="sr-only">Danh mục</dt>
+              <dd>{templateCategoryLabels[template.category]}</dd>
+            </div>
+            <div>
+              <dt className="sr-only">Địa điểm</dt>
+              <dd>{template.location?.label ?? 'Chưa xác định địa điểm'}</dd>
+            </div>
+            <div>
+              <dt className="sr-only">Khoảng cách</dt>
+              <dd>{formatTemplateDistance(template.routeSummary.distanceMeters)}</dd>
+            </div>
+            <div>
+              <dt className="sr-only">Thời lượng</dt>
+              <dd>{formatTemplateDuration(template.routeSummary.durationSeconds)}</dd>
+            </div>
+            <div>
+              <dt className="sr-only">Số lần sử dụng</dt>
+              <dd>{template.usageCount} lượt dùng</dd>
+            </div>
+          </dl>
         </div>
         <div className="flex flex-wrap gap-2">
           {canUse ? (
@@ -245,6 +279,22 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
           >
             <h2 className="text-lg font-semibold">Thông tin mẫu</h2>
             {formErrorMessage ? <FormLevelError>{formErrorMessage}</FormLevelError> : null}
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="template-detail-category">
+                Danh mục
+              </label>
+              <select
+                className={fieldControlStyles()}
+                id="template-detail-category"
+                {...form.register('category')}
+              >
+                {flightPlanTemplateCategories.map((category) => (
+                  <option key={category.value} value={category.value}>
+                    {category.label}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor="template-detail-name">
                 Tên mẫu
