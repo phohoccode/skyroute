@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { buttonStyles } from '@web/components/ui/button';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@web/components/ui/tabs';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { useDebouncedSearchValue } from '@web/lib/search';
 
@@ -17,20 +18,42 @@ import {
   flightPlanTemplateQueryKeys,
   getMyFlightPlanTemplates,
   getPublicFlightPlanTemplates,
+  getSavedFlightPlanTemplates,
+  getUsedFlightPlanTemplates,
 } from '../api/flight-plan-template-api';
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
 import { readDiscoveryFilter } from '../template-discovery';
-import type { FlightPlanTemplateListItem, FlightPlanTemplatePrivateListFilter } from '../types';
+import type {
+  FlightPlanTemplateListItem,
+  FlightPlanTemplateListPage,
+  FlightPlanTemplatePrivateListFilter,
+  UsedFlightPlanTemplateListPage,
+} from '../types';
 import { FlightPlanTemplateDiscoveryFilters } from './flight-plan-template-discovery-filters';
 import { FlightPlanTemplateResults } from './flight-plan-template-results';
+import { FlightPlanTemplateUsedResults } from './flight-plan-template-used-results';
 import { LazyFlightPlanTemplateDiscoveryMap } from './lazy-flight-plan-template-discovery-map';
 
 const pageSize = 20;
 const inputClassName = fieldControlStyles({ size: 'sm' });
 const primaryButtonClassName = buttonStyles({ variant: 'primary' });
 
-type TemplateView = 'mine' | 'public';
+type TemplateView = 'discover' | 'mine' | 'saved' | 'used';
 type ParameterPatch = Readonly<Record<string, string | null>>;
+type TemplateQueryData = FlightPlanTemplateListPage | UsedFlightPlanTemplateListPage;
+
+const templateTabs: readonly Readonly<{ label: string; value: TemplateView }>[] = [
+  { label: 'Khám phá', value: 'discover' },
+  { label: 'Mẫu của tôi', value: 'mine' },
+  { label: 'Đã lưu', value: 'saved' },
+  { label: 'Đã sử dụng', value: 'used' },
+];
+
+function readView(parameters: URLSearchParams): TemplateView {
+  const tab = parameters.get('tab');
+  if (tab === 'mine' || tab === 'saved' || tab === 'used') return tab;
+  return parameters.get('view') === 'mine' ? 'mine' : 'discover';
+}
 
 function validPage(value: string | null): number {
   const page = Number(value);
@@ -48,7 +71,7 @@ function PrivateTemplateSearch({
     if (normalized !== initialSearch) onSearchChange(normalized);
   }, [debouncedSearch, initialSearch, onSearchChange]);
   return (
-    <label className="relative block border-b py-4" htmlFor="template-search">
+    <label className="relative block border-b py-4" htmlFor="template-library-search">
       <span className="sr-only">Tìm mẫu kế hoạch</span>
       <Search
         aria-hidden="true"
@@ -56,7 +79,7 @@ function PrivateTemplateSearch({
       />
       <input
         className={`${inputClassName} pl-9`}
-        id="template-search"
+        id="template-library-search"
         onChange={(event) => setSearchInput(event.target.value)}
         placeholder="Tìm theo tên mẫu"
         value={searchInput}
@@ -73,7 +96,7 @@ export function FlightPlanTemplateListPage() {
   const searchParams = useSearchParams();
   const searchParamsString = searchParams.toString();
   const parameters = useMemo(() => new URLSearchParams(searchParamsString), [searchParamsString]);
-  const view: TemplateView = parameters.get('view') === 'mine' ? 'mine' : 'public';
+  const view = readView(parameters);
   const discoveryFilter = useMemo(() => readDiscoveryFilter(parameters, pageSize), [parameters]);
   const privateFilter: FlightPlanTemplatePrivateListFilter = useMemo(() => {
     const search = parameters.get('search')?.trim();
@@ -84,7 +107,7 @@ export function FlightPlanTemplateListPage() {
     };
   }, [parameters]);
   const currentSearch =
-    view === 'public' ? (discoveryFilter.q ?? '') : (privateFilter.search ?? '');
+    view === 'discover' ? (discoveryFilter.q ?? '') : (privateFilter.search ?? '');
   const [archiveTarget, setArchiveTarget] = useState<FlightPlanTemplateListItem | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
@@ -102,16 +125,24 @@ export function FlightPlanTemplateListPage() {
     [pathname, router, searchParamsString],
   );
 
-  const templatesQuery = useQuery({
+  const templatesQuery = useQuery<TemplateQueryData>({
     queryKey:
-      view === 'mine'
-        ? flightPlanTemplateQueryKeys.mine(privateFilter)
-        : flightPlanTemplateQueryKeys.public(discoveryFilter),
-    queryFn: ({ signal }) =>
-      view === 'mine'
-        ? getMyFlightPlanTemplates(request, privateFilter, signal)
-        : getPublicFlightPlanTemplates(request, discoveryFilter, signal),
-    placeholderData: (previous) => previous,
+      view === 'discover'
+        ? flightPlanTemplateQueryKeys.public(discoveryFilter)
+        : view === 'mine'
+          ? flightPlanTemplateQueryKeys.mine(privateFilter)
+          : view === 'saved'
+            ? flightPlanTemplateQueryKeys.saved(privateFilter)
+            : flightPlanTemplateQueryKeys.used(privateFilter),
+    queryFn: async ({ signal }): Promise<TemplateQueryData> => {
+      if (view === 'discover') {
+        return await getPublicFlightPlanTemplates(request, discoveryFilter, signal);
+      }
+      if (view === 'mine') return await getMyFlightPlanTemplates(request, privateFilter, signal);
+      if (view === 'saved')
+        return await getSavedFlightPlanTemplates(request, privateFilter, signal);
+      return await getUsedFlightPlanTemplates(request, privateFilter, signal);
+    },
   });
   const archiveMutation = useMutation({
     mutationFn: (id: string) => archiveFlightPlanTemplate(request, id),
@@ -123,9 +154,8 @@ export function FlightPlanTemplateListPage() {
     onError: (error: unknown) =>
       setMutationError(getFlightPlanTemplateErrorMessage(error, 'archive')),
   });
-  const activeFilter = view === 'public' ? discoveryFilter : privateFilter;
   const hasFilter =
-    view === 'public'
+    view === 'discover'
       ? discoveryFilter.q !== undefined ||
         discoveryFilter.category !== undefined ||
         discoveryFilter.minDistanceMeters !== undefined ||
@@ -133,6 +163,12 @@ export function FlightPlanTemplateListPage() {
         discoveryFilter.minDurationSeconds !== undefined ||
         discoveryFilter.maxDurationSeconds !== undefined
       : privateFilter.search !== undefined;
+  const standardData =
+    view === 'used' ? undefined : (templatesQuery.data as FlightPlanTemplateListPage | undefined);
+  const usedData =
+    view === 'used'
+      ? (templatesQuery.data as UsedFlightPlanTemplateListPage | undefined)
+      : undefined;
 
   return (
     <section aria-labelledby="flight-plan-templates-heading" className="mx-auto max-w-6xl">
@@ -142,7 +178,7 @@ export function FlightPlanTemplateListPage() {
             Mẫu kế hoạch
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Khám phá lộ trình đã công bố hoặc quản lý các mẫu của bạn.
+            Khám phá, lưu và quản lý các lộ trình có thể tái sử dụng.
           </p>
         </div>
         <Link className={primaryButtonClassName} href="/flight-plans">
@@ -151,84 +187,105 @@ export function FlightPlanTemplateListPage() {
         </Link>
       </div>
 
-      <div aria-label="Chế độ xem mẫu kế hoạch" className="mt-6 flex border-b" role="tablist">
-        {(
-          [
-            ['public', 'Khám phá'],
-            ['mine', 'Mẫu của tôi'],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            aria-selected={view === value}
-            className={`border-b-2 px-4 py-3 text-sm font-medium ${
-              view === value
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-            key={value}
-            onClick={() =>
-              updateParameters({ page: null, view: value === 'public' ? null : value })
-            }
-            role="tab"
-            type="button"
-          >
-            {label}
-          </button>
+      <Tabs
+        className="mt-6"
+        onValueChange={(value) =>
+          updateParameters({
+            page: null,
+            tab: value === 'discover' ? null : value,
+            view: null,
+          })
+        }
+        value={view}
+      >
+        <TabsList aria-label="Thư viện mẫu kế hoạch" className="overflow-x-auto">
+          {templateTabs.map((tab) => (
+            <TabsTrigger className="whitespace-nowrap" key={tab.value} value={tab.value}>
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        {templateTabs.map((tab) => (
+          <TabsContent className="pt-0" key={tab.value} value={tab.value}>
+            {view !== tab.value ? null : (
+              <>
+                {view === 'discover' ? (
+                  <FlightPlanTemplateDiscoveryFilters
+                    filter={discoveryFilter}
+                    initialSearch={currentSearch}
+                    key={currentSearch}
+                    onChange={updateParameters}
+                    onSearchChange={(value) =>
+                      updateParameters({ page: null, q: value.length === 0 ? null : value })
+                    }
+                  />
+                ) : (
+                  <PrivateTemplateSearch
+                    initialSearch={currentSearch}
+                    key={`${view}-${currentSearch}`}
+                    onSearchChange={(value) =>
+                      updateParameters({
+                        page: null,
+                        search: value.length === 0 ? null : value,
+                      })
+                    }
+                  />
+                )}
+
+                {view !== 'discover' || standardData?.items.length === 0 ? null : (
+                  <div className="mt-4">
+                    <LazyFlightPlanTemplateDiscoveryMap
+                      items={standardData?.items ?? []}
+                      onSelect={(id) => {
+                        setSelectedTemplateId(id);
+                        const card = document.getElementById(`template-card-${id}`);
+                        const link = card?.querySelector<HTMLElement>('a');
+                        link?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        link?.focus({ preventScroll: true });
+                      }}
+                      selectedId={selectedTemplateId}
+                    />
+                  </div>
+                )}
+
+                {view === 'used' ? (
+                  <FlightPlanTemplateUsedResults
+                    data={usedData}
+                    error={templatesQuery.isError ? templatesQuery.error : null}
+                    isFetching={templatesQuery.isFetching}
+                    isLoading={templatesQuery.isLoading}
+                    onPageChange={(page) =>
+                      updateParameters({ page: page === 1 ? null : String(page) })
+                    }
+                    onRetry={() => void templatesQuery.refetch()}
+                    page={privateFilter.page}
+                  />
+                ) : (
+                  <FlightPlanTemplateResults
+                    data={standardData}
+                    error={templatesQuery.isError ? templatesQuery.error : null}
+                    hasFilter={hasFilter}
+                    isFetching={templatesQuery.isFetching}
+                    isLoading={templatesQuery.isLoading}
+                    onArchive={(template) => {
+                      setMutationError(null);
+                      setArchiveTarget(template);
+                    }}
+                    onPageChange={(page) =>
+                      updateParameters({ page: page === 1 ? null : String(page) })
+                    }
+                    onRetry={() => void templatesQuery.refetch()}
+                    onSelect={setSelectedTemplateId}
+                    page={view === 'discover' ? discoveryFilter.page : privateFilter.page}
+                    view={view}
+                  />
+                )}
+              </>
+            )}
+          </TabsContent>
         ))}
-      </div>
-
-      {view === 'public' ? (
-        <FlightPlanTemplateDiscoveryFilters
-          filter={discoveryFilter}
-          initialSearch={currentSearch}
-          key={currentSearch}
-          onChange={updateParameters}
-          onSearchChange={(value) =>
-            updateParameters({ page: null, q: value.length === 0 ? null : value })
-          }
-        />
-      ) : (
-        <PrivateTemplateSearch
-          initialSearch={currentSearch}
-          key={currentSearch}
-          onSearchChange={(value) =>
-            updateParameters({ page: null, search: value.length === 0 ? null : value })
-          }
-        />
-      )}
-
-      {view !== 'public' || templatesQuery.data?.items.length === 0 ? null : (
-        <div className="mt-4">
-          <LazyFlightPlanTemplateDiscoveryMap
-            items={templatesQuery.data?.items ?? []}
-            onSelect={(id) => {
-              setSelectedTemplateId(id);
-              const card = document.getElementById(`template-card-${id}`);
-              const link = card?.querySelector<HTMLElement>('a');
-              link?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              link?.focus({ preventScroll: true });
-            }}
-            selectedId={selectedTemplateId}
-          />
-        </div>
-      )}
-
-      <FlightPlanTemplateResults
-        data={templatesQuery.data}
-        error={templatesQuery.isError ? templatesQuery.error : null}
-        hasFilter={hasFilter}
-        isFetching={templatesQuery.isFetching}
-        isLoading={templatesQuery.isLoading}
-        onArchive={(template) => {
-          setMutationError(null);
-          setArchiveTarget(template);
-        }}
-        onPageChange={(page) => updateParameters({ page: page === 1 ? null : String(page) })}
-        onRetry={() => void templatesQuery.refetch()}
-        onSelect={setSelectedTemplateId}
-        page={activeFilter.page}
-        view={view}
-      />
+      </Tabs>
 
       {archiveTarget === null ? null : (
         <ConfirmationDialog

@@ -93,7 +93,7 @@ describe('flight plan template DTOs', () => {
     expect(discoverFlightPlanTemplatesSchema.safeParse({ category: 'INSPECTION' }).success).toBe(
       false,
     );
-    expect(discoverFlightPlanTemplatesSchema.safeParse({ sort: 'MOST_SAVED' }).success).toBe(false);
+    expect(discoverFlightPlanTemplatesSchema.safeParse({ sort: 'MOST_SAVED' }).success).toBe(true);
     expect(
       discoverFlightPlanTemplatesSchema.safeParse({
         maxDistanceMeters: 100,

@@ -36,7 +36,7 @@ export function readDiscoveryFilter(
   return {
     page: positiveInteger(parameters, 'page', 1),
     pageSize,
-    sort: rawSort === 'MOST_USED' ? 'MOST_USED' : 'NEWEST',
+    sort: rawSort === 'MOST_USED' || rawSort === 'MOST_SAVED' ? rawSort : 'NEWEST',
     ...(q === undefined || q.length === 0 ? {} : { q }),
     ...(rawCategory !== null && categories.has(rawCategory as FlightPlanTemplateCategory)
       ? { category: rawCategory as FlightPlanTemplateCategory }
@@ -65,6 +65,7 @@ export const templateCategoryLabels: Readonly<Record<FlightPlanTemplateCategory,
 };
 
 export const templateSortLabels: Readonly<Record<FlightPlanTemplateDiscoverySort, string>> = {
+  MOST_SAVED: 'Được lưu nhiều nhất',
   MOST_USED: 'Được dùng nhiều nhất',
   NEWEST: 'Mới công bố',
 };

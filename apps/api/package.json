@@ -76,7 +76,8 @@
     "verify:m14-performance": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m14-performance.ts",
     "verify:m14-operations": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m14-operations.ts",
     "verify:m14-accessibility-planner": "ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m14-accessibility-planner.ts",
-    "verify:m16-template-core": "pnpm exec vitest run --config test/vitest.config.ts test/flight-plan-template.dto.spec.ts test/flight-plan-template-schema.spec.ts test/flight-plan-template.service.spec.ts"
+    "verify:m16-template-core": "pnpm exec vitest run --config test/vitest.config.ts test/flight-plan-template.dto.spec.ts test/flight-plan-template-schema.spec.ts test/flight-plan-template.service.spec.ts",
+    "verify:m18-personal-library": "pnpm exec vitest run --config test/vitest.config.ts test/flight-plan-template.dto.spec.ts test/flight-plan-template-schema.spec.ts test/flight-plan-template.service.spec.ts test/flight-plan-template-response.spec.ts test/flight-plan-template-library.service.spec.ts test/flight-plan-template-version.service.spec.ts && ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m18-personal-library.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.990.0",

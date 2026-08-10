@@ -68,6 +68,9 @@ describe('flight plan template public response', () => {
         durationSeconds: '300.000',
       },
       usageCount: 0,
+      saveCount: 0,
+      savedByCurrentUser: false,
+      usedByCurrentUser: false,
     });
     expect(response).not.toHaveProperty('sourceFlightPlanId');
     expect(response).not.toHaveProperty('ownerId');

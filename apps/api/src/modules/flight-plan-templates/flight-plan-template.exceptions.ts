@@ -28,3 +28,30 @@ export class FlightPlanTemplateStateConflictException extends ConflictException 
     });
   }
 }
+
+export class FlightPlanTemplateSaveNotAllowedException extends ConflictException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_SAVE_NOT_ALLOWED,
+      message: 'Only published templates owned by another user can be saved',
+    });
+  }
+}
+
+export class FlightPlanTemplatePendingVersionExistsException extends ConflictException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_PENDING_VERSION_EXISTS,
+      message: 'This template already has a pending route version',
+    });
+  }
+}
+
+export class FlightPlanTemplateVersionNotFoundException extends NotFoundException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_VERSION_NOT_FOUND,
+      message: 'Flight plan template version was not found',
+    });
+  }
+}

@@ -1,7 +1,18 @@
 import { ApiClientError } from '@web/features/auth/api/api-client';
 
 export type FlightPlanTemplateAction =
-  'archive' | 'create' | 'load' | 'publish' | 'unpublish' | 'update' | 'use';
+  | 'archive'
+  | 'create'
+  | 'create-version'
+  | 'discard-version'
+  | 'load'
+  | 'load-used'
+  | 'publish'
+  | 'publish-version'
+  | 'save'
+  | 'unpublish'
+  | 'update'
+  | 'use';
 
 export function getFlightPlanTemplateErrorMessage(
   error: unknown,
@@ -15,6 +26,12 @@ export function getFlightPlanTemplateErrorMessage(
         return 'Kế hoạch nguồn cần có điểm xuất phát và ít nhất một điểm hành trình.';
       case 'FLIGHT_PLAN_TEMPLATE_STATE_CONFLICT':
         return 'Trạng thái hiện tại của mẫu không cho phép thao tác này. Hãy tải lại và thử lại.';
+      case 'FLIGHT_PLAN_TEMPLATE_SAVE_NOT_ALLOWED':
+        return 'Chỉ có thể lưu mẫu công khai của người dùng khác.';
+      case 'FLIGHT_PLAN_TEMPLATE_PENDING_VERSION_EXISTS':
+        return 'Mẫu đã có một phiên bản đang chờ phát hành. Hãy xử lý phiên bản đó trước.';
+      case 'FLIGHT_PLAN_TEMPLATE_VERSION_NOT_FOUND':
+        return 'Phiên bản lộ trình không còn khả dụng. Hãy tải lại trang.';
       case 'FLIGHT_PLAN_NOT_FOUND':
         return 'Kế hoạch nguồn không còn khả dụng.';
       case 'USER_DRONE_UNAVAILABLE':
@@ -39,8 +56,13 @@ export function getFlightPlanTemplateErrorMessage(
   const label: Record<FlightPlanTemplateAction, string> = {
     archive: 'lưu trữ mẫu kế hoạch',
     create: 'lưu mẫu kế hoạch',
+    'create-version': 'tạo phiên bản lộ trình',
+    'discard-version': 'hủy phiên bản lộ trình',
     load: 'tải mẫu kế hoạch',
+    'load-used': 'tải lịch sử mẫu đã sử dụng',
     publish: 'công bố mẫu kế hoạch',
+    'publish-version': 'phát hành phiên bản lộ trình',
+    save: 'cập nhật mẫu đã lưu',
     unpublish: 'hủy công bố mẫu kế hoạch',
     update: 'cập nhật mẫu kế hoạch',
     use: 'tạo kế hoạch từ mẫu',

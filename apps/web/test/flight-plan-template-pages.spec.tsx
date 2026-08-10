@@ -7,6 +7,8 @@ import { ApiClientError } from '@web/features/auth/api/api-client';
 import { CreateFlightPlanTemplateDialog } from '@web/features/flight-plan-templates/components/create-flight-plan-template-dialog';
 import { FlightPlanTemplateDetailPage } from '@web/features/flight-plan-templates/components/flight-plan-template-detail-page';
 import { FlightPlanTemplateListPage } from '@web/features/flight-plan-templates/components/flight-plan-template-list-page';
+import { FlightPlanTemplateSaveButton } from '@web/features/flight-plan-templates/components/flight-plan-template-save-button';
+import { FlightPlanTemplateVersionPanel } from '@web/features/flight-plan-templates/components/flight-plan-template-version-panel';
 import type { FlightPlanTemplate } from '@web/features/flight-plan-templates/types';
 
 const request = vi.fn();
@@ -62,6 +64,8 @@ const template: FlightPlanTemplate = {
   status: 'DRAFT',
   publishedAt: null,
   reservePercent: '25.00',
+  saveCount: 0,
+  savedByCurrentUser: false,
   location: { label: 'Đà Lạt, Lâm Đồng', locality: 'Đà Lạt', region: 'Lâm Đồng' },
   routeSummary: {
     bounds: { east: 106.1, north: 10.1, south: 10, west: 106 },
@@ -75,6 +79,7 @@ const template: FlightPlanTemplate = {
   createdAt: '2026-08-01T00:00:00.000Z',
   updatedAt: '2026-08-02T00:00:00.000Z',
   usageCount: 4,
+  usedByCurrentUser: false,
   waypoints: [
     {
       id: '1',
@@ -98,6 +103,19 @@ const template: FlightPlanTemplate = {
     },
   ],
 };
+
+const templateVersions = [
+  {
+    createdAt: '2026-08-01T00:00:00.000Z',
+    id: '11',
+    isCurrent: true,
+    isPending: false,
+    reservePercent: '25.00',
+    routeSummary: template.routeSummary,
+    versionNumber: 1,
+    waypointCount: 2,
+  },
+] as const;
 
 function renderPage(children: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -210,7 +228,7 @@ describe('Flight Plan Template pages', () => {
     expect(screen.getByText('5 phút')).toBeInTheDocument();
     expect(screen.getByText('4 lượt dùng')).toBeInTheDocument();
     expect(screen.getByText('Bản đồ khám phá mẫu')).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: /lưu nhiều/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /lưu nhiều/i })).toBeInTheDocument();
   });
 
   it('updates discovery URL state and resets pagination when a filter changes', async () => {
@@ -232,6 +250,169 @@ describe('Flight Plan Template pages', () => {
         true,
       ),
     );
+  });
+
+  it('loads saved and used libraries from distinct URL-backed tabs without exposing unavailable templates', async () => {
+    navigationSearch = 'tab=saved';
+    request.mockImplementation((path: string) => {
+      if (path.startsWith('/flight-plan-templates/saved?')) {
+        return Promise.resolve({
+          items: [
+            {
+              ...template,
+              isOwner: false,
+              savedAt: '2026-08-09T00:00:00.000Z',
+              savedByCurrentUser: true,
+              status: 'PUBLISHED',
+            },
+          ],
+          page: 1,
+          pageSize: 20,
+          total: 1,
+          totalPages: 1,
+        });
+      }
+      if (path.startsWith('/flight-plan-templates/used?')) {
+        return Promise.resolve({
+          items: [
+            {
+              currentAvailability: 'UNAVAILABLE',
+              lastUsedAt: '2026-08-09T00:00:00.000Z',
+              lastUsedVersionNumber: 1,
+              relatedFlightPlan: { archived: false, id: 'plan-9', name: 'Kế hoạch của tôi' },
+              template: null,
+              templateId: 'private-template',
+              timesUsedByCurrentUser: 2,
+            },
+          ],
+          page: 1,
+          pageSize: 20,
+          total: 1,
+          totalPages: 1,
+        });
+      }
+      return Promise.resolve(undefined);
+    });
+
+    renderPage(<FlightPlanTemplateListPage />);
+
+    expect(await screen.findByText('Khảo sát tuyến A')).toBeInTheDocument();
+    expect(request.mock.calls.filter(([path]) => String(path).includes('/saved?'))).toHaveLength(1);
+    fireEvent.click(screen.getByRole('tab', { name: 'Đã sử dụng' }));
+    expect(await screen.findByText('Mẫu không còn được chia sẻ')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Xem kế hoạch đã tạo' })).toHaveAttribute(
+      'href',
+      '/flight-plans/plan-9',
+    );
+    expect(screen.queryByRole('link', { name: 'Dùng lại' })).not.toBeInTheDocument();
+    expect(screen.queryByText('owner-1')).not.toBeInTheDocument();
+    expect(replace).toHaveBeenLastCalledWith('/flight-plan-templates?tab=used', { scroll: false });
+  });
+
+  it('saves a public template with an explicit pressed state and the idempotent endpoint', async () => {
+    request.mockResolvedValue({ saved: true });
+    renderPage(
+      <FlightPlanTemplateSaveButton
+        template={{ ...template, isOwner: false, status: 'PUBLISHED' }}
+      />,
+    );
+
+    const saveButton = screen.getByRole('button', { name: 'Lưu mẫu Khảo sát tuyến A' });
+    expect(saveButton).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(saveButton);
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/flight-plan-templates/7/save', { method: 'PUT' }),
+    );
+    expect(await screen.findByText('Đã lưu mẫu.')).toBeInTheDocument();
+  });
+
+  it('creates a pending route snapshot and promotes it only after owner confirmation', async () => {
+    let versions: readonly Record<string, unknown>[] = templateVersions;
+    const pendingVersion = {
+      ...templateVersions[0],
+      createdAt: '2026-08-10T00:00:00.000Z',
+      id: '12',
+      isCurrent: false,
+      isPending: true,
+      versionNumber: 2,
+    };
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/flight-plan-templates/7/versions' && init?.method === 'POST') {
+        versions = [pendingVersion, templateVersions[0]];
+        return Promise.resolve({ ...pendingVersion, waypoints: template.waypoints });
+      }
+      if (path === '/flight-plan-templates/7/versions') return Promise.resolve(versions);
+      if (path === '/flight-plan-templates/7/versions/12/publish') {
+        versions = [
+          { ...pendingVersion, isCurrent: true, isPending: false },
+          { ...templateVersions[0], isCurrent: false },
+        ];
+        return Promise.resolve({
+          ...pendingVersion,
+          isCurrent: true,
+          isPending: false,
+          waypoints: template.waypoints,
+        });
+      }
+      if (path === '/flight-plan-templates/7/versions/11') {
+        return Promise.resolve({ ...templateVersions[0], waypoints: template.waypoints });
+      }
+      if (path === '/flight-plan-templates/7/versions/12') {
+        return Promise.resolve({ ...pendingVersion, waypoints: template.waypoints });
+      }
+      if (path.startsWith('/flight-plans?')) {
+        return Promise.resolve({
+          items: [
+            {
+              archived: false,
+              batteryId: 'battery-1',
+              batteryName: 'Pin 1',
+              createdAt: '2026-08-10T00:00:00.000Z',
+              id: 'plan-2',
+              name: 'Kế hoạch nguồn V2',
+              reservePercent: '20.00',
+              routeComplete: true,
+              routeVersion: 1,
+              scheduledAt: '2026-08-11T00:00:00.000Z',
+              status: 'DRAFT',
+              updatedAt: '2026-08-10T00:00:00.000Z',
+              userDroneId: 'drone-1',
+              userDroneName: 'Drone 1',
+            },
+          ],
+          page: 1,
+          pageSize: 100,
+          total: 1,
+          totalPages: 1,
+        });
+      }
+      return Promise.resolve(undefined);
+    });
+
+    renderPage(<FlightPlanTemplateVersionPanel template={{ ...template, status: 'PUBLISHED' }} />);
+    expect(await screen.findByText('Phiên bản 1 - hiện tại')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo phiên bản' }));
+    const sourceSelect = await screen.findByLabelText('Kế hoạch nguồn');
+    await waitFor(() => expect(sourceSelect).toBeEnabled());
+    fireEvent.change(sourceSelect, { target: { value: 'plan-2' } });
+    const createButton = screen.getByRole('button', { name: 'Tạo bản chờ' });
+    await waitFor(() => expect(createButton).toBeEnabled());
+    fireEvent.click(createButton);
+
+    expect(await screen.findByText('Phiên bản 2 - đang chờ')).toBeInTheDocument();
+    expect(screen.getByText('Phiên bản 1 - hiện tại')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Phát hành' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'Các kế hoạch đã tạo vẫn giữ snapshot phiên bản cũ',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Phát hành phiên bản' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/flight-plan-templates/7/versions/12/publish', {
+        method: 'POST',
+      }),
+    );
+    expect(await screen.findByText('Phiên bản 2 hiện là phiên bản đang dùng.')).toBeInTheDocument();
   });
 
   it('creates a snapshot through a validated dialog and locks server-owned fields', async () => {
@@ -370,6 +551,10 @@ describe('Flight Plan Template pages', () => {
       if (path === '/flight-plan-templates/7' && init?.method === 'PATCH') {
         return Promise.resolve({ ...template, name: 'Mẫu đã đổi' });
       }
+      if (path === '/flight-plan-templates/7/versions') return Promise.resolve(templateVersions);
+      if (path === '/flight-plan-templates/7/versions/11') {
+        return Promise.resolve({ ...templateVersions[0], waypoints: template.waypoints });
+      }
       return Promise.resolve(template);
     });
     renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
@@ -436,6 +621,10 @@ describe('Flight Plan Template pages', () => {
     request.mockImplementation((path: string, init?: RequestInit) => {
       if (path.endsWith('/publish') && init?.method === 'POST') {
         return Promise.resolve({ ...template, status: 'PUBLISHED' });
+      }
+      if (path === '/flight-plan-templates/7/versions') return Promise.resolve(templateVersions);
+      if (path === '/flight-plan-templates/7/versions/11') {
+        return Promise.resolve({ ...templateVersions[0], waypoints: template.waypoints });
       }
       return Promise.resolve(template);
     });

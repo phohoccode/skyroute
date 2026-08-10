@@ -610,3 +610,38 @@ Geocoding provider có reverse lookup từ centroid. Template service gọi best
 ### 15.10 Phase 2A testing
 
 API tests bao phủ validation, search/location/category/range combinations, deterministic sorts, usage aggregate, pagination, public-only/privacy và location fallback. Web tests bao phủ URL/debounce/cancel/query key, filter chips/reset, pagination, card/map sync, map lifecycle, empty/error/loading, responsive semantics và Phase 1B regression. Runtime dùng nhiều owner/template/provenance fixture, đo request count và dọn dữ liệu QA.
+
+### 15.11 Phase 2B personal library data model
+
+- `SavedFlightPlanTemplate`: `id BIGINT UNSIGNED`, `userId`, `templateId`, `createdAt`; unique `(userId, templateId)`, index `templateId`, FK user `ON DELETE CASCADE`, FK template `ON DELETE RESTRICT`. Đây là persistence duy nhất cho Save/Favorite.
+- `FlightPlanTemplate.pendingVersionId` nullable dùng composite FK `(pendingVersionId, id) -> (version.id, version.templateId)`, bảo đảm pending thuộc đúng template. `FlightPlanTemplateVersion.sourceFlightPlanId` nullable ghi nguồn snapshot owner-only. `currentVersionId` tiếp tục là version public/current ổn định.
+- Thêm index `flight_plans(ownerId, sourceTemplateId, createdAt, id)` cho Used library. Không tạo bảng used; archived Flight Plan vẫn được tính như lịch sử đã tạo.
+- Migration không backfill save/count giả, không đổi lifecycle/current version và không xóa dữ liệu. Down chỉ hợp lệ sau khi pending pointer và saved relation được gỡ theo đúng thứ tự FK.
+
+### 15.12 Phase 2B library query và API
+
+- `PUT /flight-plan-templates/:id/save` và `DELETE /flight-plan-templates/:id/save` là explicit idempotent commands; save khóa template, yêu cầu non-owner và `PUBLISHED`, unique constraint xử lý concurrency.
+- `GET /flight-plan-templates/saved` trả active saved `PUBLISHED` của current user, search/page/pageSize, `savedAt`, summary public-safe và count/flag trong một query.
+- `GET /flight-plan-templates/used` group Flight Plan provenance của current user theo template, trả `lastUsedAt`, `timesUsedByCurrentUser`, last version và related plan thuộc user. Template unavailable không expose current private detail/route.
+- Discovery/detail/mine bổ sung `saveCount`, `savedByCurrentUser`, `usedByCurrentUser`; sort thêm `MOST_SAVED` với deterministic tie-break. Aggregate dùng correlated/grouped SQL, không load relation collection hoặc gọi status endpoint từng card.
+- Save row được giữ khi unpublish/archive; saved query lọc visibility. Unsave được phép idempotent kể cả template hiện không public để user có thể xóa preference qua direct API.
+
+### 15.13 Phase 2B version lifecycle
+
+- `POST /flight-plan-templates/:id/versions` nhận duy nhất `sourceFlightPlanId`; service khóa template owner, từ chối khi đã có pending, snapshot route hoàn chỉnh từ active Flight Plan của owner và cấp `MAX(versionNumber)+1` trong transaction được bảo vệ bởi lock + unique constraint.
+- `GET /flight-plan-templates/:id/versions` và `GET /flight-plan-templates/:id/versions/:versionId` owner-only, trả lightweight history/preview; không trả `sourceFlightPlanId` ra public contract.
+- `POST /flight-plan-templates/:id/versions/:versionId/publish` chỉ chấp nhận pending hiện hành. Với template `PUBLISHED`, transaction đổi current pointer, clear pending và giữ status; với template private, owner tiếp tục dùng lifecycle publish hiện có cho current version.
+- `DELETE /flight-plan-templates/:id/versions/:versionId` chỉ discard pending; current, historical và version đã được Flight Plan tham chiếu không bị xóa.
+- Reverse location cho route mới chạy best-effort trước publish; chỉ khi publish mới cập nhật location presentation. Provider lỗi không chặn pointer transition.
+
+### 15.14 Phase 2B frontend và cache
+
+- Shared semantic `Tabs` điều khiển URL `tab=discover|mine|saved|used`; reload/back-forward giữ tab, đổi tab/page/search không gây request storm. Mobile cho phép tabs cuộn ngang không làm page overflow.
+- Query keys: `all`, `discovery(filter)`, `mine(filter)`, `saved(filter)`, `used(filter)`, `detail(id)`, `versions(id)`, `version(id, versionId)`. Protected cache hiện hành xóa toàn bộ private library khi session đổi.
+- `TemplateSaveButton` chỉ render cho non-owner public template, dùng bookmark icon, accessible label/pressed state, submit lock và không dùng destructive styling cho Unsave. Mutation invalidates discovery/detail/saved đúng phạm vi.
+- Saved/Used có component, loading/empty/error/retry/pagination riêng. Unavailable Used item không có “Dùng lại” hoặc link private detail; có thể mở Flight Plan liên quan của current user.
+- Owner detail tách metadata, version panel, source-plan chooser, read-only preview, discard và publish confirmation nêu rõ tọa độ mới sẽ public. Không nhúng Route Editor hoặc mutate Flight Plan nguồn.
+
+### 15.15 Phase 2B testing và review gate
+
+Migration/schema tests kiểm tra table/FK/index/unique/pending pointer/down order. API tests bao phủ idempotency/race, visibility, cross-user isolation, saved/used pagination, unavailable privacy, version create/publish/discard concurrency và V1/V2 provenance. Web tests bao phủ semantic tabs/URL, save state/cache/account isolation, distinct states, owner version workflow, responsive/a11y và wizard/discovery regressions. Runtime hai account xác minh DB rows, Save persistence, cancel wizard không tạo Used, plan persisted tạo Used, publish V2 giữ plan V1 và use mới trỏ V2. Phase 2B dừng trước rating/review/media/recommendation và chỉ được đánh dấu hoàn tất khi full validation, migration/runtime và browser QA khả dụng đều có bằng chứng.

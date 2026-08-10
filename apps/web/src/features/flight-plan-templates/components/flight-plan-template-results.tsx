@@ -1,6 +1,15 @@
 'use client';
 
-import { Archive, CircleAlert, MapPin, RefreshCw, Route, Timer, Users } from 'lucide-react';
+import {
+  Archive,
+  Bookmark,
+  CircleAlert,
+  MapPin,
+  RefreshCw,
+  Route,
+  Timer,
+  Users,
+} from 'lucide-react';
 import Link from 'next/link';
 
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
@@ -16,6 +25,7 @@ import {
   templateCategoryLabels,
 } from '../template-discovery';
 import type { FlightPlanTemplateListItem, FlightPlanTemplateListPage } from '../types';
+import { FlightPlanTemplateSaveButton } from './flight-plan-template-save-button';
 
 const buttonClassName = buttonStyles();
 const primaryButtonClassName = buttonStyles({ variant: 'primary' });
@@ -43,7 +53,7 @@ export function FlightPlanTemplateResults({
   onPageChange(page: number): void;
   onRetry(): void;
   page: number;
-  view: 'mine' | 'public';
+  view: 'discover' | 'mine' | 'saved';
 }>) {
   const totalPages = Math.max(1, data?.totalPages ?? 1);
   return (
@@ -66,16 +76,20 @@ export function FlightPlanTemplateResults({
             <p className="font-medium text-foreground">
               {hasFilter
                 ? 'Không có mẫu phù hợp'
-                : view === 'public'
+                : view === 'discover'
                   ? 'Chưa có mẫu được công bố'
-                  : 'Bạn chưa có mẫu kế hoạch'}
+                  : view === 'mine'
+                    ? 'Bạn chưa có mẫu kế hoạch'
+                    : 'Bạn chưa lưu mẫu kế hoạch nào'}
             </p>
             <p className="mt-1">
               {hasFilter
                 ? 'Hãy thay đổi từ khóa hoặc bộ lọc để xem mẫu khác.'
-                : view === 'public'
+                : view === 'discover'
                   ? 'Hãy quay lại sau hoặc mở Mẫu của tôi để công bố một mẫu.'
-                  : 'Mở một kế hoạch có lộ trình hoàn chỉnh và chọn “Lưu thành mẫu”.'}
+                  : view === 'mine'
+                    ? 'Mở một kế hoạch có lộ trình hoàn chỉnh và chọn “Lưu thành mẫu”.'
+                    : 'Khám phá các mẫu được chia sẻ và chọn Lưu để xem lại sau.'}
             </p>
           </div>
         ) : null}
@@ -101,7 +115,7 @@ export function FlightPlanTemplateResults({
                       >
                         {template.name}
                       </Link>
-                      {view === 'public' ? (
+                      {view !== 'mine' ? (
                         <p className="mt-1 break-words text-sm text-muted-foreground">
                           Bởi {template.author.displayName}
                         </p>
@@ -137,6 +151,11 @@ export function FlightPlanTemplateResults({
                       <dt className="sr-only">Số lần sử dụng</dt>
                       <dd>{template.usageCount} lượt dùng</dd>
                     </div>
+                    <div className="flex items-center gap-1.5">
+                      <Bookmark aria-hidden="true" className="size-3.5" />
+                      <dt className="sr-only">Số lượt lưu</dt>
+                      <dd>{template.saveCount} lượt lưu</dd>
+                    </div>
                   </dl>
                   <p className="mt-3 text-xs text-muted-foreground">
                     {templateCategoryLabels[template.category]} · {template.waypointCount} điểm ·
@@ -150,6 +169,7 @@ export function FlightPlanTemplateResults({
                     >
                       Xem chi tiết
                     </Link>
+                    {view === 'mine' ? null : <FlightPlanTemplateSaveButton template={template} />}
                     {template.status === 'ARCHIVED' || template.status === 'HIDDEN' ? null : (
                       <Link
                         className={primaryButtonClassName}

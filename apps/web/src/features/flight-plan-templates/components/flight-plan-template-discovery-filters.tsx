@@ -176,6 +176,7 @@ export function FlightPlanTemplateDiscoveryFilters({
             value={filter.sort}
           >
             <option value="NEWEST">Mới công bố</option>
+            <option value="MOST_SAVED">Được lưu nhiều nhất</option>
             <option value="MOST_USED">Được dùng nhiều nhất</option>
           </select>
         </label>

@@ -37,6 +37,12 @@ import { Waypoint } from './waypoint.entity';
 @Index('idx_flight_plans_battery_id', ['batteryId'])
 @Index('idx_flight_plans_source_template_id', ['sourceTemplateId'])
 @Index('idx_flight_plans_source_template_version_id', ['sourceTemplateVersionId'])
+@Index('idx_flight_plans_owner_source_template_created_id', [
+  'ownerId',
+  'sourceTemplateId',
+  'createdAt',
+  'id',
+])
 @Index('idx_flight_plans_scheduled_at', ['scheduledAt'])
 @Index('idx_flight_plans_archived_at', ['archivedAt'])
 export class FlightPlan {

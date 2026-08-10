@@ -85,6 +85,8 @@ function template(id: string, name: string): FlightPlanTemplateListItem {
     name,
     publishedAt: '2026-08-01T00:00:00.000Z',
     reservePercent: '20.00',
+    saveCount: 0,
+    savedByCurrentUser: false,
     routeSummary: {
       bounds: { east: 106.1, north: 10.1, south: 10, west: 106 },
       centroid: { latitude: 10.05, longitude: 106.05 },
@@ -94,6 +96,7 @@ function template(id: string, name: string): FlightPlanTemplateListItem {
     status: 'PUBLISHED',
     updatedAt: '2026-08-01T00:00:00.000Z',
     usageCount: 2,
+    usedByCurrentUser: false,
     versionId: '1',
     versionNumber: 1,
     waypointCount: 2,

@@ -29,6 +29,9 @@ export type FlightPlanTemplateListItem = Readonly<{
   status: FlightPlanTemplateStatus;
   updatedAt: string;
   usageCount: number;
+  saveCount: number;
+  savedByCurrentUser: boolean;
+  usedByCurrentUser: boolean;
   versionId: string;
   versionNumber: number;
   waypointCount: number;
@@ -36,7 +39,7 @@ export type FlightPlanTemplateListItem = Readonly<{
 
 export type FlightPlanTemplateStatus = 'ARCHIVED' | 'DRAFT' | 'HIDDEN' | 'PUBLISHED';
 export type FlightPlanTemplateCategory = 'COASTAL' | 'MOUNTAIN' | 'OTHER' | 'SCENIC' | 'URBAN';
-export type FlightPlanTemplateDiscoverySort = 'MOST_USED' | 'NEWEST';
+export type FlightPlanTemplateDiscoverySort = 'MOST_SAVED' | 'MOST_USED' | 'NEWEST';
 
 export type FlightPlanTemplate = FlightPlanTemplateListItem &
   Readonly<{ waypoints: readonly FlightPlanWaypoint[] }>;
@@ -67,6 +70,39 @@ export type FlightPlanTemplateListPage = Readonly<{
   totalPages: number;
 }>;
 
+export type SavedFlightPlanTemplateListItem = FlightPlanTemplateListItem &
+  Readonly<{ savedAt: string }>;
+
+export type SavedFlightPlanTemplateListPage = Omit<FlightPlanTemplateListPage, 'items'> &
+  Readonly<{ items: readonly SavedFlightPlanTemplateListItem[] }>;
+
+export type UsedFlightPlanTemplateListItem = Readonly<{
+  currentAvailability: 'AVAILABLE' | 'UNAVAILABLE';
+  lastUsedAt: string;
+  lastUsedVersionNumber: number | null;
+  relatedFlightPlan: Readonly<{ archived: boolean; id: string; name: string }>;
+  template: FlightPlanTemplateListItem | null;
+  templateId: string;
+  timesUsedByCurrentUser: number;
+}>;
+
+export type UsedFlightPlanTemplateListPage = Omit<FlightPlanTemplateListPage, 'items'> &
+  Readonly<{ items: readonly UsedFlightPlanTemplateListItem[] }>;
+
+export type FlightPlanTemplateVersionListItem = Readonly<{
+  createdAt: string;
+  id: string;
+  isCurrent: boolean;
+  isPending: boolean;
+  reservePercent: string;
+  routeSummary: FlightPlanTemplateListItem['routeSummary'];
+  versionNumber: number;
+  waypointCount: number;
+}>;
+
+export type FlightPlanTemplateVersion = FlightPlanTemplateVersionListItem &
+  Readonly<{ waypoints: readonly FlightPlanWaypoint[] }>;
+
 export type CreateFlightPlanTemplateInput = Readonly<{
   category: FlightPlanTemplateCategory;
   description?: string;
@@ -84,3 +120,5 @@ export type UseFlightPlanTemplateInput = FlightPlanMetadataInput &
   Readonly<{ waypoints: readonly RouteWaypointInput[] }>;
 
 export type UseFlightPlanTemplateResponse = FlightPlan;
+
+export type CreateFlightPlanTemplateVersionInput = Readonly<{ sourceFlightPlanId: string }>;

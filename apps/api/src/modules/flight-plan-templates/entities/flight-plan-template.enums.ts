@@ -15,5 +15,6 @@ export enum FlightPlanTemplateCategory {
 
 export enum FlightPlanTemplateDiscoverySort {
   NEWEST = 'NEWEST',
+  MOST_SAVED = 'MOST_SAVED',
   MOST_USED = 'MOST_USED',
 }

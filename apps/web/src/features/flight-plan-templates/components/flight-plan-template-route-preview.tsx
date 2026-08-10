@@ -8,7 +8,7 @@ const noop = (): void => undefined;
 
 export function FlightPlanTemplateRoutePreview({
   template,
-}: Readonly<{ template: FlightPlanTemplate }>) {
+}: Readonly<{ template: Pick<FlightPlanTemplate, 'waypoints'> }>) {
   const points = template.waypoints.map((waypoint) => ({
     clientId: `template-waypoint-${waypoint.id}`,
     latitude: waypoint.latitude,

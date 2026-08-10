@@ -36,6 +36,8 @@ import {
   type FlightPlanTemplateMetadataValues,
 } from '../validation/flight-plan-template-schemas';
 import { FlightPlanTemplateRoutePreview } from './flight-plan-template-route-preview';
+import { FlightPlanTemplateSaveButton } from './flight-plan-template-save-button';
+import { FlightPlanTemplateVersionPanel } from './flight-plan-template-version-panel';
 
 const linkButtonClassName = buttonStyles();
 const primaryLinkClassName = buttonStyles({ variant: 'primary' });
@@ -191,6 +193,7 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
           </dl>
         </div>
         <div className="flex flex-wrap gap-2">
+          <FlightPlanTemplateSaveButton template={template} />
           {canUse ? (
             <Link
               className={primaryLinkClassName}
@@ -352,6 +355,10 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
           </aside>
         )}
       </div>
+
+      {template.isOwner && template.status !== 'ARCHIVED' && template.status !== 'HIDDEN' ? (
+        <FlightPlanTemplateVersionPanel template={template} />
+      ) : null}
 
       {lifecycleDialog === null || lifecycleAction === null ? null : (
         <ConfirmationDialog

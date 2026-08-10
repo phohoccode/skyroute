@@ -75,3 +75,20 @@ Template category dùng taxonomy `SCENIC`, `COASTAL`, `MOUNTAIN`, `URBAN`, `OTHE
 Public summary DTO đủ cho card/map nhưng không chứa full waypoint. `MOST_USED` đếm Flight Plan đã tạo thật qua `sourceTemplateId`; `MOST_SAVED`, Save/Unsave và Personal Library được hoãn tới Phase 2B vì chưa có persistence.
 
 Frontend giữ discovery state trong URL, debounce/cancel stale query, giữ previous data và dùng MapLibre như visualization supplemental. Map không query theo pan/zoom; card list luôn là đường truy cập đầy đủ cho keyboard/screen reader.
+
+## Phase 2B — Personal Library
+
+Phase 2B tách ba nguồn rõ ràng: “Mẫu của tôi” theo `ownerId`, “Đã lưu” theo `saved_flight_plan_templates`, “Đã sử dụng” derive từ Flight Plan đã persist có provenance. Save là bookmark/favorite duy nhất, unique `(userId, templateId)`, idempotent và chỉ áp dụng cho template `PUBLISHED` của người khác. Relation được giữ qua unpublish/archive nhưng active Saved chỉ expose template còn public. `saveCount`, `savedByCurrentUser` và `MOST_SAVED` dùng aggregate thật, không request theo card.
+
+Used không có table/click tracking. Mở hoặc hủy wizard không tính; tạo Flight Plan thành công mới tính. List group theo template, trả lần dùng gần nhất, số lần dùng và plan/version thuộc current user. Khi template không còn public, API chỉ trả unavailable historical record và dữ liệu plan thuộc user, không bypass current template privacy. Flight Plan archive vẫn giữ usage history vì provenance record còn tồn tại.
+
+Route update tạo immutable pending version từ Flight Plan nguồn thuộc owner. `pendingVersionId` tối đa một/template; public luôn đọc `currentVersionId` cho đến khi owner preview và xác nhận publish. Publish đổi current pointer atomically, clear pending, giữ template public, giữ mọi version cũ và Flight Plan provenance. Metadata edit không tạo version; discard chỉ xóa pending chưa public.
+
+API Phase 2B bổ sung Save/Unsave explicit, Saved/Used pagination và owner-only version create/list/preview/publish/discard. UI dùng semantic URL tabs `discover|mine|saved|used`, bookmark action, states riêng và owner version panel; account change xóa private cache. Rating, review, media, verified flight, recommendation và social/community vẫn ngoài phạm vi.
+
+### Bằng chứng Phase 2B
+
+- Migration `AddFlightPlanTemplatePersonalLibrary1784556000000` đã chạy trên MySQL development; `migration:show` xác nhận đã áp dụng và `migration:check` không còn pending.
+- Verifier runtime dùng database tạm biệt lập và hai tài khoản xác nhận Save idempotent, `MOST_SAVED`, Saved/Used privacy, metadata không tạo version, one-pending concurrency, publish V2, provenance V1/V2 và unpublish/unsave. Database và rate-limit keys tạm được dọn sau mỗi lần chạy.
+- `pnpm verify:m18-personal-library` pass `33` API tests, runtime verifier và `43` web focused tests. Full suite pass `582` API tests và `613` web tests.
+- Browser backend không khả dụng trong phiên triển khai nên manual browser QA không chạy; component tests bao phủ URL tabs, keyboard/accessibility states và responsive structure. Các verifier language/motion/dialog vẫn fail đúng baseline ngoài phạm vi M18; visual consistency, internal-code và form-validation pass.

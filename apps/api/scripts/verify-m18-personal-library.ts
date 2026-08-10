@@ -1,0 +1,511 @@
+import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
+
+import { NestFactory } from '@nestjs/core';
+import { config as loadEnvironmentFile } from 'dotenv';
+import Redis from 'ioredis';
+import { createConnection } from 'mysql2/promise';
+import { DataSource } from 'typeorm';
+
+import { environmentFilePaths } from '../src/config/environment';
+import { createDatabaseOptions } from '../src/database/database.config';
+import { Battery } from '../src/modules/user-drones/entities/battery.entity';
+import { UserDrone } from '../src/modules/user-drones/entities/user-drone.entity';
+import {
+  BatteryStatus,
+  UserDroneStatus,
+} from '../src/modules/user-drones/entities/user-drone.enums';
+
+type AuthenticationResponse = Readonly<{ accessToken: string; user: Readonly<{ id: string }> }>;
+type ErrorResponse = Readonly<{ error: Readonly<{ code: string }>; success: false }>;
+type FlightPlanResponse = Readonly<{
+  id: string;
+  routeVersion: number;
+  sourceTemplateId: string | null;
+  sourceTemplateVersionId: string | null;
+}>;
+type TemplateResponse = Readonly<{
+  id: string;
+  name: string;
+  saveCount: number;
+  savedByCurrentUser: boolean;
+  status: string;
+  versionId: string;
+  versionNumber: number;
+}>;
+type TemplateVersionResponse = Readonly<{
+  id: string;
+  isCurrent: boolean;
+  isPending: boolean;
+  versionNumber: number;
+}>;
+type UsedTemplatePage = Readonly<{
+  items: readonly Readonly<{
+    currentAvailability: string;
+    lastUsedVersionNumber: number | null;
+    template: TemplateResponse | null;
+    timesUsedByCurrentUser: number;
+  }>[];
+}>;
+type TemplatePage = Readonly<{ items: readonly TemplateResponse[]; total: number }>;
+type HttpResponse<T> = Readonly<{ body: T; status: number }>;
+
+for (const path of environmentFilePaths) {
+  loadEnvironmentFile({ path, override: false, quiet: true });
+}
+
+function addressPort(value: string | AddressInfo | null): number {
+  if (value === null || typeof value === 'string') throw new Error('Expected a TCP address');
+  return value.port;
+}
+
+async function asJson<T>(response: Response): Promise<HttpResponse<T>> {
+  const text = await response.text();
+  return {
+    body: (text.length === 0 ? undefined : JSON.parse(text)) as T,
+    status: response.status,
+  };
+}
+
+async function run(): Promise<void> {
+  const suffix = `${process.pid}_${Date.now()}`;
+  const database = `skyroute_m18_${suffix}`;
+  assert.match(database, /^skyroute_m18_\d+_\d+$/);
+  const originalDatabase = process.env.DB_DATABASE;
+  const originalAccessSecret = process.env.JWT_ACCESS_SECRET;
+  const originalQueuePrefix = process.env.ANALYSIS_QUEUE_PREFIX;
+  const originalRateLimitPrefix = process.env.AUTH_RATE_LIMIT_KEY_PREFIX;
+  const originalWorker = process.env.ANALYSIS_WORKER_ENABLED;
+  const rateLimitPrefix = `skyroute:m18:${suffix}`;
+  process.env.JWT_ACCESS_SECRET = 'm18-verifier-access-secret-at-least-32-characters';
+  process.env.ANALYSIS_QUEUE_PREFIX = `m18-${suffix}`;
+  process.env.AUTH_RATE_LIMIT_KEY_PREFIX = rateLimitPrefix;
+  process.env.ANALYSIS_WORKER_ENABLED = 'false';
+  const options = createDatabaseOptions(process.env);
+  const administrator = await createConnection({
+    host: options.host,
+    password: options.password,
+    port: options.port,
+    user: options.username,
+  });
+  let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
+  let migration: DataSource | undefined;
+  let created = false;
+
+  try {
+    await administrator.query(
+      `CREATE DATABASE \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`,
+    );
+    created = true;
+    migration = new DataSource(
+      createDatabaseOptions({ ...process.env, DB_DATABASE: database, DB_LOGGING: 'false' }),
+    );
+    await migration.initialize();
+    await migration.runMigrations();
+    assert.equal(await migration.showMigrations(), false);
+    await migration.destroy();
+    migration = undefined;
+
+    process.env.DB_DATABASE = database;
+    const { AppModule } = await import('../src/app.module');
+    app = await NestFactory.create(AppModule, { logger: false });
+    await app.listen(0, '127.0.0.1');
+    const server = app.getHttpServer() as unknown as { address(): string | AddressInfo | null };
+    const endpoint = `http://127.0.0.1:${addressPort(server.address())}`;
+    const dataSource = app.get(DataSource);
+    const password = 'M18 verifier password 123!';
+
+    const request = async <T>(
+      method: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT',
+      path: string,
+      body?: Readonly<Record<string, unknown>>,
+      token?: string,
+    ): Promise<HttpResponse<T>> =>
+      asJson<T>(
+        await fetch(`${endpoint}${path}`, {
+          method,
+          headers: {
+            ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+            ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
+            'x-correlation-id': `m18-${method}-${path}`,
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }),
+      );
+    const registerAndLogin = async (
+      email: string,
+      displayName: string,
+    ): Promise<AuthenticationResponse> => {
+      const registered = await request<Readonly<{ id: string }>>('POST', '/auth/register', {
+        displayName,
+        email,
+        password,
+      });
+      assert.equal(registered.status, 201);
+      const login = await request<AuthenticationResponse>('POST', '/auth/login', {
+        email,
+        password,
+      });
+      assert.equal(login.status, 200);
+      return login.body;
+    };
+    const owner = await registerAndLogin('m18-owner@example.test', 'M18 Owner');
+    const viewer = await registerAndLogin('m18-viewer@example.test', 'M18 Viewer');
+
+    const createAircraft = async (ownerId: string, label: string) => {
+      const drones = dataSource.getRepository(UserDrone);
+      const drone = await drones.save(
+        drones.create({
+          archivedAt: null,
+          customSpecs: {
+            cruiseSpeedMps: 12,
+            maxSpeedMps: 18,
+            maxWindSpeedMps: 10,
+            nominalFlightMinutes: 30,
+            weightKg: 1.2,
+          },
+          displayName: `${label} drone`,
+          droneModel: null,
+          droneModelId: null,
+          isCustomConfiguration: true,
+          ownerId,
+          status: UserDroneStatus.ACTIVE,
+        }),
+      );
+      const batteries = dataSource.getRepository(Battery);
+      const battery = await batteries.save(
+        batteries.create({
+          archivedAt: null,
+          capacity: '5000.000',
+          cycleCount: 1,
+          healthPercent: '100.00',
+          name: `${label} battery`,
+          status: BatteryStatus.ACTIVE,
+          userDroneId: drone.id,
+        }),
+      );
+      return { batteryId: battery.id, droneId: drone.id };
+    };
+    const ownerAircraft = await createAircraft(owner.user.id, 'Owner');
+    const viewerAircraft = await createAircraft(viewer.user.id, 'Viewer');
+    const scheduledAt = new Date(Date.now() + 86_400_000).toISOString();
+    const sourcePlan = await request<FlightPlanResponse>(
+      'POST',
+      '/flight-plans',
+      {
+        batteryId: ownerAircraft.batteryId,
+        name: 'M18 source plan',
+        reservePercent: 20,
+        scheduledAt,
+        userDroneId: ownerAircraft.droneId,
+      },
+      owner.accessToken,
+    );
+    assert.equal(sourcePlan.status, 201);
+    const routeV1 = await request<FlightPlanResponse>(
+      'PUT',
+      `/flight-plans/${sourcePlan.body.id}/waypoints`,
+      {
+        expectedRouteVersion: 0,
+        waypoints: [
+          {
+            altitudeMeters: 30,
+            hoverSeconds: 0,
+            latitude: 10.77,
+            longitude: 106.69,
+            order: 0,
+            speedMps: 5,
+            type: 'HOME',
+          },
+          {
+            altitudeMeters: 45,
+            hoverSeconds: 5,
+            latitude: 10.78,
+            longitude: 106.7,
+            order: 1,
+            speedMps: 6,
+            type: 'WAYPOINT',
+          },
+        ],
+      },
+      owner.accessToken,
+    );
+    assert.equal(routeV1.status, 200);
+
+    const createdTemplate = await request<TemplateResponse>(
+      'POST',
+      '/flight-plan-templates',
+      {
+        category: 'URBAN',
+        description: 'M18 isolated runtime template',
+        name: 'M18 template',
+        sourceFlightPlanId: sourcePlan.body.id,
+      },
+      owner.accessToken,
+    );
+    assert.equal(createdTemplate.status, 201);
+    const templateId = createdTemplate.body.id;
+    const versionOneId = createdTemplate.body.versionId;
+    const ownerSave = await request<ErrorResponse>(
+      'PUT',
+      `/flight-plan-templates/${templateId}/save`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(ownerSave.status, 409);
+    assert.equal(ownerSave.body.error.code, 'FLIGHT_PLAN_TEMPLATE_SAVE_NOT_ALLOWED');
+    const published = await request<TemplateResponse>(
+      'POST',
+      `/flight-plan-templates/${templateId}/publish`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(published.status, 201);
+    assert.equal(published.body.versionNumber, 1);
+
+    const saveResults = await Promise.all([
+      request<{ saved: true }>(
+        'PUT',
+        `/flight-plan-templates/${templateId}/save`,
+        undefined,
+        viewer.accessToken,
+      ),
+      request<{ saved: true }>(
+        'PUT',
+        `/flight-plan-templates/${templateId}/save`,
+        undefined,
+        viewer.accessToken,
+      ),
+    ]);
+    assert.deepEqual(saveResults.map((item) => item.status).sort(), [200, 200]);
+    const saved = await request<TemplatePage>(
+      'GET',
+      '/flight-plan-templates/saved?page=1&pageSize=20',
+      undefined,
+      viewer.accessToken,
+    );
+    assert.equal(saved.body.total, 1);
+    assert.equal(saved.body.items[0]?.savedByCurrentUser, true);
+    assert.equal(saved.body.items[0]?.saveCount, 1);
+    const sorted = await request<TemplatePage>(
+      'GET',
+      '/flight-plan-templates?sort=MOST_SAVED&page=1&pageSize=20',
+      undefined,
+      viewer.accessToken,
+    );
+    assert.equal(sorted.body.items[0]?.id, templateId);
+
+    const firstUse = await request<FlightPlanResponse>(
+      'POST',
+      `/flight-plan-templates/${templateId}/use`,
+      {
+        batteryId: viewerAircraft.batteryId,
+        name: 'M18 plan from V1',
+        scheduledAt,
+        userDroneId: viewerAircraft.droneId,
+      },
+      viewer.accessToken,
+    );
+    assert.equal(firstUse.status, 201);
+    assert.equal(firstUse.body.sourceTemplateVersionId, versionOneId);
+    const usedV1 = await request<UsedTemplatePage>(
+      'GET',
+      '/flight-plan-templates/used?page=1&pageSize=20',
+      undefined,
+      viewer.accessToken,
+    );
+    assert.equal(usedV1.body.items[0]?.lastUsedVersionNumber, 1);
+    assert.equal(usedV1.body.items[0]?.timesUsedByCurrentUser, 1);
+
+    const renamed = await request<TemplateResponse>(
+      'PATCH',
+      `/flight-plan-templates/${templateId}`,
+      { name: 'M18 renamed template' },
+      owner.accessToken,
+    );
+    assert.equal(renamed.body.name, 'M18 renamed template');
+    const versionsBefore = await request<readonly TemplateVersionResponse[]>(
+      'GET',
+      `/flight-plan-templates/${templateId}/versions`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(versionsBefore.body.length, 1);
+    const viewerVersions = await request<ErrorResponse>(
+      'GET',
+      `/flight-plan-templates/${templateId}/versions`,
+      undefined,
+      viewer.accessToken,
+    );
+    assert.equal(viewerVersions.status, 404);
+
+    const routeV2 = await request<FlightPlanResponse>(
+      'PUT',
+      `/flight-plans/${sourcePlan.body.id}/waypoints`,
+      {
+        expectedRouteVersion: routeV1.body.routeVersion,
+        waypoints: [
+          {
+            altitudeMeters: 30,
+            hoverSeconds: 0,
+            latitude: 10.77,
+            longitude: 106.69,
+            order: 0,
+            speedMps: 5,
+            type: 'HOME',
+          },
+          {
+            altitudeMeters: 55,
+            hoverSeconds: 8,
+            latitude: 10.79,
+            longitude: 106.72,
+            order: 1,
+            speedMps: 7,
+            type: 'WAYPOINT',
+          },
+        ],
+      },
+      owner.accessToken,
+    );
+    assert.equal(routeV2.status, 200);
+    const pendingAttempts = await Promise.all([
+      request<TemplateVersionResponse>(
+        'POST',
+        `/flight-plan-templates/${templateId}/versions`,
+        { sourceFlightPlanId: sourcePlan.body.id },
+        owner.accessToken,
+      ),
+      request<TemplateVersionResponse | ErrorResponse>(
+        'POST',
+        `/flight-plan-templates/${templateId}/versions`,
+        { sourceFlightPlanId: sourcePlan.body.id },
+        owner.accessToken,
+      ),
+    ]);
+    assert.deepEqual(pendingAttempts.map((item) => item.status).sort(), [201, 409]);
+    const versionsPending = await request<readonly TemplateVersionResponse[]>(
+      'GET',
+      `/flight-plan-templates/${templateId}/versions`,
+      undefined,
+      owner.accessToken,
+    );
+    const pending = versionsPending.body.find((version) => version.isPending);
+    assert.ok(pending);
+    const publicBeforePromotion = await request<TemplateResponse>(
+      'GET',
+      `/flight-plan-templates/${templateId}`,
+      undefined,
+      viewer.accessToken,
+    );
+    assert.equal(publicBeforePromotion.body.versionNumber, 1);
+    const promoted = await request<TemplateVersionResponse>(
+      'POST',
+      `/flight-plan-templates/${templateId}/versions/${pending.id}/publish`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(promoted.status, 201);
+    assert.equal(promoted.body.isCurrent, true);
+    assert.equal(promoted.body.versionNumber, 2);
+    const publicAfterPromotion = await request<TemplateResponse>(
+      'GET',
+      `/flight-plan-templates/${templateId}`,
+      undefined,
+      viewer.accessToken,
+    );
+    assert.equal(publicAfterPromotion.body.versionNumber, 2);
+    const persistedV1 = await dataSource.query<readonly { source_template_version_id: string }[]>(
+      'SELECT source_template_version_id FROM flight_plans WHERE id = ?',
+      [firstUse.body.id],
+    );
+    assert.equal(String(persistedV1[0]?.source_template_version_id), versionOneId);
+
+    const secondUse = await request<FlightPlanResponse>(
+      'POST',
+      `/flight-plan-templates/${templateId}/use`,
+      {
+        batteryId: viewerAircraft.batteryId,
+        name: 'M18 plan from V2',
+        scheduledAt,
+        userDroneId: viewerAircraft.droneId,
+      },
+      viewer.accessToken,
+    );
+    assert.equal(secondUse.body.sourceTemplateVersionId, pending.id);
+    const unpublish = await request<TemplateResponse>(
+      'POST',
+      `/flight-plan-templates/${templateId}/unpublish`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(unpublish.status, 201);
+    const savedAfterUnpublish = await request<TemplatePage>(
+      'GET',
+      '/flight-plan-templates/saved?page=1&pageSize=20',
+      undefined,
+      viewer.accessToken,
+    );
+    assert.equal(savedAfterUnpublish.body.total, 0);
+    const usedAfterUnpublish = await request<UsedTemplatePage>(
+      'GET',
+      '/flight-plan-templates/used?page=1&pageSize=20',
+      undefined,
+      viewer.accessToken,
+    );
+    assert.equal(usedAfterUnpublish.body.items[0]?.currentAvailability, 'UNAVAILABLE');
+    assert.equal(usedAfterUnpublish.body.items[0]?.template, null);
+    assert.equal(usedAfterUnpublish.body.items[0]?.timesUsedByCurrentUser, 2);
+    const unsaved = await request<{ saved: false }>(
+      'DELETE',
+      `/flight-plan-templates/${templateId}/save`,
+      undefined,
+      viewer.accessToken,
+    );
+    assert.equal(unsaved.status, 200);
+    assert.equal(unsaved.body.saved, false);
+    const saveRows = await dataSource.query<readonly { count: string }[]>(
+      'SELECT COUNT(*) AS count FROM saved_flight_plan_templates',
+    );
+    assert.equal(Number(saveRows[0]?.count ?? 0), 0);
+    assert.equal(secondUse.body.sourceTemplateId, templateId);
+  } finally {
+    if (app !== undefined) await app.close();
+    if (migration?.isInitialized) await migration.destroy();
+    if (created) await administrator.query(`DROP DATABASE \`${database}\``);
+    const redis = new Redis({
+      host: process.env.REDIS_HOST ?? '127.0.0.1',
+      port: Number(process.env.REDIS_PORT ?? 6379),
+    });
+    let cursor = '0';
+    do {
+      const [nextCursor, keys] = await redis.scan(
+        cursor,
+        'MATCH',
+        `${rateLimitPrefix}:*`,
+        'COUNT',
+        100,
+      );
+      cursor = nextCursor;
+      if (keys.length > 0) await redis.del(...keys);
+    } while (cursor !== '0');
+    await redis.quit();
+    await administrator.end();
+    if (originalDatabase === undefined) delete process.env.DB_DATABASE;
+    else process.env.DB_DATABASE = originalDatabase;
+    if (originalAccessSecret === undefined) delete process.env.JWT_ACCESS_SECRET;
+    else process.env.JWT_ACCESS_SECRET = originalAccessSecret;
+    if (originalQueuePrefix === undefined) delete process.env.ANALYSIS_QUEUE_PREFIX;
+    else process.env.ANALYSIS_QUEUE_PREFIX = originalQueuePrefix;
+    if (originalRateLimitPrefix === undefined) delete process.env.AUTH_RATE_LIMIT_KEY_PREFIX;
+    else process.env.AUTH_RATE_LIMIT_KEY_PREFIX = originalRateLimitPrefix;
+    if (originalWorker === undefined) delete process.env.ANALYSIS_WORKER_ENABLED;
+    else process.env.ANALYSIS_WORKER_ENABLED = originalWorker;
+  }
+}
+
+run()
+  .then(() => process.stdout.write('M18 personal library runtime verification passed.\n'))
+  .catch((error: unknown) => {
+    process.stderr.write(`${String(error)}\n`);
+    process.exitCode = 1;
+  });

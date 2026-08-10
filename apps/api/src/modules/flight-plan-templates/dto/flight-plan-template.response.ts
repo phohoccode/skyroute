@@ -39,6 +39,9 @@ export type FlightPlanTemplateListItemResponse = Readonly<{
   versionId: string;
   versionNumber: number;
   usageCount: number;
+  saveCount: number;
+  savedByCurrentUser: boolean;
+  usedByCurrentUser: boolean;
   waypointCount: number;
 }>;
 
@@ -52,6 +55,9 @@ export function toFlightPlanTemplateListItemResponse(
   isOwner: boolean,
   authorDisplayName?: string | null,
   usageCount = 0,
+  saveCount = 0,
+  savedByCurrentUser = false,
+  usedByCurrentUser = false,
 ): FlightPlanTemplateListItemResponse {
   return {
     author: {
@@ -90,6 +96,9 @@ export function toFlightPlanTemplateListItemResponse(
     versionId: version.id,
     versionNumber: version.versionNumber,
     usageCount,
+    saveCount,
+    savedByCurrentUser,
+    usedByCurrentUser,
     waypointCount,
     createdAt: template.createdAt,
     updatedAt: template.updatedAt,
@@ -103,6 +112,9 @@ export function toFlightPlanTemplateResponse(
   isOwner: boolean,
   authorDisplayName?: string | null,
   usageCount = 0,
+  saveCount = 0,
+  savedByCurrentUser = false,
+  usedByCurrentUser = false,
 ): FlightPlanTemplateResponse {
   return {
     ...toFlightPlanTemplateListItemResponse(
@@ -112,7 +124,77 @@ export function toFlightPlanTemplateResponse(
       isOwner,
       authorDisplayName,
       usageCount,
+      saveCount,
+      savedByCurrentUser,
+      usedByCurrentUser,
     ),
+    waypoints,
+  };
+}
+
+export type SavedFlightPlanTemplateListItemResponse = FlightPlanTemplateListItemResponse &
+  Readonly<{ savedAt: Date }>;
+
+export type UsedFlightPlanTemplateListItemResponse = Readonly<{
+  currentAvailability: 'AVAILABLE' | 'UNAVAILABLE';
+  lastUsedAt: Date;
+  lastUsedVersionNumber: number | null;
+  relatedFlightPlan: Readonly<{ archived: boolean; id: string; name: string }>;
+  template: FlightPlanTemplateListItemResponse | null;
+  templateId: string;
+  timesUsedByCurrentUser: number;
+}>;
+
+export type FlightPlanTemplateVersionListItemResponse = Readonly<{
+  createdAt: Date;
+  id: string;
+  isCurrent: boolean;
+  isPending: boolean;
+  reservePercent: string;
+  routeSummary: Readonly<{
+    bounds: Readonly<{ east: number; north: number; south: number; west: number }>;
+    centroid: Readonly<{ latitude: number; longitude: number }>;
+    distanceMeters: string;
+    durationSeconds: string;
+  }>;
+  versionNumber: number;
+  waypointCount: number;
+}>;
+
+export type FlightPlanTemplateVersionResponse = FlightPlanTemplateVersionListItemResponse &
+  Readonly<{ waypoints: readonly WaypointResponse[] }>;
+
+export function toFlightPlanTemplateVersionListItemResponse(
+  version: FlightPlanTemplateVersion,
+  template: Pick<FlightPlanTemplate, 'currentVersionId' | 'pendingVersionId'>,
+): FlightPlanTemplateVersionListItemResponse {
+  return {
+    createdAt: version.createdAt,
+    id: version.id,
+    isCurrent: version.id === template.currentVersionId,
+    isPending: version.id === template.pendingVersionId,
+    reservePercent: version.reservePercent,
+    routeSummary: {
+      bounds: version.routeBounds,
+      centroid: {
+        latitude: Number(version.centroidLatitude),
+        longitude: Number(version.centroidLongitude),
+      },
+      distanceMeters: version.routeDistanceMeters,
+      durationSeconds: version.routeDurationSeconds,
+    },
+    versionNumber: version.versionNumber,
+    waypointCount: version.waypointCount,
+  };
+}
+
+export function toFlightPlanTemplateVersionResponse(
+  version: FlightPlanTemplateVersion,
+  template: Pick<FlightPlanTemplate, 'currentVersionId' | 'pendingVersionId'>,
+  waypoints: readonly WaypointResponse[],
+): FlightPlanTemplateVersionResponse {
+  return {
+    ...toFlightPlanTemplateVersionListItemResponse(version, template),
     waypoints,
   };
 }

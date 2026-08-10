@@ -79,6 +79,13 @@ export class FlightPlanTemplate {
   @JoinColumn({ name: 'current_version_id', referencedColumnName: 'id' })
   public currentVersion!: FlightPlanTemplateVersion | null;
 
+  @Column({ name: 'pending_version_id', type: 'bigint', unsigned: true, nullable: true })
+  public pendingVersionId!: string | null;
+
+  @ManyToOne(() => FlightPlanTemplateVersion, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'pending_version_id', referencedColumnName: 'id' })
+  public pendingVersion!: FlightPlanTemplateVersion | null;
+
   @Column({ name: 'published_at', type: 'datetime', precision: 3, nullable: true })
   public publishedAt!: Date | null;
 

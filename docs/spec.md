@@ -763,6 +763,39 @@ VÀ THIẾT KẾ UI/UX**
 5. Migration/backfill không gọi external provider, không bịa location và không thay lifecycle/current version; provider location enrichment lỗi không chặn create/publish.
 6. Backend/frontend tests, cross-user runtime, responsive/accessibility QA, format, lint, type-check, migration check và build pass.
 
+### 4.13.2. Flight Plan Template Personal Library — Phase 2B
+
+**Mức ưu tiên:** Giai đoạn 2 - Phase 2B được phê duyệt riêng \| **Mục tiêu:** Cho người dùng lưu mẫu công khai để xem lại, theo dõi mẫu đã thực sự dùng và phát hành route version mới mà không làm thay đổi snapshot hoặc provenance cũ.
+
+| **Hạng mục** | **Đặc tả** |
+|---|---|
+| Ba nguồn thư viện | “Mẫu của tôi” lấy từ ownership `template.ownerId`; “Đã lưu” lấy từ preference `saved_flight_plan_templates`; “Đã sử dụng” được derive từ Flight Plan đã persist có `sourceTemplateId/sourceTemplateVersionId`. Không trộn hoặc nhân bản ba khái niệm này. |
+| Save semantics | “Lưu” là bookmark/favorite canonical duy nhất. User không lưu mẫu của chính mình vì đã có “Mẫu của tôi”. Chỉ template `PUBLISHED`, chưa soft-delete mới được lưu. Save/Unsave idempotent và unique theo `(userId, templateId)`. |
+| Visibility sau lifecycle | Unpublish/archive không xóa saved relation. Active “Đã lưu” chỉ trả template còn `PUBLISHED`; republish làm relation cũ xuất hiện lại. Archive không cho save/use mới và không phá version/provenance. |
+| Saved metrics | Public/authenticated summary và detail trả `savedByCurrentUser` và `saveCount` bằng aggregate database trong cùng query, không request theo card. `MOST_SAVED` dùng count thật với tie-break `publishedAt DESC, id DESC`. |
+| Used semantics | Chỉ Flight Plan đã tạo thành công từ template mới tính Used; mở hoặc hủy wizard không tính. List group một item/template và trả `lastUsedAt`, `timesUsedByCurrentUser`, version gần nhất và Flight Plan liên quan thuộc current user. Flight Plan đã archive vẫn là usage lịch sử vì record/provenance còn tồn tại. |
+| Historical privacy | Khi template không còn public, Used chỉ trả trạng thái unavailable cùng dữ liệu từ Flight Plan thuộc current user; không cho fetch current private detail, route hoặc metadata riêng của owner. Existing Flight Plan vẫn truy cập theo ownership của plan. |
+| Metadata và route | Đổi name/description/category chỉ sửa Template entity và không tạo version. Thay route luôn tạo immutable version mới từ Flight Plan nguồn thuộc owner; không mutate waypoint/version đã tồn tại và không mutate source plan. |
+| Pending version | Mỗi template tối đa một `pendingVersionId`. Public luôn đọc `currentVersionId`; pending chỉ owner xem/preview. Tạo pending dùng transaction, template lock và unique `(templateId, versionNumber)` để chống race. |
+| Publish version | Owner preview rồi xác nhận chia sẻ tọa độ mới. Publish chuyển `currentVersionId` sang pending và xóa con trỏ pending trong transaction; template đang `PUBLISHED` vẫn public xuyên suốt. Version cũ được giữ bất biến. Pending chưa publish có thể discard; published/current/historical version không được xóa. |
+| Provenance | Flight Plan tạo trước publish V2 tiếp tục trỏ V1 và không đổi route/analysis. Lần dùng mới sau publish trỏ V2. Save relation ở template-level nên không tạo row mới khi current version đổi. |
+| Authorization | Save kiểm tra visibility hiện hành; library query luôn scope current user. Create/preview/publish/discard version kiểm tra template owner và source Flight Plan owner ở backend. Client không được gửi owner, status, versionNumber, current/pending pointer hoặc metrics. |
+| API và pagination | Dùng endpoint explicit Save/Unsave, list Saved/Used phân trang và owner-only version endpoints. Saved/Used/Mine dùng URL tab/page/search canonical, pageSize bounded và ordering deterministic. |
+| UI/UX | `/flight-plan-templates` có semantic tabs “Khám phá”, “Mẫu của tôi”, “Đã lưu”, “Đã sử dụng”. Save dùng bookmark semantics, pending lock và toast mutation nhẹ. Empty/error state riêng từng tab. Owner detail có metadata, lightweight version history, source-plan chooser, read-only preview và publish confirmation. |
+| Backward compatibility | Migration forward-only tạo saved table, `pendingVersionId` nullable và index usage; không backfill save giả, không đổi current version/status, không xóa version hoặc Flight Plan. Template và provenance Phase 1B/2A tiếp tục hoạt động. |
+
+**Ngoài phạm vi Phase 2B:** rating, review, comment, media/gallery, verified-flight badge, creator following, recommendation, personalized/nearby feed, social notification, marketplace moderation và public version browser.
+
+**Tiêu chí nghiệm thu Phase 2B:**
+
+1. Save unique/idempotent, Unsave idempotent, count/flag thật và cross-user isolation đúng; owner không có action Save mẫu của mình.
+2. Saved active list chỉ expose template `PUBLISHED`, giữ relation qua unpublish/archive và không tạo N+1 HTTP/SQL collection loads.
+3. Used chỉ xuất hiện sau khi Flight Plan persist, group theo template và giữ historical privacy khi template unavailable.
+4. Metadata edit không tạo version; route update tạo đúng một pending version từ source plan của owner, current public route không đổi trước publish.
+5. Publish V2 chuyển current atomically, giữ V1 và provenance của plan cũ; use mới trỏ V2; discard không xóa published history.
+6. URL/cache account isolation, pending mutation lock, Vietnamese status/error copy, responsive/keyboard/accessibility và Phase 1B/2A regressions được kiểm thử.
+7. Migration/schema/index, authorization/IDOR, concurrency, runtime hai tài khoản, format, lint, type-check, tests, verifiers và production build đạt gate; dừng trước Phase 2C/Phase 3.
+
 # 5. Luồng nghiệp vụ tổng thể
 
 ## 5.1 Luồng tạo và đánh giá kế hoạch bay

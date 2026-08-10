@@ -24,6 +24,7 @@ const templateDescriptionSchema = z
   .transform((value) => (value.length === 0 ? null : value));
 
 export const flightPlanTemplateIdSchema = flightPlanIdSchema;
+export const flightPlanTemplateVersionIdSchema = flightPlanIdSchema;
 
 export const createFlightPlanTemplateSchema = z
   .object({
@@ -113,9 +114,17 @@ export const useFlightPlanTemplateSchema = createFlightPlanSchema.extend({
   waypoints: z.array(waypointInputSchema).optional(),
 });
 
+export const createFlightPlanTemplateVersionSchema = z
+  .object({ sourceFlightPlanId: flightPlanIdSchema })
+  .strict();
+
+export type CreateFlightPlanTemplateVersionDto = z.output<
+  typeof createFlightPlanTemplateVersionSchema
+>;
 export type CreateFlightPlanTemplateDto = z.output<typeof createFlightPlanTemplateSchema>;
 export type DiscoverFlightPlanTemplatesDto = z.output<typeof discoverFlightPlanTemplatesSchema>;
 export type FlightPlanTemplateId = z.output<typeof flightPlanTemplateIdSchema>;
+export type FlightPlanTemplateVersionId = z.output<typeof flightPlanTemplateVersionIdSchema>;
 export type ListFlightPlanTemplatesDto = z.output<typeof listFlightPlanTemplatesSchema>;
 export type UpdateFlightPlanTemplateDto = z.output<typeof updateFlightPlanTemplateSchema>;
 export type UseFlightPlanTemplateDto = z.output<typeof useFlightPlanTemplateSchema>;

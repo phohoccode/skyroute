@@ -2,10 +2,15 @@ import { JSON_REQUEST_HEADERS, type RequestWithSession } from '@web/features/aut
 
 import type {
   CreateFlightPlanTemplateInput,
+  CreateFlightPlanTemplateVersionInput,
   FlightPlanTemplateDiscoveryFilter,
   FlightPlanTemplate,
   FlightPlanTemplateListPage,
   FlightPlanTemplatePrivateListFilter,
+  FlightPlanTemplateVersion,
+  FlightPlanTemplateVersionListItem,
+  SavedFlightPlanTemplateListPage,
+  UsedFlightPlanTemplateListPage,
   UpdateFlightPlanTemplateInput,
   UseFlightPlanTemplateInput,
   UseFlightPlanTemplateResponse,
@@ -13,11 +18,21 @@ import type {
 
 export const flightPlanTemplateQueryKeys = {
   all: ['flight-plan-templates'] as const,
+  publicAll: ['flight-plan-templates', 'public'] as const,
+  savedAll: ['flight-plan-templates', 'saved'] as const,
+  usedAll: ['flight-plan-templates', 'used'] as const,
   detail: (id: string) => ['flight-plan-templates', id] as const,
+  version: (id: string, versionId: string) =>
+    ['flight-plan-templates', id, 'versions', versionId] as const,
+  versions: (id: string) => ['flight-plan-templates', id, 'versions'] as const,
   mine: (filter: FlightPlanTemplatePrivateListFilter) =>
     ['flight-plan-templates', 'mine', filter] as const,
   public: (filter: FlightPlanTemplateDiscoveryFilter) =>
     ['flight-plan-templates', 'public', filter] as const,
+  saved: (filter: FlightPlanTemplatePrivateListFilter) =>
+    ['flight-plan-templates', 'saved', filter] as const,
+  used: (filter: FlightPlanTemplatePrivateListFilter) =>
+    ['flight-plan-templates', 'used', filter] as const,
 };
 
 function setOptionalNumber(query: URLSearchParams, key: string, value?: number): void {
@@ -50,6 +65,13 @@ function privateListPath(filter: FlightPlanTemplatePrivateListFilter): string {
   return `/flight-plan-templates/mine?${query.toString()}`;
 }
 
+function libraryListPath(
+  view: 'saved' | 'used',
+  filter: FlightPlanTemplatePrivateListFilter,
+): string {
+  return privateListPath(filter).replace('/mine?', `/${view}?`);
+}
+
 export function getPublicFlightPlanTemplates(
   request: RequestWithSession,
   filter: FlightPlanTemplateDiscoveryFilter,
@@ -68,6 +90,28 @@ export function getMyFlightPlanTemplates(
 ): Promise<FlightPlanTemplateListPage> {
   return request<FlightPlanTemplateListPage>(
     privateListPath(filter),
+    signal === undefined ? undefined : { signal },
+  );
+}
+
+export function getSavedFlightPlanTemplates(
+  request: RequestWithSession,
+  filter: FlightPlanTemplatePrivateListFilter,
+  signal?: AbortSignal,
+): Promise<SavedFlightPlanTemplateListPage> {
+  return request<SavedFlightPlanTemplateListPage>(
+    libraryListPath('saved', filter),
+    signal === undefined ? undefined : { signal },
+  );
+}
+
+export function getUsedFlightPlanTemplates(
+  request: RequestWithSession,
+  filter: FlightPlanTemplatePrivateListFilter,
+  signal?: AbortSignal,
+): Promise<UsedFlightPlanTemplateListPage> {
+  return request<UsedFlightPlanTemplateListPage>(
+    libraryListPath('used', filter),
     signal === undefined ? undefined : { signal },
   );
 }
@@ -146,5 +190,73 @@ export function createFlightPlanFromTemplate(
     method: 'POST',
     headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify(input),
+  });
+}
+
+export function saveFlightPlanTemplate(
+  request: RequestWithSession,
+  id: string,
+): Promise<Readonly<{ saved: true }>> {
+  return request<Readonly<{ saved: true }>>(`/flight-plan-templates/${id}/save`, {
+    method: 'PUT',
+  });
+}
+
+export function unsaveFlightPlanTemplate(
+  request: RequestWithSession,
+  id: string,
+): Promise<Readonly<{ saved: false }>> {
+  return request<Readonly<{ saved: false }>>(`/flight-plan-templates/${id}/save`, {
+    method: 'DELETE',
+  });
+}
+
+export function getFlightPlanTemplateVersions(
+  request: RequestWithSession,
+  id: string,
+): Promise<readonly FlightPlanTemplateVersionListItem[]> {
+  return request<readonly FlightPlanTemplateVersionListItem[]>(
+    `/flight-plan-templates/${id}/versions`,
+  );
+}
+
+export function getFlightPlanTemplateVersion(
+  request: RequestWithSession,
+  id: string,
+  versionId: string,
+): Promise<FlightPlanTemplateVersion> {
+  return request<FlightPlanTemplateVersion>(`/flight-plan-templates/${id}/versions/${versionId}`);
+}
+
+export function createFlightPlanTemplateVersion(
+  request: RequestWithSession,
+  id: string,
+  input: CreateFlightPlanTemplateVersionInput,
+): Promise<FlightPlanTemplateVersion> {
+  return request<FlightPlanTemplateVersion>(`/flight-plan-templates/${id}/versions`, {
+    body: JSON.stringify(input),
+    headers: JSON_REQUEST_HEADERS,
+    method: 'POST',
+  });
+}
+
+export function publishFlightPlanTemplateVersion(
+  request: RequestWithSession,
+  id: string,
+  versionId: string,
+): Promise<FlightPlanTemplateVersion> {
+  return request<FlightPlanTemplateVersion>(
+    `/flight-plan-templates/${id}/versions/${versionId}/publish`,
+    { method: 'POST' },
+  );
+}
+
+export function discardFlightPlanTemplateVersion(
+  request: RequestWithSession,
+  id: string,
+  versionId: string,
+): Promise<void> {
+  return request<void>(`/flight-plan-templates/${id}/versions/${versionId}`, {
+    method: 'DELETE',
   });
 }

@@ -9,6 +9,8 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
+
 import { FlightPlanTemplate } from './flight-plan-template.entity';
 import { FlightPlanTemplateVersionWaypoint } from './flight-plan-template-version-waypoint.entity';
 
@@ -28,6 +30,9 @@ export class FlightPlanTemplateVersion {
 
   @Column({ name: 'version_number', type: 'int', unsigned: true })
   public versionNumber!: number;
+
+  @Column({ name: 'source_flight_plan_id', type: 'bigint', unsigned: true, nullable: true })
+  public sourceFlightPlanId!: string | null;
 
   @Column({ name: 'reserve_percent', type: 'decimal', precision: 5, scale: 2 })
   public reservePercent!: string;
@@ -59,6 +64,10 @@ export class FlightPlanTemplateVersion {
   })
   @JoinColumn({ name: 'template_id', referencedColumnName: 'id' })
   public template!: FlightPlanTemplate;
+
+  @ManyToOne(() => FlightPlan, { nullable: true, onDelete: 'SET NULL', onUpdate: 'RESTRICT' })
+  @JoinColumn({ name: 'source_flight_plan_id', referencedColumnName: 'id' })
+  public sourceFlightPlan!: FlightPlan | null;
 
   @OneToMany(() => FlightPlanTemplateVersionWaypoint, (waypoint) => waypoint.version)
   public waypoints!: FlightPlanTemplateVersionWaypoint[];

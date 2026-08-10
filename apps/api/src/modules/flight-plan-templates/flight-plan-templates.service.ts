@@ -4,7 +4,6 @@ import { DataSource, type EntityManager, type SelectQueryBuilder } from 'typeorm
 import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-principal';
 import type { WaypointInputDto } from '@api/modules/flight-plans/dto/flight-plan.dto';
 import type { FlightPlanResponse } from '@api/modules/flight-plans/dto/flight-plan.response';
-import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 import { FlightPlansService } from '@api/modules/flight-plans/flight-plans.service';
 import { GeocodingService } from '@api/modules/geocoding/geocoding.service';
 import { User } from '@api/modules/users/entities/user.entity';
@@ -36,6 +35,11 @@ import {
 } from './flight-plan-template.exceptions';
 import { FlightPlanTemplateWaypointStore } from './flight-plan-template-waypoint.store';
 import { calculateTemplateRouteSummary, type TemplateRouteSummary } from './template-route-summary';
+import {
+  addTemplateLibraryMetrics,
+  loadTemplateMetrics,
+  templateMetricsFromRaw,
+} from './template-library-metrics';
 
 type TemplateListPage = Readonly<{
   items: readonly FlightPlanTemplateListItemResponse[];
@@ -100,6 +104,7 @@ export class FlightPlanTemplatesService {
           region: location?.region ?? null,
           status: FlightPlanTemplateStatus.DRAFT,
           currentVersionId: null,
+          pendingVersionId: null,
           publishedAt: null,
           archivedAt: null,
           deletedAt: null,
@@ -110,6 +115,7 @@ export class FlightPlanTemplatesService {
         versions.create({
           templateId: template.id,
           versionNumber: 1,
+          sourceFlightPlanId: source.id,
           reservePercent: source.reservePercent,
           routeDistanceMeters: summary.routeDistanceMeters.toFixed(3),
           routeDurationSeconds: summary.routeDurationSeconds.toFixed(3),
@@ -153,13 +159,17 @@ export class FlightPlanTemplatesService {
     return this.dataSource.transaction(async (manager) => {
       const template = await this.loadVisibleTemplate(manager, id, principal.userId, false);
       const version = await this.loadCurrentVersion(manager, template);
+      const metrics = await loadTemplateMetrics(manager, template.id, principal.userId);
       return toFlightPlanTemplateResponse(
         template,
         version,
         await this.waypointStore.list(manager, version.id),
         template.ownerId === principal.userId,
         template.owner?.displayName,
-        await this.usageCount(manager, template.id),
+        metrics.usageCount,
+        metrics.saveCount,
+        metrics.savedByCurrentUser,
+        metrics.usedByCurrentUser,
       );
     });
   }
@@ -177,13 +187,17 @@ export class FlightPlanTemplatesService {
       if (input.category !== undefined) template.category = input.category;
       const saved = await manager.getRepository(FlightPlanTemplate).save(template);
       const version = await this.loadCurrentVersion(manager, saved);
+      const metrics = await loadTemplateMetrics(manager, saved.id, principal.userId);
       return toFlightPlanTemplateResponse(
         saved,
         version,
         await this.waypointStore.list(manager, version.id),
         true,
         saved.owner?.displayName,
-        await this.usageCount(manager, saved.id),
+        metrics.usageCount,
+        metrics.saveCount,
+        metrics.savedByCurrentUser,
+        metrics.usedByCurrentUser,
       );
     });
   }
@@ -262,15 +276,8 @@ export class FlightPlanTemplatesService {
       .leftJoinAndSelect('template.owner', 'owner')
       .innerJoinAndSelect('template.currentVersion', 'version')
       .select(['template', 'owner.id', 'owner.displayName', 'version'])
-      .addSelect(
-        (usage) =>
-          usage
-            .select('COUNT(*)')
-            .from(FlightPlan, 'usagePlan')
-            .where('usagePlan.source_template_id = template.id'),
-        'usageCount',
-      )
       .where('template.deleted_at IS NULL');
+    addTemplateLibraryMetrics(query, principal.userId);
     if (mine) {
       query.andWhere('template.owner_id = :ownerId', { ownerId: principal.userId });
       const mineFilter = filter as ListFlightPlanTemplatesDto;
@@ -288,6 +295,8 @@ export class FlightPlanTemplatesService {
       const discovery = filter as DiscoverFlightPlanTemplatesDto;
       if (discovery.sort === FlightPlanTemplateDiscoverySort.MOST_USED) {
         query.orderBy('usageCount', 'DESC');
+      } else if (discovery.sort === FlightPlanTemplateDiscoverySort.MOST_SAVED) {
+        query.orderBy('saveCount', 'DESC');
       } else {
         query.orderBy('template.published_at', 'DESC');
       }
@@ -298,23 +307,25 @@ export class FlightPlanTemplatesService {
       .take(filter.pageSize)
       .getRawAndEntities();
     return {
-      items: page.entities.flatMap((template, index) =>
-        template.currentVersion === null
-          ? []
-          : [
-              toFlightPlanTemplateListItemResponse(
-                template,
-                template.currentVersion,
-                template.currentVersion.waypointCount,
-                template.ownerId === principal.userId,
-                template.owner?.displayName,
-                Number(
-                  (page.raw[index] as Readonly<{ usageCount?: string | number }> | undefined)
-                    ?.usageCount ?? 0,
-                ),
-              ),
-            ],
-      ),
+      items: page.entities.flatMap((template, index) => {
+        if (template.currentVersion === null) return [];
+        const metrics = templateMetricsFromRaw(
+          page.raw[index] as Readonly<Record<string, unknown>> | undefined,
+        );
+        return [
+          toFlightPlanTemplateListItemResponse(
+            template,
+            template.currentVersion,
+            template.currentVersion.waypointCount,
+            template.ownerId === principal.userId,
+            template.owner?.displayName,
+            metrics.usageCount,
+            metrics.saveCount,
+            metrics.savedByCurrentUser,
+            metrics.usedByCurrentUser,
+          ),
+        ];
+      }),
       page: filter.page,
       pageSize: filter.pageSize,
       total,
@@ -423,13 +434,17 @@ export class FlightPlanTemplatesService {
     isOwner: boolean,
   ): Promise<FlightPlanTemplateResponse> {
     const version = await this.loadCurrentVersion(manager, template);
+    const metrics = await loadTemplateMetrics(manager, template.id, template.ownerId);
     return toFlightPlanTemplateResponse(
       template,
       version,
       await this.waypointStore.list(manager, version.id),
       isOwner,
       template.owner?.displayName,
-      await this.usageCount(manager, template.id),
+      metrics.usageCount,
+      metrics.saveCount,
+      metrics.savedByCurrentUser,
+      metrics.usedByCurrentUser,
     );
   }
 
@@ -547,9 +562,5 @@ export class FlightPlanTemplatesService {
       } satisfies TemplateRouteSummary;
     });
     return summary === null ? null : this.resolveLocation(summary);
-  }
-
-  private usageCount(manager: EntityManager, templateId: string): Promise<number> {
-    return manager.getRepository(FlightPlan).countBy({ sourceTemplateId: templateId });
   }
 }

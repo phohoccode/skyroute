@@ -347,6 +347,25 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Hoàn thành khi:** discovery search/filter/sort chạy trên dữ liệu thật, map/card đồng bộ, URL share/reload được, request bounded, chỉ PUBLISHED được expose, Phase 1B không regression và toàn bộ validation bắt buộc pass.
 
+# M18 — Flight Plan Template Personal Library (Giai đoạn 2 Phase 2B)
+
+**Depends on:** `M16`; tái sử dụng contract Discovery `M17.1-M17.8`. Browser QA còn mở ở `M17.9` không phải dependency kỹ thuật cho persistence/library/version lifecycle đã được phê duyệt.
+**Ngoài phạm vi:** rating/review/comment, media/gallery, verified flight, creator follow, recommendation/feed, social notification, marketplace moderation, public version history và Phase 2C/Phase 3.
+
+- [x] [P0] `M18.1` Audit Phase 1B/2A, provenance, query/cache/UI primitives và baseline; cập nhật constitution/spec/plan/tasks/core/inventory/README trước code.
+- [x] [P0] `M18.2` Tạo migration forward-only cho `saved_flight_plan_templates`, `pending_version_id` composite FK và usage index; schema verifier/down order an toàn, không backfill dữ liệu giả.
+- [x] [P0] `M18.3` Implement idempotent Save/Unsave, saved list, save count/current-user flags và `MOST_SAVED` bằng query thật, visibility/ownership/concurrency đầy đủ.
+- [x] [P0] `M18.4` Implement Used library derive từ Flight Plan provenance, group/pagination/order deterministic và historical privacy cho template unavailable.
+- [x] [P0] `M18.5` Implement owner-only create/list/preview/discard pending version từ Flight Plan nguồn với one-pending policy, immutable snapshot và race protection.
+- [x] [P0] `M18.6` Implement publish pending version atomically, location refresh best-effort, giữ V1/provenance cũ và use mới khóa V2.
+- [x] [P0] `M18.7` Bổ sung backend/migration tests cho save race/visibility, saved/used isolation, version lifecycle/concurrency, unpublish/archive và provenance V1/V2.
+- [x] [P0] `M18.8` Implement semantic URL tabs Discover/Mine/Saved/Used, typed API/query keys, Save button, list states/pagination và account-safe cache invalidation.
+- [x] [P0] `M18.9` Implement owner version management UI với source-plan chooser, current/pending/history preview, discard và publish privacy confirmation.
+- [x] [P0] `M18.10` Bổ sung frontend tests cho tabs/URL/keyboard, save/used/mine/version/cache, unavailable privacy, responsive/a11y và Phase 1B/2A/wizard regressions.
+- [x] [P0] `M18.11` Chạy migration/runtime E2E hai tài khoản, full validation/build/verifiers/browser QA nếu khả dụng, cập nhật evidence và dừng trước Phase 2C.
+
+**Hoàn thành khi:** Save persistence unique/idempotent và count/flags thật; Saved/Used đúng source và privacy; metadata không tạo version; pending V2 private cho đến publish; V1/provenance cũ bất biến, use mới trỏ V2; không N+1/request storm/cache leak; migration, security, tests, build và QA đạt gate.
+
 # Task đầu tiên đề xuất
 
 `M0.1 — Khởi tạo workspace cho apps/web và apps/api` là task đầu tiên.

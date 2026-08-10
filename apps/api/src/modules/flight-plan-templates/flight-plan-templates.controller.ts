@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 
@@ -19,10 +20,14 @@ import type { FlightPlanResponse } from '@api/modules/flight-plans/dto/flight-pl
 import {
   createFlightPlanTemplateSchema,
   type CreateFlightPlanTemplateDto,
+  createFlightPlanTemplateVersionSchema,
+  type CreateFlightPlanTemplateVersionDto,
   discoverFlightPlanTemplatesSchema,
   type DiscoverFlightPlanTemplatesDto,
   flightPlanTemplateIdSchema,
   type FlightPlanTemplateId,
+  flightPlanTemplateVersionIdSchema,
+  type FlightPlanTemplateVersionId,
   listFlightPlanTemplatesSchema,
   type ListFlightPlanTemplatesDto,
   updateFlightPlanTemplateSchema,
@@ -33,12 +38,22 @@ import {
 import type {
   FlightPlanTemplateListItemResponse,
   FlightPlanTemplateResponse,
+  FlightPlanTemplateVersionListItemResponse,
+  FlightPlanTemplateVersionResponse,
+  SavedFlightPlanTemplateListItemResponse,
+  UsedFlightPlanTemplateListItemResponse,
 } from './dto/flight-plan-template.response';
+import { FlightPlanTemplateLibraryService } from './flight-plan-template-library.service';
+import { FlightPlanTemplateVersionService } from './flight-plan-template-version.service';
 import { FlightPlanTemplatesService } from './flight-plan-templates.service';
 
 @Controller('flight-plan-templates')
 export class FlightPlanTemplatesController {
-  public constructor(private readonly templates: FlightPlanTemplatesService) {}
+  public constructor(
+    private readonly templates: FlightPlanTemplatesService,
+    private readonly library: FlightPlanTemplateLibraryService,
+    private readonly versions: FlightPlanTemplateVersionService,
+  ) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -84,12 +99,112 @@ export class FlightPlanTemplatesController {
     return this.templates.listMine(principal, filter);
   }
 
+  @Get('saved')
+  public listSaved(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Query(new ZodValidationPipe(listFlightPlanTemplatesSchema))
+    filter: ListFlightPlanTemplatesDto,
+  ): Promise<
+    Readonly<{
+      items: readonly SavedFlightPlanTemplateListItemResponse[];
+      page: number;
+      pageSize: number;
+      total: number;
+      totalPages: number;
+    }>
+  > {
+    return this.library.listSaved(principal, filter);
+  }
+
+  @Get('used')
+  public listUsed(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Query(new ZodValidationPipe(listFlightPlanTemplatesSchema))
+    filter: ListFlightPlanTemplatesDto,
+  ): Promise<
+    Readonly<{
+      items: readonly UsedFlightPlanTemplateListItemResponse[];
+      page: number;
+      pageSize: number;
+      total: number;
+      totalPages: number;
+    }>
+  > {
+    return this.library.listUsed(principal, filter);
+  }
+
   @Get(':id')
   public getById(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
     @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
   ): Promise<FlightPlanTemplateResponse> {
     return this.templates.getById(principal, id);
+  }
+
+  @Put(':id/save')
+  public save(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+  ): Promise<Readonly<{ saved: true }>> {
+    return this.library.save(principal, id);
+  }
+
+  @Delete(':id/save')
+  public unsave(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+  ): Promise<Readonly<{ saved: false }>> {
+    return this.library.unsave(principal, id);
+  }
+
+  @Post(':id/versions')
+  @HttpCode(HttpStatus.CREATED)
+  public createVersion(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+    @Body(new ZodValidationPipe(createFlightPlanTemplateVersionSchema))
+    input: CreateFlightPlanTemplateVersionDto,
+  ): Promise<FlightPlanTemplateVersionResponse> {
+    return this.versions.createPending(principal, id, input);
+  }
+
+  @Get(':id/versions')
+  public listVersions(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+  ): Promise<readonly FlightPlanTemplateVersionListItemResponse[]> {
+    return this.versions.list(principal, id);
+  }
+
+  @Get(':id/versions/:versionId')
+  public getVersion(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+    @Param('versionId', new ZodValidationPipe(flightPlanTemplateVersionIdSchema))
+    versionId: FlightPlanTemplateVersionId,
+  ): Promise<FlightPlanTemplateVersionResponse> {
+    return this.versions.getById(principal, id, versionId);
+  }
+
+  @Post(':id/versions/:versionId/publish')
+  public publishVersion(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+    @Param('versionId', new ZodValidationPipe(flightPlanTemplateVersionIdSchema))
+    versionId: FlightPlanTemplateVersionId,
+  ): Promise<FlightPlanTemplateVersionResponse> {
+    return this.versions.publish(principal, id, versionId);
+  }
+
+  @Delete(':id/versions/:versionId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  public async discardVersion(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+    @Param('versionId', new ZodValidationPipe(flightPlanTemplateVersionIdSchema))
+    versionId: FlightPlanTemplateVersionId,
+  ): Promise<void> {
+    await this.versions.discard(principal, id, versionId);
   }
 
   @Patch(':id')

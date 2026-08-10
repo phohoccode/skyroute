@@ -69,6 +69,7 @@
     "verify:m14-operations": "pnpm --filter @skyroute/api verify:m14-operations",
     "verify:m14-accessibility-planner": "pnpm --filter @skyroute/api verify:m14-accessibility-planner",
     "verify:m16-template-core": "pnpm --filter @skyroute/api verify:m16-template-core && pnpm --filter @skyroute/web exec vitest run --config test/vitest.config.ts test/flight-plan-template-pages.spec.tsx test/flight-plan-wizard.spec.tsx test/navigation-and-boundaries.spec.tsx",
+    "verify:m18-personal-library": "pnpm --filter @skyroute/api verify:m18-personal-library && pnpm --filter @skyroute/web exec vitest run --config test/vitest.config.ts test/flight-plan-template-pages.spec.tsx test/flight-plan-template-discovery-map.spec.tsx test/flight-plan-wizard.spec.tsx test/navigation-and-boundaries.spec.tsx",
     "verify:ui-language-vi": "pnpm --filter @skyroute/web verify:ui-language-vi",
     "verify:ui-motion": "pnpm --filter @skyroute/web verify:ui-motion",
     "verify:ui-dialogs": "pnpm --filter @skyroute/web verify:ui-dialogs",

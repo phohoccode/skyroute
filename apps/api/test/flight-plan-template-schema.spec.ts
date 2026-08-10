@@ -3,9 +3,11 @@ import { getMetadataArgsStorage, type QueryRunner } from 'typeorm';
 
 import { AddFlightPlanTemplatePublishing1784554000000 } from '@api/database/migrations/1784554000000-AddFlightPlanTemplatePublishing';
 import { AddFlightPlanTemplateDiscovery1784555000000 } from '@api/database/migrations/1784555000000-AddFlightPlanTemplateDiscovery';
+import { AddFlightPlanTemplatePersonalLibrary1784556000000 } from '@api/database/migrations/1784556000000-AddFlightPlanTemplatePersonalLibrary';
 import { FlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/flight-plan-template.entity';
 import { FlightPlanTemplateVersion } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version.entity';
 import { FlightPlanTemplateVersionWaypoint } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version-waypoint.entity';
+import { SavedFlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/saved-flight-plan-template.entity';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 
 describe('flight plan template publishing schema', () => {
@@ -83,5 +85,34 @@ describe('flight plan template publishing schema', () => {
     expect(rollback).toContain('CREATE TABLE `flight_plan_template_waypoints`');
     expect(rollback).toContain('DROP TABLE `flight_plan_template_version_waypoints`');
     expect(rollback).toContain('DROP TABLE `flight_plan_template_versions`');
+  });
+
+  it('adds the personal library, pending version provenance and reversible indexes', async () => {
+    const queries: string[] = [];
+    const queryRunner = {
+      query: (query: string) => {
+        queries.push(query);
+        return Promise.resolve([]);
+      },
+    } as unknown as QueryRunner;
+    const migration = new AddFlightPlanTemplatePersonalLibrary1784556000000();
+
+    await migration.up(queryRunner);
+    const schema = queries.join('\n');
+    expect(schema).toContain('CREATE TABLE `saved_flight_plan_templates`');
+    expect(schema).toContain('uq_saved_flight_plan_templates_user_template');
+    expect(schema).toContain('ADD COLUMN `pending_version_id` BIGINT UNSIGNED NULL');
+    expect(schema).toContain('fk_flight_plan_templates_pending_version');
+    expect(schema).toContain('ADD COLUMN `source_flight_plan_id` BIGINT UNSIGNED NULL');
+    expect(schema).toContain('idx_flight_plans_owner_source_template_created_id');
+
+    await migration.down(queryRunner);
+    const rollback = queries.join('\n');
+    expect(rollback).toContain('DROP COLUMN `pending_version_id`');
+    expect(rollback).toContain('DROP COLUMN `source_flight_plan_id`');
+    expect(rollback).toContain('DROP TABLE `saved_flight_plan_templates`');
+    expect(
+      getMetadataArgsStorage().tables.find((item) => item.target === SavedFlightPlanTemplate)?.name,
+    ).toBe('saved_flight_plan_templates');
   });
 });

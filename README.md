@@ -45,6 +45,7 @@ che một blocker và không phải chứng nhận an toàn.
 - Quản lý drone, cấu hình tùy chỉnh và pin; dữ liệu luôn được giới hạn theo quyền sở hữu.
 - Tạo, sửa, sao chép và lưu trữ kế hoạch bay.
 - Lưu Flight Plan thành template riêng tư, chủ động công bố/hủy công bố, khám phá template đã công bố và tạo kế hoạch mới từ snapshot bất biến.
+- Lưu/bỏ lưu template công khai, xem thư viện mẫu đã lưu/đã sử dụng và phát hành route version mới mà vẫn giữ provenance cũ.
 - Chọn drone, pin, thời gian dự kiến và tỷ lệ pin dự phòng.
 - Thiết kế lộ trình trên MapLibre với Home Point, waypoint, kéo thả, sắp xếp và chỉnh thông số.
 - Xem khu vực hạn chế đã phát hành trên bản đồ và trong kết quả phân tích.
@@ -99,7 +100,8 @@ social không thuộc Template Core.
 
 Tab Khám phá hỗ trợ tìm theo tên hoặc location đã xác định, lọc category/quãng đường/thời lượng,
 sắp xếp mới nhất hoặc được dùng nhiều nhất, giữ bộ lọc trong URL và xem kết quả trên cards cùng
-bản đồ. Số lượt dùng lấy từ Flight Plan đã tạo thật; Save/Unsave và “Đã lưu” chưa thuộc Phase 2A.
+bản đồ. Số lượt dùng lấy từ Flight Plan đã tạo thật. Phase 2B bổ sung Save/Unsave, “Đã lưu”,
+“Đã sử dụng” và pending route version; rating/review/media/recommendation vẫn ngoài phạm vi.
 
 ### Nhật ký chuyến bay
 
@@ -443,6 +445,8 @@ pnpm verify:m12-admin-complete
 pnpm verify:m14-security-baseline
 pnpm verify:m14-upload-quarantine
 pnpm verify:m14-operations
+pnpm verify:m16-template-core
+pnpm verify:m18-personal-library
 pnpm audit:form-validation-ui
 ```
 
