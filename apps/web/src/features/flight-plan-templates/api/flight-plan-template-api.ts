@@ -18,21 +18,24 @@ import type {
 
 export const flightPlanTemplateQueryKeys = {
   all: ['flight-plan-templates'] as const,
-  publicAll: ['flight-plan-templates', 'public'] as const,
-  savedAll: ['flight-plan-templates', 'saved'] as const,
-  usedAll: ['flight-plan-templates', 'used'] as const,
-  detail: (id: string) => ['flight-plan-templates', id] as const,
+  details: ['flight-plan-templates', 'detail'] as const,
+  lists: ['flight-plan-templates', 'list'] as const,
+  mineAll: ['flight-plan-templates', 'list', 'mine'] as const,
+  publicAll: ['flight-plan-templates', 'list', 'public'] as const,
+  savedAll: ['flight-plan-templates', 'list', 'saved'] as const,
+  usedAll: ['flight-plan-templates', 'list', 'used'] as const,
+  detail: (id: string) => ['flight-plan-templates', 'detail', id] as const,
   version: (id: string, versionId: string) =>
-    ['flight-plan-templates', id, 'versions', versionId] as const,
-  versions: (id: string) => ['flight-plan-templates', id, 'versions'] as const,
+    ['flight-plan-templates', 'versions', id, versionId] as const,
+  versions: (id: string) => ['flight-plan-templates', 'versions', id] as const,
   mine: (filter: FlightPlanTemplatePrivateListFilter) =>
-    ['flight-plan-templates', 'mine', filter] as const,
+    ['flight-plan-templates', 'list', 'mine', filter] as const,
   public: (filter: FlightPlanTemplateDiscoveryFilter) =>
-    ['flight-plan-templates', 'public', filter] as const,
+    ['flight-plan-templates', 'list', 'public', filter] as const,
   saved: (filter: FlightPlanTemplatePrivateListFilter) =>
-    ['flight-plan-templates', 'saved', filter] as const,
+    ['flight-plan-templates', 'list', 'saved', filter] as const,
   used: (filter: FlightPlanTemplatePrivateListFilter) =>
-    ['flight-plan-templates', 'used', filter] as const,
+    ['flight-plan-templates', 'list', 'used', filter] as const,
 };
 
 function setOptionalNumber(query: URLSearchParams, key: string, value?: number): void {

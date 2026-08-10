@@ -101,7 +101,7 @@ social không thuộc Template Core.
 Tab Khám phá hỗ trợ tìm theo tên hoặc location đã xác định, lọc category/quãng đường/thời lượng,
 sắp xếp mới nhất hoặc được dùng nhiều nhất, giữ bộ lọc trong URL và xem kết quả trên cards cùng
 bản đồ. Số lượt dùng lấy từ Flight Plan đã tạo thật. Phase 2B bổ sung Save/Unsave, “Đã lưu”,
-“Đã sử dụng” và pending route version; rating/review/media/recommendation vẫn ngoài phạm vi.
+“Đã sử dụng” và pending route version. Phase 2C chuẩn hóa số lượt lưu/sử dụng, cache và các trạng thái UX; evidence nằm tại [docs/m19-template-metrics-ux-hardening.md](docs/m19-template-metrics-ux-hardening.md). Rating/review/media/recommendation vẫn ngoài phạm vi.
 
 ### Nhật ký chuyến bay
 

@@ -59,6 +59,7 @@ import {
   getFlightPlanTemplate,
   createFlightPlanFromTemplate,
 } from '@web/features/flight-plan-templates/api/flight-plan-template-api';
+import { invalidateTemplateUse } from '@web/features/flight-plan-templates/cache/flight-plan-template-cache';
 import { getFlightPlanTemplateErrorMessage } from '@web/features/flight-plan-templates/errors/flight-plan-template-error-messages';
 
 const secondaryButtonClassName = buttonStyles();
@@ -288,8 +289,8 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       setSaveConfirmation(true);
       await queryClient.invalidateQueries({ queryKey: flightPlanQueryKeys.all });
       await queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
-      if (props.mode === 'template') {
-        await queryClient.invalidateQueries({ queryKey: flightPlanTemplateQueryKeys.all });
+      if (templateId !== undefined) {
+        await invalidateTemplateUse(queryClient, templateId);
       }
       queryClient.setQueryData(flightPlanQueryKeys.detail(plan.id), plan);
       if (isCreateMode) router.replace(`/flight-plans/${plan.id}`);

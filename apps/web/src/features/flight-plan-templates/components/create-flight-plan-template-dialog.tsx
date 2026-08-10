@@ -20,10 +20,8 @@ import {
 import { fieldControlStyles, Input, Textarea } from '@web/components/ui/form-controls';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 
-import {
-  createFlightPlanTemplate,
-  flightPlanTemplateQueryKeys,
-} from '../api/flight-plan-template-api';
+import { createFlightPlanTemplate } from '../api/flight-plan-template-api';
+import { invalidateTemplateCreated } from '../cache/flight-plan-template-cache';
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
 import {
   flightPlanTemplateMetadataSchema,
@@ -56,7 +54,7 @@ export function CreateFlightPlanTemplateDialog({
     onSuccess: async () => {
       form.clearErrors();
       setOpen(false);
-      await queryClient.invalidateQueries({ queryKey: flightPlanTemplateQueryKeys.all });
+      await invalidateTemplateCreated(queryClient);
     },
     onError: (error: unknown) => {
       form.setError('root', { message: getFlightPlanTemplateErrorMessage(error, 'create') });

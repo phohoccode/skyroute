@@ -7,11 +7,8 @@ import { useState } from 'react';
 import { Button } from '@web/components/ui/button';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 
-import {
-  flightPlanTemplateQueryKeys,
-  saveFlightPlanTemplate,
-  unsaveFlightPlanTemplate,
-} from '../api/flight-plan-template-api';
+import { saveFlightPlanTemplate, unsaveFlightPlanTemplate } from '../api/flight-plan-template-api';
+import { invalidateTemplateSave } from '../cache/flight-plan-template-cache';
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
 import type { FlightPlanTemplateListItem } from '../types';
 
@@ -28,15 +25,12 @@ export function FlightPlanTemplateSaveButton({
         : saveFlightPlanTemplate(request, template.id),
     onSuccess: async () => {
       setFeedback(template.savedByCurrentUser ? 'Đã bỏ lưu mẫu.' : 'Đã lưu mẫu.');
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: flightPlanTemplateQueryKeys.publicAll }),
-        queryClient.invalidateQueries({ queryKey: flightPlanTemplateQueryKeys.savedAll }),
-        queryClient.invalidateQueries({
-          queryKey: flightPlanTemplateQueryKeys.detail(template.id),
-        }),
-      ]);
+      await invalidateTemplateSave(queryClient, template.id);
     },
-    onError: (error: unknown) => setFeedback(getFlightPlanTemplateErrorMessage(error, 'save')),
+    onError: (error: unknown) =>
+      setFeedback(
+        getFlightPlanTemplateErrorMessage(error, template.savedByCurrentUser ? 'unsave' : 'save'),
+      ),
   });
 
   if (template.isOwner || template.status !== 'PUBLISHED') return null;

@@ -366,6 +366,22 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Hoàn thành khi:** Save persistence unique/idempotent và count/flags thật; Saved/Used đúng source và privacy; metadata không tạo version; pending V2 private cho đến publish; V1/provenance cũ bất biến, use mới trỏ V2; không N+1/request storm/cache leak; migration, security, tests, build và QA đạt gate.
 
+# M19 — Flight Plan Template Metrics & UX Hardening (Giai đoạn 2 Phase 2C)
+
+**Depends on:** `M16`, `M17.1-M17.8`, `M18`. M17.9 browser evidence còn mở không chặn hardening đã được phê duyệt.
+**Ngoài phạm vi:** rating/review/comment, media/gallery, verified flight, creator profile/follow, notification, moderation, recommendation/trending/nearby/AI ranking và Phase 3.
+
+- [x] [P0] `M19.1` Audit source/docs/baseline, lập responsibility map và khóa `saveCount`/`useCount`, archive/version/provenance semantics trước code.
+- [x] [P0] `M19.2` Chuẩn hóa backend DTO/query metric thành `useCount`, giữ aggregate source duy nhất, deterministic sort/pagination và summary/detail/privacy consistency.
+- [x] [P0] `M19.3` Chuẩn hóa card/detail metrics, loading/background-fetch, distinct empty/filter-empty/error/retry, action-disabled explanation và copy tiếng Việt.
+- [x] [P0] `M19.4` Tập trung query keys/invalidation matrix, loại broad invalidation, chứng minh account cache isolation và không stale current-user flags.
+- [x] [P0] `M19.5` Harden page/tab/search URL boundaries, last-page recovery, responsive/keyboard/dialog/accessibility và giữ MapLibre lifecycle/request bounded.
+- [x] [P0] `M19.6` Bổ sung API/Web tests cho metric consistency, duplicate Save/Unsave, use semantics, states, cache/account switch, pagination, version/provenance và Phase 1B-2B regressions.
+- [x] [P0] `M19.7` Tạo runtime verifier creator + hai consumer cho DB counts/flags/Save/Use/V1-V2/unpublish, request/query evidence và cleanup không để fixture.
+- [x] [P0] `M19.8` Chạy full format/lint/typecheck/tests/build/migration/verifiers/browser QA nếu khả dụng, cập nhật evidence và dừng trước Phase 3.
+
+**Hoàn thành khi:** DB metrics đúng qua API/cache/card/detail và cross-user; cancel wizard không tăng use, persisted plan tăng đúng một lần; account switch không leak; states/pagination/map/responsive/a11y đạt gate; không N+1/request storm; full validation pass hoặc baseline failure ngoài M19 được ghi rõ.
+
 # Task đầu tiên đề xuất
 
 `M0.1 — Khởi tạo workspace cho apps/web và apps/api` là task đầu tiên.

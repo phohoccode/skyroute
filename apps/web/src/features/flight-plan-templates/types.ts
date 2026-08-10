@@ -28,7 +28,7 @@ export type FlightPlanTemplateListItem = Readonly<{
   }>;
   status: FlightPlanTemplateStatus;
   updatedAt: string;
-  usageCount: number;
+  useCount: number;
   saveCount: number;
   savedByCurrentUser: boolean;
   usedByCurrentUser: boolean;

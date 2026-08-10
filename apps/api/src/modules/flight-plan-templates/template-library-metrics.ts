@@ -8,7 +8,7 @@ import type { FlightPlanTemplate } from './entities/flight-plan-template.entity'
 export type FlightPlanTemplateMetrics = Readonly<{
   saveCount: number;
   savedByCurrentUser: boolean;
-  usageCount: number;
+  useCount: number;
   usedByCurrentUser: boolean;
 }>;
 
@@ -23,7 +23,7 @@ export function addTemplateLibraryMetrics(
           .select('COUNT(*)')
           .from(FlightPlan, 'usagePlan')
           .where('usagePlan.source_template_id = template.id'),
-      'usageCount',
+      'useCount',
     )
     .addSelect(
       (saves) =>
@@ -66,7 +66,7 @@ export function templateMetricsFromRaw(
   return {
     saveCount: numeric(row, 'saveCount'),
     savedByCurrentUser: numeric(row, 'savedByCurrentUser') > 0,
-    usageCount: numeric(row, 'usageCount'),
+    useCount: numeric(row, 'useCount'),
     usedByCurrentUser: numeric(row, 'usedByCurrentUser') > 0,
   };
 }
@@ -76,7 +76,7 @@ export async function loadTemplateMetrics(
   templateId: string,
   userId: string,
 ): Promise<FlightPlanTemplateMetrics> {
-  const [usageCount, saveCount, savedByCurrentUser, usedByCurrentUser] = await Promise.all([
+  const [useCount, saveCount, savedByCurrentUser, usedByCurrentUser] = await Promise.all([
     manager.getRepository(FlightPlan).countBy({ sourceTemplateId: templateId }),
     manager.getRepository(SavedFlightPlanTemplate).countBy({ templateId }),
     manager.getRepository(SavedFlightPlanTemplate).countBy({ templateId, userId }),
@@ -85,7 +85,7 @@ export async function loadTemplateMetrics(
   return {
     saveCount,
     savedByCurrentUser: savedByCurrentUser > 0,
-    usageCount,
+    useCount,
     usedByCurrentUser: usedByCurrentUser > 0,
   };
 }

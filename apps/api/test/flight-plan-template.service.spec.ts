@@ -249,8 +249,8 @@ describe('FlightPlanTemplatesService', () => {
       getRawAndEntities: vi.fn().mockResolvedValue({
         entities: [templateA, templateB],
         raw: [
-          { usageCount: '4', saveCount: '3', savedByCurrentUser: '1', usedByCurrentUser: '1' },
-          { usageCount: '2', saveCount: '0', savedByCurrentUser: '0', usedByCurrentUser: '0' },
+          { useCount: '4', saveCount: '3', savedByCurrentUser: '1', usedByCurrentUser: '1' },
+          { useCount: '2', saveCount: '0', savedByCurrentUser: '0', usedByCurrentUser: '0' },
         ],
       }),
       innerJoinAndSelect: vi.fn().mockReturnThis(),
@@ -281,8 +281,19 @@ describe('FlightPlanTemplatesService', () => {
       expect.objectContaining({
         author: { displayName: 'Nguyễn Quốc Việt' },
         id: 'template-1',
+        saveCount: 3,
+        savedByCurrentUser: true,
+        useCount: 4,
+        usedByCurrentUser: true,
       }),
-      expect.objectContaining({ author: { displayName: 'Trần Minh Anh' }, id: 'template-2' }),
+      expect.objectContaining({
+        author: { displayName: 'Trần Minh Anh' },
+        id: 'template-2',
+        saveCount: 0,
+        savedByCurrentUser: false,
+        useCount: 2,
+        usedByCurrentUser: false,
+      }),
     ]);
     expect(query.leftJoinAndSelect).toHaveBeenCalledWith('template.owner', 'owner');
     expect(query.innerJoinAndSelect).toHaveBeenCalledWith('template.currentVersion', 'version');
@@ -358,7 +369,7 @@ describe('FlightPlanTemplatesService', () => {
       'version.route_duration_seconds <= :maxDurationSeconds',
       { maxDurationSeconds: 3_600 },
     );
-    expect(query.orderBy).toHaveBeenCalledWith('usageCount', 'DESC');
+    expect(query.orderBy).toHaveBeenCalledWith('useCount', 'DESC');
     expect(query.addOrderBy).toHaveBeenCalledWith('template.published_at', 'DESC');
     expect(query.addOrderBy).toHaveBeenCalledWith('template.id', 'DESC');
     expect(query.skip).toHaveBeenCalledWith(10);

@@ -30,6 +30,8 @@ type TemplateResponse = Readonly<{
   saveCount: number;
   savedByCurrentUser: boolean;
   status: string;
+  useCount: number;
+  usedByCurrentUser: boolean;
   versionId: string;
   versionNumber: number;
 }>;
@@ -151,6 +153,10 @@ async function run(): Promise<void> {
     };
     const owner = await registerAndLogin('m18-owner@example.test', 'M18 Owner');
     const viewer = await registerAndLogin('m18-viewer@example.test', 'M18 Viewer');
+    const secondViewer = await registerAndLogin(
+      'm18-second-viewer@example.test',
+      'M18 Second Viewer',
+    );
 
     const createAircraft = async (ownerId: string, label: string) => {
       const drones = dataSource.getRepository(UserDrone);
@@ -188,6 +194,7 @@ async function run(): Promise<void> {
     };
     const ownerAircraft = await createAircraft(owner.user.id, 'Owner');
     const viewerAircraft = await createAircraft(viewer.user.id, 'Viewer');
+    const secondViewerAircraft = await createAircraft(secondViewer.user.id, 'Second viewer');
     const scheduledAt = new Date(Date.now() + 86_400_000).toISOString();
     const sourcePlan = await request<FlightPlanResponse>(
       'POST',
@@ -276,8 +283,14 @@ async function run(): Promise<void> {
         undefined,
         viewer.accessToken,
       ),
+      request<{ saved: true }>(
+        'PUT',
+        `/flight-plan-templates/${templateId}/save`,
+        undefined,
+        secondViewer.accessToken,
+      ),
     ]);
-    assert.deepEqual(saveResults.map((item) => item.status).sort(), [200, 200]);
+    assert.deepEqual(saveResults.map((item) => item.status).sort(), [200, 200, 200]);
     const saved = await request<TemplatePage>(
       'GET',
       '/flight-plan-templates/saved?page=1&pageSize=20',
@@ -286,7 +299,16 @@ async function run(): Promise<void> {
     );
     assert.equal(saved.body.total, 1);
     assert.equal(saved.body.items[0]?.savedByCurrentUser, true);
-    assert.equal(saved.body.items[0]?.saveCount, 1);
+    assert.equal(saved.body.items[0]?.saveCount, 2);
+    assert.equal(saved.body.items[0]?.useCount, 0);
+    const secondViewerSaved = await request<TemplatePage>(
+      'GET',
+      '/flight-plan-templates/saved?page=1&pageSize=20',
+      undefined,
+      secondViewer.accessToken,
+    );
+    assert.equal(secondViewerSaved.body.items[0]?.savedByCurrentUser, true);
+    assert.equal(secondViewerSaved.body.items[0]?.saveCount, 2);
     const sorted = await request<TemplatePage>(
       'GET',
       '/flight-plan-templates?sort=MOST_SAVED&page=1&pageSize=20',
@@ -308,6 +330,29 @@ async function run(): Promise<void> {
     );
     assert.equal(firstUse.status, 201);
     assert.equal(firstUse.body.sourceTemplateVersionId, versionOneId);
+    const secondViewerUse = await request<FlightPlanResponse>(
+      'POST',
+      `/flight-plan-templates/${templateId}/use`,
+      {
+        batteryId: secondViewerAircraft.batteryId,
+        name: 'M18 second viewer plan from V1',
+        scheduledAt,
+        userDroneId: secondViewerAircraft.droneId,
+      },
+      secondViewer.accessToken,
+    );
+    assert.equal(secondViewerUse.status, 201);
+    assert.equal(secondViewerUse.body.sourceTemplateVersionId, versionOneId);
+    const detailAfterFirstUses = await request<TemplateResponse>(
+      'GET',
+      `/flight-plan-templates/${templateId}`,
+      undefined,
+      viewer.accessToken,
+    );
+    assert.equal(detailAfterFirstUses.body.saveCount, 2);
+    assert.equal(detailAfterFirstUses.body.useCount, 2);
+    assert.equal(detailAfterFirstUses.body.savedByCurrentUser, true);
+    assert.equal(detailAfterFirstUses.body.usedByCurrentUser, true);
     const usedV1 = await request<UsedTemplatePage>(
       'GET',
       '/flight-plan-templates/used?page=1&pageSize=20',
@@ -432,6 +477,30 @@ async function run(): Promise<void> {
       viewer.accessToken,
     );
     assert.equal(secondUse.body.sourceTemplateVersionId, pending.id);
+    const ownerMetrics = await request<TemplateResponse>(
+      'GET',
+      `/flight-plan-templates/${templateId}`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(ownerMetrics.body.saveCount, 2);
+    assert.equal(ownerMetrics.body.useCount, 3);
+    assert.equal(ownerMetrics.body.savedByCurrentUser, false);
+    assert.equal(ownerMetrics.body.usedByCurrentUser, false);
+    const archivedUsedPlan = await request<FlightPlanResponse>(
+      'DELETE',
+      `/flight-plans/${secondViewerUse.body.id}`,
+      undefined,
+      secondViewer.accessToken,
+    );
+    assert.equal(archivedUsedPlan.status, 200);
+    const metricsAfterPlanArchive = await request<TemplateResponse>(
+      'GET',
+      `/flight-plan-templates/${templateId}`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(metricsAfterPlanArchive.body.useCount, 3);
     const unpublish = await request<TemplateResponse>(
       'POST',
       `/flight-plan-templates/${templateId}/unpublish`,
@@ -439,6 +508,8 @@ async function run(): Promise<void> {
       owner.accessToken,
     );
     assert.equal(unpublish.status, 201);
+    assert.equal(unpublish.body.saveCount, 2);
+    assert.equal(unpublish.body.useCount, 3);
     const savedAfterUnpublish = await request<TemplatePage>(
       'GET',
       '/flight-plan-templates/saved?page=1&pageSize=20',
@@ -455,6 +526,14 @@ async function run(): Promise<void> {
     assert.equal(usedAfterUnpublish.body.items[0]?.currentAvailability, 'UNAVAILABLE');
     assert.equal(usedAfterUnpublish.body.items[0]?.template, null);
     assert.equal(usedAfterUnpublish.body.items[0]?.timesUsedByCurrentUser, 2);
+    const secondViewerUsedAfterUnpublish = await request<UsedTemplatePage>(
+      'GET',
+      '/flight-plan-templates/used?page=1&pageSize=20',
+      undefined,
+      secondViewer.accessToken,
+    );
+    assert.equal(secondViewerUsedAfterUnpublish.body.items[0]?.currentAvailability, 'UNAVAILABLE');
+    assert.equal(secondViewerUsedAfterUnpublish.body.items[0]?.timesUsedByCurrentUser, 1);
     const unsaved = await request<{ saved: false }>(
       'DELETE',
       `/flight-plan-templates/${templateId}/save`,
@@ -463,6 +542,13 @@ async function run(): Promise<void> {
     );
     assert.equal(unsaved.status, 200);
     assert.equal(unsaved.body.saved, false);
+    const secondViewerUnsaved = await request<{ saved: false }>(
+      'DELETE',
+      `/flight-plan-templates/${templateId}/save`,
+      undefined,
+      secondViewer.accessToken,
+    );
+    assert.equal(secondViewerUnsaved.status, 200);
     const saveRows = await dataSource.query<readonly { count: string }[]>(
       'SELECT COUNT(*) AS count FROM saved_flight_plan_templates',
     );

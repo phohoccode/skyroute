@@ -166,7 +166,7 @@ export class FlightPlanTemplatesService {
         await this.waypointStore.list(manager, version.id),
         template.ownerId === principal.userId,
         template.owner?.displayName,
-        metrics.usageCount,
+        metrics.useCount,
         metrics.saveCount,
         metrics.savedByCurrentUser,
         metrics.usedByCurrentUser,
@@ -194,7 +194,7 @@ export class FlightPlanTemplatesService {
         await this.waypointStore.list(manager, version.id),
         true,
         saved.owner?.displayName,
-        metrics.usageCount,
+        metrics.useCount,
         metrics.saveCount,
         metrics.savedByCurrentUser,
         metrics.usedByCurrentUser,
@@ -294,7 +294,7 @@ export class FlightPlanTemplatesService {
     } else {
       const discovery = filter as DiscoverFlightPlanTemplatesDto;
       if (discovery.sort === FlightPlanTemplateDiscoverySort.MOST_USED) {
-        query.orderBy('usageCount', 'DESC');
+        query.orderBy('useCount', 'DESC');
       } else if (discovery.sort === FlightPlanTemplateDiscoverySort.MOST_SAVED) {
         query.orderBy('saveCount', 'DESC');
       } else {
@@ -319,7 +319,7 @@ export class FlightPlanTemplatesService {
             template.currentVersion.waypointCount,
             template.ownerId === principal.userId,
             template.owner?.displayName,
-            metrics.usageCount,
+            metrics.useCount,
             metrics.saveCount,
             metrics.savedByCurrentUser,
             metrics.usedByCurrentUser,
@@ -441,7 +441,7 @@ export class FlightPlanTemplatesService {
       await this.waypointStore.list(manager, version.id),
       isOwner,
       template.owner?.displayName,
-      metrics.usageCount,
+      metrics.useCount,
       metrics.saveCount,
       metrics.savedByCurrentUser,
       metrics.usedByCurrentUser,

@@ -747,7 +747,7 @@ VÀ THIẾT KẾ UI/UX**
 | Filter | Public API kết hợp `q`, category, min/max distance, min/max duration, sort, page và pageSize. Mọi range phải hữu hạn, không âm và min không vượt max. Filter chạy trong database, chỉ trên `PUBLISHED`. |
 | Sort | `NEWEST` dùng `publishedAt DESC, id DESC`. `MOST_USED` dùng số Flight Plan thực sự tạo từ `sourceTemplateId`, tie-break bằng publish time và ID. `MOST_SAVED` không được expose vì Phase 2A chưa có saved persistence. |
 | Pagination | Tiếp tục offset pagination `page/pageSize`, pageSize tối đa 100, ordering deterministic và response có `total/totalPages`. Đổi search/filter/sort phải về trang 1. |
-| Public DTO | Summary chỉ gồm metadata card/map, public-safe author, category/location, route summary, `usageCount`, centroid/bounds và lifecycle fields cần thiết; không trả waypoint/full route, owner ID/email, source plan hoặc private data. Detail giữ full immutable route theo Phase 1B. |
+| Public DTO | Summary chỉ gồm metadata card/map, public-safe author, category/location, route summary, `useCount`, centroid/bounds và lifecycle fields cần thiết; không trả waypoint/full route, owner ID/email, source plan hoặc private data. Detail giữ full immutable route theo Phase 1B. |
 | UI/UX | Tab Khám phá lưu state canonical trong URL, debounce search 300 ms, hủy stale request qua AbortSignal, giữ previous data, có filter/sort/chip/result count/empty/error/retry và map supplemental đồng bộ marker-card. Map không query theo pan/zoom và không remount khi filter đổi. Mobile ưu tiên list với map xếp dọc; mọi action vẫn dùng được không cần tương tác map. |
 | Authorization | Giữ nguyên Phase 1B: chỉ `PUBLISHED` xuất hiện; owner identity chỉ có displayName; DRAFT/HIDDEN/ARCHIVED và mutation chéo owner tiếp tục bị chặn ở backend. |
 | Backward compatibility | Migration forward-only thêm metadata nullable/default an toàn và backfill route summary deterministic từ version waypoint. Không đổi status, `currentVersionId`, provenance hoặc tự republish template. |
@@ -795,6 +795,36 @@ VÀ THIẾT KẾ UI/UX**
 5. Publish V2 chuyển current atomically, giữ V1 và provenance của plan cũ; use mới trỏ V2; discard không xóa published history.
 6. URL/cache account isolation, pending mutation lock, Vietnamese status/error copy, responsive/keyboard/accessibility và Phase 1B/2A regressions được kiểm thử.
 7. Migration/schema/index, authorization/IDOR, concurrency, runtime hai tài khoản, format, lint, type-check, tests, verifiers và production build đạt gate; dừng trước Phase 2C/Phase 3.
+
+### 4.13.3. Flight Plan Template Metrics & UX Hardening — Phase 2C
+
+**Mức ưu tiên:** Giai đoạn 2 - Phase 2C được phê duyệt riêng \| **Mục tiêu:** Khóa tính đúng đắn DB → API → cache → UI của Template metrics và hoàn thiện loading/empty/error/action/responsive/accessibility mà không thêm feature social.
+
+| **Hạng mục** | **Đặc tả** |
+|---|---|
+| `saveCount` | Số relation đang tồn tại trong `saved_flight_plan_templates` của một template. Duplicate Save và duplicate Unsave là idempotent; unpublish/archive không xóa relation hoặc reset count. Public API chỉ trả aggregate, không trả danh sách user. |
+| `useCount` | Số Flight Plan đã persist có `sourceTemplateId` trỏ tới template. Mở/preview/hủy wizard, sửa plan, chạy analysis hoặc publish version không tăng count. Flight Plan archive vẫn được tính vì record/provenance còn tồn tại; hard delete thực sự hoặc provenance bị xóa mới làm aggregate giảm. |
+| Phạm vi metric | `saveCount` và `useCount` là template-level, không reset khi current version đổi. `timesUsedByCurrentUser` và `lastUsedVersionNumber` là metric riêng của tab “Đã sử dụng”. Existing Flight Plan luôn giữ version đã dùng. |
+| API consistency | Summary và detail dùng cùng field/type `saveCount: number`, `useCount: number`, `savedByCurrentUser: boolean`, `usedByCurrentUser: boolean`. Discovery/Mine/Saved dùng cùng mapper; Used giữ envelope historical riêng. Không có endpoint metric theo card. |
+| Card/detail UX | Discovery, Mine và Saved dùng chung card structure/presentation cho route và metrics; public discovery không lặp badge “Đã công bố”. Detail hiển thị cùng count và route summary. Số 0 vẫn được hiển thị nhất quán, không suy diễn popularity score. |
+| States | Discovery empty khác filtered-empty; Mine, Saved, Used có copy/CTA riêng. Query error không bị biến thành empty. Initial load dùng skeleton; background refetch giữ nội dung cũ và `aria-busy`, không blank/flicker. Mutation lỗi giữ state trước đó. |
+| Cache | Query keys được sở hữu tập trung. Save/Unsave invalidates Discovery, Saved và Detail; Use invalidates Discovery, Mine, Used và Detail; publish/unpublish/archive/version publish invalidates đúng Discovery/Mine/Saved/Used/Detail/Versions bị ảnh hưởng. Không invalidate toàn QueryClient. |
+| Account isolation | Vì public summary chứa current-user flags, toàn bộ Template query là auth-sensitive. Logout/session invalidation xóa Template/Mine/Saved/Used/Detail/Version cache; account sau không được thấy flags hoặc private data của account trước. |
+| Pagination và URL | Mọi list dùng page 1-based, pageSize bounded và ordering deterministic. Search/filter/sort reset về page 1; đổi tab loại bỏ state không thuộc tab. Khi mutation làm page hiện tại vượt `totalPages`, UI quay về page hợp lệ. Reload/back-forward giữ state canonical. |
+| Performance | Một list request trả author, route summary và metrics; không per-card request. Query/payload bounded theo pageSize, map chỉ dùng page hiện tại và không remount/query theo pan/zoom. |
+| Responsive/accessibility | Tabs cuộn ngang có chủ đích trên mobile, action wrap, không tạo page overflow. Button có accessible name/pending state; tabs, dialogs, alerts, status và focus theo shared primitives. Kiểm tra desktop/tablet/mobile/200% zoom khi browser khả dụng. |
+| Backward compatibility | Không đổi schema hoặc dữ liệu. Wire field Phase 2A `usageCount` được đổi đồng bộ thành canonical `useCount` trong backend/frontend cùng release; sorting `MOST_USED` và DB aggregate không đổi semantics. |
+
+**Ngoài phạm vi Phase 2C:** ratings, reviews, comments, media/gallery, verified flights, creator profile/follow, notifications, moderation, recommendation, nearby/trending/AI ranking và mọi Phase 3 feature.
+
+**Tiêu chí nghiệm thu Phase 2C:**
+
+1. `saveCount` và `useCount` đúng và nhất quán ở Discovery/Mine/Saved/Detail; duplicate mutation, unpublish/archive và publish version không làm lệch metric.
+2. Chỉ Flight Plan persist tăng `useCount`; hủy wizard không tăng; V1/V2 provenance tiếp tục bất biến.
+3. Loading/empty/filter-empty/error/background-fetch/mutation-error khác biệt rõ, copy tiếng Việt và không raw code.
+4. Invalidation có matrix tập trung, không broad invalidation, account A → logout → B không leak data/flags.
+5. Pagination/URL/map lifecycle/request count ổn định; không N+1 HTTP hoặc SQL collection load.
+6. Backend/frontend/runtime cross-user tests, responsive/accessibility checks, format, lint, type-check, full tests, verifiers và production build đạt gate; dừng trước Phase 3.
 
 # 5. Luồng nghiệp vụ tổng thể
 

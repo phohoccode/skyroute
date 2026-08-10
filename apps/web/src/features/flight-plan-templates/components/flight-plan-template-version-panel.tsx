@@ -31,6 +31,10 @@ import {
   getFlightPlanTemplateVersions,
   publishFlightPlanTemplateVersion,
 } from '../api/flight-plan-template-api';
+import {
+  invalidateTemplateVersionDraft,
+  invalidateTemplateVersionPublished,
+} from '../cache/flight-plan-template-cache';
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
 import type { FlightPlanTemplate, FlightPlanTemplateVersionListItem } from '../types';
 import { FlightPlanTemplateRoutePreview } from './flight-plan-template-route-preview';
@@ -39,18 +43,6 @@ type ConfirmAction = Readonly<{
   kind: 'discard' | 'publish';
   version: FlightPlanTemplateVersionListItem;
 }>;
-
-async function invalidateTemplateLibrary(
-  queryClient: ReturnType<typeof useQueryClient>,
-  templateId: string,
-): Promise<void> {
-  await Promise.all([
-    queryClient.invalidateQueries({ queryKey: flightPlanTemplateQueryKeys.detail(templateId) }),
-    queryClient.invalidateQueries({ queryKey: flightPlanTemplateQueryKeys.versions(templateId) }),
-    queryClient.invalidateQueries({ queryKey: flightPlanTemplateQueryKeys.publicAll }),
-    queryClient.invalidateQueries({ queryKey: flightPlanTemplateQueryKeys.savedAll }),
-  ]);
-}
 
 function versionLabel(version: FlightPlanTemplateVersionListItem): string {
   if (version.isPending) return `Phiên bản ${version.versionNumber} - đang chờ`;
@@ -98,7 +90,7 @@ export function FlightPlanTemplateVersionPanel({
       setSourceFlightPlanId('');
       setSelectedVersionId(version.id);
       setFeedback(`Đã tạo phiên bản ${version.versionNumber} đang chờ.`);
-      await invalidateTemplateLibrary(queryClient, template.id);
+      await invalidateTemplateVersionDraft(queryClient, template.id);
     },
     onError: (error: unknown) =>
       setFeedback(getFlightPlanTemplateErrorMessage(error, 'create-version')),
@@ -110,7 +102,7 @@ export function FlightPlanTemplateVersionPanel({
       setConfirmAction(null);
       setSelectedVersionId(version.id);
       setFeedback(`Phiên bản ${version.versionNumber} hiện là phiên bản đang dùng.`);
-      await invalidateTemplateLibrary(queryClient, template.id);
+      await invalidateTemplateVersionPublished(queryClient, template.id);
     },
     onError: (error: unknown) =>
       setFeedback(getFlightPlanTemplateErrorMessage(error, 'publish-version')),
@@ -122,7 +114,7 @@ export function FlightPlanTemplateVersionPanel({
       setConfirmAction(null);
       setSelectedVersionId(null);
       setFeedback('Đã hủy phiên bản đang chờ.');
-      await invalidateTemplateLibrary(queryClient, template.id);
+      await invalidateTemplateVersionDraft(queryClient, template.id);
     },
     onError: (error: unknown) =>
       setFeedback(getFlightPlanTemplateErrorMessage(error, 'discard-version')),
@@ -142,6 +134,9 @@ export function FlightPlanTemplateVersionPanel({
           </p>
         </div>
         <Button
+          aria-describedby={
+            pendingVersion === undefined ? undefined : 'template-version-create-disabled-reason'
+          }
           disabled={pendingVersion !== undefined}
           onClick={() => {
             setFeedback(null);
@@ -152,6 +147,12 @@ export function FlightPlanTemplateVersionPanel({
         </Button>
       </div>
 
+      {pendingVersion === undefined ? null : (
+        <p className="text-sm text-muted-foreground" id="template-version-create-disabled-reason">
+          Hãy phát hành hoặc hủy phiên bản đang chờ trước khi tạo phiên bản mới.
+        </p>
+      )}
+
       {feedback === null ? null : (
         <p className="text-sm text-muted-foreground" role="status">
           {feedback}
@@ -161,7 +162,7 @@ export function FlightPlanTemplateVersionPanel({
       {versionsQuery.isError ? (
         <div className="flex flex-wrap items-center gap-3 text-sm text-destructive" role="alert">
           <CircleAlert aria-hidden="true" className="size-4" />
-          {getFlightPlanTemplateErrorMessage(versionsQuery.error, 'load')}
+          {getFlightPlanTemplateErrorMessage(versionsQuery.error, 'load-versions')}
           <Button onClick={() => void versionsQuery.refetch()} size="sm">
             <RefreshCw aria-hidden="true" className="size-4" /> Thử lại
           </Button>

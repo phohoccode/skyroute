@@ -95,7 +95,7 @@ function template(id: string, name: string): FlightPlanTemplateListItem {
     },
     status: 'PUBLISHED',
     updatedAt: '2026-08-01T00:00:00.000Z',
-    usageCount: 2,
+    useCount: 2,
     usedByCurrentUser: false,
     versionId: '1',
     versionNumber: 1,

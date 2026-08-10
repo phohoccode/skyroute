@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { FieldErrorMessage, FormLevelError } from '@web/components/shared/form-validation';
+import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
 import { Button, buttonStyles } from '@web/components/ui/button';
@@ -22,6 +23,10 @@ import {
   unpublishFlightPlanTemplate,
   updateFlightPlanTemplate,
 } from '../api/flight-plan-template-api';
+import {
+  invalidateTemplateLifecycle,
+  invalidateTemplateMetadata,
+} from '../cache/flight-plan-template-cache';
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
 import { flightPlanTemplateStatusPresentations } from '../template-status-presentation';
 import {
@@ -36,6 +41,7 @@ import {
   type FlightPlanTemplateMetadataValues,
 } from '../validation/flight-plan-template-schemas';
 import { FlightPlanTemplateRoutePreview } from './flight-plan-template-route-preview';
+import { FlightPlanTemplateMetrics } from './flight-plan-template-metrics';
 import { FlightPlanTemplateSaveButton } from './flight-plan-template-save-button';
 import { FlightPlanTemplateVersionPanel } from './flight-plan-template-version-panel';
 
@@ -101,7 +107,7 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
         description: template.description ?? '',
       });
       queryClient.setQueryData(flightPlanTemplateQueryKeys.detail(template.id), template);
-      await queryClient.invalidateQueries({ queryKey: flightPlanTemplateQueryKeys.all });
+      await invalidateTemplateMetadata(queryClient, template.id);
     },
     onError: (error: unknown) =>
       form.setError('root', { message: getFlightPlanTemplateErrorMessage(error, 'update') }),
@@ -115,7 +121,7 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
     onSuccess: async (template) => {
       setLifecycleAction(null);
       queryClient.setQueryData(flightPlanTemplateQueryKeys.detail(template.id), template);
-      await queryClient.invalidateQueries({ queryKey: flightPlanTemplateQueryKeys.all });
+      await invalidateTemplateLifecycle(queryClient, template.id);
     },
   });
   const formErrorMessage = form.formState.errors.root?.message?.trim();
@@ -123,7 +129,7 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
   const descriptionError = form.formState.errors.description?.message;
 
   if (templateQuery.isLoading) {
-    return <p role="status">Đang tải mẫu kế hoạch...</p>;
+    return <DetailSkeleton label="Đang tải mẫu kế hoạch" withMap />;
   }
   if (templateQuery.isError || templateQuery.data === undefined) {
     return (
@@ -131,7 +137,7 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
         <h1 className="text-2xl font-semibold">Không thể tải mẫu kế hoạch</h1>
         <p className="mt-2 flex gap-2 text-sm text-destructive">
           <CircleAlert aria-hidden="true" className="size-4" />
-          {getFlightPlanTemplateErrorMessage(templateQuery.error, 'load')}
+          {getFlightPlanTemplateErrorMessage(templateQuery.error, 'load-detail')}
         </p>
         <Button className="mt-4" onClick={() => void templateQuery.refetch()}>
           <RefreshCw aria-hidden="true" className="size-4" /> Thử lại
@@ -186,10 +192,10 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
               <dt className="sr-only">Thời lượng</dt>
               <dd>{formatTemplateDuration(template.routeSummary.durationSeconds)}</dd>
             </div>
-            <div>
-              <dt className="sr-only">Số lần sử dụng</dt>
-              <dd>{template.usageCount} lượt dùng</dd>
-            </div>
+            <FlightPlanTemplateMetrics
+              saveCount={template.saveCount}
+              useCount={template.useCount}
+            />
           </dl>
         </div>
         <div className="flex flex-wrap gap-2">

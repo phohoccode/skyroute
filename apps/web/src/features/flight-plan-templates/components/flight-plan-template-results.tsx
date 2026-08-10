@@ -1,15 +1,6 @@
 'use client';
 
-import {
-  Archive,
-  Bookmark,
-  CircleAlert,
-  MapPin,
-  RefreshCw,
-  Route,
-  Timer,
-  Users,
-} from 'lucide-react';
+import { Archive, CircleAlert, MapPin, RefreshCw, Route, Timer } from 'lucide-react';
 import Link from 'next/link';
 
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
@@ -25,6 +16,7 @@ import {
   templateCategoryLabels,
 } from '../template-discovery';
 import type { FlightPlanTemplateListItem, FlightPlanTemplateListPage } from '../types';
+import { FlightPlanTemplateMetrics } from './flight-plan-template-metrics';
 import { FlightPlanTemplateSaveButton } from './flight-plan-template-save-button';
 
 const buttonClassName = buttonStyles();
@@ -37,6 +29,7 @@ export function FlightPlanTemplateResults({
   isFetching,
   isLoading,
   onArchive,
+  onClearFilters,
   onSelect,
   onPageChange,
   onRetry,
@@ -49,6 +42,7 @@ export function FlightPlanTemplateResults({
   isFetching: boolean;
   isLoading: boolean;
   onArchive(template: FlightPlanTemplateListItem): void;
+  onClearFilters(): void;
   onSelect(id: string): void;
   onPageChange(page: number): void;
   onRetry(): void;
@@ -56,22 +50,33 @@ export function FlightPlanTemplateResults({
   view: 'discover' | 'mine' | 'saved';
 }>) {
   const totalPages = Math.max(1, data?.totalPages ?? 1);
+  const loadAction =
+    view === 'discover' ? 'load-discover' : view === 'mine' ? 'load-mine' : 'load-saved';
   return (
     <>
-      <div aria-busy={isFetching} className="motion-data-region mt-4">
+      <div
+        aria-busy={isFetching}
+        className="motion-data-region mt-4"
+        data-fetching={isFetching && !isLoading}
+      >
         {isLoading ? <CollectionSkeleton label="Đang tải mẫu kế hoạch" /> : null}
+        {isFetching && !isLoading ? (
+          <p className="mb-3 text-sm text-muted-foreground" role="status">
+            Đang cập nhật kết quả...
+          </p>
+        ) : null}
         {error !== null ? (
           <div className="border p-5" role="alert">
             <p className="flex gap-2 text-sm text-destructive">
               <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-              {getFlightPlanTemplateErrorMessage(error, 'load')}
+              {getFlightPlanTemplateErrorMessage(error, loadAction)}
             </p>
             <button className={`${buttonClassName} mt-4`} onClick={onRetry} type="button">
               <RefreshCw aria-hidden="true" className="size-4" /> Thử lại
             </button>
           </div>
         ) : null}
-        {data?.items.length === 0 ? (
+        {error === null && data?.items.length === 0 ? (
           <div className="border p-6 text-sm text-muted-foreground" role="status">
             <p className="font-medium text-foreground">
               {hasFilter
@@ -91,6 +96,23 @@ export function FlightPlanTemplateResults({
                     ? 'Mở một kế hoạch có lộ trình hoàn chỉnh và chọn “Lưu thành mẫu”.'
                     : 'Khám phá các mẫu được chia sẻ và chọn Lưu để xem lại sau.'}
             </p>
+            {hasFilter ? (
+              <button className={`${buttonClassName} mt-4`} onClick={onClearFilters} type="button">
+                Xóa bộ lọc
+              </button>
+            ) : view === 'mine' ? (
+              <Link className={`${buttonClassName} mt-4`} href="/flight-plans">
+                Chọn kế hoạch nguồn
+              </Link>
+            ) : view === 'discover' ? (
+              <Link className={`${buttonClassName} mt-4`} href="/flight-plan-templates?tab=mine">
+                Mở mẫu của tôi
+              </Link>
+            ) : view === 'saved' ? (
+              <Link className={`${buttonClassName} mt-4`} href="/flight-plan-templates">
+                Khám phá mẫu
+              </Link>
+            ) : null}
           </div>
         ) : null}
         {data !== undefined && data.items.length > 0 ? (
@@ -146,16 +168,10 @@ export function FlightPlanTemplateResults({
                       <dt className="sr-only">Thời lượng</dt>
                       <dd>{formatTemplateDuration(template.routeSummary.durationSeconds)}</dd>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <Users aria-hidden="true" className="size-3.5" />
-                      <dt className="sr-only">Số lần sử dụng</dt>
-                      <dd>{template.usageCount} lượt dùng</dd>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Bookmark aria-hidden="true" className="size-3.5" />
-                      <dt className="sr-only">Số lượt lưu</dt>
-                      <dd>{template.saveCount} lượt lưu</dd>
-                    </div>
+                    <FlightPlanTemplateMetrics
+                      saveCount={template.saveCount}
+                      useCount={template.useCount}
+                    />
                   </dl>
                   <p className="mt-3 text-xs text-muted-foreground">
                     {templateCategoryLabels[template.category]} · {template.waypointCount} điểm ·

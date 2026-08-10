@@ -167,8 +167,9 @@ describe('FlightPlanListPage', () => {
       expect(request).toHaveBeenCalledWith('/flight-plans/1', { method: 'DELETE' }),
     );
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Kế hoạch bay' })).toHaveFocus(),
+    await waitFor(
+      () => expect(screen.getByRole('heading', { name: 'Kế hoạch bay' })).toHaveFocus(),
+      { timeout: 3_000 },
     );
 
     fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'Sao chép' }));

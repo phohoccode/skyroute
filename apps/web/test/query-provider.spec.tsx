@@ -67,12 +67,16 @@ describe('QueryProvider', () => {
     );
     client?.setQueryData(['dashboard'], { owner: 'previous-user' });
     client?.setQueryData(['admin', 'audit'], { items: ['private'] });
+    client?.setQueryData(['flight-plan-templates', 'list', 'saved'], {
+      savedByCurrentUser: true,
+    });
     client?.setQueryData(['public', 'metadata'], { name: 'SkyRoute' });
 
     act(() => clearProtectedQueryCache());
 
     expect(client?.getQueryData(['dashboard'])).toBeUndefined();
     expect(client?.getQueryData(['admin', 'audit'])).toBeUndefined();
+    expect(client?.getQueryData(['flight-plan-templates', 'list', 'saved'])).toBeUndefined();
     expect(client?.getQueryData(['public', 'metadata'])).toEqual({ name: 'SkyRoute' });
   });
 });

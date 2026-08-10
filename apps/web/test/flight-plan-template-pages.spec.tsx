@@ -78,7 +78,7 @@ const template: FlightPlanTemplate = {
   waypointCount: 2,
   createdAt: '2026-08-01T00:00:00.000Z',
   updatedAt: '2026-08-02T00:00:00.000Z',
-  usageCount: 4,
+  useCount: 4,
   usedByCurrentUser: false,
   waypoints: [
     {
@@ -144,11 +144,16 @@ describe('Flight Plan Template pages', () => {
       if (path.startsWith('/flight-plan-templates?')) {
         return Promise.resolve({ items: [], page: 1, pageSize: 20, total: 0, totalPages: 0 });
       }
+      if (path === '/flight-plan-templates/7/archive') return Promise.resolve(template);
       return Promise.resolve(undefined);
     });
     renderPage(<FlightPlanTemplateListPage />);
     expect(screen.getByRole('status', { name: 'Đang tải mẫu kế hoạch' })).toBeInTheDocument();
     expect(await screen.findByText('Chưa có mẫu được công bố')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mở mẫu của tôi' })).toHaveAttribute(
+      'href',
+      '/flight-plan-templates?tab=mine',
+    );
     fireEvent.click(screen.getByRole('tab', { name: 'Mẫu của tôi' }));
     expect(await screen.findByText('Khảo sát tuyến A')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ mẫu Khảo sát tuyến A' }));
@@ -249,6 +254,45 @@ describe('Flight Plan Template pages', () => {
       expect(request.mock.calls.some(([path]) => String(path).includes('category=COASTAL'))).toBe(
         true,
       ),
+    );
+  });
+
+  it('distinguishes filtered-empty from load errors and offers the correct next action', async () => {
+    navigationSearch = 'q=khong-co';
+    request.mockResolvedValueOnce({ items: [], page: 1, pageSize: 20, total: 0, totalPages: 0 });
+    renderPage(<FlightPlanTemplateListPage />);
+
+    expect(await screen.findByText('Không có mẫu phù hợp')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
+    expect(replace).toHaveBeenLastCalledWith('/flight-plan-templates', { scroll: false });
+
+    request.mockRejectedValue(
+      new ApiClientError('raw server failure', {
+        code: 'UNEXPECTED_ERROR',
+        correlationId: 'template-list-1',
+        status: 503,
+      }),
+    );
+    navigationSearch = 'tab=saved';
+    navigationListeners.forEach((listener) => listener());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dịch vụ tạm thời không khả dụng');
+    expect(screen.queryByText('Bạn chưa lưu mẫu kế hoạch nào')).not.toBeInTheDocument();
+  });
+
+  it('recovers a stale URL page to the last available page', async () => {
+    navigationSearch = 'page=4';
+    request.mockResolvedValue({
+      items: [template],
+      page: 4,
+      pageSize: 20,
+      total: 40,
+      totalPages: 2,
+    });
+    renderPage(<FlightPlanTemplateListPage />);
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith('/flight-plan-templates?page=2', { scroll: false }),
     );
   });
 
@@ -559,6 +603,8 @@ describe('Flight Plan Template pages', () => {
     });
     renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
     expect(await screen.findByText('Bản đồ mẫu chỉ đọc')).toBeInTheDocument();
+    expect(screen.getByText('4 lượt dùng')).toBeInTheDocument();
+    expect(screen.getByText('0 lượt lưu')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Tọa độ' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Tên mẫu')).toHaveValue('Khảo sát tuyến A'));

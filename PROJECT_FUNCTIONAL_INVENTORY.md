@@ -709,6 +709,15 @@ Phạm vi được phê duyệt bổ sung search title/location, category, dista
 - `verify:m18-personal-library` pass `33` API tests + runtime và `43` web focused tests; full suite pass `582` API + `613` web tests. Format, lint, strict type-check và production build pass.
 - Browser backend không khả dụng nên manual browser QA không chạy. Language, motion và dialog verifier vẫn fail đúng baseline ngoài M18; visual consistency (`139` tests), internal-code và form-validation verifier pass.
 
+### Phase 2C Metrics & UX Hardening — baseline và responsibility map
+
+- Baseline `main` tại `4bcf8fa`: worktree sạch; format check, lint, strict type-check và `verify:m18-personal-library` pass (`33` API + runtime hai account + `43` Web focused tests).
+- Backend metric owner là `template-library-metrics.ts`; response mapper dùng chung list/detail. Discovery/Mine query do `FlightPlanTemplatesService` sở hữu, Saved/Used do `FlightPlanTemplateLibraryService`, version lifecycle do `FlightPlanTemplateVersionService`.
+- Frontend list page sở hữu URL/tab/query orchestration; shared results sở hữu Discovery/Mine/Saved cards; Used results giữ historical presentation; detail page sở hữu metadata/lifecycle; version panel sở hữu pending workflow; API file sở hữu query keys. `flight-plan-template-cache.ts` là invalidation matrix tập trung theo mutation.
+- M19 đã đổi coordinated wire field thành `useCount`, dùng shared card/detail metric, phân biệt loading/background refresh/empty/filter-empty/error, giữ previous data chỉ trong cùng response shape, recovery last page và giải thích pending-version action. Detail/version key tách namespace; không còn broad Template root invalidation.
+- Metric strategy là aggregate trực tiếp, không có materialized counter. Save relation không soft-delete; use count dựa trên Flight Plan provenance và gồm archived row còn tồn tại. Không cần migration/env/dependency Phase 2C.
+- `verify:m19-template-hardening` pass `35` API tests + runtime creator/hai consumer + `51` Web focused tests. Full suite pass `584` API và `618` Web tests; build/migration gate pass. Browser unavailable và các verifier baseline ngoài Template được ghi tại `docs/m19-template-metrics-ux-hardening.md`.
+
 ## 9. Analysis và safety report
 
 ## F08 Analysis submission, queue, retry và SSE

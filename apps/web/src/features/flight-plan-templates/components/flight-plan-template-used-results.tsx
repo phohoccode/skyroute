@@ -16,24 +16,37 @@ const primaryButtonClassName = buttonStyles({ variant: 'primary' });
 export function FlightPlanTemplateUsedResults({
   data,
   error,
+  hasFilter,
   isFetching,
   isLoading,
+  onClearFilters,
   onPageChange,
   onRetry,
   page,
 }: Readonly<{
   data?: UsedFlightPlanTemplateListPage;
   error: unknown;
+  hasFilter: boolean;
   isFetching: boolean;
   isLoading: boolean;
+  onClearFilters(): void;
   onPageChange(page: number): void;
   onRetry(): void;
   page: number;
 }>) {
   const totalPages = Math.max(1, data?.totalPages ?? 1);
   return (
-    <div aria-busy={isFetching} className="motion-data-region mt-4">
+    <div
+      aria-busy={isFetching}
+      className="motion-data-region mt-4"
+      data-fetching={isFetching && !isLoading}
+    >
       {isLoading ? <CollectionSkeleton label="Đang tải lịch sử mẫu đã sử dụng" /> : null}
+      {isFetching && !isLoading ? (
+        <p className="mb-3 text-sm text-muted-foreground" role="status">
+          Đang cập nhật lịch sử...
+        </p>
+      ) : null}
       {error === null ? null : (
         <div className="border p-5" role="alert">
           <p className="flex gap-2 text-sm text-destructive">
@@ -45,13 +58,25 @@ export function FlightPlanTemplateUsedResults({
           </button>
         </div>
       )}
-      {data?.items.length === 0 ? (
+      {error === null && data?.items.length === 0 ? (
         <div className="border p-6 text-sm text-muted-foreground" role="status">
-          <p className="font-medium text-foreground">Bạn chưa sử dụng mẫu kế hoạch nào</p>
-          <p className="mt-1">Khi bạn tạo kế hoạch từ một mẫu, mẫu đó sẽ xuất hiện tại đây.</p>
-          <Link className={`${primaryButtonClassName} mt-4`} href="/flight-plan-templates">
-            Khám phá mẫu
-          </Link>
+          <p className="font-medium text-foreground">
+            {hasFilter ? 'Không có lịch sử phù hợp' : 'Bạn chưa sử dụng mẫu kế hoạch nào'}
+          </p>
+          <p className="mt-1">
+            {hasFilter
+              ? 'Hãy thay đổi từ khóa để xem lịch sử khác.'
+              : 'Khi bạn tạo kế hoạch từ một mẫu, mẫu đó sẽ xuất hiện tại đây.'}
+          </p>
+          {hasFilter ? (
+            <button className={`${buttonClassName} mt-4`} onClick={onClearFilters} type="button">
+              Xóa tìm kiếm
+            </button>
+          ) : (
+            <Link className={`${primaryButtonClassName} mt-4`} href="/flight-plan-templates">
+              Khám phá mẫu
+            </Link>
+          )}
         </div>
       ) : null}
       {data === undefined || data.items.length === 0 ? null : (

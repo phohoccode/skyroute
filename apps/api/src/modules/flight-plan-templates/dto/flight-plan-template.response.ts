@@ -38,7 +38,7 @@ export type FlightPlanTemplateListItemResponse = Readonly<{
   updatedAt: Date;
   versionId: string;
   versionNumber: number;
-  usageCount: number;
+  useCount: number;
   saveCount: number;
   savedByCurrentUser: boolean;
   usedByCurrentUser: boolean;
@@ -54,7 +54,7 @@ export function toFlightPlanTemplateListItemResponse(
   waypointCount: number,
   isOwner: boolean,
   authorDisplayName?: string | null,
-  usageCount = 0,
+  useCount = 0,
   saveCount = 0,
   savedByCurrentUser = false,
   usedByCurrentUser = false,
@@ -95,7 +95,7 @@ export function toFlightPlanTemplateListItemResponse(
     },
     versionId: version.id,
     versionNumber: version.versionNumber,
-    usageCount,
+    useCount,
     saveCount,
     savedByCurrentUser,
     usedByCurrentUser,
@@ -111,7 +111,7 @@ export function toFlightPlanTemplateResponse(
   waypoints: readonly WaypointResponse[],
   isOwner: boolean,
   authorDisplayName?: string | null,
-  usageCount = 0,
+  useCount = 0,
   saveCount = 0,
   savedByCurrentUser = false,
   usedByCurrentUser = false,
@@ -123,7 +123,7 @@ export function toFlightPlanTemplateResponse(
       waypoints.length,
       isOwner,
       authorDisplayName,
-      usageCount,
+      useCount,
       saveCount,
       savedByCurrentUser,
       usedByCurrentUser,

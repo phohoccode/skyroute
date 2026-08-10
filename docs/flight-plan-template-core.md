@@ -92,3 +92,15 @@ API Phase 2B bổ sung Save/Unsave explicit, Saved/Used pagination và owner-onl
 - Verifier runtime dùng database tạm biệt lập và hai tài khoản xác nhận Save idempotent, `MOST_SAVED`, Saved/Used privacy, metadata không tạo version, one-pending concurrency, publish V2, provenance V1/V2 và unpublish/unsave. Database và rate-limit keys tạm được dọn sau mỗi lần chạy.
 - `pnpm verify:m18-personal-library` pass `33` API tests, runtime verifier và `43` web focused tests. Full suite pass `582` API tests và `613` web tests.
 - Browser backend không khả dụng trong phiên triển khai nên manual browser QA không chạy; component tests bao phủ URL tabs, keyboard/accessibility states và responsive structure. Các verifier language/motion/dialog vẫn fail đúng baseline ngoài phạm vi M18; visual consistency, internal-code và form-validation pass.
+
+## Phase 2C — Metrics & UX Hardening
+
+`saveCount` là số relation Save hiện tồn tại. `useCount` là số Flight Plan đã persist với provenance của template; mở hoặc hủy wizard, sửa plan, analysis và publish version không tăng count. Flight Plan archived vẫn được tính khi record còn tồn tại. Cả hai count là template-level và không reset khi unpublish/archive hoặc current version đổi.
+
+Backend aggregate trực tiếp từ `saved_flight_plan_templates` và `flight_plans`, không giữ counter hoặc bảng tracking thứ hai. Summary/detail dùng cùng `useCount`, `saveCount`, `savedByCurrentUser`, `usedByCurrentUser`; public API không expose user identities phía sau aggregate.
+
+Frontend tập trung query keys và invalidation theo mutation. Vì public summary chứa current-user flags, Template cache là auth-sensitive và bị xóa khi session đổi. Previous data chỉ được giữ giữa query cùng tab/shape. Discovery/Mine/Saved dùng shared card/metric presentation; Used giữ historical user-specific presentation. Empty, filtered-empty, error, loading và background-fetch là các state khác nhau.
+
+Phase 2C không thêm schema, dependency, environment hoặc feature xã hội. Rating/review/media/verified flight/recommendation tiếp tục deferred tới review gate riêng.
+
+Implementation, cache matrix, runtime three-account evidence và validation record được lưu tại `docs/m19-template-metrics-ux-hardening.md`.

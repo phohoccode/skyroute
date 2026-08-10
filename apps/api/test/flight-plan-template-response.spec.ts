@@ -67,7 +67,7 @@ describe('flight plan template public response', () => {
         distanceMeters: '1200.000',
         durationSeconds: '300.000',
       },
-      usageCount: 0,
+      useCount: 0,
       saveCount: 0,
       savedByCurrentUser: false,
       usedByCurrentUser: false,

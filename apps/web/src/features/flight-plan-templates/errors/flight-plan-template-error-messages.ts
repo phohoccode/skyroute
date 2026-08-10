@@ -6,10 +6,16 @@ export type FlightPlanTemplateAction =
   | 'create-version'
   | 'discard-version'
   | 'load'
+  | 'load-detail'
+  | 'load-discover'
+  | 'load-mine'
+  | 'load-saved'
   | 'load-used'
+  | 'load-versions'
   | 'publish'
   | 'publish-version'
   | 'save'
+  | 'unsave'
   | 'unpublish'
   | 'update'
   | 'use';
@@ -59,10 +65,16 @@ export function getFlightPlanTemplateErrorMessage(
     'create-version': 'tạo phiên bản lộ trình',
     'discard-version': 'hủy phiên bản lộ trình',
     load: 'tải mẫu kế hoạch',
+    'load-detail': 'tải chi tiết mẫu kế hoạch',
+    'load-discover': 'tải danh sách mẫu công khai',
+    'load-mine': 'tải danh sách mẫu của bạn',
+    'load-saved': 'tải danh sách mẫu đã lưu',
     'load-used': 'tải lịch sử mẫu đã sử dụng',
+    'load-versions': 'tải lịch sử phiên bản',
     publish: 'công bố mẫu kế hoạch',
     'publish-version': 'phát hành phiên bản lộ trình',
     save: 'cập nhật mẫu đã lưu',
+    unsave: 'bỏ lưu mẫu kế hoạch',
     unpublish: 'hủy công bố mẫu kế hoạch',
     update: 'cập nhật mẫu kế hoạch',
     use: 'tạo kế hoạch từ mẫu',

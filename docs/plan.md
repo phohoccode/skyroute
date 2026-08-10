@@ -594,7 +594,7 @@ Controller dùng Zod validation tại boundary; service lấy principal từ aut
 
 Query public join owner presentation và current version summary một lần, aggregate `COUNT(flight_plans.source_template_id)` trong SQL, không load Flight Plan/waypoint rồi count ở Node. `NEWEST` dùng `published_at DESC, id DESC`; `MOST_USED` dùng aggregate DESC rồi publish/id tie-break. Count/pagination giữ intersection của mọi filter. `GET /mine` giữ search/page contract Phase 1B.
 
-Summary DTO trả `author.displayName`, category, location, route summary, `usageCount`, centroid/bounds và waypoint count; không trả full waypoint. Detail endpoint tiếp tục trả full route. `MOST_SAVED` không có trong enum/UI cho tới khi Phase 2B có saved persistence thật.
+Summary DTO trả `author.displayName`, category, location, route summary, `useCount`, centroid/bounds và waypoint count; không trả full waypoint. Detail endpoint tiếp tục trả full route. `MOST_SAVED` không có trong enum/UI cho tới khi Phase 2B có saved persistence thật.
 
 ### 15.8 Phase 2A location enrichment
 
@@ -645,3 +645,26 @@ API tests bao phủ validation, search/location/category/range combinations, det
 ### 15.15 Phase 2B testing và review gate
 
 Migration/schema tests kiểm tra table/FK/index/unique/pending pointer/down order. API tests bao phủ idempotency/race, visibility, cross-user isolation, saved/used pagination, unavailable privacy, version create/publish/discard concurrency và V1/V2 provenance. Web tests bao phủ semantic tabs/URL, save state/cache/account isolation, distinct states, owner version workflow, responsive/a11y và wizard/discovery regressions. Runtime hai account xác minh DB rows, Save persistence, cancel wizard không tạo Used, plan persisted tạo Used, publish V2 giữ plan V1 và use mới trỏ V2. Phase 2B dừng trước rating/review/media/recommendation và chỉ được đánh dấu hoàn tất khi full validation, migration/runtime và browser QA khả dụng đều có bằng chứng.
+
+### 15.16 Phase 2C responsibility và metric contract
+
+- Discovery/Mine/Saved orchestration thuộc list page; shared results/card owns template summary presentation; Used giữ component riêng vì trả historical user metric. Detail owns permission-aware actions/metadata; Version panel owns pending lifecycle; Map canvas owns MapLibre lifecycle.
+- Backend `template-library-metrics.ts` là source duy nhất cho count/current-user flags. `saveCount` đếm saved relation; `useCount` đếm persisted Flight Plan provenance, gồm archived rows còn tồn tại. Không materialized counter hoặc tracking table.
+- Response mapper chuẩn hóa `useCount`, `saveCount` và flags cho list/detail/mine/saved. Used response giữ `timesUsedByCurrentUser`; không dùng current template version để mô tả historical version.
+- Không cần migration, dependency hoặc environment mới. Phase 2C chỉ đổi coordinated API/frontend field `usageCount -> useCount`; database aggregate và `MOST_USED` không đổi.
+
+### 15.17 Phase 2C frontend presentation và request lifecycle
+
+- Shared metric presenter dùng cùng copy/count ở card và detail. Discovery không render badge `PUBLISHED`; Mine vẫn render lifecycle status. Used ưu tiên metric current user.
+- Initial query dùng skeleton. Pagination/filter refetch chỉ giữ previous data khi previous/current query cùng tab và cùng response shape; không reuse Saved data cho Used. Error copy phân biệt Discovery/Mine/Saved/Used/Detail; filtered-empty có action xóa bộ lọc, library empty có CTA đúng tab.
+- URL serializer xóa parameters không thuộc tab, reset page khi tab/search/filter/sort đổi và sửa page vượt range sau mutation. Tabs/filters/actions wrap hoặc scroll trong component, không tạo horizontal page overflow.
+
+### 15.18 Phase 2C query/cache matrix
+
+- Query key roots tách `public`, `mine`, `saved`, `used`, `detail`, `versions`; không dùng prefix collision giữa detail và version.
+- Save/Unsave: public + saved + detail. Use thành công: public + mine + used + detail. Metadata: public + mine + saved + used + detail. Publish/unpublish/archive: public + mine + saved + used + detail. Publish/discard/create version: versions/version; publish version bổ sung public + mine + saved + used + detail.
+- Auth logout/session invalidation xóa mọi Template query vì public response có `savedByCurrentUser/usedByCurrentUser`. Không clear query không liên quan trong mutation Template.
+
+### 15.19 Phase 2C validation và review gate
+
+API tests khóa metric semantics, summary/detail equality, deterministic pagination, visibility và version/provenance regression. Web tests khóa card/detail copy, distinct states, background fetch, scoped invalidation, account isolation, URL/page boundaries, responsive/a11y và map lifecycle. Runtime dùng creator cùng hai consumer trong database tạm, kiểm tra count/flags/provenance và cleanup. Full validation/build/verifiers chạy sau docs/code; browser QA được ghi riêng là manual hay automated. Sau Phase 2C phải dừng trước Phase 3.
