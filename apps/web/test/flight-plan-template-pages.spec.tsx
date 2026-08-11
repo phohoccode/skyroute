@@ -64,6 +64,7 @@ const template: FlightPlanTemplate = {
   status: 'DRAFT',
   publishedAt: null,
   reservePercent: '25.00',
+  poiCount: 0,
   saveCount: 0,
   savedByCurrentUser: false,
   location: { label: 'Đà Lạt, Lâm Đồng', locality: 'Đà Lạt', region: 'Lâm Đồng' },
@@ -90,6 +91,7 @@ const template: FlightPlanTemplate = {
       speedMps: '5.000',
       hoverSeconds: '0.00',
       type: 'HOME',
+      poi: null,
     },
     {
       id: '2',
@@ -100,6 +102,7 @@ const template: FlightPlanTemplate = {
       speedMps: '6.000',
       hoverSeconds: '10.00',
       type: 'WAYPOINT',
+      poi: null,
     },
   ],
 };
@@ -110,6 +113,7 @@ const templateVersions = [
     id: '11',
     isCurrent: true,
     isPending: false,
+    poiCount: 0,
     reservePercent: '25.00',
     routeSummary: template.routeSummary,
     versionNumber: 1,
@@ -459,6 +463,106 @@ describe('Flight Plan Template pages', () => {
     expect(await screen.findByText('Phiên bản 2 hiện là phiên bản đang dùng.')).toBeInTheDocument();
   });
 
+  it('edits and clears POI only on a pending version with a strict nested payload', async () => {
+    const pendingSummary = {
+      ...templateVersions[0],
+      id: '12',
+      isCurrent: false,
+      isPending: true,
+      poiCount: 1,
+      versionNumber: 2,
+    };
+    let pendingDetail = {
+      ...pendingSummary,
+      waypoints: [
+        template.waypoints[0],
+        {
+          ...template.waypoints[1],
+          poi: {
+            description: 'Góc nhìn dọc bờ biển.',
+            title: 'Bãi Sau',
+            type: 'PHOTO' as const,
+          },
+        },
+      ],
+    };
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/flight-plan-templates/7/versions') {
+        return Promise.resolve([{ ...pendingSummary, poiCount: pendingDetail.poiCount }]);
+      }
+      if (path === '/flight-plan-templates/7/versions/12' && init?.method !== 'PATCH') {
+        return Promise.resolve(pendingDetail);
+      }
+      if (
+        path === '/flight-plan-templates/7/versions/12/waypoints/2/poi' &&
+        init?.method === 'PATCH'
+      ) {
+        const body = JSON.parse(String(init.body)) as {
+          poi: FlightPlanTemplate['waypoints'][number]['poi'];
+        };
+        pendingDetail = {
+          ...pendingDetail,
+          poiCount: body.poi === null ? 0 : 1,
+          waypoints: pendingDetail.waypoints.map((waypoint) =>
+            waypoint.id === '2' ? { ...waypoint, poi: body.poi } : waypoint,
+          ),
+        };
+        return Promise.resolve(pendingDetail);
+      }
+      return Promise.resolve(undefined);
+    });
+
+    renderPage(<FlightPlanTemplateVersionPanel template={template} />);
+    expect(await screen.findByText('Bãi Sau')).toBeInTheDocument();
+    expect(screen.getByText('Điểm chụp ảnh')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Chỉnh sửa' })[1] as HTMLElement);
+    fireEvent.change(screen.getByLabelText('Loại điểm'), { target: { value: 'VIDEO' } });
+    fireEvent.change(screen.getByLabelText('Tên điểm'), {
+      target: { value: 'Hải đăng Vũng Tàu' },
+    });
+    fireEvent.change(screen.getByLabelText('Gợi ý'), {
+      target: { value: 'Quay panorama hướng biển.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu điểm nổi bật' }));
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        '/flight-plan-templates/7/versions/12/waypoints/2/poi',
+        expect.objectContaining({ method: 'PATCH' }),
+      ),
+    );
+    const firstPatch = request.mock.calls.find(
+      ([path, init]) =>
+        String(path).endsWith('/waypoints/2/poi') &&
+        (init as RequestInit | undefined)?.method === 'PATCH',
+    );
+    expect(JSON.parse(String((firstPatch?.[1] as RequestInit).body))).toEqual({
+      poi: {
+        description: 'Quay panorama hướng biển.',
+        title: 'Hải đăng Vũng Tàu',
+        type: 'VIDEO',
+      },
+    });
+    expect(await screen.findByText('Đã cập nhật điểm nổi bật.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Chỉnh sửa' })[1] as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ đánh dấu' }));
+    await waitFor(() =>
+      expect(
+        request.mock.calls.filter(([path]) => String(path).endsWith('/waypoints/2/poi')),
+      ).toHaveLength(2),
+    );
+    const secondPatch = request.mock.calls.filter(([path]) =>
+      String(path).endsWith('/waypoints/2/poi'),
+    )[1];
+    expect(secondPatch).toEqual([
+      '/flight-plan-templates/7/versions/12/waypoints/2/poi',
+      expect.objectContaining({ body: JSON.stringify({ poi: null }), method: 'PATCH' }),
+    ]);
+    expect(await screen.findByText('Đã xóa thông tin điểm nổi bật.')).toBeInTheDocument();
+    expect(screen.getAllByText('Không đánh dấu là điểm nổi bật')).toHaveLength(2);
+  });
+
   it('creates a snapshot through a validated dialog and locks server-owned fields', async () => {
     request.mockResolvedValue(template);
     renderPage(
@@ -648,6 +752,36 @@ describe('Flight Plan Template pages', () => {
     expect(screen.queryByRole('button', { name: 'Lưu thông tin' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hủy công bố' })).not.toBeInTheDocument();
     expect(JSON.stringify(template)).not.toContain('sourceFlightPlanId');
+  });
+
+  it('renders public POI content in route order with translated types and React escaping', async () => {
+    request.mockResolvedValue({
+      ...template,
+      isOwner: false,
+      poiCount: 1,
+      publishedAt: '2026-08-03T00:00:00.000Z',
+      status: 'PUBLISHED',
+      waypoints: [
+        template.waypoints[0],
+        {
+          ...template.waypoints[1],
+          poi: {
+            description: '<script>alert(1)</script>',
+            title: 'Hải đăng Vũng Tàu',
+            type: 'VIDEO' as const,
+          },
+        },
+      ],
+    });
+
+    renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
+
+    expect(await screen.findByText('Hải đăng Vũng Tàu')).toBeInTheDocument();
+    expect(screen.getByText('Điểm quay')).toBeInTheDocument();
+    expect(screen.getByText('<script>alert(1)</script>')).toBeInTheDocument();
+    expect(document.querySelector('script')).toBeNull();
+    expect(screen.queryByText('VIDEO')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Chỉnh sửa' })).not.toBeInTheDocument();
   });
 
   it('renders the canonical public-safe author fallback', async () => {

@@ -7,6 +7,7 @@ import {
   loadTemplateMetrics,
   templateMetricsFromRaw,
 } from '@api/modules/flight-plan-templates/template-library-metrics';
+import { templatePoiCountFromRaw } from '@api/modules/flight-plan-templates/template-poi-count';
 
 describe('flight plan template metrics', () => {
   it('maps the canonical count fields and current-user flags from aggregate rows', () => {
@@ -58,5 +59,10 @@ describe('flight plan template metrics', () => {
       templateId: 'template-1',
       userId: 'user-2',
     });
+  });
+
+  it('maps the bounded current-version POI aggregate without materialized counters', () => {
+    expect(templatePoiCountFromRaw({ poiCount: '3' })).toBe(3);
+    expect(templatePoiCountFromRaw(undefined)).toBe(0);
   });
 });

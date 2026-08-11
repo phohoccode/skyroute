@@ -11,6 +11,8 @@ import type {
   CreateFlightPlanTemplateVersionDto,
   FlightPlanTemplateId,
   FlightPlanTemplateVersionId,
+  FlightPlanTemplateWaypointId,
+  UpdateFlightPlanTemplateWaypointPoiDto,
 } from './dto/flight-plan-template.dto';
 import {
   toFlightPlanTemplateVersionListItemResponse,
@@ -21,6 +23,7 @@ import {
 import { FlightPlanTemplateStatus } from './entities/flight-plan-template.enums';
 import { FlightPlanTemplate } from './entities/flight-plan-template.entity';
 import { FlightPlanTemplateVersion } from './entities/flight-plan-template-version.entity';
+import { FlightPlanTemplateVersionWaypoint } from './entities/flight-plan-template-version-waypoint.entity';
 import {
   FlightPlanTemplateNotFoundException,
   FlightPlanTemplatePendingVersionExistsException,
@@ -119,8 +122,16 @@ export class FlightPlanTemplateVersionService {
         order: { versionNumber: 'DESC', id: 'DESC' },
         where: { templateId: template.id },
       });
+      const poiCounts = await this.loadPoiCounts(
+        manager,
+        versions.map((version) => version.id),
+      );
       return versions.map((version) =>
-        toFlightPlanTemplateVersionListItemResponse(version, template),
+        toFlightPlanTemplateVersionListItemResponse(
+          version,
+          template,
+          poiCounts.get(version.id) ?? 0,
+        ),
       );
     });
   }
@@ -169,6 +180,41 @@ export class FlightPlanTemplateVersionService {
         template.region = location.region;
       }
       await manager.getRepository(FlightPlanTemplate).save(template);
+      return toFlightPlanTemplateVersionResponse(
+        version,
+        template,
+        await this.waypointStore.list(manager, version.id),
+      );
+    });
+  }
+
+  public async updateWaypointPoi(
+    principal: AuthenticatedPrincipal,
+    templateId: FlightPlanTemplateId,
+    versionId: FlightPlanTemplateVersionId,
+    waypointId: FlightPlanTemplateWaypointId,
+    input: UpdateFlightPlanTemplateWaypointPoiDto,
+  ): Promise<FlightPlanTemplateVersionResponse> {
+    return this.dataSource.transaction(async (manager) => {
+      const template = await this.loadOwnedTemplate(manager, templateId, principal.userId, true);
+      this.assertVersionMutable(template);
+      await this.loadVersion(manager, template.id, versionId);
+      if (template.pendingVersionId !== versionId) {
+        throw new FlightPlanTemplateStateConflictException(
+          'Only a pending flight plan template version can update point-of-interest metadata',
+        );
+      }
+      const poi = input.poi;
+      const result = await manager.getRepository(FlightPlanTemplateVersionWaypoint).update(
+        { id: waypointId, versionId },
+        {
+          poiDescription: poi?.description ?? null,
+          poiTitle: poi?.title ?? null,
+          poiType: poi?.type ?? null,
+        },
+      );
+      if (result.affected !== 1) throw new FlightPlanTemplateVersionNotFoundException();
+      const version = await this.loadVersion(manager, template.id, versionId);
       return toFlightPlanTemplateVersionResponse(
         version,
         template,
@@ -244,6 +290,23 @@ export class FlightPlanTemplateVersionService {
       routeDurationSeconds: Number(version.routeDurationSeconds),
       waypointCount: version.waypointCount,
     };
+  }
+
+  private async loadPoiCounts(
+    manager: EntityManager,
+    versionIds: readonly string[],
+  ): Promise<ReadonlyMap<string, number>> {
+    if (versionIds.length === 0) return new Map();
+    const rows = await manager
+      .getRepository(FlightPlanTemplateVersionWaypoint)
+      .createQueryBuilder('waypoint')
+      .select('waypoint.version_id', 'versionId')
+      .addSelect('COUNT(*)', 'poiCount')
+      .where('waypoint.version_id IN (:...versionIds)', { versionIds })
+      .andWhere('waypoint.poi_type IS NOT NULL')
+      .groupBy('waypoint.version_id')
+      .getRawMany<Readonly<{ poiCount: string | number; versionId: string | number }>>();
+    return new Map(rows.map((row) => [String(row.versionId), Number(row.poiCount)]));
   }
 
   private async resolveLocation(summary: TemplateRouteSummary): Promise<TemplateLocation | null> {

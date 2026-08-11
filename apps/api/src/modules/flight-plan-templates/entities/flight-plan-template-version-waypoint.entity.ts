@@ -3,6 +3,7 @@ import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } 
 import { WaypointType } from '@api/modules/flight-plans/entities/flight-plan.enums';
 
 import { FlightPlanTemplateVersion } from './flight-plan-template-version.entity';
+import { FlightPlanTemplatePoiType } from './flight-plan-template.enums';
 
 @Entity({ name: 'flight_plan_template_version_waypoints' })
 @Index('uq_flight_plan_template_version_waypoints_version_order', ['versionId', 'order'], {
@@ -32,6 +33,15 @@ export class FlightPlanTemplateVersionWaypoint {
 
   @Column({ type: 'enum', enum: WaypointType })
   public type!: WaypointType;
+
+  @Column({ name: 'poi_type', type: 'enum', enum: FlightPlanTemplatePoiType, nullable: true })
+  public poiType!: FlightPlanTemplatePoiType | null;
+
+  @Column({ name: 'poi_title', type: 'varchar', length: 160, nullable: true })
+  public poiTitle!: string | null;
+
+  @Column({ name: 'poi_description', type: 'varchar', length: 1000, nullable: true })
+  public poiDescription!: string | null;
 
   @ManyToOne(() => FlightPlanTemplateVersion, (version) => version.waypoints, {
     onDelete: 'CASCADE',

@@ -37,7 +37,7 @@ import {
 } from '../cache/flight-plan-template-cache';
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
 import type { FlightPlanTemplate, FlightPlanTemplateVersionListItem } from '../types';
-import { FlightPlanTemplateRoutePreview } from './flight-plan-template-route-preview';
+import { FlightPlanTemplatePoiEditor } from './flight-plan-template-poi-editor';
 
 type ConfirmAction = Readonly<{
   kind: 'discard' | 'publish';
@@ -183,7 +183,7 @@ export function FlightPlanTemplateVersionPanel({
                   {versionLabel(version)}
                 </button>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {version.waypointCount} điểm lộ trình
+                  {version.waypointCount} điểm lộ trình · {version.poiCount} điểm nổi bật
                 </p>
                 {!version.isPending ? null : (
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -216,7 +216,7 @@ export function FlightPlanTemplateVersionPanel({
                 <h3 className="font-medium">
                   Bản xem trước phiên bản {previewQuery.data.versionNumber}
                 </h3>
-                <FlightPlanTemplateRoutePreview template={previewQuery.data} />
+                <FlightPlanTemplatePoiEditor templateId={template.id} version={previewQuery.data} />
               </div>
             )}
           </div>
@@ -298,8 +298,8 @@ export function FlightPlanTemplateVersionPanel({
           description={
             confirmAction.kind === 'publish'
               ? template.status === 'PUBLISHED'
-                ? 'Lộ trình mới sẽ hiển thị ngay cho mọi người. Các kế hoạch đã tạo vẫn giữ snapshot phiên bản cũ.'
-                : 'Phiên bản này sẽ trở thành snapshot hiện tại của mẫu. Mẫu vẫn ở trạng thái nháp cho đến khi được công bố.'
+                ? 'Lộ trình và nội dung điểm nổi bật mới sẽ hiển thị ngay cho mọi người. Các kế hoạch đã tạo vẫn giữ snapshot phiên bản cũ.'
+                : 'Phiên bản này sẽ trở thành snapshot hiện tại của mẫu. Mẫu và nội dung điểm nổi bật vẫn ở trạng thái nháp cho đến khi được công bố.'
               : 'Snapshot đang chờ sẽ bị xóa. Phiên bản hiện tại và các kế hoạch đã tạo không bị thay đổi.'
           }
           intent={confirmAction.kind === 'discard' ? 'destructive' : 'default'}

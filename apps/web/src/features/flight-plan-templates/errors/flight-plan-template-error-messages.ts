@@ -18,6 +18,7 @@ export type FlightPlanTemplateAction =
   | 'unsave'
   | 'unpublish'
   | 'update'
+  | 'update-poi'
   | 'use';
 
 export function getFlightPlanTemplateErrorMessage(
@@ -77,6 +78,7 @@ export function getFlightPlanTemplateErrorMessage(
     unsave: 'bỏ lưu mẫu kế hoạch',
     unpublish: 'hủy công bố mẫu kế hoạch',
     update: 'cập nhật mẫu kế hoạch',
+    'update-poi': 'cập nhật điểm nổi bật',
     use: 'tạo kế hoạch từ mẫu',
   };
   return `Không thể ${label[action]}. Hãy thử lại.`;

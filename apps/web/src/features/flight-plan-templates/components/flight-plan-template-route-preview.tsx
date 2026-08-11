@@ -7,8 +7,14 @@ import type { FlightPlanTemplate } from '../types';
 const noop = (): void => undefined;
 
 export function FlightPlanTemplateRoutePreview({
+  onSelectWaypoint = noop,
+  selectedWaypointId = null,
   template,
-}: Readonly<{ template: Pick<FlightPlanTemplate, 'waypoints'> }>) {
+}: Readonly<{
+  onSelectWaypoint?(waypointId: string): void;
+  selectedWaypointId?: string | null;
+  template: Pick<FlightPlanTemplate, 'waypoints'>;
+}>) {
   const points = template.waypoints.map((waypoint) => ({
     clientId: `template-waypoint-${waypoint.id}`,
     latitude: waypoint.latitude,
@@ -24,9 +30,11 @@ export function FlightPlanTemplateRoutePreview({
         layoutVersion={0}
         onMapClick={noop}
         onPointDragEnd={noop}
-        onSelectPoint={noop}
+        onSelectPoint={(clientId) => onSelectWaypoint(clientId.replace('template-waypoint-', ''))}
         points={points}
-        selectedClientId={null}
+        selectedClientId={
+          selectedWaypointId === null ? null : `template-waypoint-${selectedWaypointId}`
+        }
       />
     </div>
   );

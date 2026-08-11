@@ -718,6 +718,13 @@ Phạm vi được phê duyệt bổ sung search title/location, category, dista
 - Metric strategy là aggregate trực tiếp, không có materialized counter. Save relation không soft-delete; use count dựa trên Flight Plan provenance và gồm archived row còn tồn tại. Không cần migration/env/dependency Phase 2C.
 - `verify:m19-template-hardening` pass `35` API tests + runtime creator/hai consumer + `51` Web focused tests. Full suite pass `584` API và `618` Web tests; build/migration gate pass. Browser unavailable và các verifier baseline ngoài Template được ghi tại `docs/m19-template-metrics-ux-hardening.md`.
 
+### Phase 3A Template Points of Interest — approved baseline
+
+- Baseline `main` tại `71fdfe8`: worktree sạch; format check, lint, strict type-check, `28` API focused tests và `109` Web Template/Wizard/Route tests pass trước implementation.
+- Canonical source được khóa tại `FlightPlanTemplateVersionWaypoint`; POI không thuộc Template root, Flight Plan nguồn hoặc global place catalog. Taxonomy tối thiểu `VIDEO|PHOTO|SCENIC`; không thêm hover/location/coordinate trùng dữ liệu hiện có.
+- Chỉ pending version owner được edit; current/published/historical version read-only. Public summary/detail sẽ derive POI từ current version, historical owner preview từ pinned version. Use-template không copy POI vào Flight Plan và không thay đổi Restricted Zones, weather, Safety Rules, battery hoặc Analysis.
+- Scope M20 chỉ gồm nullable schema, strict API, public presentation, pending editor, scoped cache và regression/runtime evidence. Media, verified flight, review/rating/search/recommendation/social tiếp tục deferred.
+
 ## 9. Analysis và safety report
 
 ## F08 Analysis submission, queue, retry và SSE

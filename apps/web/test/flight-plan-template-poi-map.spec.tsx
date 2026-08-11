@@ -1,0 +1,79 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { FlightPlanTemplateRoutePreview } from '@web/features/flight-plan-templates/components/flight-plan-template-route-preview';
+import type { FlightPlanTemplateWaypoint } from '@web/features/flight-plan-templates/types';
+
+const mapLifecycle = { mounts: 0, props: null as Record<string, unknown> | null };
+
+vi.mock('@web/features/flight-plans/components/lazy-route-map', () => ({
+  LazyRouteMap: (props: Record<string, unknown>) => {
+    mapLifecycle.props = props;
+    useEffect(() => {
+      mapLifecycle.mounts += 1;
+    }, []);
+    return (
+      <button
+        onClick={() =>
+          (props.onSelectPoint as (clientId: string) => void)('template-waypoint-waypoint-2')
+        }
+        type="button"
+      >
+        Chọn marker điểm 2
+      </button>
+    );
+  },
+}));
+
+const waypoints: readonly FlightPlanTemplateWaypoint[] = [
+  {
+    altitudeMeters: '30.000',
+    hoverSeconds: '0.00',
+    id: 'waypoint-1',
+    latitude: 10,
+    longitude: 106,
+    order: 0,
+    poi: null,
+    speedMps: '5.000',
+    type: 'HOME',
+  },
+  {
+    altitudeMeters: '40.000',
+    hoverSeconds: '10.00',
+    id: 'waypoint-2',
+    latitude: 10.1,
+    longitude: 106.1,
+    order: 1,
+    poi: { description: null, title: 'Hải đăng', type: 'VIDEO' },
+    speedMps: '6.000',
+    type: 'WAYPOINT',
+  },
+];
+
+describe('FlightPlanTemplateRoutePreview POI selection', () => {
+  it('keeps one map instance while marker selection and POI props update', () => {
+    const onSelectWaypoint = vi.fn();
+    const view = render(
+      <FlightPlanTemplateRoutePreview
+        onSelectWaypoint={onSelectWaypoint}
+        selectedWaypointId="waypoint-1"
+        template={{ waypoints }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn marker điểm 2' }));
+    expect(onSelectWaypoint).toHaveBeenCalledWith('waypoint-2');
+    expect(mapLifecycle.props?.selectedClientId).toBe('template-waypoint-waypoint-1');
+
+    view.rerender(
+      <FlightPlanTemplateRoutePreview
+        onSelectWaypoint={onSelectWaypoint}
+        selectedWaypointId="waypoint-2"
+        template={{ waypoints }}
+      />,
+    );
+    expect(mapLifecycle.mounts).toBe(1);
+    expect(mapLifecycle.props?.selectedClientId).toBe('template-waypoint-waypoint-2');
+  });
+});

@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { toFlightPlanTemplateListItemResponse } from '@api/modules/flight-plan-templates/dto/flight-plan-template.response';
+import {
+  toFlightPlanTemplateListItemResponse,
+  toFlightPlanTemplateResponse,
+} from '@api/modules/flight-plan-templates/dto/flight-plan-template.response';
 import {
   FlightPlanTemplateCategory,
+  FlightPlanTemplatePoiType,
   FlightPlanTemplateStatus,
 } from '@api/modules/flight-plan-templates/entities/flight-plan-template.enums';
 import type { FlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/flight-plan-template.entity';
 import type { FlightPlanTemplateVersion } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version.entity';
+import { WaypointType } from '@api/modules/flight-plans/entities/flight-plan.enums';
 
 describe('flight plan template public response', () => {
   it('exposes only the public author display name with reusable metadata', () => {
@@ -71,6 +76,7 @@ describe('flight plan template public response', () => {
       saveCount: 0,
       savedByCurrentUser: false,
       usedByCurrentUser: false,
+      poiCount: 0,
     });
     expect(response).not.toHaveProperty('sourceFlightPlanId');
     expect(response).not.toHaveProperty('ownerId');
@@ -115,5 +121,55 @@ describe('flight plan template public response', () => {
     );
 
     expect(response.author.displayName).toBe('Nguyễn Quốc Việt');
+  });
+
+  it('exposes nested public POI content and derives the count without private source data', () => {
+    const response = toFlightPlanTemplateResponse(
+      {
+        id: '10',
+        name: 'Tuyến biển',
+        status: FlightPlanTemplateStatus.PUBLISHED,
+      } as FlightPlanTemplate,
+      { id: '40', reservePercent: '20.00', versionNumber: 2 } as FlightPlanTemplateVersion,
+      [
+        {
+          altitudeMeters: '30.000',
+          hoverSeconds: '0.00',
+          id: '50',
+          latitude: 10,
+          longitude: 106,
+          order: 0,
+          poi: null,
+          speedMps: '5.000',
+          type: WaypointType.HOME,
+        },
+        {
+          altitudeMeters: '40.000',
+          hoverSeconds: '5.00',
+          id: '51',
+          latitude: 10.1,
+          longitude: 106.1,
+          order: 1,
+          poi: {
+            description: '<script>alert(1)</script>',
+            title: 'Hải đăng',
+            type: FlightPlanTemplatePoiType.VIDEO,
+          },
+          speedMps: '6.000',
+          type: WaypointType.WAYPOINT,
+        },
+      ],
+      false,
+      'Tác giả',
+    );
+
+    expect(response.poiCount).toBe(1);
+    expect(response.waypoints[1]?.poi).toEqual({
+      description: '<script>alert(1)</script>',
+      title: 'Hải đăng',
+      type: FlightPlanTemplatePoiType.VIDEO,
+    });
+    expect(response).not.toHaveProperty('sourceFlightPlanId');
+    expect(JSON.stringify(response)).not.toMatch(/ownerId|email|analysis|weather/i);
   });
 });

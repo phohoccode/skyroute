@@ -14,6 +14,7 @@ import type {
   UpdateFlightPlanTemplateInput,
   UseFlightPlanTemplateInput,
   UseFlightPlanTemplateResponse,
+  UpdateFlightPlanTemplateWaypointPoiInput,
 } from '../types';
 
 export const flightPlanTemplateQueryKeys = {
@@ -262,4 +263,21 @@ export function discardFlightPlanTemplateVersion(
   return request<void>(`/flight-plan-templates/${id}/versions/${versionId}`, {
     method: 'DELETE',
   });
+}
+
+export function updateFlightPlanTemplateWaypointPoi(
+  request: RequestWithSession,
+  id: string,
+  versionId: string,
+  waypointId: string,
+  input: UpdateFlightPlanTemplateWaypointPoiInput,
+): Promise<FlightPlanTemplateVersion> {
+  return request<FlightPlanTemplateVersion>(
+    `/flight-plan-templates/${id}/versions/${versionId}/waypoints/${waypointId}/poi`,
+    {
+      body: JSON.stringify(input),
+      headers: JSON_REQUEST_HEADERS,
+      method: 'PATCH',
+    },
+  );
 }

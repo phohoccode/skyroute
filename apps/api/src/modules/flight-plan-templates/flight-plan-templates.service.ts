@@ -40,6 +40,7 @@ import {
   loadTemplateMetrics,
   templateMetricsFromRaw,
 } from './template-library-metrics';
+import { addTemplatePoiCount, templatePoiCountFromRaw } from './template-poi-count';
 
 type TemplateListPage = Readonly<{
   items: readonly FlightPlanTemplateListItemResponse[];
@@ -278,6 +279,7 @@ export class FlightPlanTemplatesService {
       .select(['template', 'owner.id', 'owner.displayName', 'version'])
       .where('template.deleted_at IS NULL');
     addTemplateLibraryMetrics(query, principal.userId);
+    addTemplatePoiCount(query);
     if (mine) {
       query.andWhere('template.owner_id = :ownerId', { ownerId: principal.userId });
       const mineFilter = filter as ListFlightPlanTemplatesDto;
@@ -312,6 +314,9 @@ export class FlightPlanTemplatesService {
         const metrics = templateMetricsFromRaw(
           page.raw[index] as Readonly<Record<string, unknown>> | undefined,
         );
+        const poiCount = templatePoiCountFromRaw(
+          page.raw[index] as Readonly<Record<string, unknown>> | undefined,
+        );
         return [
           toFlightPlanTemplateListItemResponse(
             template,
@@ -323,6 +328,7 @@ export class FlightPlanTemplatesService {
             metrics.saveCount,
             metrics.savedByCurrentUser,
             metrics.usedByCurrentUser,
+            poiCount,
           ),
         ];
       }),

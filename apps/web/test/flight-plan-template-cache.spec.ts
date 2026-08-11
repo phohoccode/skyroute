@@ -7,6 +7,7 @@ import {
   invalidateTemplateUse,
   invalidateTemplateVersionDraft,
   invalidateTemplateVersionPublished,
+  invalidateTemplateWaypointPoi,
 } from '@web/features/flight-plan-templates/cache/flight-plan-template-cache';
 
 describe('flight plan template cache invalidation', () => {
@@ -61,5 +62,15 @@ describe('flight plan template cache invalidation', () => {
       flightPlanTemplateQueryKeys.detail('template-1'),
       flightPlanTemplateQueryKeys.versions('template-1'),
     ]);
+  });
+
+  it('keeps pending POI edits inside the version namespace', async () => {
+    await invalidateTemplateWaypointPoi(queryClient, 'template-1', 'version-2');
+
+    expect(invalidatedKeys()).toEqual([
+      flightPlanTemplateQueryKeys.version('template-1', 'version-2'),
+      flightPlanTemplateQueryKeys.versions('template-1'),
+    ]);
+    expect(invalidatedKeys()).not.toContainEqual(flightPlanTemplateQueryKeys.all);
   });
 });

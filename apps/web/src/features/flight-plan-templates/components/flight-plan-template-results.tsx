@@ -174,8 +174,8 @@ export function FlightPlanTemplateResults({
                     />
                   </dl>
                   <p className="mt-3 text-xs text-muted-foreground">
-                    {templateCategoryLabels[template.category]} · {template.waypointCount} điểm ·
-                    Phiên bản {template.versionNumber} · Cập nhật{' '}
+                    {templateCategoryLabels[template.category]} · {template.waypointCount} điểm ·{' '}
+                    {template.poiCount} điểm nổi bật · Phiên bản {template.versionNumber} · Cập nhật{' '}
                     {formatUiDateTime(template.updatedAt)}
                   </p>
                   <div className="mt-4 flex flex-wrap gap-2">

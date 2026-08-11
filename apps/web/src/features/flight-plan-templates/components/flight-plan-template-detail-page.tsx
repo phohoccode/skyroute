@@ -42,6 +42,7 @@ import {
 } from '../validation/flight-plan-template-schemas';
 import { FlightPlanTemplateRoutePreview } from './flight-plan-template-route-preview';
 import { FlightPlanTemplateMetrics } from './flight-plan-template-metrics';
+import { FlightPlanTemplatePoiSection } from './flight-plan-template-poi';
 import { FlightPlanTemplateSaveButton } from './flight-plan-template-save-button';
 import { FlightPlanTemplateVersionPanel } from './flight-plan-template-version-panel';
 
@@ -57,7 +58,7 @@ const lifecycleDialogContent: Readonly<
     actionLabel: 'Công bố mẫu',
     title: 'Công bố mẫu kế hoạch?',
     description:
-      'Tên, mô tả và lộ trình của mẫu sẽ được chia sẻ để người dùng SkyRoute khác có thể xem và dùng làm điểm bắt đầu.',
+      'Tên, mô tả, lộ trình và nội dung điểm nổi bật của mẫu sẽ được chia sẻ để người dùng SkyRoute khác có thể xem và dùng làm điểm bắt đầu.',
   },
   unpublish: {
     actionLabel: 'Hủy công bố',
@@ -171,8 +172,8 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge presentation={flightPlanTemplateStatusPresentations[template.status]} />
             <p className="text-sm text-muted-foreground">
-              Snapshot phiên bản {template.versionNumber} gồm {template.waypointCount} điểm lộ
-              trình.
+              Snapshot phiên bản {template.versionNumber} gồm {template.waypointCount} điểm lộ trình
+              và {template.poiCount} điểm nổi bật.
             </p>
           </div>
           <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
@@ -250,6 +251,8 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
       )}
 
       <FlightPlanTemplateRoutePreview template={template} />
+
+      <FlightPlanTemplatePoiSection waypoints={template.waypoints} />
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="overflow-x-auto border-y">

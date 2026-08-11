@@ -28,10 +28,14 @@ import {
   type FlightPlanTemplateId,
   flightPlanTemplateVersionIdSchema,
   type FlightPlanTemplateVersionId,
+  flightPlanTemplateWaypointIdSchema,
+  type FlightPlanTemplateWaypointId,
   listFlightPlanTemplatesSchema,
   type ListFlightPlanTemplatesDto,
   updateFlightPlanTemplateSchema,
   type UpdateFlightPlanTemplateDto,
+  updateFlightPlanTemplateWaypointPoiSchema,
+  type UpdateFlightPlanTemplateWaypointPoiDto,
   useFlightPlanTemplateSchema,
   type UseFlightPlanTemplateDto,
 } from './dto/flight-plan-template.dto';
@@ -184,6 +188,20 @@ export class FlightPlanTemplatesController {
     versionId: FlightPlanTemplateVersionId,
   ): Promise<FlightPlanTemplateVersionResponse> {
     return this.versions.getById(principal, id, versionId);
+  }
+
+  @Patch(':id/versions/:versionId/waypoints/:waypointId/poi')
+  public updateVersionWaypointPoi(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+    @Param('versionId', new ZodValidationPipe(flightPlanTemplateVersionIdSchema))
+    versionId: FlightPlanTemplateVersionId,
+    @Param('waypointId', new ZodValidationPipe(flightPlanTemplateWaypointIdSchema))
+    waypointId: FlightPlanTemplateWaypointId,
+    @Body(new ZodValidationPipe(updateFlightPlanTemplateWaypointPoiSchema))
+    input: UpdateFlightPlanTemplateWaypointPoiDto,
+  ): Promise<FlightPlanTemplateVersionResponse> {
+    return this.versions.updateWaypointPoi(principal, id, versionId, waypointId, input);
   }
 
   @Post(':id/versions/:versionId/publish')

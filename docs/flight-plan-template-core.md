@@ -104,3 +104,13 @@ Frontend tập trung query keys và invalidation theo mutation. Vì public summa
 Phase 2C không thêm schema, dependency, environment hoặc feature xã hội. Rating/review/media/verified flight/recommendation tiếp tục deferred tới review gate riêng.
 
 Implementation, cache matrix, runtime three-account evidence và validation record được lưu tại `docs/m19-template-metrics-ux-hardening.md`.
+
+## Phase 3A — Template Points of Interest / Điểm nổi bật
+
+POI là metadata nội dung tùy chọn gắn trực tiếp với `FlightPlanTemplateVersionWaypoint`, không phải địa điểm toàn cục hoặc waypoint thứ hai. Taxonomy canonical gồm `VIDEO`, `PHOTO`, `SCENIC`; presentation dùng “Điểm quay”, “Điểm chụp ảnh”, “Điểm ngắm cảnh”. Một POI có title bắt buộc, description plain text tùy chọn; waypoint không nổi bật có `poi = null`. `hoverSeconds` hiện có vẫn là thông số route operational nên Phase 3A không thêm field hover trùng nghĩa.
+
+Chỉ pending version của owner được update/clear POI. Current, published và historical version luôn read-only; thay đổi nội dung đã publish phải tạo version mới. Migration chỉ thêm cột nullable vào waypoint version, không backfill metadata giả hoặc đổi geometry. Public summary có `poiCount`; detail/version trả POI cùng waypoint theo route order và không trả source plan/private data.
+
+POI không được copy vào Flight Plan trong Phase 3A. Flight Plan tạo từ template tiếp tục lưu template/version provenance và route operational; plan cũ giữ V1, use mới sau publish giữ V2. Restricted Zones, weather, terrain, battery, Safety Rules và Analysis hiện hành không đọc POI và không bị POI bỏ qua. Publish POI không đổi Save/Use metrics; chỉ persist Flight Plan mới tăng `useCount`.
+
+Owner UI dùng editor nhẹ trên pending version với list/map selection và dialog có validation; không kéo/xóa waypoint hoặc sửa geometry. Public detail hiển thị điểm nổi bật, card chỉ hiển thị count. Phase 3A không có ảnh/video/upload, verified flight, review/rating, POI search/ranking, recommendation hoặc social/community.

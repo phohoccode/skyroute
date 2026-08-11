@@ -668,3 +668,28 @@ Migration/schema tests kiểm tra table/FK/index/unique/pending pointer/down ord
 ### 15.19 Phase 2C validation và review gate
 
 API tests khóa metric semantics, summary/detail equality, deterministic pagination, visibility và version/provenance regression. Web tests khóa card/detail copy, distinct states, background fetch, scoped invalidation, account isolation, URL/page boundaries, responsive/a11y và map lifecycle. Runtime dùng creator cùng hai consumer trong database tạm, kiểm tra count/flags/provenance và cleanup. Full validation/build/verifiers chạy sau docs/code; browser QA được ghi riêng là manual hay automated. Sau Phase 2C phải dừng trước Phase 3.
+
+### 15.20 Phase 3A domain và schema
+
+- Mở rộng `flight_plan_template_version_waypoints` bằng `poi_type ENUM('VIDEO','PHOTO','SCENIC')`, `poi_title VARCHAR(160)` và `poi_description VARCHAR(1000)`, đều nullable. Check constraint yêu cầu cả ba null khi không có POI và type/title hợp lệ khi có POI. Không tạo table/index/search mới.
+- `FlightPlanTemplateVersionWaypoint` là source duy nhất. `hoverSeconds` vẫn là route operational và đã tham gia duration; không thêm recommended hover. HOME được phép có POI. Version cũ giữ null, không backfill giả.
+- Response waypoint dùng nested `poi`; list/detail/version summary có `poiCount` derive từ waypoint current/pinned version. Summary query dùng correlated aggregate trong cùng request, không per-card/per-waypoint request.
+
+### 15.21 Phase 3A command, authorization và immutability
+
+- `PATCH /flight-plan-templates/:id/versions/:versionId/waypoints/:waypointId/poi` nhận `{ poi: { type, title, description } | null }`. DTO strict, trim/length/enum validation; service khóa template owner và chỉ cho version bằng `pendingVersionId`.
+- Wrong template/version/waypoint bị che bằng not found; current, published hoặc historical version trả state conflict. Mutation chỉ cập nhật ba cột POI, không replace waypoint, không đổi geometry/order/route summary và không chạm Flight Plan nguồn.
+- Publish pending giữ transaction/concurrency hiện có, chuyển current pointer và làm POI public. Confirmation nêu tọa độ cùng nội dung điểm nổi bật được chia sẻ. V1 và Flight Plan provenance cũ không live-sync.
+
+### 15.22 Phase 3A frontend và cache
+
+- Feature-local `TemplatePoiPresentation` ánh xạ enum sang “Điểm quay”, “Điểm chụp ảnh”, “Điểm ngắm cảnh”; không dùng raw enum hoặc registry status toàn cục.
+- Public detail có section theo waypoint order; card chỉ hiển thị `poiCount`. Owner version panel render editor nhẹ cho pending version, dialog RHF/Zod, inline/form error, submit lock và clear metadata không xóa waypoint.
+- Route preview nhận selected waypoint và callback marker/list nhưng không drag hoặc đổi geometry. POI props cập nhật source/marker hiện có, không remount MapLibre và không phát API request khi select.
+- Update POI invalidates đúng version detail, version list và owner detail khi cần; publish version tiếp tục invalidates Discovery/Mine/Saved/Used/Detail/Versions. Không invalidate Flight Plan hoặc Analysis cache.
+
+### 15.23 Phase 3A use-template, safety và validation
+
+- POI không copy vào Flight Plan schema. Use-template tiếp tục copy operational route; sau create, Template Version pinned là nguồn historical POI. Restricted Zones hiện hành, weather, Safety Rules, battery và Analysis mới vẫn chạy độc lập.
+- Migration tests khóa nullable/backward compatibility/down; API tests khóa CRUD/clear/ownership/IDOR/immutability/public DTO/count/metrics/provenance. Web tests khóa editor/read-only/public presentation/XSS/cache/map selection/no remount/wizard regression.
+- Runtime creator + consumer xác minh V1 public, V2 pending private, publish V2, plan cũ V1, plan mới V2, counts và cleanup. Full validation/build/verifiers/browser QA nếu khả dụng phải được ghi bằng chứng. Sau Phase 3A dừng trước media/verified/social phases.

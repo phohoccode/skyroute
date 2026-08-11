@@ -3,6 +3,7 @@ import type { WaypointResponse } from '@api/modules/flight-plans/dto/flight-plan
 import type { FlightPlanTemplate } from '../entities/flight-plan-template.entity';
 import {
   FlightPlanTemplateCategory,
+  type FlightPlanTemplatePoiType,
   type FlightPlanTemplateStatus,
 } from '../entities/flight-plan-template.enums';
 import type { FlightPlanTemplateVersion } from '../entities/flight-plan-template-version.entity';
@@ -13,6 +14,15 @@ export type PublicFlightPlanTemplateAuthorResponse = Readonly<{
   displayName: string;
 }>;
 
+export type FlightPlanTemplatePoiResponse = Readonly<{
+  description: string | null;
+  title: string;
+  type: FlightPlanTemplatePoiType;
+}>;
+
+export type FlightPlanTemplateWaypointResponse = WaypointResponse &
+  Readonly<{ poi: FlightPlanTemplatePoiResponse | null }>;
+
 export type FlightPlanTemplateListItemResponse = Readonly<{
   author: PublicFlightPlanTemplateAuthorResponse;
   category: FlightPlanTemplateCategory;
@@ -22,6 +32,7 @@ export type FlightPlanTemplateListItemResponse = Readonly<{
   isOwner: boolean;
   name: string;
   publishedAt: Date | null;
+  poiCount: number;
   reservePercent: string;
   location: Readonly<{
     label: string;
@@ -46,7 +57,7 @@ export type FlightPlanTemplateListItemResponse = Readonly<{
 }>;
 
 export type FlightPlanTemplateResponse = FlightPlanTemplateListItemResponse &
-  Readonly<{ waypoints: readonly WaypointResponse[] }>;
+  Readonly<{ waypoints: readonly FlightPlanTemplateWaypointResponse[] }>;
 
 export function toFlightPlanTemplateListItemResponse(
   template: FlightPlanTemplate,
@@ -58,6 +69,7 @@ export function toFlightPlanTemplateListItemResponse(
   saveCount = 0,
   savedByCurrentUser = false,
   usedByCurrentUser = false,
+  poiCount = 0,
 ): FlightPlanTemplateListItemResponse {
   return {
     author: {
@@ -75,6 +87,7 @@ export function toFlightPlanTemplateListItemResponse(
     description: template.description,
     status: template.status,
     publishedAt: template.publishedAt,
+    poiCount,
     reservePercent: version.reservePercent,
     location:
       template.locationLabel === null || template.locationLabel === undefined
@@ -108,7 +121,7 @@ export function toFlightPlanTemplateListItemResponse(
 export function toFlightPlanTemplateResponse(
   template: FlightPlanTemplate,
   version: FlightPlanTemplateVersion,
-  waypoints: readonly WaypointResponse[],
+  waypoints: readonly FlightPlanTemplateWaypointResponse[],
   isOwner: boolean,
   authorDisplayName?: string | null,
   useCount = 0,
@@ -127,6 +140,7 @@ export function toFlightPlanTemplateResponse(
       saveCount,
       savedByCurrentUser,
       usedByCurrentUser,
+      waypoints.filter((waypoint) => waypoint.poi !== null).length,
     ),
     waypoints,
   };
@@ -159,20 +173,23 @@ export type FlightPlanTemplateVersionListItemResponse = Readonly<{
   }>;
   versionNumber: number;
   waypointCount: number;
+  poiCount: number;
 }>;
 
 export type FlightPlanTemplateVersionResponse = FlightPlanTemplateVersionListItemResponse &
-  Readonly<{ waypoints: readonly WaypointResponse[] }>;
+  Readonly<{ waypoints: readonly FlightPlanTemplateWaypointResponse[] }>;
 
 export function toFlightPlanTemplateVersionListItemResponse(
   version: FlightPlanTemplateVersion,
   template: Pick<FlightPlanTemplate, 'currentVersionId' | 'pendingVersionId'>,
+  poiCount = 0,
 ): FlightPlanTemplateVersionListItemResponse {
   return {
     createdAt: version.createdAt,
     id: version.id,
     isCurrent: version.id === template.currentVersionId,
     isPending: version.id === template.pendingVersionId,
+    poiCount,
     reservePercent: version.reservePercent,
     routeSummary: {
       bounds: version.routeBounds,
@@ -191,10 +208,14 @@ export function toFlightPlanTemplateVersionListItemResponse(
 export function toFlightPlanTemplateVersionResponse(
   version: FlightPlanTemplateVersion,
   template: Pick<FlightPlanTemplate, 'currentVersionId' | 'pendingVersionId'>,
-  waypoints: readonly WaypointResponse[],
+  waypoints: readonly FlightPlanTemplateWaypointResponse[],
 ): FlightPlanTemplateVersionResponse {
   return {
-    ...toFlightPlanTemplateVersionListItemResponse(version, template),
+    ...toFlightPlanTemplateVersionListItemResponse(
+      version,
+      template,
+      waypoints.filter((waypoint) => waypoint.poi !== null).length,
+    ),
     waypoints,
   };
 }

@@ -19,6 +19,7 @@ import {
   FlightPlanTemplateSaveNotAllowedException,
 } from './flight-plan-template.exceptions';
 import { addTemplateLibraryMetrics, templateMetricsFromRaw } from './template-library-metrics';
+import { addTemplatePoiCount, templatePoiCountFromRaw } from './template-poi-count';
 
 type Page<T> = Readonly<{
   items: readonly T[];
@@ -100,6 +101,7 @@ export class FlightPlanTemplateLibraryService {
         published: FlightPlanTemplateStatus.PUBLISHED,
       });
     addTemplateLibraryMetrics(query, principal.userId);
+    addTemplatePoiCount(query);
     if (filter.search !== undefined) {
       query.andWhere('LOCATE(:search, template.name) > 0', { search: filter.search });
     }
@@ -128,6 +130,7 @@ export class FlightPlanTemplateLibraryService {
               metrics.saveCount,
               true,
               metrics.usedByCurrentUser,
+              templatePoiCountFromRaw(raw),
             ),
             savedAt: savedAt instanceof Date ? savedAt : new Date(String(savedAt)),
           },
@@ -207,6 +210,9 @@ export class FlightPlanTemplateLibraryService {
           metrics: templateMetricsFromRaw(
             templatesPage.raw[index] as Readonly<Record<string, unknown>> | undefined,
           ),
+          poiCount: templatePoiCountFromRaw(
+            templatesPage.raw[index] as Readonly<Record<string, unknown>> | undefined,
+          ),
           template,
         },
       ]),
@@ -255,6 +261,7 @@ export class FlightPlanTemplateLibraryService {
                   entry.metrics.saveCount,
                   entry.metrics.savedByCurrentUser,
                   true,
+                  entry.poiCount,
                 )
               : null,
           templateId,
@@ -281,6 +288,7 @@ export class FlightPlanTemplateLibraryService {
       .select(['template', 'owner.id', 'owner.displayName', 'version'])
       .where('template.id IN (:...templateIds)', { templateIds });
     addTemplateLibraryMetrics(query, userId);
+    addTemplatePoiCount(query);
     return query.getRawAndEntities();
   }
 

@@ -14,6 +14,7 @@ export type FlightPlanTemplateListItem = Readonly<{
   isOwner: boolean;
   name: string;
   publishedAt: string | null;
+  poiCount: number;
   reservePercent: string;
   location: Readonly<{
     label: string;
@@ -41,8 +42,19 @@ export type FlightPlanTemplateStatus = 'ARCHIVED' | 'DRAFT' | 'HIDDEN' | 'PUBLIS
 export type FlightPlanTemplateCategory = 'COASTAL' | 'MOUNTAIN' | 'OTHER' | 'SCENIC' | 'URBAN';
 export type FlightPlanTemplateDiscoverySort = 'MOST_SAVED' | 'MOST_USED' | 'NEWEST';
 
+export type FlightPlanTemplatePoiType = 'PHOTO' | 'SCENIC' | 'VIDEO';
+
+export type FlightPlanTemplatePoi = Readonly<{
+  description: string | null;
+  title: string;
+  type: FlightPlanTemplatePoiType;
+}>;
+
+export type FlightPlanTemplateWaypoint = FlightPlanWaypoint &
+  Readonly<{ poi: FlightPlanTemplatePoi | null }>;
+
 export type FlightPlanTemplate = FlightPlanTemplateListItem &
-  Readonly<{ waypoints: readonly FlightPlanWaypoint[] }>;
+  Readonly<{ waypoints: readonly FlightPlanTemplateWaypoint[] }>;
 
 export type FlightPlanTemplatePrivateListFilter = Readonly<{
   page: number;
@@ -94,6 +106,7 @@ export type FlightPlanTemplateVersionListItem = Readonly<{
   id: string;
   isCurrent: boolean;
   isPending: boolean;
+  poiCount: number;
   reservePercent: string;
   routeSummary: FlightPlanTemplateListItem['routeSummary'];
   versionNumber: number;
@@ -101,7 +114,7 @@ export type FlightPlanTemplateVersionListItem = Readonly<{
 }>;
 
 export type FlightPlanTemplateVersion = FlightPlanTemplateVersionListItem &
-  Readonly<{ waypoints: readonly FlightPlanWaypoint[] }>;
+  Readonly<{ waypoints: readonly FlightPlanTemplateWaypoint[] }>;
 
 export type CreateFlightPlanTemplateInput = Readonly<{
   category: FlightPlanTemplateCategory;
@@ -122,3 +135,7 @@ export type UseFlightPlanTemplateInput = FlightPlanMetadataInput &
 export type UseFlightPlanTemplateResponse = FlightPlan;
 
 export type CreateFlightPlanTemplateVersionInput = Readonly<{ sourceFlightPlanId: string }>;
+
+export type UpdateFlightPlanTemplateWaypointPoiInput = Readonly<{
+  poi: FlightPlanTemplatePoi | null;
+}>;

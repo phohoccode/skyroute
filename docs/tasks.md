@@ -382,6 +382,22 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Hoàn thành khi:** DB metrics đúng qua API/cache/card/detail và cross-user; cancel wizard không tăng use, persisted plan tăng đúng một lần; account switch không leak; states/pagination/map/responsive/a11y đạt gate; không N+1/request storm; full validation pass hoặc baseline failure ngoài M19 được ghi rõ.
 
+# M20 — Template Points of Interest / Điểm nổi bật (Giai đoạn 2 Phase 3A)
+
+**Depends on:** `M16`, `M18`, `M19`; M15 và browser evidence còn mở không chặn domain/version work đã được change management phê duyệt.
+**Ngoài phạm vi:** media/upload/gallery/video, verified flight, rating/review/comment, global place catalog, POI discovery filter/search/ranking, recommendation và social/community.
+
+- [ ] [P0] `M20.1` Audit source/docs/baseline; khóa POI source of truth, taxonomy, hover/use-template/safety semantics và cập nhật canonical docs trước code.
+- [ ] [P0] `M20.2` Tạo migration forward-only nullable POI columns/check constraints và cập nhật entity/schema verifier, không fake backfill hoặc đổi geometry/provenance.
+- [ ] [P0] `M20.3` Mở rộng nested waypoint POI DTO, `poiCount` summary/detail/version và query aggregate không N+1.
+- [ ] [P0] `M20.4` Implement owner-only update/clear POI trên pending version với strict validation, template/version/waypoint guards và published immutability.
+- [ ] [P0] `M20.5` Implement public detail/card presentation, pending-version POI editor, map/list selection, publish privacy copy và scoped cache invalidation.
+- [ ] [P0] `M20.6` Bổ sung migration/API/Web tests cho CRUD, validation, IDOR, immutability, privacy/XSS, map/cache, metrics và wizard/use-template regressions.
+- [ ] [P0] `M20.7` Chạy runtime cross-user V1→V2 verifier, migration/check, full validation/build/verifiers/browser QA nếu khả dụng và cập nhật evidence.
+- [ ] [P0] `M20.8` Đối chiếu acceptance criteria, cập nhật inventory/core docs, đánh dấu duy nhất M20 đạt gate và dừng trước Phase 3B.
+
+**Hoàn thành khi:** pending waypoint POI optional được owner quản lý an toàn; published versions bất biến; public current version hiển thị đúng metadata/count; V1/V2 provenance, metrics, route và safety behavior không regression; migration/tests/build/QA đạt gate hoặc limitation môi trường được ghi rõ.
+
 # Task đầu tiên đề xuất
 
 `M0.1 — Khởi tạo workspace cho apps/web và apps/api` là task đầu tiên.

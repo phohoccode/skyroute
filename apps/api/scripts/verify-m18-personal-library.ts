@@ -24,9 +24,22 @@ type FlightPlanResponse = Readonly<{
   sourceTemplateId: string | null;
   sourceTemplateVersionId: string | null;
 }>;
+type TemplatePoi = Readonly<{
+  description: string | null;
+  title: string;
+  type: 'PHOTO' | 'SCENIC' | 'VIDEO';
+}>;
+type TemplateWaypoint = Readonly<{
+  id: string;
+  latitude: number;
+  longitude: number;
+  order: number;
+  poi: TemplatePoi | null;
+}>;
 type TemplateResponse = Readonly<{
   id: string;
   name: string;
+  poiCount: number;
   saveCount: number;
   savedByCurrentUser: boolean;
   status: string;
@@ -34,13 +47,17 @@ type TemplateResponse = Readonly<{
   usedByCurrentUser: boolean;
   versionId: string;
   versionNumber: number;
+  waypoints: readonly TemplateWaypoint[];
 }>;
 type TemplateVersionResponse = Readonly<{
   id: string;
   isCurrent: boolean;
   isPending: boolean;
+  poiCount: number;
   versionNumber: number;
 }>;
+type TemplateVersionDetailResponse = TemplateVersionResponse &
+  Readonly<{ waypoints: readonly TemplateWaypoint[] }>;
 type UsedTemplatePage = Readonly<{
   items: readonly Readonly<{
     currentAvailability: string;
@@ -269,6 +286,8 @@ async function run(): Promise<void> {
     );
     assert.equal(published.status, 201);
     assert.equal(published.body.versionNumber, 1);
+    assert.equal(published.body.poiCount, 0);
+    assert.ok(published.body.waypoints.every((waypoint) => waypoint.poi === null));
 
     const saveResults = await Promise.all([
       request<{ saved: true }>(
@@ -436,6 +455,82 @@ async function run(): Promise<void> {
     );
     const pending = versionsPending.body.find((version) => version.isPending);
     assert.ok(pending);
+    assert.equal(pending.poiCount, 0);
+    const pendingDetail = await request<TemplateVersionDetailResponse>(
+      'GET',
+      `/flight-plan-templates/${templateId}/versions/${pending.id}`,
+      undefined,
+      owner.accessToken,
+    );
+    assert.equal(pendingDetail.status, 200);
+    const pendingPoiWaypoint = pendingDetail.body.waypoints.find(
+      (waypoint) => waypoint.order === 1,
+    );
+    assert.ok(pendingPoiWaypoint);
+    const geometryBeforePoi = await dataSource.query<
+      readonly Readonly<{ geometry_wkt: string; id: string }>[]
+    >(
+      `SELECT id, ST_AsText(geometry, 'axis-order=long-lat') AS geometry_wkt
+         FROM flight_plan_template_version_waypoints
+        WHERE version_id = ?
+        ORDER BY \`order\` ASC`,
+      [pending.id],
+    );
+    const viewerPending = await request<ErrorResponse>(
+      'GET',
+      `/flight-plan-templates/${templateId}/versions/${pending.id}`,
+      undefined,
+      viewer.accessToken,
+    );
+    assert.equal(viewerPending.status, 404);
+    const viewerPoiUpdate = await request<ErrorResponse>(
+      'PATCH',
+      `/flight-plan-templates/${templateId}/versions/${pending.id}/waypoints/${pendingPoiWaypoint.id}/poi`,
+      {
+        poi: { description: 'Must not persist', title: 'Foreign update', type: 'PHOTO' },
+      },
+      viewer.accessToken,
+    );
+    assert.equal(viewerPoiUpdate.status, 404);
+    const updatedPending = await request<TemplateVersionDetailResponse>(
+      'PATCH',
+      `/flight-plan-templates/${templateId}/versions/${pending.id}/waypoints/${pendingPoiWaypoint.id}/poi`,
+      {
+        poi: {
+          description: 'Quay toan canh theo thu tu tuyen bay.',
+          title: 'Hai dang Vung Tau',
+          type: 'VIDEO',
+        },
+      },
+      owner.accessToken,
+    );
+    assert.equal(updatedPending.status, 200);
+    assert.equal(updatedPending.body.poiCount, 1);
+    assert.deepEqual(
+      updatedPending.body.waypoints.find((waypoint) => waypoint.id === pendingPoiWaypoint.id)?.poi,
+      {
+        description: 'Quay toan canh theo thu tu tuyen bay.',
+        title: 'Hai dang Vung Tau',
+        type: 'VIDEO',
+      },
+    );
+    const geometryAfterPoi = await dataSource.query<
+      readonly Readonly<{ geometry_wkt: string; id: string }>[]
+    >(
+      `SELECT id, ST_AsText(geometry, 'axis-order=long-lat') AS geometry_wkt
+         FROM flight_plan_template_version_waypoints
+        WHERE version_id = ?
+        ORDER BY \`order\` ASC`,
+      [pending.id],
+    );
+    assert.deepEqual(geometryAfterPoi, geometryBeforePoi);
+    const currentPoiUpdate = await request<ErrorResponse>(
+      'PATCH',
+      `/flight-plan-templates/${templateId}/versions/${versionOneId}/waypoints/${pendingPoiWaypoint.id}/poi`,
+      { poi: { title: 'Immutable V1', type: 'SCENIC' } },
+      owner.accessToken,
+    );
+    assert.equal(currentPoiUpdate.status, 409);
     const publicBeforePromotion = await request<TemplateResponse>(
       'GET',
       `/flight-plan-templates/${templateId}`,
@@ -443,6 +538,8 @@ async function run(): Promise<void> {
       viewer.accessToken,
     );
     assert.equal(publicBeforePromotion.body.versionNumber, 1);
+    assert.equal(publicBeforePromotion.body.poiCount, 0);
+    assert.ok(publicBeforePromotion.body.waypoints.every((waypoint) => waypoint.poi === null));
     const promoted = await request<TemplateVersionResponse>(
       'POST',
       `/flight-plan-templates/${templateId}/versions/${pending.id}/publish`,
@@ -459,6 +556,39 @@ async function run(): Promise<void> {
       viewer.accessToken,
     );
     assert.equal(publicAfterPromotion.body.versionNumber, 2);
+    assert.equal(publicAfterPromotion.body.poiCount, 1);
+    assert.deepEqual(
+      publicAfterPromotion.body.waypoints.find((waypoint) => waypoint.order === 1)?.poi,
+      {
+        description: 'Quay toan canh theo thu tu tuyen bay.',
+        title: 'Hai dang Vung Tau',
+        type: 'VIDEO',
+      },
+    );
+    assert.equal(publicAfterPromotion.body.saveCount, 2);
+    assert.equal(publicAfterPromotion.body.useCount, 2);
+    const persistedPoiRows = await dataSource.query<
+      readonly Readonly<{
+        poi_description: string | null;
+        poi_title: string | null;
+        poi_type: string | null;
+        version_id: string;
+      }>[]
+    >(
+      `SELECT version_id, poi_type, poi_title, poi_description
+         FROM flight_plan_template_version_waypoints
+        WHERE version_id IN (?, ?)
+        ORDER BY version_id ASC, \`order\` ASC`,
+      [versionOneId, pending.id],
+    );
+    const versionOnePoiRows = persistedPoiRows.filter((row) => row.version_id === versionOneId);
+    const versionTwoPoiRows = persistedPoiRows.filter((row) => row.version_id === pending.id);
+    assert.ok(versionOnePoiRows.every((row) => row.poi_type === null));
+    assert.equal(versionTwoPoiRows.filter((row) => row.poi_type !== null).length, 1);
+    assert.deepEqual(
+      versionTwoPoiRows.find((row) => row.poi_type !== null),
+      expectPoiRow(pending.id),
+    );
     const persistedV1 = await dataSource.query<readonly { source_template_version_id: string }[]>(
       'SELECT source_template_version_id FROM flight_plans WHERE id = ?',
       [firstUse.body.id],
@@ -589,8 +719,19 @@ async function run(): Promise<void> {
   }
 }
 
+function expectPoiRow(versionId: string) {
+  return {
+    poi_description: 'Quay toan canh theo thu tu tuyen bay.',
+    poi_title: 'Hai dang Vung Tau',
+    poi_type: 'VIDEO',
+    version_id: versionId,
+  } as const;
+}
+
 run()
-  .then(() => process.stdout.write('M18 personal library runtime verification passed.\n'))
+  .then(() =>
+    process.stdout.write('M18 personal library and M20 template POI verification passed.\n'),
+  )
   .catch((error: unknown) => {
     process.stderr.write(`${String(error)}\n`);
     process.exitCode = 1;

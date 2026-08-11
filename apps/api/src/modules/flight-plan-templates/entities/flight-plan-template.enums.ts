@@ -18,3 +18,9 @@ export enum FlightPlanTemplateDiscoverySort {
   MOST_SAVED = 'MOST_SAVED',
   MOST_USED = 'MOST_USED',
 }
+
+export enum FlightPlanTemplatePoiType {
+  VIDEO = 'VIDEO',
+  PHOTO = 'PHOTO',
+  SCENIC = 'SCENIC',
+}

@@ -20,3 +20,11 @@ export const flightPlanTemplateMetadataSchema = z.object({
 });
 
 export type FlightPlanTemplateMetadataValues = z.input<typeof flightPlanTemplateMetadataSchema>;
+
+export const flightPlanTemplatePoiSchema = z.object({
+  type: z.enum(['VIDEO', 'PHOTO', 'SCENIC']),
+  title: z.string().trim().min(1, 'Nhập tên điểm nổi bật.').max(160, 'Tên tối đa 160 ký tự.'),
+  description: z.string().trim().max(1000, 'Gợi ý tối đa 1.000 ký tự.'),
+});
+
+export type FlightPlanTemplatePoiValues = z.input<typeof flightPlanTemplatePoiSchema>;

@@ -6,10 +6,12 @@ import {
   listFlightPlanTemplatesSchema,
   updateFlightPlanTemplateSchema,
   useFlightPlanTemplateSchema,
+  updateFlightPlanTemplateWaypointPoiSchema,
 } from '@api/modules/flight-plan-templates/dto/flight-plan-template.dto';
 import {
   FlightPlanTemplateCategory,
   FlightPlanTemplateDiscoverySort,
+  FlightPlanTemplatePoiType,
 } from '@api/modules/flight-plan-templates/entities/flight-plan-template.enums';
 
 describe('flight plan template DTOs', () => {
@@ -124,6 +126,45 @@ describe('flight plan template DTOs', () => {
         userDroneId: '1',
         batteryId: '2',
         scheduledAt: 'invalid',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('validates optional waypoint POI content as a strict canonical object', () => {
+    expect(
+      updateFlightPlanTemplateWaypointPoiSchema.parse({
+        poi: {
+          description: '  Quay panorama hướng biển.  ',
+          title: '  Hải đăng Vũng Tàu  ',
+          type: FlightPlanTemplatePoiType.VIDEO,
+        },
+      }),
+    ).toEqual({
+      poi: {
+        description: 'Quay panorama hướng biển.',
+        title: 'Hải đăng Vũng Tàu',
+        type: FlightPlanTemplatePoiType.VIDEO,
+      },
+    });
+    expect(updateFlightPlanTemplateWaypointPoiSchema.parse({ poi: null })).toEqual({ poi: null });
+    expect(
+      updateFlightPlanTemplateWaypointPoiSchema.safeParse({
+        poi: { title: 'Điểm', type: 'TRANSITION' },
+      }).success,
+    ).toBe(false);
+    expect(
+      updateFlightPlanTemplateWaypointPoiSchema.safeParse({
+        poi: { title: '   ', type: 'PHOTO' },
+      }).success,
+    ).toBe(false);
+    expect(
+      updateFlightPlanTemplateWaypointPoiSchema.safeParse({
+        poi: { title: 'x'.repeat(161), type: 'SCENIC' },
+      }).success,
+    ).toBe(false);
+    expect(
+      updateFlightPlanTemplateWaypointPoiSchema.safeParse({
+        poi: { description: 'x'.repeat(1001), title: 'Điểm', type: 'VIDEO' },
       }).success,
     ).toBe(false);
   });

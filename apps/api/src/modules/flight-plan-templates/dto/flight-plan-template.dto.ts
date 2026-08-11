@@ -9,6 +9,7 @@ import { flightPlanIdSchema } from '@api/modules/flight-plans/dto/flight-plan-id
 import {
   FlightPlanTemplateCategory,
   FlightPlanTemplateDiscoverySort,
+  FlightPlanTemplatePoiType,
 } from '../entities/flight-plan-template.enums';
 
 const templateNameSchema = z
@@ -25,6 +26,24 @@ const templateDescriptionSchema = z
 
 export const flightPlanTemplateIdSchema = flightPlanIdSchema;
 export const flightPlanTemplateVersionIdSchema = flightPlanIdSchema;
+export const flightPlanTemplateWaypointIdSchema = flightPlanIdSchema;
+
+const flightPlanTemplatePoiSchema = z
+  .object({
+    type: z.nativeEnum(FlightPlanTemplatePoiType),
+    title: z.string().trim().min(1, 'must not be empty').max(160),
+    description: z
+      .string()
+      .trim()
+      .max(1000)
+      .transform((value) => (value.length === 0 ? null : value))
+      .optional(),
+  })
+  .strict();
+
+export const updateFlightPlanTemplateWaypointPoiSchema = z
+  .object({ poi: z.union([flightPlanTemplatePoiSchema, z.null()]) })
+  .strict();
 
 export const createFlightPlanTemplateSchema = z
   .object({
@@ -125,6 +144,10 @@ export type CreateFlightPlanTemplateDto = z.output<typeof createFlightPlanTempla
 export type DiscoverFlightPlanTemplatesDto = z.output<typeof discoverFlightPlanTemplatesSchema>;
 export type FlightPlanTemplateId = z.output<typeof flightPlanTemplateIdSchema>;
 export type FlightPlanTemplateVersionId = z.output<typeof flightPlanTemplateVersionIdSchema>;
+export type FlightPlanTemplateWaypointId = z.output<typeof flightPlanTemplateWaypointIdSchema>;
 export type ListFlightPlanTemplatesDto = z.output<typeof listFlightPlanTemplatesSchema>;
 export type UpdateFlightPlanTemplateDto = z.output<typeof updateFlightPlanTemplateSchema>;
 export type UseFlightPlanTemplateDto = z.output<typeof useFlightPlanTemplateSchema>;
+export type UpdateFlightPlanTemplateWaypointPoiDto = z.output<
+  typeof updateFlightPlanTemplateWaypointPoiSchema
+>;

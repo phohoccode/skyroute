@@ -1,13 +1,15 @@
 import type { EntityManager } from 'typeorm';
 
 import type { WaypointInputDto } from '@api/modules/flight-plans/dto/flight-plan.dto';
-import type { WaypointResponse } from '@api/modules/flight-plans/dto/flight-plan.response';
 import { WaypointType } from '@api/modules/flight-plans/entities/flight-plan.enums';
 import {
   fromWaypointPointWkt,
   toWaypointPointWkt,
   WAYPOINT_GEOMETRY_FROM_WKT_SQL,
 } from '@api/modules/flight-plans/waypoint-location';
+
+import type { FlightPlanTemplateWaypointResponse } from './dto/flight-plan-template.response';
+import { FlightPlanTemplatePoiType } from './entities/flight-plan-template.enums';
 
 type WaypointRow = Readonly<Record<string, unknown>>;
 
@@ -32,6 +34,22 @@ function numberValue(row: WaypointRow, key: string): number {
   return value;
 }
 
+function nullableStringValue(row: WaypointRow, key: string): string | null {
+  return row[key] === null ? null : stringValue(row, key);
+}
+
+function poiType(row: WaypointRow): FlightPlanTemplatePoiType | null {
+  if (row.poi_type === null) return null;
+  if (
+    row.poi_type === FlightPlanTemplatePoiType.VIDEO ||
+    row.poi_type === FlightPlanTemplatePoiType.PHOTO ||
+    row.poi_type === FlightPlanTemplatePoiType.SCENIC
+  ) {
+    return row.poi_type;
+  }
+  throw new Error('Expected template waypoint POI type');
+}
+
 function waypointType(row: WaypointRow): WaypointType {
   if (row.type === WaypointType.HOME || row.type === WaypointType.WAYPOINT) return row.type;
   throw new Error('Expected template waypoint type');
@@ -41,10 +59,11 @@ export class FlightPlanTemplateWaypointStore {
   public async list(
     manager: EntityManager,
     versionId: string,
-  ): Promise<readonly WaypointResponse[]> {
+  ): Promise<readonly FlightPlanTemplateWaypointResponse[]> {
     const result = rows(
       (await manager.query(
         `SELECT \`id\`, \`order\`, \`altitude_meters\`, \`speed_mps\`, \`hover_seconds\`, \`type\`,
+                \`poi_type\`, \`poi_title\`, \`poi_description\`,
                 ST_AsText(\`geometry\`, 'axis-order=long-lat') AS \`geometry_wkt\`
            FROM \`flight_plan_template_version_waypoints\`
           WHERE \`version_id\` = ?
@@ -55,6 +74,7 @@ export class FlightPlanTemplateWaypointStore {
 
     return result.map((row) => {
       const location = fromWaypointPointWkt(stringValue(row, 'geometry_wkt'));
+      const type = poiType(row);
       return {
         id: stringValue(row, 'id'),
         order: numberValue(row, 'order'),
@@ -64,6 +84,14 @@ export class FlightPlanTemplateWaypointStore {
         speedMps: stringValue(row, 'speed_mps'),
         hoverSeconds: stringValue(row, 'hover_seconds'),
         type: waypointType(row),
+        poi:
+          type === null
+            ? null
+            : {
+                description: nullableStringValue(row, 'poi_description'),
+                title: stringValue(row, 'poi_title'),
+                type,
+              },
       };
     });
   }

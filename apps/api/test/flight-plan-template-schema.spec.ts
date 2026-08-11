@@ -4,6 +4,7 @@ import { getMetadataArgsStorage, type QueryRunner } from 'typeorm';
 import { AddFlightPlanTemplatePublishing1784554000000 } from '@api/database/migrations/1784554000000-AddFlightPlanTemplatePublishing';
 import { AddFlightPlanTemplateDiscovery1784555000000 } from '@api/database/migrations/1784555000000-AddFlightPlanTemplateDiscovery';
 import { AddFlightPlanTemplatePersonalLibrary1784556000000 } from '@api/database/migrations/1784556000000-AddFlightPlanTemplatePersonalLibrary';
+import { AddFlightPlanTemplateWaypointPoi1784557000000 } from '@api/database/migrations/1784557000000-AddFlightPlanTemplateWaypointPoi';
 import { FlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/flight-plan-template.entity';
 import { FlightPlanTemplateVersion } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version.entity';
 import { FlightPlanTemplateVersionWaypoint } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version-waypoint.entity';
@@ -114,5 +115,29 @@ describe('flight plan template publishing schema', () => {
     expect(
       getMetadataArgsStorage().tables.find((item) => item.target === SavedFlightPlanTemplate)?.name,
     ).toBe('saved_flight_plan_templates');
+  });
+
+  it('adds nullable waypoint POI metadata without fake backfill and removes it safely', async () => {
+    const queries: string[] = [];
+    const queryRunner = {
+      query: (query: string) => {
+        queries.push(query);
+        return Promise.resolve([]);
+      },
+    } as unknown as QueryRunner;
+    const migration = new AddFlightPlanTemplateWaypointPoi1784557000000();
+
+    await migration.up(queryRunner);
+    const schema = queries.join('\n');
+    expect(schema).toContain("ADD COLUMN `poi_type` ENUM('VIDEO', 'PHOTO', 'SCENIC') NULL");
+    expect(schema).toContain('ADD COLUMN `poi_title` VARCHAR(160) NULL');
+    expect(schema).toContain('ADD COLUMN `poi_description` VARCHAR(1000) NULL');
+    expect(schema).toContain('chk_template_version_waypoints_poi_complete');
+    expect(schema).not.toContain('UPDATE `flight_plan_template_version_waypoints`');
+
+    await migration.down(queryRunner);
+    const rollback = queries.join('\n');
+    expect(rollback).toContain('DROP CHECK `chk_template_version_waypoints_poi_complete`');
+    expect(rollback).toContain('DROP COLUMN `poi_type`');
   });
 });

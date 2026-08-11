@@ -56,6 +56,17 @@ export function invalidateTemplateVersionDraft(
   return invalidate(queryClient, [flightPlanTemplateQueryKeys.versions(templateId)]);
 }
 
+export function invalidateTemplateWaypointPoi(
+  queryClient: QueryClient,
+  templateId: string,
+  versionId: string,
+): Promise<void> {
+  return invalidate(queryClient, [
+    flightPlanTemplateQueryKeys.version(templateId, versionId),
+    flightPlanTemplateQueryKeys.versions(templateId),
+  ]);
+}
+
 export function invalidateTemplateVersionPublished(
   queryClient: QueryClient,
   templateId: string,

@@ -826,6 +826,35 @@ VÀ THIẾT KẾ UI/UX**
 5. Pagination/URL/map lifecycle/request count ổn định; không N+1 HTTP hoặc SQL collection load.
 6. Backend/frontend/runtime cross-user tests, responsive/accessibility checks, format, lint, type-check, full tests, verifiers và production build đạt gate; dừng trước Phase 3.
 
+### 4.13.4. Template Points of Interest / Điểm nổi bật — Phase 3A
+
+**Mức ưu tiên:** Giai đoạn 2 - Phase 3A được phê duyệt riêng \| **Mục tiêu:** Bổ sung hướng dẫn nội dung tùy chọn cho waypoint của từng Template Version mà không biến Template thành hệ thống địa điểm cộng đồng hoặc làm thay đổi an toàn chuyến bay.
+
+| **Hạng mục** | **Đặc tả** |
+|---|---|
+| Source of truth | POI là enrichment tùy chọn của `FlightPlanTemplateVersionWaypoint`. Không tạo route point, bảng địa điểm toàn cục hoặc bản sao trên Template root/Flight Plan nguồn. Tọa độ POI chính là tọa độ waypoint. |
+| Taxonomy | Một type chính: `VIDEO`, `PHOTO`, `SCENIC`; waypoint điều hướng bình thường có `poi = null`. Không có `TRANSITION` vì chuyển hướng là route mechanics, không phải nội dung nổi bật. HOME có thể được ghi chú như các waypoint khác. |
+| Nội dung | POI có title sau trim dài 1-160 ký tự và description plain text nullable tối đa 1000 ký tự. Không Markdown/HTML/media. `hoverSeconds` hiện có tiếp tục là thời gian route operational; không thêm recommended-hover trùng nghĩa. |
+| Version immutability | Chỉ waypoint thuộc đúng `pendingVersionId` của owner được cập nhật hoặc clear POI. Current/published/historical version luôn read-only, kể cả template đã unpublish. Muốn thay POI phải tạo pending version mới rồi publish. |
+| Snapshot/publish | Pending mới từ Flight Plan có POI rỗng và không mutate source plan. Trước publish chỉ owner thấy; publish chuyển current pointer atomically, công khai POI của version mới và giữ version/provenance cũ nguyên vẹn. |
+| Public DTO | Summary trả `poiCount` của current version; detail/version trả nested `poi: { type, title, description } | null` cùng waypoint. Không trả source plan note, owner ID/email, device/provider/analysis/safety data. |
+| Authorization | Mọi API yêu cầu auth. Endpoint update kiểm tra owner, template-version và waypoint-version ở backend; ID sai bị che phù hợp, version không pending trả state conflict. Non-owner không có edit control. |
+| UI/UX | Discovery card chỉ hiển thị số “điểm nổi bật”. Detail trình bày danh sách theo route order bằng nhãn tiếng Việt, fallback cho waypoint thường và nội dung empty nhẹ. Owner chỉnh pending version bằng editor danh sách + map chỉ đọc; list/marker đồng bộ selection, không kéo/xóa/thay geometry. |
+| Use-template | POI chỉ thuộc Template Version và không được copy vào Flight Plan persistence trong Phase 3A. Operational route vẫn được copy như cũ; Flight Plan mới phải kiểm tra Restricted Zones, weather, Safety Rules và chạy Analysis hiện hành. |
+| Metrics/performance | Publish POI không đổi `saveCount/useCount`; tạo Flight Plan thành công mới tăng use. POI tải cùng waypoint, không request theo POI; list count dùng aggregate bounded, không N+1 và không index title/description khi chưa search/filter. |
+| Backward compatibility | Migration forward-only thêm cột nullable; version cũ có POI null vẫn hợp lệ, không fake backfill và không đổi coordinates, current/pending pointer hoặc provenance. `down()` chỉ bỏ các cột mới. |
+
+**Ngoài phạm vi Phase 3A:** cover/POI image, gallery/video/upload, verified flight, rating/review/comment, POI search/filter/ranking, global place catalog, recommendation và mọi social/community workflow.
+
+**Tiêu chí nghiệm thu Phase 3A:**
+
+1. Existing version migrate an toàn với POI null; geometry, lifecycle và provenance không đổi.
+2. Owner tạo pending V2, thêm/sửa/clear POI; non-owner, wrong version/waypoint và current/published version không mutation được.
+3. Trước publish V2 chỉ owner thấy metadata; sau publish public summary/detail hiển thị đúng count, title/type/description và V1 vẫn bất biến.
+4. Flight Plan cũ giữ V1, use mới trỏ V2; POI không copy vào Flight Plan và không thay đổi route duration, Restricted Zones, weather, Safety Rules hoặc Analysis.
+5. Public content được React escape, không raw HTML/private fields; UI tiếng Việt, keyboard/list usable không cần map, responsive và có error/loading/read-only states.
+6. Migration/runtime cross-user, API/Web tests, format, lint, type-check, full tests, verifiers và production build đạt gate; dừng trước Phase 3B.
+
 # 5. Luồng nghiệp vụ tổng thể
 
 ## 5.1 Luồng tạo và đánh giá kế hoạch bay
