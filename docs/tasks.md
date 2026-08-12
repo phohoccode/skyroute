@@ -398,6 +398,23 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Hoàn thành khi:** pending waypoint POI optional được owner quản lý an toàn; published versions bất biến; public current version hiển thị đúng metadata/count; V1/V2 provenance, metrics, route và safety behavior không regression; migration/tests/build/QA đạt gate hoặc limitation môi trường được ghi rõ.
 
+# M21 — Template Media / Cover / Gallery (Giai đoạn 2 Phase 3B)
+
+**Depends on:** source implementation của `M16`, `M18`, `M19`, `M20`; M15/browser evidence còn mở không chặn media presentation work đã được change management phê duyệt.
+**Ngoài phạm vi:** video/streaming, POI-specific media (defer 3B.1), verified flight, rating/review/comment/like, recommendation và social/community.
+
+- [x] [P0] `M21.1` Audit docs/source/storage/upload/scanner/baseline; khóa media ownership, limits, variants, privacy, POI decision và cập nhật canonical docs trước code.
+- [x] [P0] `M21.2` Tạo migration/entity media + composite Cover FK forward-only, preserve Template/version/POI/library/provenance và schema verifier.
+- [x] [P0] `M21.3` Implement image decode/re-encode sanitized variants, MIME/extension/pixel validation, EXIF stripping và centralized config.
+- [x] [P0] `M21.4` Implement private S3 media adapter, server-generated keys, short-lived signed delivery và cleanup failure paths.
+- [x] [P0] `M21.5` Implement owner upload/edit/reorder/set Cover/remove API, gallery limit/concurrency, lifecycle/privacy và public-safe summary/detail DTO.
+- [x] [P0] `M21.6` Implement owner Gallery manager, shared uploader, Cover cards, public Gallery/lightbox, responsive/a11y và scoped cache invalidation.
+- [x] [P0] `M21.7` Bổ sung processor/storage/migration/API/Web/security/regression tests cho formats, spoofing, EXIF, IDOR, Cover/order/privacy/counters/version/POI.
+- [x] [P0] `M21.8` Chạy runtime owner/viewer + MySQL/MinIO, migration/check, full validation/build/verifiers/browser QA nếu khả dụng và cleanup fixture.
+- [x] [P0] `M21.9` Đối chiếu acceptance criteria, cập nhật evidence/inventory/core docs, đánh dấu duy nhất M21 đạt gate và dừng trước Phase 3C.
+
+**Hoàn thành khi:** Gallery/Cover optional hoạt động end-to-end bằng sanitized private objects và signed delivery; ownership/privacy/lifecycle/cleanup đạt gate; public payload/accessibility/performance đúng contract; metrics/version/POI/provenance/safety không regression; không triển khai video/verified/social.
+
 # Task đầu tiên đề xuất
 
 `M0.1 — Khởi tạo workspace cho apps/web và apps/api` là task đầu tiên.

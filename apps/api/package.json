@@ -79,10 +79,12 @@
     "verify:m16-template-core": "pnpm exec vitest run --config test/vitest.config.ts test/flight-plan-template.dto.spec.ts test/flight-plan-template-schema.spec.ts test/flight-plan-template.service.spec.ts",
     "verify:m18-personal-library": "pnpm exec vitest run --config test/vitest.config.ts test/flight-plan-template.dto.spec.ts test/flight-plan-template-schema.spec.ts test/flight-plan-template.service.spec.ts test/flight-plan-template-response.spec.ts test/flight-plan-template-library.service.spec.ts test/flight-plan-template-version.service.spec.ts && ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m18-personal-library.ts",
     "verify:m19-template-hardening": "pnpm exec vitest run --config test/vitest.config.ts test/flight-plan-template.dto.spec.ts test/flight-plan-template-schema.spec.ts test/flight-plan-template.service.spec.ts test/flight-plan-template-response.spec.ts test/flight-plan-template-library.service.spec.ts test/flight-plan-template-version.service.spec.ts test/flight-plan-template-metrics.spec.ts && ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m18-personal-library.ts",
-    "verify:m20-template-poi": "pnpm exec vitest run --config test/vitest.config.ts test/flight-plan-template.dto.spec.ts test/flight-plan-template-schema.spec.ts test/flight-plan-template.service.spec.ts test/flight-plan-template-response.spec.ts test/flight-plan-template-library.service.spec.ts test/flight-plan-template-version.service.spec.ts test/flight-plan-template-metrics.spec.ts && ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m18-personal-library.ts"
+    "verify:m20-template-poi": "pnpm exec vitest run --config test/vitest.config.ts test/flight-plan-template.dto.spec.ts test/flight-plan-template-schema.spec.ts test/flight-plan-template.service.spec.ts test/flight-plan-template-response.spec.ts test/flight-plan-template-library.service.spec.ts test/flight-plan-template-version.service.spec.ts test/flight-plan-template-metrics.spec.ts && ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m18-personal-library.ts",
+    "verify:m21-template-media": "pnpm exec vitest run --config test/vitest.config.ts test/flight-plan-template.dto.spec.ts test/flight-plan-template-schema.spec.ts test/flight-plan-template-image-processor.spec.ts test/flight-plan-template-media-storage.spec.ts test/flight-plan-template.service.spec.ts test/flight-plan-template-response.spec.ts test/flight-plan-template-library.service.spec.ts test/flight-plan-template-version.service.spec.ts test/flight-plan-template-metrics.spec.ts && ts-node --require tsconfig-paths/register --project scripts/tsconfig.json scripts/verify-m21-template-media.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.990.0",
+    "@aws-sdk/s3-request-presigner": "3.990.0",
     "@nestjs/common": "^11.1.28",
     "@nestjs/config": "4.0.4",
     "@nestjs/core": "^11.1.28",
@@ -98,6 +100,7 @@
     "mysql2": "3.23.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "sharp": "0.34.5",
     "typeorm": "1.1.0",
     "zod": "4.4.3"
   },

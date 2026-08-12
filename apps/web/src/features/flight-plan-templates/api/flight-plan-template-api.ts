@@ -15,6 +15,8 @@ import type {
   UseFlightPlanTemplateInput,
   UseFlightPlanTemplateResponse,
   UpdateFlightPlanTemplateWaypointPoiInput,
+  FlightPlanTemplateMedia,
+  UpdateFlightPlanTemplateMediaInput,
 } from '../types';
 
 export const flightPlanTemplateQueryKeys = {
@@ -280,4 +282,64 @@ export function updateFlightPlanTemplateWaypointPoi(
       method: 'PATCH',
     },
   );
+}
+
+export function uploadFlightPlanTemplateMedia(
+  request: RequestWithSession,
+  id: string,
+  input: Readonly<{ altText: string; caption?: string; file: File }>,
+): Promise<FlightPlanTemplateMedia> {
+  const body = new FormData();
+  body.set('file', input.file);
+  body.set('altText', input.altText);
+  if (input.caption !== undefined) body.set('caption', input.caption);
+  return request<FlightPlanTemplateMedia>(`/flight-plan-templates/${id}/media`, {
+    body,
+    method: 'POST',
+  });
+}
+
+export function updateFlightPlanTemplateMedia(
+  request: RequestWithSession,
+  id: string,
+  mediaId: string,
+  input: UpdateFlightPlanTemplateMediaInput,
+): Promise<FlightPlanTemplateMedia> {
+  return request<FlightPlanTemplateMedia>(`/flight-plan-templates/${id}/media/${mediaId}`, {
+    body: JSON.stringify(input),
+    headers: JSON_REQUEST_HEADERS,
+    method: 'PATCH',
+  });
+}
+
+export function setFlightPlanTemplateCover(
+  request: RequestWithSession,
+  id: string,
+  mediaId: string,
+): Promise<FlightPlanTemplateMedia> {
+  return request<FlightPlanTemplateMedia>(`/flight-plan-templates/${id}/cover`, {
+    body: JSON.stringify({ mediaId }),
+    headers: JSON_REQUEST_HEADERS,
+    method: 'PUT',
+  });
+}
+
+export function reorderFlightPlanTemplateMedia(
+  request: RequestWithSession,
+  id: string,
+  mediaIds: readonly string[],
+): Promise<readonly FlightPlanTemplateMedia[]> {
+  return request<readonly FlightPlanTemplateMedia[]>(`/flight-plan-templates/${id}/media/order`, {
+    body: JSON.stringify({ mediaIds }),
+    headers: JSON_REQUEST_HEADERS,
+    method: 'PUT',
+  });
+}
+
+export function removeFlightPlanTemplateMedia(
+  request: RequestWithSession,
+  id: string,
+  mediaId: string,
+): Promise<void> {
+  return request<void>(`/flight-plan-templates/${id}/media/${mediaId}`, { method: 'DELETE' });
 }

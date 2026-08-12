@@ -24,6 +24,7 @@ import { runtimeOperationsConfig } from '@api/config/runtime-operations.config';
 import { securityRateLimitConfig } from '@api/config/security-rate-limit.config';
 import { weatherConfig } from '@api/config/weather.config';
 import { terrainConfig } from '@api/config/terrain.config';
+import { templateMediaConfig } from '@api/config/template-media.config';
 import { databaseConfig } from '@api/database/database.config';
 import { AuthModule } from '@api/modules/auth/auth.module';
 import { AnalysesModule } from '@api/modules/analyses/analyses.module';
@@ -63,6 +64,7 @@ import { GeocodingModule } from '@api/modules/geocoding/geocoding.module';
         securityRateLimitConfig,
         weatherConfig,
         terrainConfig,
+        templateMediaConfig,
         objectStorageConfig,
         passwordHashConfig,
         jwtConfig,

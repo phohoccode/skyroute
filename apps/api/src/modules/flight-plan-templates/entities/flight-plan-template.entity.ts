@@ -15,6 +15,7 @@ import { User } from '@api/modules/users/entities/user.entity';
 
 import { FlightPlanTemplateCategory, FlightPlanTemplateStatus } from './flight-plan-template.enums';
 import { FlightPlanTemplateVersion } from './flight-plan-template-version.entity';
+import { FlightPlanTemplateMedia } from './flight-plan-template-media.entity';
 
 @Entity({ name: 'flight_plan_templates' })
 @Index('idx_flight_plan_templates_owner_deleted_updated_id', [
@@ -86,6 +87,9 @@ export class FlightPlanTemplate {
   @JoinColumn({ name: 'pending_version_id', referencedColumnName: 'id' })
   public pendingVersion!: FlightPlanTemplateVersion | null;
 
+  @Column({ name: 'cover_media_id', type: 'bigint', unsigned: true, nullable: true })
+  public coverMediaId!: string | null;
+
   @Column({ name: 'published_at', type: 'datetime', precision: 3, nullable: true })
   public publishedAt!: Date | null;
 
@@ -111,4 +115,7 @@ export class FlightPlanTemplate {
 
   @OneToMany(() => FlightPlanTemplateVersion, (version) => version.template)
   public versions!: FlightPlanTemplateVersion[];
+
+  @OneToMany(() => FlightPlanTemplateMedia, (media) => media.template)
+  public media!: FlightPlanTemplateMedia[];
 }

@@ -27,6 +27,43 @@ const templateDescriptionSchema = z
 export const flightPlanTemplateIdSchema = flightPlanIdSchema;
 export const flightPlanTemplateVersionIdSchema = flightPlanIdSchema;
 export const flightPlanTemplateWaypointIdSchema = flightPlanIdSchema;
+export const flightPlanTemplateMediaIdSchema = flightPlanIdSchema;
+
+const templateMediaAltTextSchema = z.string().trim().min(1).max(300);
+const templateMediaCaptionSchema = z
+  .string()
+  .trim()
+  .max(1000)
+  .transform((value) => (value.length === 0 ? null : value));
+
+export const uploadFlightPlanTemplateMediaSchema = z
+  .object({
+    altText: templateMediaAltTextSchema,
+    caption: templateMediaCaptionSchema.optional(),
+  })
+  .strict();
+
+export const updateFlightPlanTemplateMediaSchema = z
+  .object({
+    altText: templateMediaAltTextSchema.optional(),
+    caption: z.union([templateMediaCaptionSchema, z.null()]).optional(),
+  })
+  .strict()
+  .refine((value) => value.altText !== undefined || value.caption !== undefined, {
+    message: 'provide at least one updatable field',
+  });
+
+export const setFlightPlanTemplateCoverSchema = z
+  .object({ mediaId: flightPlanTemplateMediaIdSchema })
+  .strict();
+
+export const reorderFlightPlanTemplateMediaSchema = z
+  .object({ mediaIds: z.array(flightPlanTemplateMediaIdSchema).min(1).max(20) })
+  .strict()
+  .refine((value) => new Set(value.mediaIds).size === value.mediaIds.length, {
+    message: 'mediaIds must not contain duplicates',
+    path: ['mediaIds'],
+  });
 
 const flightPlanTemplatePoiSchema = z
   .object({
@@ -145,9 +182,16 @@ export type DiscoverFlightPlanTemplatesDto = z.output<typeof discoverFlightPlanT
 export type FlightPlanTemplateId = z.output<typeof flightPlanTemplateIdSchema>;
 export type FlightPlanTemplateVersionId = z.output<typeof flightPlanTemplateVersionIdSchema>;
 export type FlightPlanTemplateWaypointId = z.output<typeof flightPlanTemplateWaypointIdSchema>;
+export type FlightPlanTemplateMediaId = z.output<typeof flightPlanTemplateMediaIdSchema>;
 export type ListFlightPlanTemplatesDto = z.output<typeof listFlightPlanTemplatesSchema>;
 export type UpdateFlightPlanTemplateDto = z.output<typeof updateFlightPlanTemplateSchema>;
 export type UseFlightPlanTemplateDto = z.output<typeof useFlightPlanTemplateSchema>;
 export type UpdateFlightPlanTemplateWaypointPoiDto = z.output<
   typeof updateFlightPlanTemplateWaypointPoiSchema
+>;
+export type UploadFlightPlanTemplateMediaDto = z.output<typeof uploadFlightPlanTemplateMediaSchema>;
+export type UpdateFlightPlanTemplateMediaDto = z.output<typeof updateFlightPlanTemplateMediaSchema>;
+export type SetFlightPlanTemplateCoverDto = z.output<typeof setFlightPlanTemplateCoverSchema>;
+export type ReorderFlightPlanTemplateMediaDto = z.output<
+  typeof reorderFlightPlanTemplateMediaSchema
 >;

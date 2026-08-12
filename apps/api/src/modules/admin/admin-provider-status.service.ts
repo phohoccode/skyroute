@@ -11,7 +11,7 @@ import {
   createObjectStorageClient,
   type ObjectStorageSettings,
   validateObjectStorageCredentials,
-} from '@api/modules/flight-logs/storage/s3-flight-log-object-storage.service';
+} from '@api/config/object-storage.client';
 import { DatabaseHealthIndicator } from '@api/modules/health/database-health.indicator';
 import { withHealthCheckTimeout } from '@api/modules/health/health-timeout';
 import { RedisHealthIndicator } from '@api/modules/health/redis-health.indicator';

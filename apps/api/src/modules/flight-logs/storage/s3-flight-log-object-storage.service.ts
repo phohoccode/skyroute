@@ -8,9 +8,15 @@ import {
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
-  S3Client,
 } from '@aws-sdk/client-s3';
+import type { S3Client } from '@aws-sdk/client-s3';
 import type { Readable as NodeReadable } from 'node:stream';
+import {
+  createObjectStorageClient as createSharedObjectStorageClient,
+  type ObjectStorageSettings,
+  validateObjectStorageCredentials as validateSharedObjectStorageCredentials,
+  validateObjectStorageSettings as validateSharedObjectStorageSettings,
+} from '@api/config/object-storage.client';
 import {
   FLIGHT_LOG_STORAGE_ADAPTER_VERSION,
   FlightLogStorageError,
@@ -19,14 +25,7 @@ import {
   type StoredOriginal,
 } from './flight-log-object-storage';
 
-export type ObjectStorageSettings = Readonly<{
-  accessKey: string;
-  bucket: string;
-  endpoint: string;
-  forcePathStyle: boolean;
-  region: string;
-  secretKey: string;
-}>;
+export type { ObjectStorageSettings } from '@api/config/object-storage.client';
 
 export function buildFlightLogOriginalObjectKey(
   ownerId: string,
@@ -45,35 +44,24 @@ export function buildFlightLogRejectedObjectKey(quarantineObjectKey: string): st
 }
 
 export function validateObjectStorageSettings(value: ObjectStorageSettings): void {
-  let endpoint: URL;
   try {
-    endpoint = new URL(value.endpoint);
+    validateSharedObjectStorageSettings(value);
   } catch {
     throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_CONFIGURATION_INVALID');
   }
-  if (
-    !['http:', 'https:'].includes(endpoint.protocol) ||
-    endpoint.username.length > 0 ||
-    endpoint.password.length > 0 ||
-    value.bucket.trim().length === 0 ||
-    value.region.trim().length === 0
-  )
-    throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_CONFIGURATION_INVALID');
 }
 
 export function validateObjectStorageCredentials(value: ObjectStorageSettings): void {
-  if (value.accessKey.trim().length === 0 || value.secretKey.trim().length === 0)
+  try {
+    validateSharedObjectStorageCredentials(value);
+  } catch {
     throw new FlightLogStorageError('FLIGHT_LOG_STORAGE_CONFIGURATION_INVALID');
+  }
 }
 
-export function createObjectStorageClient(value: ObjectStorageSettings): S3Client {
+export function createObjectStorageClient(value: ObjectStorageSettings) {
   validateObjectStorageSettings(value);
-  return new S3Client({
-    endpoint: value.endpoint,
-    forcePathStyle: value.forcePathStyle,
-    region: value.region,
-    credentials: { accessKeyId: value.accessKey, secretAccessKey: value.secretKey },
-  });
+  return createSharedObjectStorageClient(value);
 }
 
 @Injectable()

@@ -45,6 +45,8 @@ import { FlightPlanTemplateMetrics } from './flight-plan-template-metrics';
 import { FlightPlanTemplatePoiSection } from './flight-plan-template-poi';
 import { FlightPlanTemplateSaveButton } from './flight-plan-template-save-button';
 import { FlightPlanTemplateVersionPanel } from './flight-plan-template-version-panel';
+import { FlightPlanTemplateMediaGallery } from './flight-plan-template-media-gallery';
+import { FlightPlanTemplateMediaManager } from './flight-plan-template-media-manager';
 
 const linkButtonClassName = buttonStyles();
 const primaryLinkClassName = buttonStyles({ variant: 'primary' });
@@ -248,6 +250,12 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
             trước chuyến bay.
           </p>
         </div>
+      )}
+
+      {template.isOwner ? (
+        <FlightPlanTemplateMediaManager template={template} />
+      ) : (
+        <FlightPlanTemplateMediaGallery gallery={template.gallery} />
       )}
 
       <FlightPlanTemplateRoutePreview template={template} />

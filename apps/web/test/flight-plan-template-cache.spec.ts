@@ -8,6 +8,8 @@ import {
   invalidateTemplateVersionDraft,
   invalidateTemplateVersionPublished,
   invalidateTemplateWaypointPoi,
+  invalidateTemplateMediaDetail,
+  invalidateTemplateMediaPresentation,
 } from '@web/features/flight-plan-templates/cache/flight-plan-template-cache';
 
 describe('flight plan template cache invalidation', () => {
@@ -72,5 +74,23 @@ describe('flight plan template cache invalidation', () => {
       flightPlanTemplateQueryKeys.versions('template-1'),
     ]);
     expect(invalidatedKeys()).not.toContainEqual(flightPlanTemplateQueryKeys.all);
+  });
+
+  it('keeps gallery metadata local and expands cover changes without touching used provenance', async () => {
+    await invalidateTemplateMediaDetail(queryClient, 'template-1');
+    expect(invalidatedKeys()).toEqual([
+      flightPlanTemplateQueryKeys.mineAll,
+      flightPlanTemplateQueryKeys.detail('template-1'),
+    ]);
+
+    invalidate.mockClear();
+    await invalidateTemplateMediaPresentation(queryClient, 'template-1');
+    expect(invalidatedKeys()).toEqual([
+      flightPlanTemplateQueryKeys.publicAll,
+      flightPlanTemplateQueryKeys.mineAll,
+      flightPlanTemplateQueryKeys.savedAll,
+      flightPlanTemplateQueryKeys.detail('template-1'),
+    ]);
+    expect(invalidatedKeys()).not.toContainEqual(flightPlanTemplateQueryKeys.usedAll);
   });
 });

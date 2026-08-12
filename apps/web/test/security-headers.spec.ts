@@ -7,6 +7,14 @@ function asRecord(headers: ReturnType<typeof createWebSecurityHeaders>): Record<
   return Object.fromEntries(headers.map(({ key, value }) => [key, value]));
 }
 
+function directiveSources(policy: string, directive: string): string[] {
+  const value = policy
+    .split(';')
+    .map((entry) => entry.trim())
+    .find((entry) => entry.startsWith(`${directive} `));
+  return value?.split(/\s+/).slice(1) ?? [];
+}
+
 describe('web security headers', () => {
   it('builds a Next and MapLibre-compatible policy without wildcard or unsafe eval', () => {
     const headers = asRecord(
@@ -14,16 +22,27 @@ describe('web security headers', () => {
         apiBaseUrl: 'https://api.skyroute.example/v1',
         hstsEnabled: false,
         mapStyleUrl: 'https://maps.skyroute.example/style.json',
+        objectStorageEndpoint: 'https://storage.skyroute.example/private-path',
         production: true,
       }),
     );
     const policy = headers['Content-Security-Policy'];
+    const imageSources = directiveSources(policy, 'img-src');
+    const connectSources = directiveSources(policy, 'connect-src');
 
     expect(policy).toContain("default-src 'self'");
     expect(policy).toContain("frame-ancestors 'none'");
     expect(policy).toContain("worker-src 'self' blob:");
     expect(policy).toContain('https://api.skyroute.example');
     expect(policy).toContain('https://maps.skyroute.example');
+    expect(imageSources).toEqual([
+      "'self'",
+      'data:',
+      'blob:',
+      'https://maps.skyroute.example',
+      'https://storage.skyroute.example',
+    ]);
+    expect(connectSources).not.toContain('https://storage.skyroute.example');
     expect(policy).not.toContain("'unsafe-eval'");
     expect(policy).not.toMatch(/(?:^|\s)\*(?:\s|;|$)/);
     expect(headers['X-Content-Type-Options']).toBe('nosniff');
@@ -46,5 +65,15 @@ describe('web security headers', () => {
     );
     const policy = headers['Content-Security-Policy'];
     expect(policy).toContain(new URL(DEFAULT_MAP_STYLE_URL).origin);
+  });
+
+  it('rejects an invalid configured object-storage endpoint instead of weakening CSP', () => {
+    expect(() =>
+      createWebSecurityHeaders({
+        hstsEnabled: false,
+        objectStorageEndpoint: 'storage.skyroute.example',
+        production: true,
+      }),
+    ).toThrow('OBJECT_STORAGE_ENDPOINT must be an absolute HTTP(S) URL without credentials.');
   });
 });

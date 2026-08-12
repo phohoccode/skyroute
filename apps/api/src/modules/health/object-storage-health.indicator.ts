@@ -6,7 +6,7 @@ import {
   createObjectStorageClient,
   type ObjectStorageSettings,
   validateObjectStorageCredentials,
-} from '@api/modules/flight-logs/storage/s3-flight-log-object-storage.service';
+} from '@api/config/object-storage.client';
 
 import { withHealthCheckTimeout } from './health-timeout';
 

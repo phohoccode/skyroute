@@ -725,6 +725,17 @@ Phạm vi được phê duyệt bổ sung search title/location, category, dista
 - Chỉ pending version owner được edit; current/published/historical version read-only. Public summary/detail sẽ derive POI từ current version, historical owner preview từ pinned version. Use-template không copy POI vào Flight Plan và không thay đổi Restricted Zones, weather, Safety Rules, battery hoặc Analysis.
 - Scope M20 chỉ gồm nullable schema, strict API, public presentation, pending editor, scoped cache và regression/runtime evidence. Media, verified flight, review/rating/search/recommendation/social tiếp tục deferred.
 
+### Phase 3B Template Media — implemented
+
+- Baseline `main` tại `989e343`: worktree sạch; format check, lint, strict type-check, 55 API focused tests và 67 Web Template/POI/upload tests pass trước implementation. AWS SDK chỉ cảnh báo Node 20 support horizon, không có test failure.
+- Existing object storage là S3-compatible private bucket và config/client factory; upload abstraction/scanner/storage cụ thể đang thuộc Flight Logs. Phase 3B reuse object-storage config nhưng giữ Template adapter riêng, không import Flight Log upload/scanner service.
+- Media thuộc Template root; Cover chọn từ Gallery, không có upload pipeline thứ hai. Sanitized CARD/FULL WebP derivatives là public artifact; raw input không lưu. Limits canonical: JPEG/PNG/WebP, 8 MiB, 8 ảnh, 12.000 px/chiều, 40 MP, signed URL TTL 300 giây.
+- POI-specific media defer Phase 3B.1 vì immutable version waypoint không có cross-version identity ổn định. Scope M21 không gồm video, verified flight, rating/review/recommendation hoặc social/community.
+- Migration `AddFlightPlanTemplateMedia1784558000000` thêm Gallery entity và composite Cover FK cùng Template theo hướng forward-only. Existing Template không ảnh tiếp tục hợp lệ; runtime và CLI cùng dùng một database config, migration đã chạy idempotent trên MySQL development và `migration:check` không còn pending.
+- Backend xử lý JPEG/PNG/WebP tĩnh bằng Sharp, normalize orientation, strip EXIF, re-encode CARD/FULL WebP, lưu private object bằng server-generated key và chỉ ký URL sau ownership/visibility check. API owner hỗ trợ upload, metadata, strict reorder, set Cover và remove; DRAFT/PUBLISHED/HIDDEN mutable, ARCHIVED read-only.
+- Frontend có owner Gallery manager, shared uploader, Cover trên cards, public Gallery/lightbox, empty/error/loading states và scoped cache invalidation. Summary chỉ nhận Cover; detail mới nhận Gallery; raw key và private source data không đi qua public DTO.
+- Verifier M21 chạy trên MySQL/MinIO thật đã xác minh owner/viewer IDOR, ARCHIVED guard, Cover/order, sanitized WebP không EXIF, hai upload cạnh tranh một slot chỉ nhận một media và dọn derivative thất bại, sau đó xóa sạch row/object fixture. Final gate đạt 50 API + 59 Web focused tests, 599 API + 626 Web full tests, format/lint/type-check/build và migration check. Browser binding không khả dụng nên manual browser QA được ghi là limitation môi trường; Web/API HTTP runtime và automated accessibility tests đều đạt.
+
 ## 9. Analysis và safety report
 
 ## F08 Analysis submission, queue, retry và SSE

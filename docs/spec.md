@@ -855,6 +855,39 @@ VÀ THIẾT KẾ UI/UX**
 5. Public content được React escape, không raw HTML/private fields; UI tiếng Việt, keyboard/list usable không cần map, responsive và có error/loading/read-only states.
 6. Migration/runtime cross-user, API/Web tests, format, lint, type-check, full tests, verifiers và production build đạt gate; dừng trước Phase 3B.
 
+### 4.13.5. Template Media / Cover / Gallery — Phase 3B
+
+**Mức ưu tiên:** Giai đoạn 2 - Phase 3B được phê duyệt riêng | **Mục tiêu:** Cho phép tác giả bổ sung ảnh tĩnh public-safe cho Template mà không tạo pipeline Cover riêng, không thay đổi route/version provenance và không mở rộng sang video hay tính năng xã hội.
+
+| **Hạng mục** | **Đặc tả** |
+|---|---|
+| Source of truth | `FlightPlanTemplateMedia` là resource riêng thuộc một Template. Mọi ảnh upload đi vào Gallery; `FlightPlanTemplate.coverMediaId` chỉ chọn một media cùng Template làm Cover. Media là presentation content của Template root, không thuộc Template Version hoặc Flight Plan. |
+| Formats và limits | Chấp nhận đúng JPEG, PNG, WebP tĩnh; từ chối SVG/GIF/TIFF/BMP/HEIC, MIME/extension/signature lệch và ảnh không decode được. Tối đa 8 MiB/file, 8 ảnh/Template, 12.000 px mỗi chiều và 40 megapixel decoded. |
+| Processing | Backend dùng decoder thật để đọc ảnh, áp dụng EXIF orientation, giới hạn pixel, strip toàn bộ metadata và re-encode thành WebP sanitized. Lưu hai variant `CARD` tối đa 960×540 và `FULL` tối đa 2400×2400; không public raw original. Alpha được giữ, animated input không được hỗ trợ. |
+| Metadata | `altText` plain text sau trim dài 1-300 ký tự và bắt buộc ngay khi upload; `caption` plain text nullable tối đa 1000 ký tự. Client không được quyết định MIME, dimensions, byte size, storage key hoặc processing state. |
+| Lifecycle | Owner quản lý media của DRAFT/PUBLISHED/HIDDEN theo ownership hiện hành; ARCHIVED không nhận mutation mới. Thay Cover/caption/order là presentation update và không tạo Template Version. Xóa Cover phải clear reference an toàn; archive giữ objects, không hard-delete tự động. |
+| Visibility | Owner nhận signed URL ngắn hạn cho media private. Non-owner chỉ nhận media khi Template `PUBLISHED`. DRAFT/HIDDEN/ARCHIVED/unpublished không cấp URL public mới; URL đã cấp có TTL tối đa 5 phút. Bucket không public. DB không lưu signed URL. |
+| Public DTO | Summary chỉ trả Cover presentation `{ id, url, width, height, altText } | null`, không trả Gallery. Detail trả Gallery đã sort cùng Cover. Không trả storage key/bucket, raw filename, EXIF, scanner/processor internals hoặc owner ID/email. |
+| Upload/storage consistency | Storage key do server tạo dưới namespace Template. Sanitized variants được upload trước DB commit; DB failure/race phải xóa objects đã upload. DB row chỉ được tạo sau processing + storage thành công. |
+| Authorization | Mọi mutation kiểm tra owner và media-template relation tại backend. Composite database FK bảo đảm Cover thuộc đúng Template. Cross-template media ID, duplicate reorder ID và foreign media bị từ chối/masked. |
+| UI/UX | Owner detail có shared `FileDropzone`, multi-select trong remaining limit, Gallery manager, edit alt/caption, Set Cover, move left/right và remove confirmation. Discovery card dùng Cover với route fallback; detail có gallery + keyboard accessible preview dialog. |
+| Cache/performance | Discovery không tải Gallery metadata, chỉ Cover. Detail tải Gallery trong cùng response, không per-image metadata request. Signed asset URL là request ảnh bình thường; upload/cover/reorder/remove invalidates đúng list/detail/library, không invalidate Flight Plan/Analysis. |
+| Backward compatibility | Migration forward-only tạo media table và nullable Cover FK; Template cũ tiếp tục hợp lệ với `cover = null`, không fake data, không đổi current/pending version, POI, Saved/Used hoặc provenance. |
+
+**Quyết định POI media:** Phase 3B chỉ triển khai Cover + Template Gallery. Association tới `FlightPlanTemplateVersionWaypoint` được defer thành Phase 3B.1 vì waypoint identity là version-scoped; không dùng array index và không làm suy yếu published-version immutability.
+
+**Ngoài phạm vi Phase 3B:** video/streaming/YouTube, POI image attachment, verified flight/badge, rating/review/comment/like, creator profile, AI tagging, recommendation và social/community feed.
+
+**Tiêu chí nghiệm thu Phase 3B:**
+
+1. Existing Template migrate an toàn với Cover null; Gallery và Cover relation đúng Template, không có pipeline upload Cover thứ hai.
+2. JPEG/PNG/WebP hợp lệ được decode, normalize orientation, strip EXIF/GPS và lưu thành sanitized WebP variants; spoofed/SVG/corrupt/oversize/over-pixel bị từ chối bằng lỗi chuẩn.
+3. Owner upload/edit/reorder/set Cover/remove được; non-owner và cross-template IDs bị chặn; gallery limit an toàn dưới concurrency.
+4. DRAFT/HIDDEN/ARCHIVED media không public; PUBLISHED media hiển thị qua signed URL ngắn hạn, unpublish chặn cấp URL mới; public DTO không lộ storage internals.
+5. Discovery chỉ có Cover summary và fallback; detail Gallery đúng order/alt/caption, lightbox keyboard/focus accessible, mobile và 200% zoom không overflow.
+6. Media mutation không đổi saveCount/useCount, Template Version/POI/provenance hoặc behavior Restricted Zones/Analysis; failure paths không để READY ghost hoặc orphan objects trong scenario đã test.
+7. Migration/runtime cross-user/storage, API/Web/security tests, format, lint, type-check, full tests, verifiers và production build đạt gate; dừng trước Phase 3C.
+
 # 5. Luồng nghiệp vụ tổng thể
 
 ## 5.1 Luồng tạo và đánh giá kế hoạch bay

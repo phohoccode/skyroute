@@ -8,6 +8,7 @@ import type {
 export type FlightPlanTemplateListItem = Readonly<{
   author: Readonly<{ displayName: string }>;
   category: FlightPlanTemplateCategory;
+  cover: FlightPlanTemplateCover | null;
   createdAt: string;
   description: string | null;
   id: string;
@@ -53,8 +54,26 @@ export type FlightPlanTemplatePoi = Readonly<{
 export type FlightPlanTemplateWaypoint = FlightPlanWaypoint &
   Readonly<{ poi: FlightPlanTemplatePoi | null }>;
 
+export type FlightPlanTemplateCover = Readonly<{
+  altText: string;
+  height: number;
+  id: string;
+  url: string;
+  width: number;
+}>;
+
+export type FlightPlanTemplateMedia = FlightPlanTemplateCover &
+  Readonly<{
+    caption: string | null;
+    fullUrl: string;
+    sortOrder: number;
+  }>;
+
 export type FlightPlanTemplate = FlightPlanTemplateListItem &
-  Readonly<{ waypoints: readonly FlightPlanTemplateWaypoint[] }>;
+  Readonly<{
+    gallery: readonly FlightPlanTemplateMedia[];
+    waypoints: readonly FlightPlanTemplateWaypoint[];
+  }>;
 
 export type FlightPlanTemplatePrivateListFilter = Readonly<{
   page: number;
@@ -138,4 +157,9 @@ export type CreateFlightPlanTemplateVersionInput = Readonly<{ sourceFlightPlanId
 
 export type UpdateFlightPlanTemplateWaypointPoiInput = Readonly<{
   poi: FlightPlanTemplatePoi | null;
+}>;
+
+export type UpdateFlightPlanTemplateMediaInput = Readonly<{
+  altText?: string;
+  caption?: string | null;
 }>;

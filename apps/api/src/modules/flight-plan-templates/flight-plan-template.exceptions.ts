@@ -1,4 +1,9 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 
 import { API_ERROR_CODES } from '@api/common/http/api-error-response';
 
@@ -52,6 +57,39 @@ export class FlightPlanTemplateVersionNotFoundException extends NotFoundExceptio
     super({
       code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_VERSION_NOT_FOUND,
       message: 'Flight plan template version was not found',
+    });
+  }
+}
+
+export class FlightPlanTemplateMediaNotFoundException extends NotFoundException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_MEDIA_NOT_FOUND,
+      message: 'Flight plan template media was not found',
+    });
+  }
+}
+
+export class FlightPlanTemplateMediaInvalidException extends BadRequestException {
+  public constructor(message = 'The image file is invalid or unsupported') {
+    super({ code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_MEDIA_INVALID, message });
+  }
+}
+
+export class FlightPlanTemplateMediaLimitExceededException extends ConflictException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_MEDIA_LIMIT_EXCEEDED,
+      message: 'This template has reached its image limit',
+    });
+  }
+}
+
+export class FlightPlanTemplateMediaStorageException extends ServiceUnavailableException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_MEDIA_STORAGE_FAILED,
+      message: 'Template image storage is temporarily unavailable',
     });
   }
 }

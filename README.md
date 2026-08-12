@@ -101,7 +101,7 @@ social không thuộc Template Core.
 Tab Khám phá hỗ trợ tìm theo tên hoặc location đã xác định, lọc category/quãng đường/thời lượng,
 sắp xếp mới nhất hoặc được dùng nhiều nhất, giữ bộ lọc trong URL và xem kết quả trên cards cùng
 bản đồ. Số lượt dùng lấy từ Flight Plan đã tạo thật. Phase 2B bổ sung Save/Unsave, “Đã lưu”,
-“Đã sử dụng” và pending route version. Phase 2C chuẩn hóa số lượt lưu/sử dụng, cache và các trạng thái UX; evidence nằm tại [docs/m19-template-metrics-ux-hardening.md](docs/m19-template-metrics-ux-hardening.md). Rating/review/media/recommendation vẫn ngoài phạm vi.
+“Đã sử dụng” và pending route version. Phase 2C chuẩn hóa số lượt lưu/sử dụng, cache và các trạng thái UX; evidence nằm tại [docs/m19-template-metrics-ux-hardening.md](docs/m19-template-metrics-ux-hardening.md). Phase 3B bổ sung Cover/Gallery ảnh private với sanitized WebP và signed delivery; rating/review/recommendation vẫn ngoài phạm vi.
 
 ### Nhật ký chuyến bay
 
@@ -306,6 +306,10 @@ lưu credential phiên trong `sessionStorage`, vì vậy bảo vệ chống XSS 
 | `OBJECT_STORAGE_SECRET_KEY`       |       Có | Secret key                       | Giá trị local riêng     |
 | `OBJECT_STORAGE_BUCKET`           |       Có | Bucket flight log                | `skyroute`              |
 | `OBJECT_STORAGE_FORCE_PATH_STYLE` |       Có | Tương thích MinIO                | `true`                  |
+
+Web server/build cũng nhận `OBJECT_STORAGE_ENDPOINT` (không chứa credential) để cho phép đúng
+origin signed Template Media trong CSP `img-src`. Giá trị này phải khớp endpoint browser truy cập
+được mà API dùng để ký URL; local là `http://localhost:9000`.
 
 Giữ `DB_PORT/DB_DATABASE/DB_PASSWORD` đồng bộ với
 `MYSQL_HOST_PORT/MYSQL_DATABASE/MYSQL_ROOT_PASSWORD` trong `.env.docker`. Credential production

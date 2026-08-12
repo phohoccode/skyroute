@@ -85,7 +85,10 @@ NEXT_PUBLIC_MAP_DEBUG=0
 public URLs for its target environment. `NEXT_PUBLIC_ALLOW_INDEXING` must remain `false` for local,
 staging, and preview builds. Set it to `true` only for the main production deployment together with
 an HTTPS `NEXT_PUBLIC_SITE_URL`; the build fails when indexing is enabled without a valid public
-site URL. `SECURITY_HSTS_ENABLED` is a Web server/build setting and is not exposed to browser code; enable it only after HTTPS termination is confirmed. The
+site URL. `OBJECT_STORAGE_ENDPOINT` is a server/build setting used to allow the exact
+browser-reachable signed Template Media origin in Web `img-src`; it must match the endpoint used by
+the API signer but contains no credential. `SECURITY_HSTS_ENABLED` is a Web server/build setting and
+is not exposed to browser code; enable it only after HTTPS termination is confirmed. The
 `SKYROUTE_NEXT_DIST_DIR` variable is injected only by isolated verifier processes and does not
 belong in a persistent env file.
 
@@ -142,7 +145,8 @@ log the complete `process.env` object.
 
 - Keep local env files and credentials out of Git.
 - Use a secret manager for API secrets and rotate them outside the repository.
-- Build Web assets with only the required `NEXT_PUBLIC_*` values.
+- Build Web assets with the required `NEXT_PUBLIC_*` values and the exact browser-reachable
+  `OBJECT_STORAGE_ENDPOINT` used for signed Template Media.
 - Validate CORS origins and HTTPS termination before enabling HSTS.
 - Run migrations with the same API runtime database settings before deployment.
 - Run the security baseline and client-bundle canary verifier for release candidates.

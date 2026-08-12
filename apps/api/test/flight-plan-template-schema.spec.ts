@@ -5,6 +5,8 @@ import { AddFlightPlanTemplatePublishing1784554000000 } from '@api/database/migr
 import { AddFlightPlanTemplateDiscovery1784555000000 } from '@api/database/migrations/1784555000000-AddFlightPlanTemplateDiscovery';
 import { AddFlightPlanTemplatePersonalLibrary1784556000000 } from '@api/database/migrations/1784556000000-AddFlightPlanTemplatePersonalLibrary';
 import { AddFlightPlanTemplateWaypointPoi1784557000000 } from '@api/database/migrations/1784557000000-AddFlightPlanTemplateWaypointPoi';
+import { AddFlightPlanTemplateMedia1784558000000 } from '@api/database/migrations/1784558000000-AddFlightPlanTemplateMedia';
+import { FlightPlanTemplateMedia } from '@api/modules/flight-plan-templates/entities/flight-plan-template-media.entity';
 import { FlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/flight-plan-template.entity';
 import { FlightPlanTemplateVersion } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version.entity';
 import { FlightPlanTemplateVersionWaypoint } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version-waypoint.entity';
@@ -139,5 +141,32 @@ describe('flight plan template publishing schema', () => {
     const rollback = queries.join('\n');
     expect(rollback).toContain('DROP CHECK `chk_template_version_waypoints_poi_complete`');
     expect(rollback).toContain('DROP COLUMN `poi_type`');
+  });
+
+  it('adds optional template media and a same-template cover constraint', async () => {
+    const queries: string[] = [];
+    const queryRunner = {
+      query: (query: string) => {
+        queries.push(query);
+        return Promise.resolve([]);
+      },
+    } as unknown as QueryRunner;
+    const migration = new AddFlightPlanTemplateMedia1784558000000();
+
+    await migration.up(queryRunner);
+    const schema = queries.join('\n');
+    expect(schema).toContain('CREATE TABLE `flight_plan_template_media`');
+    expect(schema).toContain('`cover_media_id` BIGINT UNSIGNED NULL');
+    expect(schema).toContain('FOREIGN KEY (`cover_media_id`, `id`)');
+    expect(schema).toContain('REFERENCES `flight_plan_template_media` (`id`, `template_id`)');
+    expect(schema).not.toContain('UPDATE `flight_plan_templates`');
+    expect(
+      getMetadataArgsStorage().tables.find((item) => item.target === FlightPlanTemplateMedia)?.name,
+    ).toBe('flight_plan_template_media');
+
+    await migration.down(queryRunner);
+    const rollback = queries.join('\n');
+    expect(rollback).toContain('DROP FOREIGN KEY `fk_flight_plan_templates_cover_media`');
+    expect(rollback).toContain('DROP TABLE `flight_plan_template_media`');
   });
 });

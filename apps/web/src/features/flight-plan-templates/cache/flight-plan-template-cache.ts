@@ -49,6 +49,28 @@ export function invalidateTemplateMetadata(
 
 export const invalidateTemplateLifecycle = invalidateTemplateMetadata;
 
+export function invalidateTemplateMediaDetail(
+  queryClient: QueryClient,
+  templateId: string,
+): Promise<void> {
+  return invalidate(queryClient, [
+    flightPlanTemplateQueryKeys.mineAll,
+    flightPlanTemplateQueryKeys.detail(templateId),
+  ]);
+}
+
+export function invalidateTemplateMediaPresentation(
+  queryClient: QueryClient,
+  templateId: string,
+): Promise<void> {
+  return invalidate(queryClient, [
+    flightPlanTemplateQueryKeys.publicAll,
+    flightPlanTemplateQueryKeys.mineAll,
+    flightPlanTemplateQueryKeys.savedAll,
+    flightPlanTemplateQueryKeys.detail(templateId),
+  ]);
+}
+
 export function invalidateTemplateVersionDraft(
   queryClient: QueryClient,
   templateId: string,

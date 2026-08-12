@@ -20,12 +20,28 @@ export type FlightPlanTemplatePoiResponse = Readonly<{
   type: FlightPlanTemplatePoiType;
 }>;
 
+export type FlightPlanTemplateCoverResponse = Readonly<{
+  altText: string;
+  height: number;
+  id: string;
+  url: string;
+  width: number;
+}>;
+
+export type FlightPlanTemplateMediaResponse = FlightPlanTemplateCoverResponse &
+  Readonly<{
+    caption: string | null;
+    fullUrl: string;
+    sortOrder: number;
+  }>;
+
 export type FlightPlanTemplateWaypointResponse = WaypointResponse &
   Readonly<{ poi: FlightPlanTemplatePoiResponse | null }>;
 
 export type FlightPlanTemplateListItemResponse = Readonly<{
   author: PublicFlightPlanTemplateAuthorResponse;
   category: FlightPlanTemplateCategory;
+  cover: FlightPlanTemplateCoverResponse | null;
   createdAt: Date;
   description: string | null;
   id: string;
@@ -57,7 +73,10 @@ export type FlightPlanTemplateListItemResponse = Readonly<{
 }>;
 
 export type FlightPlanTemplateResponse = FlightPlanTemplateListItemResponse &
-  Readonly<{ waypoints: readonly FlightPlanTemplateWaypointResponse[] }>;
+  Readonly<{
+    gallery: readonly FlightPlanTemplateMediaResponse[];
+    waypoints: readonly FlightPlanTemplateWaypointResponse[];
+  }>;
 
 export function toFlightPlanTemplateListItemResponse(
   template: FlightPlanTemplate,
@@ -81,6 +100,7 @@ export function toFlightPlanTemplateListItemResponse(
           : authorDisplayName.trim(),
     },
     category: template.category ?? FlightPlanTemplateCategory.OTHER,
+    cover: null,
     id: template.id,
     isOwner,
     name: template.name,
@@ -142,6 +162,7 @@ export function toFlightPlanTemplateResponse(
       usedByCurrentUser,
       waypoints.filter((waypoint) => waypoint.poi !== null).length,
     ),
+    gallery: [],
     waypoints,
   };
 }

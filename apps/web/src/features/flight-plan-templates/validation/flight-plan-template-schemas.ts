@@ -28,3 +28,16 @@ export const flightPlanTemplatePoiSchema = z.object({
 });
 
 export type FlightPlanTemplatePoiValues = z.input<typeof flightPlanTemplatePoiSchema>;
+
+export const flightPlanTemplateMediaMetadataSchema = z.object({
+  altText: z
+    .string()
+    .trim()
+    .min(1, 'Nhập mô tả thay thế cho ảnh.')
+    .max(300, 'Mô tả thay thế tối đa 300 ký tự.'),
+  caption: z.string().trim().max(1000, 'Chú thích tối đa 1.000 ký tự.'),
+});
+
+export type FlightPlanTemplateMediaMetadataValues = z.input<
+  typeof flightPlanTemplateMediaMetadataSchema
+>;

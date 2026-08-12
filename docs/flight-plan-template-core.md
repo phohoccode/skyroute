@@ -114,3 +114,17 @@ Chỉ pending version của owner được update/clear POI. Current, published 
 POI không được copy vào Flight Plan trong Phase 3A. Flight Plan tạo từ template tiếp tục lưu template/version provenance và route operational; plan cũ giữ V1, use mới sau publish giữ V2. Restricted Zones, weather, terrain, battery, Safety Rules và Analysis hiện hành không đọc POI và không bị POI bỏ qua. Publish POI không đổi Save/Use metrics; chỉ persist Flight Plan mới tăng `useCount`.
 
 Owner UI dùng editor nhẹ trên pending version với list/map selection và dialog có validation; không kéo/xóa waypoint hoặc sửa geometry. Public detail hiển thị điểm nổi bật, card chỉ hiển thị count. Phase 3A không có ảnh/video/upload, verified flight, review/rating, POI search/ranking, recommendation hoặc social/community.
+
+## Phase 3B — Template Media / Cover / Gallery
+
+Ảnh là presentation content ở Template root, không phải route snapshot. Mỗi upload tạo một `FlightPlanTemplateMedia` trong Gallery; Cover chỉ là nullable reference tới một media cùng Template. Thay Cover, alt/caption hoặc order không tạo Template Version và không thay POI/provenance. POI-specific media defer 3B.1 vì waypoint identity là version-scoped.
+
+Phase 3B hỗ trợ JPEG/PNG/WebP tĩnh, tối đa 8 MiB và 40 MP mỗi file, 8 ảnh mỗi Template. Backend decode, normalize orientation, strip metadata/EXIF GPS và re-encode thành WebP CARD/FULL; raw original, SVG, video và animated formats không được public. Alt text bắt buộc; caption plain text tùy chọn.
+
+Objects nằm trong S3-compatible bucket private bằng server-generated keys. API chỉ trả short-lived signed URLs sau ownership/visibility check; DRAFT/HIDDEN/ARCHIVED không public và URL cũ hết hạn tối đa sau 5 phút. Existing Template không ảnh vẫn hợp lệ và dùng route fallback.
+
+Owner Gallery manager tái sử dụng shared FileDropzone, có upload/edit/set Cover/reorder/remove và confirmation; public detail có Gallery/lightbox keyboard-accessible. Discovery summary chỉ có Cover, không tải Gallery. Media mutation không thay Save/Use metrics, Template Version, POI, Flight Plan hoặc Analysis.
+
+Phase 3B đã được triển khai end-to-end bằng migration forward-only `AddFlightPlanTemplateMedia1784558000000`, private S3-compatible storage và signed URL TTL 300 giây. Runtime verifier trên MySQL/MinIO thật xác minh owner/viewer authorization, lifecycle ARCHIVED, Cover/order, EXIF stripping, giới hạn Gallery dưới hai upload đồng thời, cleanup derivative thất bại và cleanup toàn bộ fixture. Migration đã chạy idempotent trên database development; `migration:check` không còn pending.
+
+Validation cuối đạt `format:check`, lint, strict type-check, 599 API tests, 626 Web tests, production build và verifier M21 gồm 50 API + 59 Web focused tests. Browser QA không chạy vì môi trường không cung cấp browser binding; HTTP runtime xác minh Web và API khởi động, còn accessibility/dialog behavior được bao phủ bằng component tests. Phase 3C chưa được triển khai.

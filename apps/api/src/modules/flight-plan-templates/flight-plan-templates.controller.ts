@@ -10,7 +10,10 @@ import {
   Post,
   Put,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 
 import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-principal';
 import { CurrentPrincipal } from '@api/common/auth/current-principal.decorator';
@@ -38,6 +41,16 @@ import {
   type UpdateFlightPlanTemplateWaypointPoiDto,
   useFlightPlanTemplateSchema,
   type UseFlightPlanTemplateDto,
+  flightPlanTemplateMediaIdSchema,
+  type FlightPlanTemplateMediaId,
+  reorderFlightPlanTemplateMediaSchema,
+  type ReorderFlightPlanTemplateMediaDto,
+  setFlightPlanTemplateCoverSchema,
+  type SetFlightPlanTemplateCoverDto,
+  updateFlightPlanTemplateMediaSchema,
+  type UpdateFlightPlanTemplateMediaDto,
+  uploadFlightPlanTemplateMediaSchema,
+  type UploadFlightPlanTemplateMediaDto,
 } from './dto/flight-plan-template.dto';
 import type {
   FlightPlanTemplateListItemResponse,
@@ -46,10 +59,16 @@ import type {
   FlightPlanTemplateVersionResponse,
   SavedFlightPlanTemplateListItemResponse,
   UsedFlightPlanTemplateListItemResponse,
+  FlightPlanTemplateMediaResponse,
 } from './dto/flight-plan-template.response';
 import { FlightPlanTemplateLibraryService } from './flight-plan-template-library.service';
 import { FlightPlanTemplateVersionService } from './flight-plan-template-version.service';
 import { FlightPlanTemplatesService } from './flight-plan-templates.service';
+import {
+  FlightPlanTemplateMediaService,
+  type UploadedTemplateImage,
+} from './flight-plan-template-media.service';
+import { FlightPlanTemplateMediaReadService } from './flight-plan-template-media-read.service';
 
 @Controller('flight-plan-templates')
 export class FlightPlanTemplatesController {
@@ -57,6 +76,8 @@ export class FlightPlanTemplatesController {
     private readonly templates: FlightPlanTemplatesService,
     private readonly library: FlightPlanTemplateLibraryService,
     private readonly versions: FlightPlanTemplateVersionService,
+    private readonly media: FlightPlanTemplateMediaService,
+    private readonly mediaRead: FlightPlanTemplateMediaReadService,
   ) {}
 
   @Post()
@@ -70,7 +91,7 @@ export class FlightPlanTemplatesController {
   }
 
   @Get()
-  public list(
+  public async list(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
     @Query(new ZodValidationPipe(discoverFlightPlanTemplatesSchema))
     filter: DiscoverFlightPlanTemplatesDto,
@@ -83,11 +104,12 @@ export class FlightPlanTemplatesController {
       totalPages: number;
     }>
   > {
-    return this.templates.list(principal, filter);
+    const page = await this.templates.list(principal, filter);
+    return { ...page, items: await this.mediaRead.enrichList(page.items) };
   }
 
   @Get('mine')
-  public listMine(
+  public async listMine(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
     @Query(new ZodValidationPipe(listFlightPlanTemplatesSchema))
     filter: ListFlightPlanTemplatesDto,
@@ -100,11 +122,12 @@ export class FlightPlanTemplatesController {
       totalPages: number;
     }>
   > {
-    return this.templates.listMine(principal, filter);
+    const page = await this.templates.listMine(principal, filter);
+    return { ...page, items: await this.mediaRead.enrichList(page.items) };
   }
 
   @Get('saved')
-  public listSaved(
+  public async listSaved(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
     @Query(new ZodValidationPipe(listFlightPlanTemplatesSchema))
     filter: ListFlightPlanTemplatesDto,
@@ -117,11 +140,12 @@ export class FlightPlanTemplatesController {
       totalPages: number;
     }>
   > {
-    return this.library.listSaved(principal, filter);
+    const page = await this.library.listSaved(principal, filter);
+    return { ...page, items: await this.mediaRead.enrichList(page.items) };
   }
 
   @Get('used')
-  public listUsed(
+  public async listUsed(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
     @Query(new ZodValidationPipe(listFlightPlanTemplatesSchema))
     filter: ListFlightPlanTemplatesDto,
@@ -134,15 +158,72 @@ export class FlightPlanTemplatesController {
       totalPages: number;
     }>
   > {
-    return this.library.listUsed(principal, filter);
+    const page = await this.library.listUsed(principal, filter);
+    return { ...page, items: await this.mediaRead.enrichUsed(page.items) };
   }
 
   @Get(':id')
-  public getById(
+  public async getById(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
     @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
   ): Promise<FlightPlanTemplateResponse> {
-    return this.templates.getById(principal, id);
+    return this.mediaRead.enrichDetail(await this.templates.getById(principal, id));
+  }
+
+  @Post(':id/media')
+  @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(FileInterceptor('file'))
+  public uploadMedia(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+    @UploadedFile() file: UploadedTemplateImage | undefined,
+    @Body(new ZodValidationPipe(uploadFlightPlanTemplateMediaSchema))
+    input: UploadFlightPlanTemplateMediaDto,
+  ): Promise<FlightPlanTemplateMediaResponse> {
+    return this.media.upload(principal, id, file, input);
+  }
+
+  @Patch(':id/media/:mediaId')
+  public updateMedia(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+    @Param('mediaId', new ZodValidationPipe(flightPlanTemplateMediaIdSchema))
+    mediaId: FlightPlanTemplateMediaId,
+    @Body(new ZodValidationPipe(updateFlightPlanTemplateMediaSchema))
+    input: UpdateFlightPlanTemplateMediaDto,
+  ): Promise<FlightPlanTemplateMediaResponse> {
+    return this.media.update(principal, id, mediaId, input);
+  }
+
+  @Put(':id/cover')
+  public setCover(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+    @Body(new ZodValidationPipe(setFlightPlanTemplateCoverSchema))
+    input: SetFlightPlanTemplateCoverDto,
+  ): Promise<FlightPlanTemplateMediaResponse> {
+    return this.media.setCover(principal, id, input.mediaId);
+  }
+
+  @Put(':id/media/order')
+  public reorderMedia(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+    @Body(new ZodValidationPipe(reorderFlightPlanTemplateMediaSchema))
+    input: ReorderFlightPlanTemplateMediaDto,
+  ): Promise<readonly FlightPlanTemplateMediaResponse[]> {
+    return this.media.reorder(principal, id, input);
+  }
+
+  @Delete(':id/media/:mediaId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  public async removeMedia(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+    @Param('mediaId', new ZodValidationPipe(flightPlanTemplateMediaIdSchema))
+    mediaId: FlightPlanTemplateMediaId,
+  ): Promise<void> {
+    await this.media.remove(principal, id, mediaId);
   }
 
   @Put(':id/save')

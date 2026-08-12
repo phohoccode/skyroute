@@ -305,6 +305,26 @@ const applicationEnvironmentSchema = z
     OBJECT_STORAGE_SECRET_KEY: z.string(),
     OBJECT_STORAGE_BUCKET: z.string().trim().min(1),
     OBJECT_STORAGE_FORCE_PATH_STYLE: booleanSchema,
+    TEMPLATE_MEDIA_MAX_FILE_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1_024)
+      .max(16_777_216)
+      .default(8_388_608),
+    TEMPLATE_MEDIA_MAX_IMAGES: z.coerce.number().int().min(1).max(20).default(8),
+    TEMPLATE_MEDIA_MAX_DIMENSION_PIXELS: z.coerce
+      .number()
+      .int()
+      .min(1_024)
+      .max(20_000)
+      .default(12_000),
+    TEMPLATE_MEDIA_MAX_DECODED_PIXELS: z.coerce
+      .number()
+      .int()
+      .min(1_048_576)
+      .max(100_000_000)
+      .default(40_000_000),
+    TEMPLATE_MEDIA_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(300),
   })
   .superRefine((environment, context) => {
     if (environment.PROVIDER_RETRY_MAX_DELAY_MS < environment.PROVIDER_RETRY_BASE_DELAY_MS) {

@@ -693,3 +693,38 @@ API tests khóa metric semantics, summary/detail equality, deterministic paginat
 - POI không copy vào Flight Plan schema. Use-template tiếp tục copy operational route; sau create, Template Version pinned là nguồn historical POI. Restricted Zones hiện hành, weather, Safety Rules, battery và Analysis mới vẫn chạy độc lập.
 - Migration tests khóa nullable/backward compatibility/down; API tests khóa CRUD/clear/ownership/IDOR/immutability/public DTO/count/metrics/provenance. Web tests khóa editor/read-only/public presentation/XSS/cache/map selection/no remount/wizard regression.
 - Runtime creator + consumer xác minh V1 public, V2 pending private, publish V2, plan cũ V1, plan mới V2, counts và cleanup. Full validation/build/verifiers/browser QA nếu khả dụng phải được ghi bằng chứng. Sau Phase 3A dừng trước media/verified/social phases.
+
+### 15.24 Phase 3B media domain và schema
+
+- Tạo `flight_plan_template_media` thuộc Template root, dùng `BIGINT UNSIGNED`, metadata sanitized, `card_storage_key`, `full_storage_key`, dimensions/byte sizes, alt/caption, `sort_order`, timestamps và unique `(template_id, sort_order)`.
+- `flight_plan_templates.cover_media_id` nullable tham chiếu composite `(media.id, media.template_id)` để Cover không thể trỏ sang Template khác. Delete media clear Cover trong transaction trước khi xóa row; archive Template giữ media.
+- Media không version hóa route. Đổi Cover/metadata/order không tạo version và không chạm POI, Flight Plan provenance hoặc analysis. POI-specific association defer Phase 3B.1 vì identity waypoint chỉ ổn định trong từng immutable version.
+
+### 15.25 Phase 3B processing, storage và delivery
+
+- Config tập trung: JPEG/PNG/WebP tĩnh, 8 MiB/file, 8 ảnh/Template, 12.000 px/chiều, 40 MP. `sharp` là dependency API trực tiếp để decode với `limitInputPixels`, rotate theo orientation, strip metadata qua re-encode và tạo WebP `CARD` 960×540 + `FULL` 2400×2400.
+- Không lưu raw original. Declared MIME, filename extension và decoded format phải khớp; SVG/animated/unsupported/corrupt bị reject. Technical metadata chỉ do server derive.
+- Reuse `objectStorage` S3-compatible config/client factory hiện có qua Template-specific storage adapter. Keys do server tạo; bucket private. API trả presigned GET URL TTL 300 giây sau authorization, không persist URL hoặc expose key.
+- Upload xử lý đồng bộ vì tối đa 8 MiB/8 ảnh. Hai variant storage thành công trước DB insert; bất kỳ storage/DB/race failure nào phải cleanup keys đã tạo. Không tạo queue/status mới.
+- ClamAV hiện gắn chặt Flight Log quarantine/provenance. Phase 3B không import service Flight Log; decoder + deterministic re-encode là content boundary của ảnh. Việc trích scanner dùng chung chỉ thực hiện ở change riêng nếu có contract media-wide.
+
+### 15.26 Phase 3B API, privacy và lifecycle
+
+- `POST /flight-plan-templates/:id/media` multipart một file + alt/caption; owner-only, DRAFT/PUBLISHED/HIDDEN mutable, ARCHIVED blocked.
+- `PATCH /flight-plan-templates/:id/media/:mediaId`, `PUT /cover`, `PUT /media/order`, `DELETE /media/:mediaId` là commands strict, kiểm owner/template/media và transaction lock.
+- List/detail response được enrich bởi presenter: list chỉ Cover, detail Cover + Gallery. Owner xem private media; non-owner chỉ `PUBLISHED`. Signed URLs có stale exposure tối đa 5 phút sau unpublish/archive.
+- Metadata plain text, không raw HTML. Public response exclude keys/bucket/processor details. Existing publish remains media-optional nhưng mọi media đã upload có alt text hợp lệ.
+
+### 15.27 Phase 3B frontend và cache
+
+- Shared `FileDropzone` xử lý multi-select, client preflight MIME/size/count và upload tuần tự có trạng thái/retry; backend vẫn authoritative.
+- Detail owner compose `TemplateMediaGalleryManager`: thumbnail, Cover badge, edit dialog RHF/Zod, Set Cover, explicit move controls và remove confirmation. Public detail compose Gallery/lightbox Dialog với accessible title, Escape/focus return; không hover-only controls.
+- Discovery/Mine/Saved cards render Cover ratio ổn định, lazy loading và route fallback khi thiếu/lỗi ảnh. Gallery không được đưa vào summary payload.
+- Mutation matrix: upload/metadata/reorder -> detail + mine; cover/remove -> public + mine + saved + detail; lifecycle tiếp tục invalidates toàn template list/detail. Không invalidate Used provenance, Flight Plans hoặc Analysis.
+
+### 15.28 Phase 3B testing và review gate
+
+- Migration/schema tests khóa nullable backward compatibility, composite Cover ownership, order/FK/down. Processor tests khóa formats, spoof/SVG/corrupt/pixels/orientation/EXIF stripping và variants.
+- Storage tests khóa server keys, signed URLs, cleanup trên partial upload/DB failure/delete. API tests khóa ownership/IDOR/status/gallery limit/concurrency/cover/order/public DTO/privacy/counters/version/POI regressions.
+- Web tests khóa uploader, metadata, cover/order/remove, fallback, lightbox/focus/keyboard/alt, responsive structure, cache và không object URL leak/N+1 metadata.
+- Runtime dùng owner + viewer, MinIO private bucket và database tạm: upload A/B/C, Cover B, reorder C/B/A, publish/public, unpublish/private, republish, delete Cover, counters/provenance unchanged và cleanup fixture. Full validation/build/verifiers/browser QA được ghi bằng chứng; dừng trước Phase 3C.

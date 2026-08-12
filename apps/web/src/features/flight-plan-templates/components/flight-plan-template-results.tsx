@@ -129,6 +129,28 @@ export function FlightPlanTemplateResults({
                   onFocusCapture={() => onSelect(template.id)}
                   onMouseEnter={() => onSelect(template.id)}
                 >
+                  <div className="mb-4 aspect-[16/9] overflow-hidden bg-muted">
+                    {template.cover === null ? (
+                      <div
+                        aria-label="Mẫu chưa có ảnh bìa"
+                        className="flex size-full items-center justify-center text-muted-foreground"
+                        role="img"
+                      >
+                        <Route aria-hidden="true" className="size-8" />
+                      </div>
+                    ) : (
+                      // Signed object-storage URLs are dynamic and bypass the Next image proxy.
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        alt={template.cover.altText}
+                        className="size-full object-cover"
+                        height={template.cover.height}
+                        loading="lazy"
+                        src={template.cover.url}
+                        width={template.cover.width}
+                      />
+                    )}
+                  </div>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <Link

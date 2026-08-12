@@ -43,7 +43,7 @@ SkyRoute là nền tảng hỗ trợ lập kế hoạch bay drone và đánh gi�
 - 3D simulation chính xác cao.
 - Tổ chức, đội bay, SSO hoặc 2FA nếu chưa hoàn thành phạm vi MVP.
 
-Mọi phần ngoài MVP chỉ được triển khai sau khi các tiêu chí nghiệm thu MVP đã đạt, trừ khi có phê duyệt change management rõ ràng và tài liệu canonical được cập nhật trước khi code. Flight Plan Template Core Phase 1A/1B, Advanced Discovery Phase 2A, Personal Library Phase 2B, Metrics & UX Hardening Phase 2C và Template Points of Interest Phase 3A là các ngoại lệ Giai đoạn 2 đã được phê duyệt. Phase 3A chỉ bổ sung metadata nội dung tùy chọn vào waypoint snapshot của Template Version; không thay đổi geometry, Flight Plan, Restricted Zones, weather, Safety Rules hoặc Analysis. Marketplace, rating/review/comment, media, verified flight, recommendation và mọi tương tác social/community khác vẫn ngoài phạm vi.
+Mọi phần ngoài MVP chỉ được triển khai sau khi các tiêu chí nghiệm thu MVP đã đạt, trừ khi có phê duyệt change management rõ ràng và tài liệu canonical được cập nhật trước khi code. Flight Plan Template Core Phase 1A/1B, Advanced Discovery Phase 2A, Personal Library Phase 2B, Metrics & UX Hardening Phase 2C, Template Points of Interest Phase 3A và Template Media Phase 3B là các ngoại lệ Giai đoạn 2 đã được phê duyệt. Phase 3B chỉ bổ sung ảnh tĩnh làm presentation content ở Template root, dùng object storage riêng tư và public-safe derivatives; không thay đổi route/version/POI provenance, Flight Plan, Restricted Zones, weather, Safety Rules hoặc Analysis. Video, POI-specific media, verified flight, marketplace, rating/review/comment, recommendation và mọi tương tác social/community khác vẫn ngoài phạm vi.
 
 ## 4. Kiến trúc và công nghệ bắt buộc
 

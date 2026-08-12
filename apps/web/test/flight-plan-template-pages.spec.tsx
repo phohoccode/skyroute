@@ -9,6 +9,8 @@ import { FlightPlanTemplateDetailPage } from '@web/features/flight-plan-template
 import { FlightPlanTemplateListPage } from '@web/features/flight-plan-templates/components/flight-plan-template-list-page';
 import { FlightPlanTemplateSaveButton } from '@web/features/flight-plan-templates/components/flight-plan-template-save-button';
 import { FlightPlanTemplateVersionPanel } from '@web/features/flight-plan-templates/components/flight-plan-template-version-panel';
+import { FlightPlanTemplateMediaGallery } from '@web/features/flight-plan-templates/components/flight-plan-template-media-gallery';
+import { FlightPlanTemplateMediaManager } from '@web/features/flight-plan-templates/components/flight-plan-template-media-manager';
 import type { FlightPlanTemplate } from '@web/features/flight-plan-templates/types';
 
 const request = vi.fn();
@@ -57,6 +59,7 @@ vi.mock(
 const template: FlightPlanTemplate = {
   author: { displayName: 'Nguyễn Quốc Việt' },
   category: 'SCENIC',
+  cover: null,
   id: '7',
   isOwner: true,
   name: 'Khảo sát tuyến A',
@@ -105,6 +108,7 @@ const template: FlightPlanTemplate = {
       poi: null,
     },
   ],
+  gallery: [],
 };
 
 const templateVersions = [
@@ -132,6 +136,101 @@ describe('Flight Plan Template pages', () => {
     replace.mockReset();
     navigationSearch = '';
     navigationListeners.forEach((listener) => listener());
+  });
+
+  it('opens the public gallery preview with accessible image text and caption', async () => {
+    const media = {
+      altText: 'Drone bay phía trên bờ biển',
+      caption: 'Bình minh nhìn về hướng đông.',
+      fullUrl: 'https://storage.example/full.webp',
+      height: 900,
+      id: '31',
+      sortOrder: 0,
+      url: 'https://storage.example/card.webp',
+      width: 1600,
+    } as const;
+    render(<FlightPlanTemplateMediaGallery gallery={[media]} />);
+
+    expect(screen.getByRole('img', { name: media.altText })).toHaveAttribute('loading', 'lazy');
+    fireEvent.click(screen.getByRole('button', { name: `Mở ảnh: ${media.altText}` }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(media.caption);
+    expect(screen.getByRole('img', { name: media.altText })).toHaveAttribute('src', media.fullUrl);
+  });
+
+  it('uploads selected template images with per-file alt text and no JSON content header', async () => {
+    request.mockResolvedValue({});
+    renderPage(<FlightPlanTemplateMediaManager template={template} />);
+    const file = new File(['valid-image'], 'cover.jpg', { type: 'image/jpeg' });
+
+    fireEvent.change(screen.getByLabelText(/Chọn tệp ảnh JPEG, PNG hoặc WebP/), {
+      target: { files: [file] },
+    });
+    fireEvent.change(screen.getByLabelText('Mô tả thay thế cho cover.jpg'), {
+      target: { value: 'Lộ trình ven biển nhìn từ trên cao' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tải 1 ảnh' }));
+
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    const [path, init] = request.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe('/flight-plan-templates/7/media');
+    expect(init.body).toBeInstanceOf(FormData);
+    expect(init.headers).toBeUndefined();
+    const body = init.body as FormData;
+    expect(body.get('altText')).toBe('Lộ trình ven biển nhìn từ trên cao');
+    expect(body.get('file')).toBe(file);
+  });
+
+  it('sets cover, reorders and confirms removal through scoped media commands', async () => {
+    const gallery = [
+      {
+        altText: 'Ảnh A',
+        caption: null,
+        fullUrl: 'https://storage.example/a-full.webp',
+        height: 600,
+        id: '31',
+        sortOrder: 0,
+        url: 'https://storage.example/a-card.webp',
+        width: 800,
+      },
+      {
+        altText: 'Ảnh B',
+        caption: null,
+        fullUrl: 'https://storage.example/b-full.webp',
+        height: 600,
+        id: '32',
+        sortOrder: 1,
+        url: 'https://storage.example/b-card.webp',
+        width: 800,
+      },
+    ] as const;
+    request.mockResolvedValue({});
+    renderPage(<FlightPlanTemplateMediaManager template={{ ...template, gallery }} />);
+
+    const coverButtons = screen.getAllByRole('button', { name: 'Đặt làm ảnh bìa' });
+    fireEvent.click(coverButtons[1]!);
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        '/flight-plan-templates/7/cover',
+        expect.objectContaining({ method: 'PUT' }),
+      ),
+    );
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Di chuyển ảnh sang phải' })[0]!);
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        '/flight-plan-templates/7/media/order',
+        expect.objectContaining({ body: JSON.stringify({ mediaIds: ['32', '31'] }) }),
+      ),
+    );
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xóa ảnh' })[0]!);
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Xóa ảnh khỏi mẫu?');
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa ảnh' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/flight-plan-templates/7/media/31', {
+        method: 'DELETE',
+      }),
+    );
   });
 
   it('separates public discovery from private templates and archives only after confirmation', async () => {

@@ -7,6 +7,10 @@ import {
   updateFlightPlanTemplateSchema,
   useFlightPlanTemplateSchema,
   updateFlightPlanTemplateWaypointPoiSchema,
+  reorderFlightPlanTemplateMediaSchema,
+  setFlightPlanTemplateCoverSchema,
+  updateFlightPlanTemplateMediaSchema,
+  uploadFlightPlanTemplateMediaSchema,
 } from '@api/modules/flight-plan-templates/dto/flight-plan-template.dto';
 import {
   FlightPlanTemplateCategory,
@@ -167,5 +171,33 @@ describe('flight plan template DTOs', () => {
         poi: { description: 'x'.repeat(1001), title: 'Điểm', type: 'VIDEO' },
       }).success,
     ).toBe(false);
+  });
+
+  it('normalizes strict media metadata and rejects client-controlled technical fields', () => {
+    expect(
+      uploadFlightPlanTemplateMediaSchema.parse({
+        altText: '  Drone bay trÃªn bá» biá»ƒn  ',
+        caption: '  Buá»•i sÃ¡ng  ',
+      }),
+    ).toEqual({ altText: 'Drone bay trÃªn bá» biá»ƒn', caption: 'Buá»•i sÃ¡ng' });
+    expect(uploadFlightPlanTemplateMediaSchema.safeParse({ altText: '   ' }).success).toBe(false);
+    expect(
+      uploadFlightPlanTemplateMediaSchema.safeParse({ altText: 'Ảnh', storageKey: 'user/key' })
+        .success,
+    ).toBe(false);
+    expect(updateFlightPlanTemplateMediaSchema.parse({ caption: '   ' })).toEqual({
+      caption: null,
+    });
+    expect(updateFlightPlanTemplateMediaSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('requires a same-resource cover id and a complete duplicate-free gallery order', () => {
+    expect(setFlightPlanTemplateCoverSchema.parse({ mediaId: '12' })).toEqual({ mediaId: '12' });
+    expect(reorderFlightPlanTemplateMediaSchema.parse({ mediaIds: ['3', '2', '1'] })).toEqual({
+      mediaIds: ['3', '2', '1'],
+    });
+    expect(reorderFlightPlanTemplateMediaSchema.safeParse({ mediaIds: ['1', '1'] }).success).toBe(
+      false,
+    );
   });
 });

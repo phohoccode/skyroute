@@ -77,6 +77,7 @@ function template(id: string, name: string): FlightPlanTemplateListItem {
   return {
     author: { displayName: 'Tác giả' },
     category: 'SCENIC',
+    cover: null,
     createdAt: '2026-08-01T00:00:00.000Z',
     description: null,
     id,
