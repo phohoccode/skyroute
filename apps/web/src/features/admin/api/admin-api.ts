@@ -627,10 +627,18 @@ export function updateAdminDroneModel(
   model: AdminDroneModel,
   input: Omit<DroneModelInput, 'manufacturer' | 'modelName' | 'version'>,
 ) {
+  const { cruiseSpeedMps, maxSpeedMps, maxWindSpeedMps, nominalFlightMinutes, weightKg } = input;
   return request<AdminDroneModel>(`/admin/drone-models/${model.id}`, {
     method: 'PATCH',
     headers: JSON_REQUEST_HEADERS,
-    body: JSON.stringify({ ...input, expectedUpdatedAt: model.updatedAt }),
+    body: JSON.stringify({
+      cruiseSpeedMps,
+      expectedUpdatedAt: model.updatedAt,
+      maxSpeedMps,
+      maxWindSpeedMps,
+      nominalFlightMinutes,
+      weightKg,
+    }),
   });
 }
 

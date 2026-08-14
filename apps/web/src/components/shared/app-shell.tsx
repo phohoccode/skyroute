@@ -10,6 +10,10 @@ import type { ReactNode } from 'react';
 import { Separator } from '@web/components/ui/separator';
 import { ViewportShell } from '@web/components/shared/viewport-shell';
 import {
+  UnsavedNavigationGuardProvider,
+  useUnsavedNavigationRequest,
+} from '@web/components/shared/unsaved-navigation-guard';
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -37,6 +41,7 @@ function NavigationContent({ onNavigate }: NavigationContentProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { logout, state } = useAuth();
+  const requestNavigation = useUnsavedNavigationRequest();
 
   if (state.status !== 'authenticated') {
     return null;
@@ -63,7 +68,10 @@ function NavigationContent({ onNavigate }: NavigationContentProps) {
           )}
           href={item.href}
           key={item.id}
-          onClick={onNavigate}
+          onClick={(event) => {
+            if (requestNavigation(item.href)) event.preventDefault();
+            onNavigate?.();
+          }}
         >
           <Icon aria-hidden="true" className="size-4" />
           {item.label}
@@ -121,7 +129,7 @@ function NavigationContent({ onNavigate }: NavigationContentProps) {
   );
 }
 
-export function AppShell({ children }: AppShellProps) {
+function AppShellContent({ children }: AppShellProps) {
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
 
   const closeMobileNavigation = () => {
@@ -168,5 +176,13 @@ export function AppShell({ children }: AppShellProps) {
         {children}
       </ViewportShell>
     </Sheet>
+  );
+}
+
+export function AppShell({ children }: AppShellProps) {
+  return (
+    <UnsavedNavigationGuardProvider>
+      <AppShellContent>{children}</AppShellContent>
+    </UnsavedNavigationGuardProvider>
   );
 }

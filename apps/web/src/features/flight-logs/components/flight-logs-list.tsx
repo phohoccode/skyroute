@@ -7,7 +7,7 @@ import { StatusBadge } from '@web/components/status/status-badge';
 import { notApplicableStatusPresentation } from '@web/components/status/status-presentation';
 import { buttonStyles } from '@web/components/ui/button';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
-import { formatUiDateTime } from '@web/lib/date-time';
+import { formatUiDateTime, formatUiDurationSeconds } from '@web/lib/date-time';
 import { cn } from '@web/lib/utils';
 
 import { getFlightLogErrorMessage } from '../errors/flight-log-error-messages';
@@ -73,7 +73,7 @@ function FlightLogCard({ log }: Readonly<{ log: FlightLog }>) {
         <dl className="grid gap-x-5 gap-y-1 text-sm text-muted-foreground sm:grid-cols-3">
           <div>
             <dt className="sr-only">Thời lượng thực tế</dt>
-            <dd>Thời lượng: {formatActual(log.actual.durationSeconds, 'seconds')}</dd>
+            <dd>Thời lượng: {formatUiDurationSeconds(log.actual.durationSeconds, 'Chưa xử lý')}</dd>
           </div>
           <div>
             <dt className="sr-only">Quãng đường thực tế</dt>

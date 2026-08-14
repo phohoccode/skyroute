@@ -9,7 +9,7 @@ import { buttonClass, formatDate } from '@web/features/admin/components/admin-ui
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { QueryErrorState } from '@web/features/errors/components/error-states';
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
-import { getStatusLabel } from '@web/content/vi/common';
+import { getKnownStatusLabel, getStatusLabel } from '@web/content/vi/common';
 import { getAuditFieldLabel } from '@web/features/admin/presentation/admin-code-presentations';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { getRolePresentation } from '@web/components/status/access-status-presentations';
@@ -28,7 +28,11 @@ const entityRoutes: Readonly<Record<string, string>> = {
 
 function displayValue(value: unknown): string {
   if (value === null) return 'null';
-  if (typeof value === 'string') return value.length > 500 ? `${value.slice(0, 500)}…` : value;
+  if (typeof value === 'string') {
+    const label = getKnownStatusLabel(value);
+    if (label !== null) return label;
+    return value.length > 500 ? `${value.slice(0, 500)}…` : value;
+  }
   const serialized = JSON.stringify(value);
   return serialized.length > 500 ? `${serialized.slice(0, 500)}…` : serialized;
 }
@@ -104,10 +108,10 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
             <dd>
               {entityRoute ? (
                 <Link className="underline" href={`${entityRoute}/${item.entityId}`}>
-                  {item.entityType} #{item.entityId}
+                  {getStatusLabel(item.entityType)} #{item.entityId}
                 </Link>
               ) : (
-                `${item.entityType} #${item.entityId}`
+                `${getStatusLabel(item.entityType)} #${item.entityId}`
               )}
             </dd>
           </div>
@@ -160,9 +164,8 @@ export function AdminAuditDetailPage({ auditId }: Readonly<{ auditId: string }>)
                 {item.diff.map((diff) => (
                   <tr className="border-b align-top" key={diff.path}>
                     <th className="p-3 font-medium">
-                      <span>{diff.displayLabel}</span>
-                      <span className="block text-xs font-normal text-muted-foreground">
-                        {diff.path}
+                      <span>
+                        {getAuditFieldLabel(diff.path.split('.').at(-1) ?? diff.displayLabel)}
                       </span>
                     </th>
                     <td className="max-w-80 whitespace-pre-wrap break-all p-3">

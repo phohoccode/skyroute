@@ -48,8 +48,18 @@ const statusLabels: Readonly<Record<string, string>> = {
   DRAFT: 'Bản nháp',
   EXPIRED: 'Đã hết hạn',
   FAILED: 'Thất bại',
+  FLIGHT_PLAN_TEMPLATE: 'Mẫu kế hoạch bay',
+  FLIGHT_PLAN_TEMPLATE_HIDDEN: 'Đã ẩn mẫu kế hoạch bay',
+  FLIGHT_PLAN_TEMPLATE_REPORT: 'Báo cáo mẫu kế hoạch bay',
+  FLIGHT_PLAN_TEMPLATE_REPORT_DISMISSED: 'Đã bỏ qua báo cáo mẫu kế hoạch bay',
+  FLIGHT_PLAN_TEMPLATE_RESTORED: 'Đã khôi phục mẫu kế hoạch bay',
+  FLIGHT_PLAN_TEMPLATE_REVIEW: 'Nhận xét mẫu kế hoạch bay',
+  FLIGHT_PLAN_TEMPLATE_REVIEW_HIDDEN: 'Đã ẩn nhận xét mẫu kế hoạch bay',
+  FLIGHT_PLAN_TEMPLATE_REVIEW_REMOVED: 'Đã gỡ nhận xét mẫu kế hoạch bay',
+  FLIGHT_PLAN_TEMPLATE_REVIEW_RESTORED: 'Đã khôi phục nhận xét mẫu kế hoạch bay',
   FRESH: 'Mới',
   HIGH: 'Cao',
+  HIDDEN: 'Đã ẩn',
   INCOMPLETE: 'Chưa hoàn chỉnh',
   INFECTED: 'Đã nhiễm mã độc',
   INCLUDED: 'Đã bao gồm',
@@ -119,11 +129,16 @@ const statusLabels: Readonly<Record<string, string>> = {
   USER_STATUS_CHANGED: 'Đã thay đổi trạng thái người dùng',
   USER_UNLOCKED: 'Đã mở khóa người dùng',
   VALIDATED: 'Đã xác thực',
+  VISIBLE: 'Đang hiển thị',
   WARNING: 'Cảnh báo',
   WEATHER: 'Thời tiết',
   WEATHER_ANALYSIS: 'Phân tích thời tiết',
 };
 
 export function getStatusLabel(status: string): string {
-  return statusLabels[status] ?? 'Trạng thái chưa xác định';
+  return getKnownStatusLabel(status) ?? 'Trạng thái chưa xác định';
+}
+
+export function getKnownStatusLabel(status: string): string | null {
+  return statusLabels[status] ?? null;
 }

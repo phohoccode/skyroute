@@ -112,7 +112,7 @@ describe('Admin safety rule management', () => {
     renderPage(<AdminSafetyRulesPage />);
 
     expect((await screen.findAllByText('SkyRoute safety policy')).length).toBe(2);
-    expect(screen.getAllByText('mvp-v2').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Phiên bản mvp-v2').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Bản nháp').length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText('Lọc theo vòng đời'), { target: { value: 'DRAFT' } });
     await waitFor(() =>
@@ -164,6 +164,11 @@ describe('Admin safety rule management', () => {
       return Promise.reject(new Error(`Unexpected request: ${path}`));
     });
     renderPage(<AdminSafetyRuleDetailPage ruleSetId="41" />);
+
+    expect((await screen.findAllByText('Tên hiển thị')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Mã bộ:')).toBeInTheDocument();
+    expect(screen.getByText('Phiên bản:')).toBeInTheDocument();
+    expect(screen.getByText('skyroute-mvp')).toBeInTheDocument();
 
     const publish = await screen.findByRole('button', { name: 'Phát hành' });
     expect(publish).toBeDisabled();

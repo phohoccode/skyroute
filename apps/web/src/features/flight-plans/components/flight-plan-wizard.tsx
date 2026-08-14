@@ -53,6 +53,7 @@ import { cn } from '@web/lib/utils';
 import { getUiTimeZone } from '@web/lib/date-time';
 import { FormErrorSummary, FormLevelError } from '@web/components/shared/form-validation';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
+import { useUnsavedNavigationBlocker } from '@web/components/shared/unsaved-navigation-guard';
 import { buttonStyles } from '@web/components/ui/button';
 import {
   flightPlanTemplateQueryKeys,
@@ -172,6 +173,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
     },
   });
   const isDirty = form.formState.isDirty;
+  useUnsavedNavigationBlocker(isDirty);
 
   useEffect(() => {
     if (!isDirty) return;

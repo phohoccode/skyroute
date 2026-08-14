@@ -178,11 +178,16 @@ export function AdminProviderStatusPage() {
                   ) : null}
                 </dl>
                 {component.queueCounts ? (
-                  <p className="mt-3 text-xs">
-                    Đang chờ {component.queueCounts.waiting} · Đang hoạt động{' '}
-                    {component.queueCounts.active} · Bị trễ {component.queueCounts.delayed} · Thất
-                    bại {component.queueCounts.failed}
-                  </p>
+                  <div className="mt-3 text-xs">
+                    <p>
+                      Đang chờ {component.queueCounts.waiting} · Đang hoạt động{' '}
+                      {component.queueCounts.active} · Bị trễ {component.queueCounts.delayed} · Job
+                      thất bại còn lưu {component.queueCounts.failed}
+                    </p>
+                    <p className="mt-1 text-muted-foreground">
+                      Số job thất bại do BullMQ lưu theo chính sách retention.
+                    </p>
+                  </div>
                 ) : null}
               </article>
             ))}
@@ -193,9 +198,13 @@ export function AdminProviderStatusPage() {
                 Hoạt động hàng đợi
               </h2>
               <span className="text-xs text-muted-foreground">
-                {status.data.deadLetters.count} tác vụ trong hàng đợi lỗi
+                {status.data.deadLetters.count} bản ghi dead-letter của ứng dụng
               </span>
             </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Dead-letter là bản ghi lỗi cần điều tra hoặc replay; số này không phải tổng job thất
+              bại BullMQ còn được lưu.
+            </p>
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b text-xs text-muted-foreground">

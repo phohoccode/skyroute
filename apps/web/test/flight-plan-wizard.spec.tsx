@@ -261,6 +261,18 @@ describe('FlightPlanWizard', () => {
     expect(flightPlanMutationCalls()).toHaveLength(0);
   });
 
+  it('does not show a battery validation error when step two is first opened', async () => {
+    renderWizard();
+    await screen.findByRole('option', { name: 'Standard drone (Mẫu tiêu chuẩn)' });
+    fireEvent.change(screen.getByLabelText('Tên kế hoạch'), { target: { value: 'QA route' } });
+    fireEvent.change(screen.getByLabelText('Drone đang hoạt động'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+
+    const battery = await screen.findByLabelText('Pin cho drone đã chọn');
+    expect(battery).not.toHaveAttribute('aria-invalid');
+    expect(document.querySelector('#flight-plan-battery-error')).toBeNull();
+  });
+
   it('prefills a template route and creates exactly one plan through the template endpoint', async () => {
     const template = {
       id: '7',

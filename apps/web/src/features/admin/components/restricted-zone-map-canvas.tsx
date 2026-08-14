@@ -32,7 +32,10 @@ import type {
   LngLatCoordinate,
 } from '@web/features/admin/components/geometry-editor/geometry.types';
 import { loadMapLibre } from '@web/lib/map/maplibre-loader';
-import { resolveMapStyleUrl } from '@web/lib/map/map-config';
+import {
+  normalizeNullableNumericStyleProperties,
+  resolveMapStyleUrl,
+} from '@web/lib/map/map-config';
 
 const sourceId = 'admin-restricted-zone-static-geometry';
 const fillLayerId = 'admin-restricted-zone-static-fill';
@@ -311,6 +314,7 @@ export function RestrictedZoneMapCanvas({
         const instance = map;
         loadStaticLayers = () => {
           if (!active) return;
+          normalizeNullableNumericStyleProperties(instance);
           if (!instance.getSource(sourceId)) {
             instance.addSource(sourceId, {
               data: staticGeometry(geometryRef.current, readOnly, selectedPolygonIndexRef.current),

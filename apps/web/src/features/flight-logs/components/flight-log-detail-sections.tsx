@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { StatusBadge } from '@web/components/status/status-badge';
 import { notApplicableStatusPresentation } from '@web/components/status/status-presentation';
 import { buttonStyles } from '@web/components/ui/button';
-import { formatUiDateTime, formatUiNumber } from '@web/lib/date-time';
+import { formatUiDateTime, formatUiDurationSeconds, formatUiNumber } from '@web/lib/date-time';
 
 import {
   getFlightLogCsvIssueLabel,
@@ -27,7 +27,7 @@ function formatDate(value: string | null): string {
 function numberWithUnit(value: string | null, unit: string): string {
   if (value === null) return 'Không khả dụng';
   if (unit === 'percentage_points') return `${value} điểm phần trăm`;
-  if (unit === 'seconds') return `${value} giây`;
+  if (unit === 'seconds') return formatUiDurationSeconds(value);
   if (unit === 'meters') return `${value} m`;
   return `${value} ${unit}`;
 }

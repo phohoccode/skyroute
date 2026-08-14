@@ -3,6 +3,7 @@ import { useFormContext, useWatch } from 'react-hook-form';
 import Link from 'next/link';
 
 import { FieldErrorMessage } from '@web/components/shared/form-validation';
+import { useUnsavedNavigationRequest } from '@web/components/shared/unsaved-navigation-guard';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
 import type { Battery, UserDrone } from '@web/features/drones/types';
 
@@ -22,12 +23,16 @@ type DroneStepProps = Readonly<{
 export function FlightPlanDroneStep({ drones, isLoading, isSaving }: DroneStepProps) {
   const form = useFormContext<FlightPlanFormValues>();
   const droneField = form.register('userDroneId');
+  const requestNavigation = useUnsavedNavigationRequest();
   const compatibleDroneCount = drones.filter(
     (drone) => drone.flightPlanSpecification.available,
   ).length;
 
   const handleDroneChange = (event: ChangeEvent<HTMLSelectElement>): void => {
-    if (event.target.value !== form.getValues('userDroneId')) {
+    if (
+      event.target.value !== form.getValues('userDroneId') &&
+      form.getValues('batteryId') !== ''
+    ) {
       form.setValue('batteryId', '', { shouldDirty: true, shouldValidate: true });
     }
     void droneField.onChange(event);
@@ -104,7 +109,13 @@ export function FlightPlanDroneStep({ drones, isLoading, isSaving }: DroneStepPr
             role="status"
           >
             Không có drone nào đủ thông số kỹ thuật để tạo kế hoạch bay.{' '}
-            <Link className="font-medium text-primary underline underline-offset-4" href="/drones">
+            <Link
+              className="font-medium text-primary underline underline-offset-4"
+              href="/drones"
+              onClick={(event) => {
+                if (requestNavigation('/drones')) event.preventDefault();
+              }}
+            >
               Cập nhật drone
             </Link>
           </p>

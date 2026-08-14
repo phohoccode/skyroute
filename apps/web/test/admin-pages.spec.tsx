@@ -314,8 +314,10 @@ describe('Admin drone model management', () => {
     request.mockImplementation((path: string, init?: RequestInit) => {
       if (path === '/admin/drone-models/10' && init?.method === undefined)
         return Promise.resolve(model);
-      if (path === '/admin/drone-models/10' && init?.method === 'PATCH')
-        return Promise.resolve(model);
+      if (path === '/admin/drone-models/10' && init?.method === 'PATCH') {
+        const payload = JSON.parse(String(init.body)) as { weightKg: number };
+        return Promise.resolve({ ...model, weightKg: payload.weightKg.toFixed(3) });
+      }
       if (typeof path === 'string' && path.endsWith('/actions/publish'))
         return Promise.resolve({
           ...model,
@@ -328,6 +330,29 @@ describe('Admin drone model management', () => {
     const { client } = renderPage(<AdminDroneModelDetailPage modelId="10" />);
     client.setQueryData(['drone-models'], [model]);
     expect(await screen.findByRole('button', { name: 'Lưu bản nháp' })).toBeInTheDocument();
+    fireEvent.change(document.querySelector<HTMLInputElement>('#drone-model-weightKg')!, {
+      target: { value: '1.6' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu bản nháp' }));
+    await waitFor(() =>
+      expect(
+        request.mock.calls.some(
+          ([path, init]) => path === '/admin/drone-models/10' && init?.method === 'PATCH',
+        ),
+      ).toBe(true),
+    );
+    const updateCall = request.mock.calls.find(
+      ([path, init]) => path === '/admin/drone-models/10' && init?.method === 'PATCH',
+    );
+    expect(JSON.parse(String((updateCall?.[1] as RequestInit).body))).toEqual({
+      cruiseSpeedMps: 12,
+      expectedUpdatedAt: model.updatedAt,
+      maxSpeedMps: 19,
+      maxWindSpeedMps: 10,
+      nominalFlightMinutes: 46,
+      weightKg: 1.6,
+    });
+    expect(await screen.findByDisplayValue('1.6')).toBeInTheDocument();
     const publishButton = screen.getByRole('button', { name: 'Phát hành' });
     expect(publishButton.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.click(publishButton);

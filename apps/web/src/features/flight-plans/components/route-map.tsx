@@ -53,6 +53,7 @@ import {
   DEFAULT_VIETNAM_MAP_CENTER,
   DEFAULT_VIETNAM_MAP_ZOOM,
   resolveMapStyleUrl,
+  normalizeNullableNumericStyleProperties,
 } from '@web/lib/map/map-config';
 
 type MapInteractionMode = 'ADD_WAYPOINT' | 'SET_HOME' | null;
@@ -451,6 +452,7 @@ export function RouteMap({
           if (!active) return;
           try {
             recordMapDebug('styleLoadCount', 'style.loaded');
+            normalizeNullableNumericStyleProperties(mapInstance);
             ensureRouteMapStyleLayers(mapInstance);
           } catch {
             showMapError('STYLE');

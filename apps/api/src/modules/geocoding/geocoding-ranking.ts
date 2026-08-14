@@ -49,6 +49,7 @@ const poiIntentPhrases = [
 
 export type GeocodingScoreBreakdown = Readonly<{
   context: number;
+  leadingName: number;
   name: number;
   proximity: number;
   provider: number;
@@ -110,10 +111,22 @@ function nameScore(query: string, candidateName: string): number {
 }
 
 function contextScore(query: string, candidate: GeocodingProviderCandidate): number {
-  const district = includesPhrase(query, candidate.district) ? 0.35 : 0;
-  const locality = includesPhrase(query, candidate.locality) ? 0.25 : 0;
-  const region = includesPhrase(query, candidate.region) ? 0.4 : 0;
+  const candidateName = normalizeGeocodingText(candidate.name);
+  const matchesDistinctContext = (value: string | null): boolean =>
+    value !== null &&
+    (normalizeGeocodingText(value) !== candidateName || query === candidateName) &&
+    includesPhrase(query, value);
+  const district = matchesDistinctContext(candidate.district) ? 0.35 : 0;
+  const locality = matchesDistinctContext(candidate.locality) ? 0.25 : 0;
+  const region = matchesDistinctContext(candidate.region) ? 0.4 : 0;
   return Math.min(1, district + locality + region);
+}
+
+function leadingNameScore(query: string, candidateName: string): number {
+  const queryTokens = significantTokens(query);
+  const candidateTokens = significantTokens(candidateName);
+  if (candidateTokens.length === 0 || candidateTokens.length >= queryTokens.length) return 0;
+  return candidateTokens.every((token, index) => queryTokens[index] === token) ? 0.18 : 0;
 }
 
 function typeScore(query: string, candidate: GeocodingProviderCandidate): number {
@@ -181,6 +194,7 @@ export function scoreGeocodingCandidate(
     new Set(significantTokens(candidateText)),
   );
   const name = nameScore(normalizedQuery, candidate.name) * 0.38;
+  const leadingName = leadingNameScore(normalizedQuery, candidate.name);
   const context = contextScore(normalizedQuery, candidate) * 0.24;
   const provider = Math.min(1, Math.max(0, candidate.providerRelevance)) * 0.12;
   const type = typeScore(normalizedQuery, candidate) * 0.04;
@@ -188,9 +202,11 @@ export function scoreGeocodingCandidate(
     proximity === null
       ? 0
       : (1 / (1 + haversineDistanceKilometers(proximity, candidate) / 25)) * 0.08;
-  const total = name + queryCoverage * 0.22 + context + provider + type + proximityScore;
+  const total =
+    name + leadingName + queryCoverage * 0.22 + context + provider + type + proximityScore;
   return {
     context,
+    leadingName,
     name,
     proximity: proximityScore,
     provider,

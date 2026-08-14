@@ -217,6 +217,8 @@ describe('Flight Log pages', () => {
     ).toHaveAttribute('data-variant', 'success');
     expect(screen.getByRole('option', { name: 'Thủ công' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Tải lên CSV' })).toBeInTheDocument();
+    expect(screen.getAllByText('Thời lượng: 2 phút').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/120\.000 seconds/)).not.toBeInTheDocument();
     const detailLink = screen.getByRole('link', { name: 'Xem chi tiết' });
     expect(detailLink.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.change(screen.getByLabelText('Tìm nhật ký chuyến bay'), {
@@ -564,6 +566,7 @@ describe('Flight Log pages', () => {
       return Promise.resolve(detailLog);
     });
     const { client } = renderPage(<FlightLogDetailPage id="log-1" />);
+    expect(await screen.findByText('2 phút')).toBeInTheDocument();
 
     expect(await screen.findByText('Không xác định (giá trị thực tế bằng 0)')).toBeInTheDocument();
     expect(screen.queryByText(/Infinity/i)).not.toBeInTheDocument();

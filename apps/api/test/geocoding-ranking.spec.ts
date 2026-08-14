@@ -101,6 +101,40 @@ describe('Vietnam-first geocoding ranking', () => {
     );
   });
 
+  it('prioritizes a leading place name over administrative names later in an unstructured query', () => {
+    const query = 'Long Hải Bà Rịa Vũng Tàu';
+    const ranked = rankGeocodingCandidates(
+      query,
+      [
+        candidate({
+          displayName: 'Bà Rịa - Vũng Tàu, Phường Phú Mỹ, Việt Nam',
+          id: 'maptiler:regional-name',
+          locality: 'Bà Rịa - Vũng Tàu',
+          name: 'Bà Rịa - Vũng Tàu',
+          providerPosition: 1,
+          providerRelevance: 0.48,
+          type: 'place',
+        }),
+        candidate({
+          displayName: 'Long Hải, Việt Nam',
+          district: null,
+          id: 'maptiler:long-hai',
+          locality: 'Long Hải',
+          name: 'Long Hải',
+          providerPosition: 7,
+          providerRelevance: 0.287,
+          region: 'Thành phố Hồ Chí Minh',
+          type: 'municipality',
+        }),
+      ],
+      null,
+    );
+
+    expect(ranked[0]?.candidate.id).toBe('maptiler:long-hai');
+    expect(ranked[0]?.score.leadingName).toBe(0.18);
+    expect(ranked[1]?.score.context).toBe(0);
+  });
+
   it('keeps no-accent matching equivalent and preserves provider relevance as a bounded signal', () => {
     const intended = candidate({
       district: 'Ba Đình',
@@ -129,6 +163,33 @@ describe('Vietnam-first geocoding ranking', () => {
     expect(shouldUseGeocodingProximity('cafe')).toBe(true);
     expect(shouldUseGeocodingProximity('Công viên Tao Đàn')).toBe(false);
     expect(shouldUseGeocodingProximity('Ba Đình Hà Nội')).toBe(false);
+  });
+
+  it('keeps viewport proximity decisive for generic category searches', () => {
+    const near = candidate({
+      district: 'Quận 1',
+      displayName: 'Công viên gần, Quận 1, Thành phố Hồ Chí Minh',
+      id: 'maptiler:near',
+      latitude: 10.78,
+      locality: 'Thành phố Hồ Chí Minh',
+      longitude: 106.7,
+      name: 'Công viên gần',
+      region: 'Thành phố Hồ Chí Minh',
+    });
+    const far = candidate({
+      district: 'Ba Đình',
+      displayName: 'Công viên xa, Hà Nội',
+      id: 'maptiler:far',
+      latitude: 21.03,
+      longitude: 105.83,
+      name: 'Công viên xa',
+    });
+
+    const ranked = rankGeocodingCandidates('công viên', [near, far], {
+      latitude: 10.77,
+      longitude: 106.7,
+    });
+    expect(ranked[0]?.candidate.id).toBe('maptiler:near');
   });
 
   it('uses the leading place/address segment for one structured fuzzy fallback', () => {

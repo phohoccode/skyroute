@@ -12,7 +12,9 @@ const mapMocks = vi.hoisted(() => {
     public readonly addControl = vi.fn();
     public readonly easeTo = vi.fn();
     public readonly fitBounds = vi.fn();
+    public readonly getStyle = vi.fn(() => ({ layers: [] }));
     public readonly remove = vi.fn();
+    public readonly setPaintProperty = vi.fn();
     private readonly handlers = new Map<string, EventHandler[]>();
 
     public constructor() {

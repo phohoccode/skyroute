@@ -73,7 +73,7 @@ function AdminNavigation({ onNavigate }: Readonly<{ onNavigate?: () => void }>) 
           onClick={onNavigate}
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
-          Quay lại trang tổng quan
+          Quay lại dashboard
         </Link>
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{state.user.displayName}</p>

@@ -2,13 +2,23 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppShell } from '@web/components/shared/app-shell';
+import { useUnsavedNavigationBlocker } from '@web/components/shared/unsaved-navigation-guard';
 import { AuthProvider } from '@web/features/auth/providers/auth-provider';
 import { authTokenStorage } from '@web/features/auth/storage/auth-token-storage';
 
+const push = vi.fn();
+const replace = vi.fn();
+
 vi.mock('next/navigation', () => ({
   usePathname: () => '/dashboard',
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => ({ push, replace }),
 }));
+vi.mock('nextjs-toploader/app', () => ({ useRouter: () => ({ push, replace }) }));
+
+function DirtyWorkspace() {
+  useUnsavedNavigationBlocker(true);
+  return <p>Unsaved flight plan</p>;
+}
 
 function response(body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -18,6 +28,8 @@ function response(body: unknown): Response {
 
 describe('AppShell', () => {
   beforeEach(() => {
+    push.mockReset();
+    replace.mockReset();
     window.sessionStorage.clear();
     process.env.NEXT_PUBLIC_API_BASE_URL = 'http://api.test';
     authTokenStorage.write({ accessToken: 'access-token', refreshToken: 'refresh-token' });
@@ -99,5 +111,43 @@ describe('AppShell', () => {
     const logoutCall = fetcher.mock.calls.find(([input]) => String(input).endsWith('/auth/logout'));
     expect(logoutCall).toBeDefined();
     expect(new Headers(logoutCall?.[1]?.headers).get('authorization')).toBe('Bearer access-token');
+  });
+
+  it('requires confirmation before sidebar navigation can discard unsaved workspace changes', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        response({
+          id: '1',
+          email: 'pilot@example.com',
+          displayName: 'SkyRoute Pilot',
+          role: 'USER',
+          status: 'ACTIVE',
+          lastLoginAt: null,
+          createdAt: '2026-07-19T00:00:00.000Z',
+          updatedAt: '2026-07-19T00:00:00.000Z',
+        }),
+      ),
+    );
+
+    render(
+      <AuthProvider>
+        <AppShell>
+          <DirtyWorkspace />
+        </AppShell>
+      </AuthProvider>,
+    );
+
+    await screen.findByText('Unsaved flight plan');
+    fireEvent.click(await screen.findByRole('link', { name: 'Kế hoạch bay' }));
+    expect(screen.getByRole('alertdialog', { name: 'Bỏ thay đổi chưa lưu?' })).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    expect(push).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Kế hoạch bay' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ thay đổi và rời đi' }));
+    expect(push).toHaveBeenCalledWith('/flight-plans');
   });
 });

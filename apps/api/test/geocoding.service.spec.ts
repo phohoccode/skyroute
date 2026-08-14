@@ -69,6 +69,7 @@ describe('GeocodingService', () => {
       lng: 106.7,
       q: 'Lăng Chủ tịch Hồ Chí Minh, Ba Đình, Hà Nội',
     });
+
     expect(search).toHaveBeenCalledWith({
       autocomplete: true,
       country: 'vn',

@@ -7,6 +7,7 @@ import { loadMapLibre } from '@web/lib/map/maplibre-loader';
 import {
   DEFAULT_VIETNAM_MAP_CENTER,
   DEFAULT_VIETNAM_MAP_ZOOM,
+  normalizeNullableNumericStyleProperties,
   resolveMapStyleUrl,
 } from '@web/lib/map/map-config';
 
@@ -48,10 +49,15 @@ export function FlightPlanTemplateDiscoveryMapCanvas({
           style: resolveMapStyleUrl(process.env.NEXT_PUBLIC_MAP_STYLE_URL),
           zoom: DEFAULT_VIETNAM_MAP_ZOOM,
         });
-        mapRef.current = map;
-        map.addControl(new mapLibre.NavigationControl(), 'top-right');
-        map.once('load', () => active && setReadyVersion((version) => version + 1));
-        map.on('error', () => active && setFailed(true));
+        const instance = map;
+        mapRef.current = instance;
+        instance.addControl(new mapLibre.NavigationControl(), 'top-right');
+        instance.on('style.load', () => normalizeNullableNumericStyleProperties(instance));
+        instance.once('load', () => {
+          normalizeNullableNumericStyleProperties(instance);
+          if (active) setReadyVersion((version) => version + 1);
+        });
+        instance.on('error', () => active && setFailed(true));
       } catch {
         if (active) setFailed(true);
       }

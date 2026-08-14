@@ -203,12 +203,48 @@ describe('Admin audit and provider status', () => {
     expect(
       screen.getByText('Các giá trị cũ nhạy cảm đã được che khi đọc sự kiện này.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('ACTIVE')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'USER #2' })).toHaveAttribute('href', '/admin/users/2');
+    expect(screen.getAllByText('Đang hoạt động').length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'Người dùng #2' })).toHaveAttribute(
+      'href',
+      '/admin/users/2',
+    );
     expect(screen.getByRole('link', { name: 'request-1' })).toHaveAttribute(
       'href',
       '/admin/audit?requestId=request-1',
     );
+  });
+
+  it('presents template moderation audit codes as Vietnamese business labels', async () => {
+    request.mockResolvedValue({
+      ...item,
+      action: 'FLIGHT_PLAN_TEMPLATE_HIDDEN',
+      after: { moderationRevision: 2, status: 'HIDDEN' },
+      before: { moderationRevision: 1, status: 'PUBLISHED' },
+      changedFields: ['status', 'moderationRevision'],
+      diff: [
+        {
+          after: 'HIDDEN',
+          before: 'PUBLISHED',
+          changeType: 'CHANGED',
+          displayLabel: 'moderation Revision',
+          path: 'moderationRevision',
+          redacted: false,
+        },
+      ],
+      entityId: '9',
+      entityType: 'FLIGHT_PLAN_TEMPLATE',
+      redaction: { applied: false, paths: [] },
+    });
+    renderPage(<AdminAuditDetailPage auditId="10" />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Đã ẩn mẫu kế hoạch bay' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Mẫu kế hoạch bay #9')).toBeInTheDocument();
+    expect(screen.getAllByText('Lần kiểm duyệt').length).toBeGreaterThan(0);
+    expect(screen.getByText('Đã ẩn')).toBeInTheDocument();
+    expect(screen.queryByText('FLIGHT_PLAN_TEMPLATE')).not.toBeInTheDocument();
+    expect(screen.queryByText('moderation Revision')).not.toBeInTheDocument();
   });
 
   it('renders textual provider states and performs a forced manual refresh', async () => {
@@ -222,7 +258,7 @@ describe('Admin audit and provider status', () => {
     };
     const response = {
       alerts: [],
-      deadLetters: { count: 0, items: [] },
+      deadLetters: { count: 14, items: [] },
       errors: [],
       generatedAt: item.occurredAt,
       metrics: [{ count: 1, labels: {}, maximum: 1, name: 'readiness_status', total: 1 }],
@@ -263,6 +299,10 @@ describe('Admin audit and provider status', () => {
     expect(await screen.findByText('MySQL đang hoạt động bình thường.')).toBeInTheDocument();
     expect(screen.queryByText('MYSQL_READY')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Hoạt động hàng đợi' })).toBeInTheDocument();
+    expect(screen.getByText('14 bản ghi dead-letter của ứng dụng')).toBeInTheDocument();
+    expect(
+      screen.getByText(/số này không phải tổng job thất bại BullMQ còn được lưu/i),
+    ).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Đang chờ' })).toBeInTheDocument();
     expect(screen.getByText('Chưa ghi nhận cảnh báo.')).toBeInTheDocument();
     expect(screen.getAllByText('Hoạt động').length).toBeGreaterThan(0);

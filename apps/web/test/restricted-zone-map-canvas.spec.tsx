@@ -41,6 +41,7 @@ const mocks = vi.hoisted(() => {
     public readonly getLayer = vi.fn((id: string) => (this.layers.has(id) ? { id } : undefined));
     public readonly getCenter = vi.fn(() => ({ lat: 10.78, lng: 106.7 }));
     public readonly getSource = vi.fn((id: string) => this.sources.get(id));
+    public readonly getStyle = vi.fn(() => ({ layers: [] }));
     public readonly getZoom = vi.fn(() => 8);
     public readonly layers = new Set<string>();
     public readonly off = vi.fn((event: string, handler: EventHandler) => {
@@ -61,6 +62,7 @@ const mocks = vi.hoisted(() => {
     public readonly options: Record<string, unknown>;
     public readonly remove = vi.fn();
     public readonly resize = vi.fn();
+    public readonly setPaintProperty = vi.fn();
     public readonly project = vi.fn(([longitude, latitude]: readonly [number, number]) => ({
       x: (longitude - 106) * 10_000,
       y: (latitude - 10) * 10_000,

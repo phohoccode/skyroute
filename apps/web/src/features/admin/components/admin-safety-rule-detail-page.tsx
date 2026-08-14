@@ -205,10 +205,18 @@ export function AdminSafetyRuleDetailPage({ ruleSetId }: Readonly<{ ruleSetId: s
       </Link>
       <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm text-muted-foreground">
-            {value.key} / {value.version}
-          </p>
+          <p className="text-sm font-medium text-muted-foreground">Tên hiển thị</p>
           <h1 className="text-2xl font-semibold">{value.displayName}</h1>
+          <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+            <div className="flex gap-1">
+              <dt>Mã bộ:</dt>
+              <dd>{value.key}</dd>
+            </div>
+            <div className="flex gap-1">
+              <dt>Phiên bản:</dt>
+              <dd>{value.version}</dd>
+            </div>
+          </dl>
           <div className="mt-2 flex flex-wrap gap-2">
             <StatusBadge status={value.status} />
             <EffectiveWindowBadge

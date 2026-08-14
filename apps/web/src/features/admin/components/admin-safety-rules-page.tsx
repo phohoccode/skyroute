@@ -179,7 +179,7 @@ export function AdminSafetyRulesPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="font-medium">{item.displayName}</p>
-                      <p className="text-sm text-muted-foreground">{item.version}</p>
+                      <p className="text-sm text-muted-foreground">Phiên bản {item.version}</p>
                     </div>
                     <span className="flex flex-wrap justify-end gap-2">
                       <StatusBadge status={item.status} />
@@ -193,7 +193,7 @@ export function AdminSafetyRulesPage() {
                     <div>
                       <dt className="text-muted-foreground">Quy tắc</dt>
                       <dd>
-                        {item.counts.ruleCount} total, {item.counts.blockerCount} blockers
+                        {item.counts.ruleCount} tổng cộng, {item.counts.blockerCount} quy tắc chặn
                       </dd>
                     </div>
                     <div>
@@ -226,7 +226,7 @@ export function AdminSafetyRulesPage() {
                     <tr className="border-b" key={item.id}>
                       <td className="p-3">
                         <p className="font-medium">{item.displayName}</p>
-                        <p className="text-muted-foreground">{item.version}</p>
+                        <p className="text-muted-foreground">Phiên bản {item.version}</p>
                       </td>
                       <td className="p-3">
                         <div className="flex flex-wrap gap-2">
@@ -244,8 +244,8 @@ export function AdminSafetyRulesPage() {
                         </p>
                       </td>
                       <td className="p-3">
-                        {item.counts.ruleCount} total / {item.counts.blockerCount} blockers /{' '}
-                        {item.counts.penaltyCount} penalties
+                        {item.counts.ruleCount} tổng cộng / {item.counts.blockerCount} quy tắc chặn
+                        / {item.counts.penaltyCount} quy tắc trừ điểm
                       </td>
                       <td className="p-3">
                         <p>{item.scoreFormulaVersion}</p>
