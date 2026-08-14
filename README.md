@@ -154,26 +154,26 @@ Frontend route protection và menu theo role chỉ bổ sung trải nghiệm ng�
 
 ## 6. Công nghệ sử dụng
 
-| Thành phần      | Công nghệ                                             | Vai trò                                          |
-| --------------- | ----------------------------------------------------- | ------------------------------------------------ |
-| Workspace       | pnpm 10.14.0                                          | Quản lý monorepo và scripts                      |
-| Runtime         | Node.js >= 20.9                                       | Chạy Web, API và công cụ                         |
-| Frontend        | Next.js 16.2.10, React 19                             | App Router, rendering và giao diện               |
-| Styling/UI      | Tailwind CSS 4, Radix/shadcn-style primitives, Lucide | Design tokens và component truy cập được         |
-| Form/validation | React Hook Form 7, Zod 4                              | Form state và validation có kiểu                 |
-| Server state    | TanStack Query 5                                      | Cache, query và mutation                         |
-| Bản đồ          | MapLibre GL 5                                         | Hiển thị lộ trình và khu vực hạn chế             |
-| Geometry editor | Terra Draw 1.32                                       | Vẽ và chỉnh Polygon/MultiPolygon                 |
-| Backend         | NestJS 11                                             | REST API, SSE, dependency injection và guards    |
-| Database        | MySQL 8.4, InnoDB                                     | Dữ liệu quan hệ và spatial SRID 4326             |
-| ORM/driver      | TypeORM 1.1, `mysql2`                                 | Entity, transaction và migration                 |
-| Cache/queue     | Redis 7.4, BullMQ 5                                   | Cache, rate limit, event và background jobs      |
-| Object storage  | AWS SDK S3, MinIO local                               | Lưu tệp CSV cách ly và tệp đã tin cậy            |
-| Xử lý ảnh       | Sharp 0.35                                            | Chuẩn hóa Template Media và loại metadata ảnh    |
-| Malware scanner | ClamAV 1.4                                            | Quét tệp qua daemon `clamd`                      |
-| Provider        | Open-Meteo, MapTiler Geocoding                        | Thời tiết, độ cao và tìm kiếm địa điểm           |
-| Kiểm thử        | Vitest 4, Testing Library, jsdom, Playwright          | Unit, integration, component và map runtime test |
-| Container       | Docker Compose                                        | Hạ tầng local                                    |
+| Thành phần      | Công nghệ                                             | Vai trò                                       |
+| --------------- | ----------------------------------------------------- | --------------------------------------------- |
+| Workspace       | pnpm 10.14.0                                          | Quản lý monorepo và scripts                   |
+| Runtime         | Node.js >= 20.9                                       | Chạy Web, API và công cụ                      |
+| Frontend        | Next.js 16.2.10, React 19                             | App Router, rendering và giao diện            |
+| Styling/UI      | Tailwind CSS 4, Radix/shadcn-style primitives, Lucide | Design tokens và component truy cập được      |
+| Form/validation | React Hook Form 7, Zod 4                              | Form state và validation có kiểu              |
+| Server state    | TanStack Query 5                                      | Cache, query và mutation                      |
+| Bản đồ          | MapLibre GL 5                                         | Hiển thị lộ trình và khu vực hạn chế          |
+| Geometry editor | Terra Draw 1.32                                       | Vẽ và chỉnh Polygon/MultiPolygon              |
+| Backend         | NestJS 11                                             | REST API, SSE, dependency injection và guards |
+| Database        | MySQL 8.4, InnoDB                                     | Dữ liệu quan hệ và spatial SRID 4326          |
+| ORM/driver      | TypeORM 1.1, `mysql2`                                 | Entity, transaction và migration              |
+| Cache/queue     | Redis 7.4, BullMQ 5                                   | Cache, rate limit, event và background jobs   |
+| Object storage  | AWS SDK S3, MinIO local                               | Lưu tệp CSV cách ly và tệp đã tin cậy         |
+| Xử lý ảnh       | Sharp 0.35                                            | Chuẩn hóa Template Media và loại metadata ảnh |
+| Malware scanner | ClamAV 1.4                                            | Quét tệp qua daemon `clamd`                   |
+| Provider        | Open-Meteo, MapTiler Geocoding                        | Thời tiết, độ cao và tìm kiếm địa điểm        |
+| Kiểm thử        | Vitest 4, Testing Library, jsdom                      | Unit, integration và component test           |
+| Container       | Docker Compose                                        | Hạ tầng local                                 |
 
 ## 7. Cấu trúc thư mục
 
@@ -445,34 +445,26 @@ pnpm migration:check
 
 - Vitest chạy unit, integration và component tests của API/Web.
 - Testing Library và jsdom kiểm tra hành vi/accessibility frontend.
-- Playwright map E2E có script riêng trong `apps/web`.
 - Production build kiểm tra cả NestJS và Next.js.
 - Migration check cần MySQL local và thất bại khi còn migration chưa áp dụng.
 
-Một số verifier theo domain:
+Các verifier còn được duy trì cho CI, security, performance và release gate:
 
 ```bash
-pnpm verify:m4
-pnpm verify:m7-complete
-pnpm verify:m10-complete
-pnpm verify:m11-complete
-pnpm verify:m12-admin-complete
+pnpm verify:m3
+pnpm verify:m3.4
 pnpm verify:m14-security-baseline
 pnpm verify:m14-upload-quarantine
 pnpm verify:m14-operations
+pnpm verify:m14-performance
+pnpm verify:m14-accessibility-planner
+pnpm benchmark:m14-spatial
 pnpm verify:m16-template-core
-pnpm verify:m18-personal-library
-pnpm verify:m19-template-hardening
-pnpm verify:m20-template-poi
-pnpm verify:m21-template-media
-pnpm verify:m22-confirmed-usage
-pnpm verify:m23-template-rating
-pnpm verify:m24-template-reviews
-pnpm verify:m25-template-moderation
+pnpm verify:geocoding-quality
 pnpm audit:form-validation-ui
 ```
 
-Nhiều integration verifier cần MySQL, Redis, MinIO hoặc ClamAV đang healthy. Sự tồn tại của script
+Các integration verifier cần MySQL, Redis, MinIO hoặc ClamAV đang healthy. Sự tồn tại của script
 không có nghĩa lần chạy gần nhất đã pass; luôn kiểm tra exit code trong môi trường hiện tại. CI tại
 [GitHub Actions workflow](.github/workflows/ci.yml) chạy format check, lint, typecheck, tests, build
 và migration job.
