@@ -2,6 +2,10 @@ import type { DroneModel } from '@api/modules/drone-catalog/entities/drone-model
 
 import type { CustomDroneSpecs } from '../entities/user-drone.entity';
 import type { UserDrone } from '../entities/user-drone.entity';
+import {
+  resolveUserDroneFlightPlanSpecification,
+  type UserDroneFlightPlanSpecification,
+} from '../user-drone-flight-plan-specification';
 
 type StandardDroneConfiguration = Readonly<{
   droneModel: Readonly<{
@@ -29,6 +33,7 @@ export type UserDroneResponse = Readonly<{
   configuration: CustomDroneConfiguration | StandardDroneConfiguration;
   createdAt: Date;
   displayName: string;
+  flightPlanSpecification: UserDroneFlightPlanSpecification;
   id: string;
   updatedAt: Date;
 }>;
@@ -51,6 +56,8 @@ function toStandardConfiguration(model: DroneModel): StandardDroneConfiguration 
 }
 
 export function toUserDroneResponse(drone: UserDrone): UserDroneResponse {
+  const flightPlanSpecification = resolveUserDroneFlightPlanSpecification(drone);
+
   if (drone.isCustomConfiguration) {
     if (drone.customSpecs === null) {
       throw new Error('Custom user drone is missing custom specifications');
@@ -60,6 +67,7 @@ export function toUserDroneResponse(drone: UserDrone): UserDroneResponse {
       id: drone.id,
       displayName: drone.displayName,
       archived: drone.archivedAt !== null,
+      flightPlanSpecification,
       configuration: {
         type: 'CUSTOM',
         label: 'User-provided configuration',
@@ -78,6 +86,7 @@ export function toUserDroneResponse(drone: UserDrone): UserDroneResponse {
     id: drone.id,
     displayName: drone.displayName,
     archived: drone.archivedAt !== null,
+    flightPlanSpecification,
     configuration: toStandardConfiguration(drone.droneModel),
     createdAt: drone.createdAt,
     updatedAt: drone.updatedAt,

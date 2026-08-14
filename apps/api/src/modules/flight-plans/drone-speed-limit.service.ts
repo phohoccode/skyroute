@@ -1,5 +1,8 @@
-import { DroneModelStatus } from '@api/modules/drone-catalog/entities/drone-model.enums';
 import type { UserDrone } from '@api/modules/user-drones/entities/user-drone.entity';
+import {
+  resolveUserDroneFlightPlanSpecification,
+  type UserDroneFlightPlanSpecificationSource,
+} from '@api/modules/user-drones/user-drone-flight-plan-specification';
 
 import type { WaypointInputDto } from './dto/flight-plan.dto';
 import {
@@ -7,7 +10,7 @@ import {
   WaypointSpeedExceedsDroneLimitException,
 } from './flight-plan.exceptions';
 
-export type DroneSpeedLimitSource = 'STANDARD_MODEL' | 'USER_PROVIDED_CONFIGURATION';
+export type DroneSpeedLimitSource = UserDroneFlightPlanSpecificationSource;
 
 export type DroneSpeedLimit = Readonly<{
   maximumSpeedMps: number;
@@ -19,36 +22,16 @@ export type StoredWaypointSpeed = Readonly<{
   speedMps: number;
 }>;
 
-function asPositiveFiniteNumber(value: number | string | null | undefined): number | null {
-  const parsed = typeof value === 'number' ? value : Number(value);
-
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
-
 export function resolveDroneSpeedLimit(drone: UserDrone): DroneSpeedLimit {
-  if (drone.isCustomConfiguration) {
-    const maximumSpeedMps = asPositiveFiniteNumber(drone.customSpecs?.maxSpeedMps);
-
-    if (maximumSpeedMps === null) {
-      throw new DroneSpecificationUnavailableException();
-    }
-
-    return { maximumSpeedMps, source: 'USER_PROVIDED_CONFIGURATION' };
-  }
-
-  const model = drone.droneModel;
-  const maximumSpeedMps = asPositiveFiniteNumber(model?.maxSpeedMps);
-  if (
-    model === null ||
-    model === undefined ||
-    model.status !== DroneModelStatus.ACTIVE ||
-    model.archivedAt !== null ||
-    maximumSpeedMps === null
-  ) {
+  const specification = resolveUserDroneFlightPlanSpecification(drone);
+  if (!specification.available) {
     throw new DroneSpecificationUnavailableException();
   }
 
-  return { maximumSpeedMps, source: 'STANDARD_MODEL' };
+  return {
+    maximumSpeedMps: specification.maximumSpeedMps,
+    source: specification.source,
+  };
 }
 
 export function assertWaypointSpeedsWithinDroneLimit(

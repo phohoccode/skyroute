@@ -21,6 +21,8 @@ Version chỉ chứa reserve và route fields cần tái tạo plan: thứ tự,
 
 Flight Plan tạo từ template lưu `sourceTemplateId` và `sourceTemplateVersionId`. Người dùng luôn chọn thiết bị/thời gian hiện hành và phải chạy analysis mới.
 
+Một drone chỉ dùng được cho Flight Plan khi cấu hình tùy chỉnh có `maxSpeedMps` dương hợp lệ, hoặc cấu hình chuẩn tham chiếu Drone Model đang `ACTIVE`, chưa archive và có `maxSpeedMps` dương hợp lệ. `UserDrone` đang `ACTIVE` không tự động làm cho Drone Model đã archive trở nên hợp lệ. Cùng resolver canonical này được dùng cho inventory presentation, tạo route thường, dùng template và analysis; backend luôn fail-closed bằng `DRONE_SPECIFICATION_UNAVAILABLE` nếu trạng thái thay đổi giữa lúc chọn và submit.
+
 ## Authorization và privacy
 
 | Hành động | Owner | Non-owner |
@@ -43,7 +45,8 @@ Public DTO trả attribution presentation tối thiểu dưới dạng `author: 
 - `POST /flight-plan-templates/:id/publish`: owner publish DRAFT.
 - `POST /flight-plan-templates/:id/unpublish`: owner đưa PUBLISHED về DRAFT.
 - `POST /flight-plan-templates/:id/archive`: owner archive DRAFT/PUBLISHED.
-- `POST /flight-plan-templates/:id/use`: tạo DRAFT plan từ current version theo permission.
+- `POST /flight-plan-templates/:id/use`: tạo DRAFT plan từ current version theo permission; body nhận `name`, `userDroneId`, `batteryId`, `scheduledAt`, `reservePercent?`, `waypoints?`. Route mặc định lấy từ Template Version; mọi operational selection được resolve theo principal hiện tại và không lấy từ source plan/author.
+- `GET /drones`: ngoài cấu hình presentation, mỗi owned active drone trả `flightPlanSpecification`. Trạng thái `available: true` có maximum speed/source canonical; `available: false` có reason public-safe để UI ngăn lựa chọn không hợp lệ sớm. Field này không thay thế validation khi submit.
 
 List hỗ trợ `page`, `pageSize`, `search`; response dùng pagination envelope hiện có. Public list và detail dùng cùng contract `author.displayName`; backend join owner theo query template và chỉ chọn identity presentation cần thiết, không phát sinh user request theo từng item. Lifecycle conflict trả API error chuẩn, không trả raw database error.
 
@@ -53,7 +56,7 @@ Migration Phase 1B không sửa migration đã chạy. Mọi template Phase 1A �
 
 ## Frontend UX
 
-`/flight-plan-templates` có “Khám phá” và “Mẫu của tôi”. Public/mine query keys tách biệt; cache riêng tư bị xóa khi session đổi. Card Khám phá và detail công khai hiển thị `Bởi {author.displayName}` từ response template; không suy ra tác giả từ current user và không tạo link profile. Tab Mẫu của tôi không lặp attribution. Detail công khai hiển thị route chỉ đọc, disclaimer rằng template chỉ là điểm bắt đầu và cần chọn thiết bị/thời gian, kiểm tra route và phân tích lại. Owner có action metadata/publish/unpublish/archive với confirmation và submit lock.
+`/flight-plan-templates` có “Khám phá” và “Mẫu của tôi”. Public/mine query keys tách biệt; cache riêng tư, gồm drone và battery inventory, bị xóa khi session đổi. Card Khám phá và detail công khai hiển thị `Bởi {author.displayName}` từ response template; không suy ra tác giả từ current user và không tạo link profile. Tab Mẫu của tôi không lặp attribution. Detail công khai hiển thị route chỉ đọc, disclaimer rằng template chỉ là điểm bắt đầu và cần chọn thiết bị/thời gian, kiểm tra route và phân tích lại. Owner có action metadata/publish/unpublish/archive với confirmation và submit lock. Wizard giữ route preview nhưng disable drone thiếu specification, giải thích hành động cập nhật/chọn drone khác và ánh xạ `DRONE_SPECIFICATION_UNAVAILABLE` về field drone mà không hiển thị raw backend error.
 
 ## Acceptance criteria
 

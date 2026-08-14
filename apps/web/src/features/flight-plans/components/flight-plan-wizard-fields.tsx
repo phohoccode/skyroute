@@ -1,5 +1,6 @@
 import type { ChangeEvent } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
+import Link from 'next/link';
 
 import { FieldErrorMessage } from '@web/components/shared/form-validation';
 import { fieldControlStyles } from '@web/components/ui/form-controls';
@@ -21,6 +22,9 @@ type DroneStepProps = Readonly<{
 export function FlightPlanDroneStep({ drones, isLoading, isSaving }: DroneStepProps) {
   const form = useFormContext<FlightPlanFormValues>();
   const droneField = form.register('userDroneId');
+  const compatibleDroneCount = drones.filter(
+    (drone) => drone.flightPlanSpecification.available,
+  ).length;
 
   const handleDroneChange = (event: ChangeEvent<HTMLSelectElement>): void => {
     if (event.target.value !== form.getValues('userDroneId')) {
@@ -55,11 +59,16 @@ export function FlightPlanDroneStep({ drones, isLoading, isSaving }: DroneStepPr
         </label>
         <select
           aria-describedby={
-            form.formState.errors.userDroneId === undefined ? undefined : 'flight-plan-drone-error'
+            [
+              compatibleDroneCount === 0 && !isLoading ? 'flight-plan-drone-availability' : null,
+              form.formState.errors.userDroneId === undefined ? null : 'flight-plan-drone-error',
+            ]
+              .filter((value): value is string => value !== null)
+              .join(' ') || undefined
           }
           aria-invalid={form.formState.errors.userDroneId === undefined ? undefined : true}
           className={inputClassName}
-          disabled={isLoading || drones.length === 0}
+          disabled={isLoading || compatibleDroneCount === 0}
           id="flight-plan-drone"
           {...droneField}
           onChange={handleDroneChange}
@@ -68,15 +77,36 @@ export function FlightPlanDroneStep({ drones, isLoading, isSaving }: DroneStepPr
             {isLoading ? 'Đang tải drone đang hoạt động...' : 'Chọn drone đang hoạt động'}
           </option>
           {drones.map((drone) => (
-            <option key={drone.id} value={drone.id}>
+            <option
+              disabled={!drone.flightPlanSpecification.available}
+              key={drone.id}
+              value={drone.id}
+            >
               {drone.displayName} (
-              {drone.configuration.type === 'STANDARD' ? 'Mẫu tiêu chuẩn' : 'Cấu hình tùy chỉnh'})
+              {drone.flightPlanSpecification.available
+                ? drone.configuration.type === 'STANDARD'
+                  ? 'Mẫu tiêu chuẩn'
+                  : 'Cấu hình tùy chỉnh'
+                : 'Chưa đủ thông số kỹ thuật'}
+              )
             </option>
           ))}
         </select>
         {!isLoading && drones.length === 0 ? (
           <p className="text-sm text-muted-foreground" role="status">
             Không có drone đang hoạt động. Hãy thêm drone trước khi tạo kế hoạch.
+          </p>
+        ) : null}
+        {!isLoading && drones.length > 0 && compatibleDroneCount === 0 ? (
+          <p
+            className="text-sm text-muted-foreground"
+            id="flight-plan-drone-availability"
+            role="status"
+          >
+            Không có drone nào đủ thông số kỹ thuật để tạo kế hoạch bay.{' '}
+            <Link className="font-medium text-primary underline underline-offset-4" href="/drones">
+              Cập nhật drone
+            </Link>
           </p>
         ) : null}
         <FieldErrorMessage

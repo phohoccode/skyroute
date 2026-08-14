@@ -29,6 +29,16 @@ export type UserDrone = Readonly<{
       }>;
   createdAt: string;
   displayName: string;
+  flightPlanSpecification:
+    | Readonly<{
+        available: true;
+        maximumSpeedMps: number;
+        source: 'STANDARD_MODEL' | 'USER_PROVIDED_CONFIGURATION';
+      }>
+    | Readonly<{
+        available: false;
+        reason: 'DRONE_MODEL_UNAVAILABLE' | 'SPECIFICATION_INCOMPLETE';
+      }>;
   id: string;
   updatedAt: string;
 }>;

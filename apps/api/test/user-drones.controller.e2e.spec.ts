@@ -160,18 +160,30 @@ describe('User Drone API (E2E)', () => {
     const standard = (await standardResponse.json()) as Readonly<{
       id: string;
       configuration: { type: string };
+      flightPlanSpecification: { available: boolean; maximumSpeedMps: number; source: string };
     }>;
     const custom = (await customResponse.json()) as Readonly<{
       configuration: { label: string; type: string };
+      flightPlanSpecification: { available: boolean; maximumSpeedMps: number; source: string };
     }>;
 
     expect(invalidResponse.status).toBe(400);
     expect(standardResponse.status).toBe(201);
     expect(customResponse.status).toBe(201);
     expect(standard.configuration.type).toBe('STANDARD');
+    expect(standard.flightPlanSpecification).toEqual({
+      available: true,
+      maximumSpeedMps: 15,
+      source: 'STANDARD_MODEL',
+    });
     expect(custom.configuration).toMatchObject({
       type: 'CUSTOM',
       label: 'User-provided configuration',
+    });
+    expect(custom.flightPlanSpecification).toEqual({
+      available: true,
+      maximumSpeedMps: 18,
+      source: 'USER_PROVIDED_CONFIGURATION',
     });
     expect(store.drones).toEqual(
       expect.arrayContaining([

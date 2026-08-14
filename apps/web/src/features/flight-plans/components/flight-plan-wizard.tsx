@@ -61,6 +61,8 @@ import {
 } from '@web/features/flight-plan-templates/api/flight-plan-template-api';
 import { invalidateTemplateUse } from '@web/features/flight-plan-templates/cache/flight-plan-template-cache';
 import { getFlightPlanTemplateErrorMessage } from '@web/features/flight-plan-templates/errors/flight-plan-template-error-messages';
+import { ApiClientError } from '@web/features/auth/api/api-client';
+import { DRONE_SPECIFICATION_UNAVAILABLE_MESSAGE } from '../errors/flight-plan-error-messages';
 
 const secondaryButtonClassName = buttonStyles();
 
@@ -148,6 +150,12 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
           ? 'Pin đã chọn không thuộc drone này. Hãy chọn pin của drone đã chọn.'
           : undefined;
   const speedSpecification = getFlightPlanSpeedSpecification(selectedDrone);
+  const droneSpecificationError =
+    dronesQuery.isSuccess &&
+    selectedDroneId !== '' &&
+    selectedDrone?.flightPlanSpecification.available === false
+      ? DRONE_SPECIFICATION_UNAVAILABLE_MESSAGE
+      : undefined;
   const activePlan = persistedPlan ?? detailQuery.data ?? null;
   const calculationPlan = activePlan?.routeComplete ? activePlan : null;
   const calculationQuery = useQuery({
@@ -189,6 +197,20 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       }
     });
   }, [form, selectedRouteWaypoints, speedSpecification?.maximumSpeedMps]);
+
+  useEffect(() => {
+    if (!dronesQuery.isSuccess) return;
+    if (droneSpecificationError !== undefined) {
+      form.setError('userDroneId', {
+        message: droneSpecificationError,
+        type: 'drone-specification',
+      });
+      return;
+    }
+    if (form.getFieldState('userDroneId').error?.type === 'drone-specification') {
+      form.clearErrors('userDroneId');
+    }
+  }, [droneSpecificationError, dronesQuery.isSuccess, form]);
 
   useEffect(() => {
     if (!batteriesQuery.isSuccess) return;
@@ -296,11 +318,20 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
       if (isCreateMode) router.replace(`/flight-plans/${plan.id}`);
     },
     onError: (error: unknown) => {
+      const message =
+        props.mode === 'template'
+          ? getFlightPlanTemplateErrorMessage(error, 'use')
+          : getFlightPlanErrorMessage(error, 'save');
+      if (
+        props.mode === 'template' &&
+        error instanceof ApiClientError &&
+        error.options.code === 'DRONE_SPECIFICATION_UNAVAILABLE'
+      ) {
+        form.setError('userDroneId', { message, type: 'server' });
+        goToStep(INITIAL_FLIGHT_PLAN_WIZARD_STEP);
+      }
       form.setError('root', {
-        message:
-          props.mode === 'template'
-            ? getFlightPlanTemplateErrorMessage(error, 'use')
-            : getFlightPlanErrorMessage(error, 'save'),
+        message,
       });
     },
   });
@@ -318,6 +349,14 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   }, [routeConflict]);
 
   const saveFinalRoute = async (input: FlightPlanFormValues): Promise<FlightPlan | null> => {
+    if (droneSpecificationError !== undefined) {
+      form.setError('userDroneId', {
+        message: droneSpecificationError,
+        type: 'drone-specification',
+      });
+      goToStep(INITIAL_FLIGHT_PLAN_WIZARD_STEP);
+      return null;
+    }
     if (batteryReferenceError !== undefined) {
       form.setError('batteryId', { message: batteryReferenceError, type: 'battery-reference' });
       goToStep('battery-time');

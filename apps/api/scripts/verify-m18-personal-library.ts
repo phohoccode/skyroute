@@ -9,6 +9,8 @@ import { DataSource } from 'typeorm';
 
 import { environmentFilePaths } from '../src/config/environment';
 import { createDatabaseOptions } from '../src/database/database.config';
+import { DroneModel } from '../src/modules/drone-catalog/entities/drone-model.entity';
+import { DroneModelStatus } from '../src/modules/drone-catalog/entities/drone-model.enums';
 import { Battery } from '../src/modules/user-drones/entities/battery.entity';
 import { UserDrone } from '../src/modules/user-drones/entities/user-drone.entity';
 import {
@@ -19,10 +21,12 @@ import {
 type AuthenticationResponse = Readonly<{ accessToken: string; user: Readonly<{ id: string }> }>;
 type ErrorResponse = Readonly<{ error: Readonly<{ code: string }>; success: false }>;
 type FlightPlanResponse = Readonly<{
+  batteryId: string;
   id: string;
   routeVersion: number;
   sourceTemplateId: string | null;
   sourceTemplateVersionId: string | null;
+  userDroneId: string;
 }>;
 type TemplatePoi = Readonly<{
   description: string | null;
@@ -174,6 +178,10 @@ async function run(): Promise<void> {
       'm18-second-viewer@example.test',
       'M18 Second Viewer',
     );
+    const invalidViewer = await registerAndLogin(
+      'm18-invalid-viewer@example.test',
+      'M18 Invalid Viewer',
+    );
 
     const createAircraft = async (ownerId: string, label: string) => {
       const drones = dataSource.getRepository(UserDrone);
@@ -212,6 +220,48 @@ async function run(): Promise<void> {
     const ownerAircraft = await createAircraft(owner.user.id, 'Owner');
     const viewerAircraft = await createAircraft(viewer.user.id, 'Viewer');
     const secondViewerAircraft = await createAircraft(secondViewer.user.id, 'Second viewer');
+    const archivedModels = dataSource.getRepository(DroneModel);
+    const archivedModel = await archivedModels.save(
+      archivedModels.create({
+        archivedAt: new Date(),
+        cruiseSpeedMps: '10.000',
+        effectiveAt: new Date(),
+        manufacturer: 'M18 verifier',
+        maxSpeedMps: '16.000',
+        maxWindSpeedMps: '8.000',
+        modelName: 'Archived model',
+        nominalFlightMinutes: '24.00',
+        publishedAt: new Date(),
+        status: DroneModelStatus.ARCHIVED,
+        version: 1,
+        weightKg: '1.000',
+      }),
+    );
+    const invalidDrones = dataSource.getRepository(UserDrone);
+    const invalidDrone = await invalidDrones.save(
+      invalidDrones.create({
+        archivedAt: null,
+        customSpecs: null,
+        displayName: 'Archived model drone',
+        droneModel: archivedModel,
+        droneModelId: archivedModel.id,
+        isCustomConfiguration: false,
+        ownerId: invalidViewer.user.id,
+        status: UserDroneStatus.ACTIVE,
+      }),
+    );
+    const invalidBatteries = dataSource.getRepository(Battery);
+    const invalidBattery = await invalidBatteries.save(
+      invalidBatteries.create({
+        archivedAt: null,
+        capacity: '5000.000',
+        cycleCount: 1,
+        healthPercent: '100.00',
+        name: 'Invalid viewer battery',
+        status: BatteryStatus.ACTIVE,
+        userDroneId: invalidDrone.id,
+      }),
+    );
     const scheduledAt = new Date(Date.now() + 86_400_000).toISOString();
     const sourcePlan = await request<FlightPlanResponse>(
       'POST',
@@ -289,6 +339,127 @@ async function run(): Promise<void> {
     assert.equal(published.body.poiCount, 0);
     assert.ok(published.body.waypoints.every((waypoint) => waypoint.poi === null));
 
+    const invalidInventory = await request<
+      readonly Readonly<{
+        flightPlanSpecification: Readonly<{ available: boolean; reason?: string }>;
+        id: string;
+      }>[]
+    >('GET', '/drones', undefined, invalidViewer.accessToken);
+    assert.equal(invalidInventory.status, 200);
+    assert.deepEqual(invalidInventory.body, [
+      {
+        ...invalidInventory.body[0],
+        flightPlanSpecification: {
+          available: false,
+          reason: 'DRONE_MODEL_UNAVAILABLE',
+        },
+        id: invalidDrone.id,
+      },
+    ]);
+    const plansBeforeRejectedUse = await dataSource.query<readonly { count: string }[]>(
+      'SELECT COUNT(*) AS count FROM flight_plans',
+    );
+    const rejectedUse = await request<ErrorResponse>(
+      'POST',
+      `/flight-plan-templates/${templateId}/use`,
+      {
+        batteryId: invalidBattery.id,
+        name: 'Rejected archived-model plan',
+        scheduledAt,
+        userDroneId: invalidDrone.id,
+      },
+      invalidViewer.accessToken,
+    );
+    assert.equal(rejectedUse.status, 409);
+    assert.equal(rejectedUse.body.error.code, 'DRONE_SPECIFICATION_UNAVAILABLE');
+    const plansAfterRejectedUse = await dataSource.query<readonly { count: string }[]>(
+      'SELECT COUNT(*) AS count FROM flight_plans',
+    );
+    assert.equal(plansAfterRejectedUse[0]?.count, plansBeforeRejectedUse[0]?.count);
+    const detailAfterRejectedUse = await request<TemplateResponse>(
+      'GET',
+      `/flight-plan-templates/${templateId}`,
+      undefined,
+      invalidViewer.accessToken,
+    );
+    assert.equal(detailAfterRejectedUse.body.useCount, 0);
+    assert.equal(detailAfterRejectedUse.body.usedByCurrentUser, false);
+    const invalidViewerUsed = await request<UsedTemplatePage>(
+      'GET',
+      '/flight-plan-templates/used?page=1&pageSize=20',
+      undefined,
+      invalidViewer.accessToken,
+    );
+    assert.equal(invalidViewerUsed.body.items.length, 0);
+    const invalidViewerRating = await request<ErrorResponse>(
+      'PUT',
+      `/flight-plan-templates/${templateId}/rating`,
+      { score: 5, templateVersionId: versionOneId },
+      invalidViewer.accessToken,
+    );
+    assert.equal(invalidViewerRating.status, 409);
+    assert.equal(invalidViewerRating.body.error.code, 'FLIGHT_PLAN_TEMPLATE_RATING_NOT_ALLOWED');
+
+    const authorDroneAttempt = await request<ErrorResponse>(
+      'POST',
+      `/flight-plan-templates/${templateId}/use`,
+      {
+        batteryId: viewerAircraft.batteryId,
+        name: 'Rejected author drone',
+        scheduledAt,
+        userDroneId: ownerAircraft.droneId,
+      },
+      viewer.accessToken,
+    );
+    assert.equal(authorDroneAttempt.status, 404);
+    assert.equal(authorDroneAttempt.body.error.code, 'USER_DRONE_UNAVAILABLE');
+    const authorBatteryAttempt = await request<ErrorResponse>(
+      'POST',
+      `/flight-plan-templates/${templateId}/use`,
+      {
+        batteryId: ownerAircraft.batteryId,
+        name: 'Rejected author battery',
+        scheduledAt,
+        userDroneId: viewerAircraft.droneId,
+      },
+      viewer.accessToken,
+    );
+    assert.equal(authorBatteryAttempt.status, 404);
+    assert.equal(authorBatteryAttempt.body.error.code, 'BATTERY_UNAVAILABLE');
+
+    const normalInvalidPlan = await request<FlightPlanResponse>(
+      'POST',
+      '/flight-plans',
+      {
+        batteryId: invalidBattery.id,
+        name: 'Normal archived-model plan',
+        reservePercent: 20,
+        scheduledAt,
+        userDroneId: invalidDrone.id,
+      },
+      invalidViewer.accessToken,
+    );
+    assert.equal(normalInvalidPlan.status, 201);
+    const normalInvalidRoute = await request<ErrorResponse>(
+      'PUT',
+      `/flight-plans/${normalInvalidPlan.body.id}/waypoints`,
+      {
+        expectedRouteVersion: 0,
+        waypoints: published.body.waypoints.map((waypoint) => ({
+          altitudeMeters: 30,
+          hoverSeconds: 0,
+          latitude: waypoint.latitude,
+          longitude: waypoint.longitude,
+          order: waypoint.order,
+          speedMps: 1,
+          type: waypoint.order === 0 ? 'HOME' : 'WAYPOINT',
+        })),
+      },
+      invalidViewer.accessToken,
+    );
+    assert.equal(normalInvalidRoute.status, 409);
+    assert.equal(normalInvalidRoute.body.error.code, 'DRONE_SPECIFICATION_UNAVAILABLE');
+
     const saveResults = await Promise.all([
       request<{ saved: true }>(
         'PUT',
@@ -348,6 +519,13 @@ async function run(): Promise<void> {
       viewer.accessToken,
     );
     assert.equal(firstUse.status, 201);
+    assert.equal(firstUse.body.userDroneId, viewerAircraft.droneId);
+    assert.equal(firstUse.body.batteryId, viewerAircraft.batteryId);
+    const firstUseOwnership = await dataSource.query<readonly { owner_id: string }[]>(
+      'SELECT owner_id FROM flight_plans WHERE id = ?',
+      [firstUse.body.id],
+    );
+    assert.equal(String(firstUseOwnership[0]?.owner_id), viewer.user.id);
     assert.equal(firstUse.body.sourceTemplateVersionId, versionOneId);
     const secondViewerUse = await request<FlightPlanResponse>(
       'POST',
@@ -684,6 +862,26 @@ async function run(): Promise<void> {
     );
     assert.equal(Number(saveRows[0]?.count ?? 0), 0);
     assert.equal(secondUse.body.sourceTemplateId, templateId);
+
+    const ownerUse = await request<FlightPlanResponse>(
+      'POST',
+      `/flight-plan-templates/${templateId}/use`,
+      {
+        batteryId: ownerAircraft.batteryId,
+        name: 'M18 owner self-use',
+        scheduledAt,
+        userDroneId: ownerAircraft.droneId,
+      },
+      owner.accessToken,
+    );
+    assert.equal(ownerUse.status, 201);
+    assert.equal(ownerUse.body.userDroneId, ownerAircraft.droneId);
+    assert.equal(ownerUse.body.batteryId, ownerAircraft.batteryId);
+    const ownerUseOwnership = await dataSource.query<readonly { owner_id: string }[]>(
+      'SELECT owner_id FROM flight_plans WHERE id = ?',
+      [ownerUse.body.id],
+    );
+    assert.equal(String(ownerUseOwnership[0]?.owner_id), owner.user.id);
   } finally {
     if (app !== undefined) await app.close();
     if (migration?.isInitialized) await migration.destroy();

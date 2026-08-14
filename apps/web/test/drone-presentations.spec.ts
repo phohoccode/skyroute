@@ -17,6 +17,11 @@ const customDrone: UserDrone = {
   archived: false,
   createdAt: '2026-07-20T00:00:00.000Z',
   updatedAt: '2026-07-20T00:00:00.000Z',
+  flightPlanSpecification: {
+    available: true,
+    maximumSpeedMps: 20,
+    source: 'USER_PROVIDED_CONFIGURATION',
+  },
   configuration: {
     type: 'CUSTOM',
     label: 'User-provided configuration',

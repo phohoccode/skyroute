@@ -561,7 +561,9 @@ Migration Phase 1B là forward-only: thêm lifecycle, bảng version/version-way
 - `POST /flight-plan-templates/:id/archive` — owner đưa `DRAFT/PUBLISHED -> ARCHIVED`; không hard delete.
 - `POST /flight-plan-templates/:id/use` — tạo Flight Plan mới từ `{ name, userDroneId, batteryId, scheduledAt, reservePercent?, waypoints? }`; `waypoints` mặc định là snapshot và chỉ được gửi khi user chỉnh bản prefill trong wizard.
 
-Controller dùng Zod validation tại boundary; service lấy principal từ auth, không nhận owner/status tùy ý từ client. Public response dùng DTO riêng và không chứa source plan/owner email/private resource. Mutation luôn owner-only; non-owner chỉ detail/use khi `PUBLISHED`. Create-from-template khóa đúng current version trong transaction, tái sử dụng Flight Plan validation và ghi cả template/version provenance; kết quả luôn là `DRAFT`, `routeVersion = 1`, không sao chép READY provenance hoặc analysis.
+Controller dùng Zod validation tại boundary; service lấy principal từ auth, không nhận owner/status tùy ý từ client. Public response dùng DTO riêng và không chứa source plan/owner email/private resource. Mutation luôn owner-only; non-owner chỉ detail/use khi `PUBLISHED`. Create-from-template khóa đúng current version trong transaction, tái sử dụng Flight Plan validation và ghi cả template/version provenance; kết quả luôn là `DRAFT`, `routeVersion = 1`, không sao chép READY provenance hoặc analysis. Drone/pin được resolve bằng `principal.userId`; source Flight Plan và template author không tham gia operational dependency resolution.
+
+`GET /drones` trả thêm `flightPlanSpecification` public-safe. Resolver canonical chấp nhận custom configuration có positive finite `maxSpeedMps`, hoặc standard configuration có Drone Model `ACTIVE`, chưa archive và positive finite `maxSpeedMps`. Response giúp selector disable sớm nhưng mọi route write và template use vẫn chạy lại resolver trong transaction; model bị archive/inactive hoặc specification thiếu trả `DRONE_SPECIFICATION_UNAVAILABLE`.
 
 ### 15.4 Frontend UX
 
@@ -571,6 +573,7 @@ Controller dùng Zod validation tại boundary; service lấy principal từ aut
 - Owner detail có metadata edit, publish privacy confirmation, unpublish và archive với double-submit lock. Public detail chỉ đọc, có disclaimer và không render private actions.
 - Detail dùng MapLibre route preview read-only và danh sách waypoint có label/units; không cung cấp chỉnh sửa route snapshot.
 - Use route tái sử dụng `FlightPlanWizard`; form được prefill name/reserve/waypoints từ template nhưng yêu cầu user chọn drone, battery và thời gian hiện hành. Final submit gọi endpoint `/use` đúng một lần, sau đó invalidates template/flight-plan/dashboard caches và điều hướng đến Flight Plan mới.
+- Drone selector giữ owned active inventory nhưng disable item không có flight-plan specification hợp lệ, hiển thị hành động về `/drones`; lỗi race `DRONE_SPECIFICATION_UNAVAILABLE` quay về field drone, giữ nguyên route/form và không lộ backend message. Auth session đổi phải xóa drone/battery/private-template cache trước khi account mới render.
 
 ### 15.5 Testing và acceptance
 

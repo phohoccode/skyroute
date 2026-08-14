@@ -57,6 +57,11 @@ const drones = [
     },
     createdAt: '2026-07-19T00:00:00.000Z',
     displayName: 'Standard drone',
+    flightPlanSpecification: {
+      available: true as const,
+      maximumSpeedMps: 12,
+      source: 'STANDARD_MODEL' as const,
+    },
     id: '10',
     updatedAt: '2026-07-19T00:00:00.000Z',
   },
@@ -75,6 +80,11 @@ const drones = [
     },
     createdAt: '2026-07-19T00:00:00.000Z',
     displayName: 'Custom drone',
+    flightPlanSpecification: {
+      available: true as const,
+      maximumSpeedMps: 7,
+      source: 'USER_PROVIDED_CONFIGURATION' as const,
+    },
     id: '20',
     updatedAt: '2026-07-19T00:00:00.000Z',
   },
@@ -299,8 +309,15 @@ describe('FlightPlanWizard', () => {
     expect(request.mock.calls.some(([path]) => path === '/flight-plans/1/waypoints')).toBe(false);
     const useCall = request.mock.calls.find(([path]) => path === '/flight-plan-templates/7/use');
     const body = JSON.parse(String((useCall?.[1] as RequestInit).body)) as {
+      batteryId: string;
+      sourceFlightPlanId?: string;
+      sourceTemplateId?: string;
+      userDroneId: string;
       waypoints: readonly { order: number; type: string }[];
     };
+    expect(body).toMatchObject({ batteryId: '11', userDroneId: '10' });
+    expect(body.sourceFlightPlanId).toBeUndefined();
+    expect(body.sourceTemplateId).toBeUndefined();
     expect(body.waypoints).toEqual([
       expect.objectContaining({ order: 0, type: 'HOME' }),
       expect.objectContaining({ order: 1, type: 'WAYPOINT' }),
@@ -336,6 +353,86 @@ describe('FlightPlanWizard', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
     expect(await screen.findByText('Tốc độ tối đa của drone: 7 m/s')).toBeInTheDocument();
+  });
+
+  it('disables drones without an active flight-plan specification and offers an actionable next step', async () => {
+    request.mockImplementation((path: string) => {
+      if (path === '/drones') {
+        return Promise.resolve([
+          {
+            ...drones[0],
+            displayName: 'Archived model drone',
+            flightPlanSpecification: {
+              available: false as const,
+              reason: 'DRONE_MODEL_UNAVAILABLE' as const,
+            },
+            id: '30',
+          },
+        ]);
+      }
+      if (path === '/batteries') return Promise.resolve([]);
+      return Promise.resolve([]);
+    });
+
+    renderWizard();
+
+    const unavailableOption = await screen.findByRole('option', {
+      name: 'Archived model drone (Chưa đủ thông số kỹ thuật)',
+    });
+    expect(unavailableOption).toBeDisabled();
+    expect(screen.getByLabelText('Drone đang hoạt động')).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Cập nhật drone' })).toHaveAttribute('href', '/drones');
+  });
+
+  it('maps a template specification race to the drone field without losing the route', async () => {
+    const template = {
+      id: '7',
+      name: 'Mẫu tuyến A',
+      reservePercent: '25.00',
+      waypoints: completePlan().waypoints,
+    };
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/drones') return Promise.resolve(drones);
+      if (path === '/batteries') return Promise.resolve(batteries);
+      if (path === '/flight-plan-templates/7') return Promise.resolve(template);
+      if (path === '/flight-plan-templates/7/use' && init?.method === 'POST') {
+        return Promise.reject(
+          new ApiClientError('internal backend message', {
+            code: 'DRONE_SPECIFICATION_UNAVAILABLE',
+            correlationId: 'template-use-specification-race',
+            status: 409,
+          }),
+        );
+      }
+      return Promise.resolve([]);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <FlightPlanWizard mode="template" templateId="7" />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByLabelText('Tên kế hoạch')).toHaveValue('Mẫu tuyến A');
+    fireEvent.change(screen.getByLabelText('Drone đang hoạt động'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    fireEvent.change(await screen.findByLabelText('Pin cho drone đã chọn'), {
+      target: { value: '11' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await screen.findByText('Các điểm lộ trình');
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo kế hoạch bay' }));
+
+    expect(
+      await screen.findAllByText(
+        'Drone đã chọn không còn thông số kỹ thuật đang hoạt động. Hãy cập nhật drone hoặc chọn drone khác.',
+      ),
+    ).toHaveLength(2);
+    expect(screen.getByLabelText('Drone đang hoạt động')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Tên kế hoạch')).toHaveValue('Mẫu tuyến A');
+    expect(
+      request.mock.calls.filter(([path]) => path === '/flight-plan-templates/7/use'),
+    ).toHaveLength(1);
   });
 
   it('keeps a new plan local until final route submission', async () => {

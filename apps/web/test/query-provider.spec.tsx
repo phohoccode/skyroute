@@ -70,6 +70,8 @@ describe('QueryProvider', () => {
     client?.setQueryData(['flight-plan-templates', 'list', 'saved'], {
       savedByCurrentUser: true,
     });
+    client?.setQueryData(['drones'], [{ id: 'previous-user-drone' }]);
+    client?.setQueryData(['batteries'], [{ id: 'previous-user-battery' }]);
     client?.setQueryData(['public', 'metadata'], { name: 'SkyRoute' });
 
     act(() => clearProtectedQueryCache());
@@ -77,6 +79,8 @@ describe('QueryProvider', () => {
     expect(client?.getQueryData(['dashboard'])).toBeUndefined();
     expect(client?.getQueryData(['admin', 'audit'])).toBeUndefined();
     expect(client?.getQueryData(['flight-plan-templates', 'list', 'saved'])).toBeUndefined();
+    expect(client?.getQueryData(['drones'])).toBeUndefined();
+    expect(client?.getQueryData(['batteries'])).toBeUndefined();
     expect(client?.getQueryData(['public', 'metadata'])).toEqual({ name: 'SkyRoute' });
   });
 });

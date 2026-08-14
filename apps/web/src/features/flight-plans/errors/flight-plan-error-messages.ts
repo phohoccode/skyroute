@@ -1,5 +1,8 @@
 import { ApiClientError } from '@web/features/auth/api/api-client';
 
+export const DRONE_SPECIFICATION_UNAVAILABLE_MESSAGE =
+  'Drone đã chọn không còn thông số kỹ thuật đang hoạt động. Hãy cập nhật drone hoặc chọn drone khác.';
+
 export type FlightPlanAction = 'archive' | 'calculate' | 'clone' | 'load' | 'save';
 
 export function isRouteVersionConflict(error: unknown): boolean {
@@ -38,7 +41,7 @@ export function getFlightPlanErrorMessage(error: unknown, action: FlightPlanActi
       case 'WAYPOINT_SPEED_EXCEEDS_DRONE_LIMIT':
         return 'Tốc độ tại một hoặc nhiều điểm hành trình vượt giới hạn drone đã chọn.';
       case 'DRONE_SPECIFICATION_UNAVAILABLE':
-        return 'Drone đã chọn không còn thông số tốc độ đang hoạt động.';
+        return DRONE_SPECIFICATION_UNAVAILABLE_MESSAGE;
       case 'API_NOT_CONFIGURED':
         return 'SkyRoute chưa được cấu hình đầy đủ. Hãy liên hệ quản trị viên.';
       default:

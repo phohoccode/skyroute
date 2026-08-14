@@ -1,4 +1,5 @@
 import { ApiClientError } from '@web/features/auth/api/api-client';
+import { DRONE_SPECIFICATION_UNAVAILABLE_MESSAGE } from '@web/features/flight-plans/errors/flight-plan-error-messages';
 
 export type FlightPlanTemplateAction =
   | 'archive'
@@ -66,6 +67,8 @@ export function getFlightPlanTemplateErrorMessage(
         return 'Pin đã chọn không còn khả dụng. Hãy chọn pin đang hoạt động khác.';
       case 'BATTERY_DRONE_MISMATCH':
         return 'Hãy chọn pin được gán cho drone đã chọn.';
+      case 'DRONE_SPECIFICATION_UNAVAILABLE':
+        return DRONE_SPECIFICATION_UNAVAILABLE_MESSAGE;
       case 'WAYPOINT_SPEED_EXCEEDS_DRONE_LIMIT':
         return 'Tốc độ trong mẫu vượt giới hạn của drone đã chọn. Hãy điều chỉnh lộ trình hoặc chọn drone phù hợp.';
       case 'API_NOT_CONFIGURED':

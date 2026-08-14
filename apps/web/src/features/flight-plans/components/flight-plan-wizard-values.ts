@@ -76,9 +76,6 @@ export function createFlightPlanTemplateFormValues(
 export function getFlightPlanSpeedSpecification(
   drone: UserDrone | undefined,
 ): Readonly<{ maximumSpeedMps: number }> | undefined {
-  if (drone === undefined) return undefined;
-  if (drone.configuration.type === 'STANDARD') {
-    return { maximumSpeedMps: Number(drone.configuration.droneModel.maxSpeedMps) };
-  }
-  return { maximumSpeedMps: drone.configuration.specs.maxSpeedMps };
+  if (drone?.flightPlanSpecification.available !== true) return undefined;
+  return { maximumSpeedMps: drone.flightPlanSpecification.maximumSpeedMps };
 }
