@@ -220,10 +220,14 @@ VÀ THIẾT KẾ UI/UX**
 <td>Flight Plan ở trạng thái Draft, Analyzed, Ready, Completed hoặc Cancelled.</td>
 </tr>
 <tr class="even">
+<td>Tìm địa điểm</td>
+<td>Search mặc định giới hạn Việt Nam, ưu tiên nhãn tiếng Việt và xếp hạng theo tên cùng ngữ cảnh hành chính từ provider. Tâm bản đồ chỉ là tín hiệu gần cho truy vấn chung chung; truy vấn địa danh cụ thể không được proximity kéo sang tỉnh/thành khác. Không dùng viewport bbox làm giới hạn mặc định. Chọn kết quả chỉ tạo preview; người dùng phải xác nhận rõ ràng trước khi thêm Home Point hoặc waypoint.</td>
+</tr>
+<tr class="odd">
 <td>Ngoại lệ / lỗi</td>
 <td>Waypoint ngoài vùng bản đồ hỗ trợ, route tự cắt bất thường, thiếu drone/pin.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>UI đề xuất</td>
 <td>Map-first editor: bản đồ chiếm phần lớn; danh sách waypoint bên trái hoặc bottom sheet; panel phân tích bên phải.</td>
 </tr>

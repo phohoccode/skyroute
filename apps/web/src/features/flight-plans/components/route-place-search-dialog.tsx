@@ -30,7 +30,7 @@ const minimumQueryLength = 3;
 
 function resultContext(item: GeocodingSearchItem): string {
   const seen = new Set<string>();
-  return [item.locality, item.region, item.country]
+  return [item.district, item.locality, item.region, item.country]
     .flatMap((part) => {
       const normalized = part?.trim();
       if (normalized === undefined || normalized.length === 0 || seen.has(normalized)) return [];
@@ -68,6 +68,7 @@ export function RoutePlaceSearchDialog({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [searchProximity, setSearchProximity] = useState<GeocodingProximity | null>(null);
   const retryInFlightRef = useRef(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const id = useId().replaceAll(':', '');
@@ -78,8 +79,8 @@ export function RoutePlaceSearchDialog({
   const canSearch = normalizedQuery.length >= minimumQueryLength;
   const searchQuery = useQuery({
     enabled: open && canSearch,
-    queryFn: ({ signal }) => searchPlaces(request, normalizedQuery, proximity, signal),
-    queryKey: geocodingQueryKeys.search(normalizedQuery, proximity),
+    queryFn: ({ signal }) => searchPlaces(request, normalizedQuery, searchProximity, signal),
+    queryKey: geocodingQueryKeys.search(normalizedQuery, searchProximity),
     refetchOnWindowFocus: false,
     retry: (failureCount, error) =>
       !(error instanceof ApiClientError && [400, 401, 403, 429].includes(error.options.status)) &&
@@ -91,9 +92,13 @@ export function RoutePlaceSearchDialog({
 
   const changeOpen = (nextOpen: boolean): void => {
     setOpen(nextOpen);
-    if (nextOpen) return;
+    if (nextOpen) {
+      setSearchProximity(proximity);
+      return;
+    }
     setQuery('');
     setActiveIndex(0);
+    setSearchProximity(null);
   };
 
   const choose = (item: GeocodingSearchItem): void => {
@@ -226,7 +231,11 @@ export function RoutePlaceSearchDialog({
               {searchQuery.isFetching ? 'Đang thử lại...' : 'Thử lại'}
             </button>
           ) : null}
-          <ul className="space-y-2" id={listId} role="listbox">
+          <ul
+            className="max-h-[min(22rem,45vh)] space-y-2 overflow-y-auto overscroll-contain"
+            id={listId}
+            role="listbox"
+          >
             {items.map((item, index) => {
               const context = resultContext(item);
               const active = index === normalizedActiveIndex;
@@ -234,7 +243,7 @@ export function RoutePlaceSearchDialog({
                 <li
                   aria-selected={active}
                   className={cn(
-                    'motion-control cursor-pointer border p-3 focus-visible:outline-none',
+                    'motion-control min-h-12 cursor-pointer border p-3 focus-visible:outline-none',
                     active && 'border-primary bg-accent',
                   )}
                   id={`${id}-option-${index}`}

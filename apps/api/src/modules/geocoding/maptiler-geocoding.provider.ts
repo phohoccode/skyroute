@@ -6,6 +6,8 @@ import { geocodingConfig } from '@api/config/geocoding.config';
 
 import {
   type GeocodingProvider,
+  type GeocodingProviderCandidate,
+  type GeocodingProviderSearchResponse,
   type GeocodingReverseInput,
   type GeocodingSearchInput,
   type GeocodingSearchItem,
@@ -19,8 +21,10 @@ const mapTilerFeatureSchema = z.object({
   center: z.tuple([z.number().finite().min(-180).max(180), z.number().finite().min(-90).max(90)]),
   context: z.array(mapTilerContextSchema).optional(),
   id: z.string().trim().min(1),
+  matching_text: z.string().trim().min(1).optional(),
   place_name: z.string().trim().min(1),
   place_type: z.array(z.string().trim().min(1)).optional(),
+  relevance: z.number().finite().min(0).max(1).optional(),
   text: z.string().trim().min(1),
 });
 const mapTilerResponseSchema = z.object({ features: z.array(mapTilerFeatureSchema).max(100) });
@@ -49,17 +53,38 @@ function contextValue(
   );
 }
 
-function normalizeFeature(feature: z.infer<typeof mapTilerFeatureSchema>): GeocodingSearchItem {
+function normalizeFeature(
+  feature: z.infer<typeof mapTilerFeatureSchema>,
+  providerPosition: number,
+): GeocodingProviderCandidate {
   return {
     country: contextValue(feature, ['country']),
+    district: contextValue(feature, ['municipal_district', 'county']),
     displayName: feature.place_name,
     id: `maptiler:${feature.id}`,
     latitude: feature.center[1],
     locality: contextValue(feature, ['locality', 'municipality', 'place']),
     longitude: feature.center[0],
     name: feature.text,
+    providerPosition,
+    providerRelevance: feature.relevance ?? 0.5,
     region: contextValue(feature, ['region', 'subregion']),
     type: feature.place_type?.[0] ?? null,
+  };
+}
+
+function toPublicItem(candidate: GeocodingProviderCandidate): GeocodingSearchItem {
+  return {
+    country: candidate.country,
+    district: candidate.district,
+    displayName: candidate.displayName,
+    id: candidate.id,
+    latitude: candidate.latitude,
+    locality: candidate.locality,
+    longitude: candidate.longitude,
+    name: candidate.name,
+    region: candidate.region,
+    type: candidate.type,
   };
 }
 
@@ -79,19 +104,15 @@ export class MapTilerGeocodingProvider implements GeocodingProvider {
     @Inject(GEOCODING_FETCH) private readonly geocodingFetch: GeocodingFetch,
   ) {}
 
-  public async search(input: GeocodingSearchInput): Promise<GeocodingSearchResponse> {
+  public async search(input: GeocodingSearchInput): Promise<GeocodingProviderSearchResponse> {
     if (this.config.apiKey.length === 0) {
       throw new GeocodingProviderError('GEOCODING_PROVIDER_CONFIGURATION_INVALID');
     }
     const country = input.country ?? this.config.countryBias;
-    const biasedUrl = this.createSearchUrl(input, country);
-    const response = await this.fetchResponse(biasedUrl);
-    let payload = await this.parseResponse(response);
-    if (payload.features.length === 0 && country.length > 0) {
-      const fallbackResponse = await this.fetchResponse(this.createSearchUrl(input));
-      payload = await this.parseResponse(fallbackResponse);
-    }
-    return this.toResponse(payload, input.limit);
+    const payload = await this.parseResponse(
+      await this.fetchResponse(this.createSearchUrl(input, country)),
+    );
+    return this.toProviderResponse(payload);
   }
 
   public async reverse(input: GeocodingReverseInput): Promise<GeocodingSearchResponse> {
@@ -109,10 +130,13 @@ export class MapTilerGeocodingProvider implements GeocodingProvider {
     const url = new URL(`${baseUrl}/${encodeURIComponent(input.query)}.json`);
     url.searchParams.set('key', this.config.apiKey);
     url.searchParams.set('limit', String(input.limit));
-    url.searchParams.set('language', 'vi');
+    url.searchParams.set('language', 'vi,en');
     if (country !== undefined && country.length > 0) url.searchParams.set('country', country);
-    url.searchParams.set('autocomplete', 'true');
-    url.searchParams.set('fuzzyMatch', 'true');
+    url.searchParams.set('autocomplete', String(input.autocomplete));
+    url.searchParams.set('fuzzyMatch', String(input.fuzzyMatch));
+    if (input.types !== undefined && input.types.length > 0) {
+      url.searchParams.set('types', input.types.join(','));
+    }
     if (input.latitude !== undefined && input.longitude !== undefined) {
       url.searchParams.set('proximity', `${input.longitude},${input.latitude}`);
     }
@@ -124,7 +148,7 @@ export class MapTilerGeocodingProvider implements GeocodingProvider {
     const url = new URL(`${baseUrl}/${input.longitude},${input.latitude}.json`);
     url.searchParams.set('key', this.config.apiKey);
     url.searchParams.set('limit', '1');
-    url.searchParams.set('language', 'vi');
+    url.searchParams.set('language', 'vi,en');
     url.searchParams.set('autocomplete', 'false');
     return url;
   }
@@ -133,20 +157,27 @@ export class MapTilerGeocodingProvider implements GeocodingProvider {
     payload: z.infer<typeof mapTilerResponseSchema>,
     limit: number,
   ): GeocodingSearchResponse {
-    const unique = new Map<string, GeocodingSearchItem>();
-    for (const feature of payload.features) {
-      const item = normalizeFeature(feature);
-      const key = `${item.longitude}:${item.latitude}:${item.displayName}`;
-      if (!unique.has(key)) unique.set(key, item);
-      if (unique.size >= limit) break;
-    }
+    const candidates = this.toProviderResponse(payload).candidates.slice(0, limit);
     return {
-      attributions: [
-        { label: 'MapTiler', url: 'https://www.maptiler.com/copyright/' },
-        { label: 'OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' },
-      ],
-      items: [...unique.values()],
+      attributions: this.attributions(),
+      items: candidates.map(toPublicItem),
     };
+  }
+
+  private toProviderResponse(
+    payload: z.infer<typeof mapTilerResponseSchema>,
+  ): GeocodingProviderSearchResponse {
+    return {
+      attributions: this.attributions(),
+      candidates: payload.features.map((feature, index) => normalizeFeature(feature, index)),
+    };
+  }
+
+  private attributions(): GeocodingSearchResponse['attributions'] {
+    return [
+      { label: 'MapTiler', url: 'https://www.maptiler.com/copyright/' },
+      { label: 'OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' },
+    ];
   }
 
   private async fetchResponse(url: URL): Promise<Response> {

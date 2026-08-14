@@ -22,6 +22,10 @@ export const geocodingSearchQuerySchema = z
       .trim()
       .min(3)
       .max(120)
+      .refine(
+        (value) => !/[\u0000-\u001f\u007f]/.test(value),
+        'must not contain control characters',
+      )
       .transform((value) => value.replace(/\s+/g, ' ')),
   })
   .superRefine((value, context) => {

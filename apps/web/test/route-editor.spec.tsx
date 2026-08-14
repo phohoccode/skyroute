@@ -454,6 +454,7 @@ describe('RouteEditor', () => {
       items: [
         {
           country: 'Việt Nam',
+          district: 'Quận 1',
           displayName: 'Chợ Bến Thành, Thành phố Hồ Chí Minh, Việt Nam',
           id: 'maptiler:poi.ben-thanh',
           latitude: 10.7725,
@@ -520,6 +521,7 @@ describe('RouteEditor', () => {
       items: [
         {
           country: 'Việt Nam',
+          district: 'Quận 1',
           displayName: 'Hải đăng Vũng Tàu, Việt Nam',
           id: 'maptiler:poi.lighthouse',
           latitude: 10.333,

@@ -2,6 +2,7 @@ import type { RequestWithSession } from '@web/features/auth/api/api-client';
 
 export type GeocodingSearchItem = Readonly<{
   country: string | null;
+  district: string | null;
   displayName: string;
   id: string;
   latitude: number;

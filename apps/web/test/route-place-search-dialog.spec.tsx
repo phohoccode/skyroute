@@ -13,6 +13,7 @@ vi.mock('@web/features/auth/hooks/use-auth', () => ({
 
 const result = {
   country: 'Việt Nam',
+  district: 'Quận 1',
   displayName: 'Chợ Bến Thành, Quận 1, Thành phố Hồ Chí Minh, Việt Nam',
   id: 'maptiler:poi.ben-thanh',
   latitude: 10.7725,
@@ -61,6 +62,36 @@ describe('RoutePlaceSearchDialog', () => {
     await act(async () => new Promise((resolve) => setTimeout(resolve, 330)));
     await waitFor(() => expect(authHarness.request).toHaveBeenCalledOnce());
     expect(authHarness.request.mock.calls[0]?.[0]).toContain('q=%C4%90%C3%A0+N%E1%BA%B5ng+city');
+  });
+
+  it('freezes proximity for an open search session so map movement does not refetch', async () => {
+    authHarness.request.mockResolvedValue({ attributions: [], items: [result] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={client}>
+        <RoutePlaceSearchDialog
+          disabled={false}
+          onSelect={vi.fn()}
+          proximity={{ latitude: 10.77, longitude: 106.7 }}
+        />
+      </QueryClientProvider>,
+    );
+    await search('công viên');
+    await waitFor(() => expect(authHarness.request).toHaveBeenCalledOnce());
+
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <RoutePlaceSearchDialog
+          disabled={false}
+          onSelect={vi.fn()}
+          proximity={{ latitude: 21.03, longitude: 105.83 }}
+        />
+      </QueryClientProvider>,
+    );
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(authHarness.request).toHaveBeenCalledOnce();
+    expect(authHarness.request.mock.calls[0]?.[0]).toContain('lat=10.77&lng=106.7');
   });
 
   it('supports keyboard selection and closes back to the trigger', async () => {
@@ -186,8 +217,10 @@ describe('RoutePlaceSearchDialog', () => {
     renderDialog();
     await search('Chợ Bến Thành');
     expect(
-      await screen.findByText('Thành phố Hồ Chí Minh · Đông Nam Bộ · Việt Nam'),
+      await screen.findByText('Quận 1 · Thành phố Hồ Chí Minh · Đông Nam Bộ · Việt Nam'),
     ).toBeInTheDocument();
+    expect(screen.getByRole('listbox')).toHaveClass('overflow-y-auto');
+    expect(screen.getByRole('option')).toHaveClass('min-h-12');
     expect(screen.getByRole('link', { name: 'MapTiler' })).toHaveAttribute(
       'href',
       'https://www.maptiler.com/copyright/',

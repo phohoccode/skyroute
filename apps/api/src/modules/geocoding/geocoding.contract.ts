@@ -1,9 +1,12 @@
 export type GeocodingSearchInput = Readonly<{
+  autocomplete: boolean;
   country?: string;
+  fuzzyMatch: boolean;
   latitude?: number;
   limit: number;
   longitude?: number;
   query: string;
+  types?: readonly string[];
 }>;
 
 export type GeocodingReverseInput = Readonly<{
@@ -13,6 +16,7 @@ export type GeocodingReverseInput = Readonly<{
 
 export type GeocodingSearchItem = Readonly<{
   country: string | null;
+  district: string | null;
   displayName: string;
   id: string;
   latitude: number;
@@ -22,6 +26,12 @@ export type GeocodingSearchItem = Readonly<{
   region: string | null;
   type: string | null;
 }>;
+
+export type GeocodingProviderCandidate = GeocodingSearchItem &
+  Readonly<{
+    providerPosition: number;
+    providerRelevance: number;
+  }>;
 
 export type GeocodingAttribution = Readonly<{
   label: string;
@@ -33,9 +43,14 @@ export type GeocodingSearchResponse = Readonly<{
   items: readonly GeocodingSearchItem[];
 }>;
 
+export type GeocodingProviderSearchResponse = Readonly<{
+  attributions: readonly GeocodingAttribution[];
+  candidates: readonly GeocodingProviderCandidate[];
+}>;
+
 export interface GeocodingProvider {
   reverse(input: GeocodingReverseInput): Promise<GeocodingSearchResponse>;
-  search(input: GeocodingSearchInput): Promise<GeocodingSearchResponse>;
+  search(input: GeocodingSearchInput): Promise<GeocodingProviderSearchResponse>;
 }
 
 export const GEOCODING_PROVIDER = Symbol('GEOCODING_PROVIDER');

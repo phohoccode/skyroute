@@ -52,7 +52,7 @@ che một blocker và không phải chứng nhận an toàn.
 - Đánh giá template 1–5 sao theo đúng phiên bản đã sử dụng, thêm nhận xét plain text tùy chọn và tự xóa đánh giá/nhận xét của mình.
 - Báo cáo template hoặc nhận xét của người khác để Admin xem xét; báo cáo không tự động ẩn nội dung hay thay đổi kết quả an toàn.
 - Chọn drone, pin, thời gian dự kiến và tỷ lệ pin dự phòng.
-- Tìm địa điểm qua geocoding server-side và thiết kế lộ trình trên MapLibre với Home Point, waypoint, kéo thả, sắp xếp và chỉnh thông số.
+- Tìm địa điểm ưu tiên Việt Nam qua geocoding server-side, sau đó thiết kế lộ trình trên MapLibre với Home Point, waypoint, kéo thả, sắp xếp và chỉnh thông số.
 - Xem khu vực hạn chế đã phát hành trên bản đồ và trong kết quả phân tích.
 - Theo dõi tiến độ phân tích qua Server-Sent Events (SSE), có polling dự phòng.
 - Xem báo cáo gồm trạng thái an toàn, findings, pin, thời tiết, địa hình, độ tin cậy và độ mới dữ

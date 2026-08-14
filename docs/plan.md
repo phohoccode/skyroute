@@ -293,6 +293,18 @@ JWT access token ngắn hạn; refresh token rotation và revoke.
 
 Waypoint update gửi `expectedRouteVersion` để chống ghi đè dữ liệu cũ.
 
+Place search dùng authenticated `GET /geocoding/search`. Web debounce 300 ms, hủy request cũ bằng
+`AbortSignal`, giữ tối đa sáu kết quả và chỉ preview khi chọn. Backend gọi MapTiler server-side với
+candidate pool 10, `country=vn`, `language=vi,en`, không có `bbox`; API vẫn cho caller nội bộ truyền
+country ISO-2 rõ ràng khi cần opt-out quốc tế. Query strict chạy trước với `fuzzyMatch=false`; chỉ khi
+candidate/ranking chưa đủ chất lượng mới chạy một fuzzy fallback cùng country scope, không
+proximity, và dùng `types=poi|address` khi intent deterministic tương ứng. Query có dấu phẩy dùng
+phần tên/địa chỉ đầu tiên cho fallback, không hardcode tên riêng. Tâm viewport chỉ được dùng cho tập query chung chung đã giới hạn; query địa danh cụ thể
+được rank theo tên, token coverage, district/locality/region, type và provider relevance. Kết quả
+strict/fallback được dedupe deterministic; score breakdown và provider position không đi ra public
+DTO. Provider success rỗng trả `200 items=[]`; timeout/auth/rate-limit/network/invalid response được
+sanitize thành canonical provider-unavailable response, không giả thành empty result.
+
 ### 6.4 Analysis/Report
 
 - `GET /analyses/:id`

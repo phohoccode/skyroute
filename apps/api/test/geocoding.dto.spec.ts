@@ -28,6 +28,7 @@ describe('geocoding search query', () => {
     [{ q: 'valid', lat: 91, lng: 106 }, 'lat'],
     [{ q: 'valid', lat: 10 }, 'lng'],
     [{ q: 'valid', country: 'vietnam' }, 'country'],
+    [{ q: 'Hà Nội\u0000' }, 'q'],
   ] as const)('rejects invalid or incomplete input %j', (input, path) => {
     const result = geocodingSearchQuerySchema.safeParse(input);
     expect(result.success).toBe(false);

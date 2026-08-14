@@ -621,6 +621,7 @@ test.describe('flight plan MapLibre runtime diagnostics', () => {
           items: [
             {
               country: 'Việt Nam',
+              district: 'Quận 1',
               displayName: second
                 ? 'Hải đăng Vũng Tàu, Bà Rịa - Vũng Tàu, Việt Nam'
                 : 'Bãi Sau, Vũng Tàu, Bà Rịa - Vũng Tàu, Việt Nam',
