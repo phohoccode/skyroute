@@ -46,9 +46,13 @@ che một blocker và không phải chứng nhận an toàn.
 - Tạo, sửa, sao chép và lưu trữ kế hoạch bay.
 - Lưu Flight Plan thành template riêng tư, chủ động công bố/hủy công bố, khám phá template đã công bố và tạo kế hoạch mới từ snapshot bất biến.
 - Lưu/bỏ lưu template công khai, xem thư viện mẫu đã lưu/đã sử dụng và phát hành route version mới mà vẫn giữ provenance cũ.
+- Gắn Điểm nổi bật (POI) vào waypoint của phiên bản template đang chờ, sau đó công bố thành snapshot bất biến để hiển thị trên bản đồ và danh sách route.
+- Quản lý Cover/Gallery ảnh của template với upload riêng tư, sắp xếp, alt text/caption, ảnh WebP đã loại metadata và URL ký ngắn hạn.
 - Xem số chuyến bay đã xác nhận được derive từ Flight Log theo từng template và version, không dùng chỉ số này như chứng nhận an toàn hoặc phê duyệt bay.
+- Đánh giá template 1–5 sao theo đúng phiên bản đã sử dụng, thêm nhận xét plain text tùy chọn và tự xóa đánh giá/nhận xét của mình.
+- Báo cáo template hoặc nhận xét của người khác để Admin xem xét; báo cáo không tự động ẩn nội dung hay thay đổi kết quả an toàn.
 - Chọn drone, pin, thời gian dự kiến và tỷ lệ pin dự phòng.
-- Thiết kế lộ trình trên MapLibre với Home Point, waypoint, kéo thả, sắp xếp và chỉnh thông số.
+- Tìm địa điểm qua geocoding server-side và thiết kế lộ trình trên MapLibre với Home Point, waypoint, kéo thả, sắp xếp và chỉnh thông số.
 - Xem khu vực hạn chế đã phát hành trên bản đồ và trong kết quả phân tích.
 - Theo dõi tiến độ phân tích qua Server-Sent Events (SSE), có polling dự phòng.
 - Xem báo cáo gồm trạng thái an toàn, findings, pin, thời tiết, địa hình, độ tin cậy và độ mới dữ
@@ -64,6 +68,7 @@ che một blocker và không phải chứng nhận an toàn.
 - Xem trước và nhập nhiều bản nháp mẫu drone bằng JSON.
 - Vẽ hoặc nhập GeoJSON cho khu vực hạn chế, kiểm tra geometry, xem trước, phát hành và lưu trữ.
 - Tạo quy tắc an toàn theo cấu hình có kiểu, xem trước thay đổi, phát hành phiên bản và lưu trữ.
+- Lọc và xử lý hàng đợi báo cáo template/nhận xét; bỏ qua báo cáo, ẩn/khôi phục template hoặc ẩn/gỡ/khôi phục nhận xét với kiểm tra conflict.
 - Tra cứu nhật ký kiểm toán với actor, hành động, dữ liệu trước/sau và request correlation ID.
 
 ## 4. Luồng sử dụng chính
@@ -95,14 +100,15 @@ Flight Plan có route hoàn chỉnh
 → Tạo Flight Plan DRAFT mới và chạy phân tích mới
 ```
 
-Template chỉ giữ snapshot route cần tái sử dụng. Hệ thống không sao chép thiết bị, thời gian bay,
-weather, analysis, Safety Score hoặc report. Marketplace, rating/review/favorite và các tính năng
-social không thuộc Template Core.
+Template Core chỉ giữ snapshot route cần tái sử dụng. Hệ thống không sao chép thiết bị, thời gian
+bay, weather, analysis, Safety Score hoặc report của kế hoạch nguồn. Các phase mở rộng hiện có bổ
+sung thư viện cá nhân, POI, Cover/Gallery, số chuyến bay đã xác nhận, rating, review và moderation;
+chúng không thay đổi ownership của drone/pin hoặc thay thế một phân tích mới trên Flight Plan được tạo.
 
 Tab Khám phá hỗ trợ tìm theo tên hoặc location đã xác định, lọc category/quãng đường/thời lượng,
-sắp xếp mới nhất hoặc được dùng nhiều nhất, giữ bộ lọc trong URL và xem kết quả trên cards cùng
+sắp xếp mới nhất, được lưu nhiều nhất hoặc được dùng nhiều nhất, giữ bộ lọc trong URL và xem kết quả trên cards cùng
 bản đồ. Số lượt dùng lấy từ Flight Plan đã tạo thật. Phase 2B bổ sung Save/Unsave, “Đã lưu”,
-“Đã sử dụng” và pending route version. Phase 2C chuẩn hóa số lượt lưu/sử dụng, cache và các trạng thái UX; evidence nằm tại [docs/m19-template-metrics-ux-hardening.md](docs/m19-template-metrics-ux-hardening.md). Phase 3B bổ sung Cover/Gallery ảnh private với sanitized WebP và signed delivery. Phase 3C hiển thị aggregate chuyến bay đã xác nhận từ Flight Log theo distinct plan và exact template version; chỉ số không phải chứng nhận an toàn/pháp lý. Phase 4A bổ sung rating 1–5 sao có eligibility/version provenance; Phase 4B bổ sung nhận xét plain text tùy chọn, public-safe; Phase 4C bổ sung report authenticated và Admin moderation có audit, không auto-hide và không thay thế phân tích an toàn. Recommendation và các tương tác social khác vẫn ngoài phạm vi.
+“Đã sử dụng” và pending route version. Phase 2C chuẩn hóa số lượt lưu/sử dụng, cache và các trạng thái UX; evidence nằm tại [docs/m19-template-metrics-ux-hardening.md](docs/m19-template-metrics-ux-hardening.md). Phase 3A bổ sung POI theo waypoint/version. Phase 3B bổ sung Cover/Gallery ảnh private với sanitized WebP và signed delivery. Phase 3C hiển thị aggregate chuyến bay đã xác nhận từ Flight Log theo distinct plan và exact template version; chỉ số không phải chứng nhận an toàn/pháp lý. Phase 4A bổ sung rating 1–5 sao có eligibility/version provenance; Phase 4B bổ sung nhận xét plain text tùy chọn, public-safe; Phase 4C bổ sung report authenticated và Admin moderation có audit, không auto-hide và không thay thế phân tích an toàn. Recommendation và các tương tác social khác vẫn ngoài phạm vi.
 
 ### Nhật ký chuyến bay
 
@@ -163,8 +169,9 @@ Frontend route protection và menu theo role chỉ bổ sung trải nghiệm ng�
 | ORM/driver      | TypeORM 1.1, `mysql2`                                 | Entity, transaction và migration                 |
 | Cache/queue     | Redis 7.4, BullMQ 5                                   | Cache, rate limit, event và background jobs      |
 | Object storage  | AWS SDK S3, MinIO local                               | Lưu tệp CSV cách ly và tệp đã tin cậy            |
+| Xử lý ảnh       | Sharp 0.35                                            | Chuẩn hóa Template Media và loại metadata ảnh    |
 | Malware scanner | ClamAV 1.4                                            | Quét tệp qua daemon `clamd`                      |
-| Provider        | Open-Meteo                                            | Dữ liệu dự báo thời tiết và độ cao địa hình      |
+| Provider        | Open-Meteo, MapTiler Geocoding                        | Thời tiết, độ cao và tìm kiếm địa điểm           |
 | Kiểm thử        | Vitest 4, Testing Library, jsdom, Playwright          | Unit, integration, component và map runtime test |
 | Container       | Docker Compose                                        | Hạ tầng local                                    |
 
@@ -294,19 +301,22 @@ lưu credential phiên trong `sessionStorage`, vì vậy bảo vệ chống XSS 
 
 ### MySQL, Redis và object storage
 
-| Biến                              | Bắt buộc | Ý nghĩa                          | Ví dụ an toàn           |
-| --------------------------------- | -------: | -------------------------------- | ----------------------- |
-| `DB_HOST`, `DB_PORT`              |       Có | MySQL host/port                  | `localhost`, `3306`     |
-| `DB_USERNAME`, `DB_PASSWORD`      |       Có | Credential MySQL                 | User local riêng        |
-| `DB_DATABASE`                     |       Có | Database ứng dụng                | `skyroute_db`           |
-| `DB_LOGGING`                      |       Có | Log query không nhạy cảm         | `false`                 |
-| `REDIS_HOST`, `REDIS_PORT`        |       Có | Redis cho queue/cache/rate limit | `localhost`, `6379`     |
-| `OBJECT_STORAGE_ENDPOINT`         |       Có | S3-compatible endpoint           | `http://localhost:9000` |
-| `OBJECT_STORAGE_REGION`           |       Có | S3 region                        | `us-east-1`             |
-| `OBJECT_STORAGE_ACCESS_KEY`       |       Có | Access key                       | Giá trị local riêng     |
-| `OBJECT_STORAGE_SECRET_KEY`       |       Có | Secret key                       | Giá trị local riêng     |
-| `OBJECT_STORAGE_BUCKET`           |       Có | Bucket flight log                | `skyroute`              |
-| `OBJECT_STORAGE_FORCE_PATH_STYLE` |       Có | Tương thích MinIO                | `true`                  |
+| Biến                                    | Bắt buộc | Ý nghĩa                          | Ví dụ an toàn           |
+| --------------------------------------- | -------: | -------------------------------- | ----------------------- |
+| `DB_HOST`, `DB_PORT`                    |       Có | MySQL host/port                  | `localhost`, `3306`     |
+| `DB_USERNAME`, `DB_PASSWORD`            |       Có | Credential MySQL                 | User local riêng        |
+| `DB_DATABASE`                           |       Có | Database ứng dụng                | `skyroute_db`           |
+| `DB_LOGGING`                            |       Có | Log query không nhạy cảm         | `false`                 |
+| `REDIS_HOST`, `REDIS_PORT`              |       Có | Redis cho queue/cache/rate limit | `localhost`, `6379`     |
+| `OBJECT_STORAGE_ENDPOINT`               |       Có | S3-compatible endpoint           | `http://localhost:9000` |
+| `OBJECT_STORAGE_REGION`                 |       Có | S3 region                        | `us-east-1`             |
+| `OBJECT_STORAGE_ACCESS_KEY`             |       Có | Access key                       | Giá trị local riêng     |
+| `OBJECT_STORAGE_SECRET_KEY`             |       Có | Secret key                       | Giá trị local riêng     |
+| `OBJECT_STORAGE_BUCKET`                 |       Có | Bucket Flight Log/Template Media | `skyroute`              |
+| `OBJECT_STORAGE_FORCE_PATH_STYLE`       |       Có | Tương thích MinIO                | `true`                  |
+| `TEMPLATE_MEDIA_MAX_FILE_BYTES`         |       Có | Giới hạn byte mỗi ảnh template   | `8388608`               |
+| `TEMPLATE_MEDIA_MAX_IMAGES`             |       Có | Số ảnh tối đa mỗi template       | `8`                     |
+| `TEMPLATE_MEDIA_SIGNED_URL_TTL_SECONDS` |       Có | Tuổi thọ URL ảnh đã ký           | `300`                   |
 
 Web server/build cũng nhận `OBJECT_STORAGE_ENDPOINT` (không chứa credential) để cho phép đúng
 origin signed Template Media trong CSP `img-src`. Giá trị này phải khớp endpoint browser truy cập
@@ -452,6 +462,13 @@ pnpm verify:m14-upload-quarantine
 pnpm verify:m14-operations
 pnpm verify:m16-template-core
 pnpm verify:m18-personal-library
+pnpm verify:m19-template-hardening
+pnpm verify:m20-template-poi
+pnpm verify:m21-template-media
+pnpm verify:m22-confirmed-usage
+pnpm verify:m23-template-rating
+pnpm verify:m24-template-reviews
+pnpm verify:m25-template-moderation
 pnpm audit:form-validation-ui
 ```
 
@@ -498,6 +515,20 @@ Chọn finding và cấu hình điều kiện
 ```
 
 Quy tắc mới không sửa ngược báo cáo lịch sử. Thao tác nhạy cảm được ghi audit.
+
+### Kiểm duyệt template và nhận xét
+
+```text
+Người dùng gửi báo cáo có lý do
+→ Báo cáo vào hàng đợi Admin, không tự ẩn nội dung
+→ Admin kiểm tra target và dữ liệu đã thay đổi sau báo cáo
+→ Bỏ qua báo cáo hoặc ẩn/gỡ/khôi phục nội dung
+→ Ghi AuditLog trong cùng transaction với quyết định
+```
+
+Template bị ẩn không còn xuất hiện công khai hoặc tạo lượt dùng mới, nhưng version, POI, media,
+rating, review, Flight Plan, Flight Log và provenance lịch sử vẫn được giữ. Kiểm duyệt nhận xét
+không xóa rating tương ứng và không thay đổi Safety Score hay trạng thái Sẵn sàng.
 
 ## 16. Khu vực hạn chế và GeoJSON
 
@@ -574,6 +605,9 @@ Chi tiết: [Malware scanning](docs/flight-log-malware-scanning.md) và
 - Ước tính pin, địa hình, Safety Score và trạng thái Sẵn sàng chỉ hỗ trợ lập kế hoạch.
 - ClamAV cần daemon và chữ ký sẵn sàng. Test scanner không cung cấp bảo vệ thực tế.
 - Worker chạy cùng API trong MVP, chưa tách thành deployment độc lập.
+- Template Media hiện hỗ trợ ảnh tĩnh; chưa có video hoặc ảnh gắn riêng cho từng POI.
+- Chưa có recommendation/trending/nearby, creator profile, helpful vote, creator reply, appeal,
+  notification hoặc auto/AI moderation. Report cần quyết định rõ ràng của Admin.
 - Release cần chạy đầy đủ validation tự động và manual QA trên browser/device mục tiêu.
 - SkyRoute không điều khiển aircraft, không tối ưu route tự động và không tự phê duyệt chuyến bay.
 
@@ -599,11 +633,16 @@ Chi tiết: [Malware scanning](docs/flight-log-malware-scanning.md) và
 - [Safety Rule administration](docs/safety-rule-administration.md)
 - [Restricted Zone administration](docs/restricted-zone-administration.md)
 - [Flight Log và analysis linking](docs/flight-log-analysis-linking.md)
+- [Flight Plan Template Core và các phase mở rộng](docs/flight-plan-template-core.md)
+- [Template metrics và UX hardening](docs/m19-template-metrics-ux-hardening.md)
 - [Runtime resilience và observability](docs/m14-runtime-resilience-observability.md)
 - [Security baseline](docs/m14-security-baseline.md)
+- [Backend clean code, architecture và performance audit](docs/backend-clean-code-architecture-performance-audit.md)
 
 ### Frontend và dữ liệu không gian
 
+- [Frontend product UI/UX audit](docs/frontend-product-ui-ux-audit.md)
+- [Clean code và frontend duplication audit](docs/clean-code-and-frontend-duplication-audit.md)
 - [Form validation UI](docs/form-validation-ui-guidelines.md)
 - [Admin contextual help](docs/admin-contextual-help-guidelines.md)
 - [Restricted Zone publication](docs/restricted-zone-publication-and-consumption.md)
