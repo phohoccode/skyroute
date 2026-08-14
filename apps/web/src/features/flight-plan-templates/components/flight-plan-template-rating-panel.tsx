@@ -240,13 +240,13 @@ export function FlightPlanTemplateRatingPanel({
             />
             {template.myReview?.moderationStatus === 'HIDDEN' ? (
               <p className="text-sm" role="status">
-                Nháº­n xÃ©t nÃ y Ä‘ang bá»‹ áº©n. Báº¡n cÃ³ thá»ƒ chá»‰nh sá»­a, nhÆ°ng chá»‰ quáº£n
-                trá»‹ viÃªn cÃ³ thá»ƒ khÃ´i phá»¥c hiá»ƒn thá»‹.
+                Nhận xét này đang bị ẩn. Bạn có thể chỉnh sửa, nhưng chỉ quản trị viên có thể khôi
+                phục hiển thị.
               </p>
             ) : template.myReview?.moderationStatus === 'REMOVED' ? (
               <p className="text-sm" role="status">
-                Nháº­n xÃ©t Ä‘Ã£ bá»‹ gá»¡ bá»Ÿi quáº£n trá»‹ viÃªn vÃ  khÃ´ng thá»ƒ chá»‰nh sá»­a.
-                Äiá»ƒm sao cá»§a báº¡n váº«n Ä‘Æ°á»£c giá»¯.
+                Nhận xét đã bị gỡ bởi quản trị viên và không thể chỉnh sửa. Điểm sao của bạn vẫn
+                được giữ.
               </p>
             ) : null}
             <div className="flex justify-between gap-3 text-xs text-muted-foreground">

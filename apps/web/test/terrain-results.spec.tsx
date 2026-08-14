@@ -15,7 +15,7 @@ function terrainAnalysis(): TerrainAnalysis {
         message: 'Terrain data resolution is lower than the configured planning threshold.',
         recommendation:
           'Use terrain data with suitable local resolution before relying on this estimate.',
-        sampleKey: null,
+        sampleKey: 'home',
         severity: 'WARNING',
         threshold: 50,
       },
@@ -117,6 +117,9 @@ describe('TerrainResults', () => {
         'Dữ liệu địa hình có độ phân giải thấp: chi tiết hồ sơ bị giới hạn theo độ phân giải nhà cung cấp.',
       ),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tập trung mẫu trên bản đồ' })).toHaveClass(
+      'min-h-11',
+    );
     const focusMapButton = screen.getByRole('button', {
       name: 'Tập trung mẫu bản đồ tại 0 mét',
     });

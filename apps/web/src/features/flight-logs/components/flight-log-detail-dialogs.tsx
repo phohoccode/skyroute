@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { FormLevelError } from '@web/components/shared/form-validation';
 import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
-import { fieldControlStyles } from '@web/components/ui/form-controls';
+import { fieldControlStyles, Select, Textarea } from '@web/components/ui/form-controls';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 
 import { updateFlightLogMapping } from '../api/flight-log-api';
@@ -58,20 +58,21 @@ export function MarkInvalidDialog({
       <div className="space-y-4">
         <label className="block text-sm font-medium">
           Lý do
-          <select
-            className="mt-1 h-10 w-full rounded-md border bg-background px-3"
+          <Select
+            className="mt-1"
             onChange={(event) => setReasonCode(event.target.value as typeof reasonCode)}
             value={reasonCode}
           >
             <option value="USER_REPORTED_INACCURATE">Được báo cáo là không chính xác</option>
             <option value="MANUAL_DATA_DISPUTED">Dữ liệu thủ công có tranh chấp</option>
-          </select>
+          </Select>
         </label>
         <label className="block text-sm font-medium">
           Ghi chú (không bắt buộc)
-          <textarea
-            className="mt-1 min-h-20 w-full rounded-md border bg-background p-3"
+          <Textarea
+            className="mt-1"
             onChange={(event) => setNotes(event.target.value)}
+            rows={3}
             value={notes}
           />
         </label>

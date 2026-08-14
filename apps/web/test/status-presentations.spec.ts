@@ -10,6 +10,8 @@ import {
   operationalAlertStatePresentations,
   providerHealthPresentations,
   readinessHealthPresentations,
+  templateModerationContentStatusPresentations,
+  templateModerationReportStatusPresentations,
   userStatusPresentations,
 } from '@web/features/admin/status/admin-status-presentations';
 import {
@@ -148,6 +150,8 @@ describe('domain status presentations', () => {
     expectKeys(providerHealthPresentations, ['DEGRADED', 'DOWN', 'UNKNOWN', 'UP']);
     expectKeys(readinessHealthPresentations, ['NOT_READY', 'READY']);
     expectKeys(operationalAlertStatePresentations, ['ACTIVE', 'RESOLVED']);
+    expectKeys(templateModerationReportStatusPresentations, ['DISMISSED', 'OPEN', 'RESOLVED']);
+    expectKeys(templateModerationContentStatusPresentations, ['HIDDEN', 'REMOVED', 'VISIBLE']);
     expectKeys(auditResultPresentations, ['DENIED', 'FAILED', 'SUCCEEDED']);
     expectKeys(dashboardAlertPresentations, ['BLOCKING', 'INFO', 'WARNING']);
     expectKeys(dashboardDataStatePresentations, [

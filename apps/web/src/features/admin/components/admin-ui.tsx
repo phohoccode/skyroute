@@ -17,9 +17,8 @@ import {
   DialogTitle,
 } from '@web/components/ui/dialog';
 import {
-  getAdminLifecyclePresentation,
+  getAdminStatusPresentation,
   getEffectiveWindowPresentation,
-  getUserStatusPresentation,
 } from '@web/features/admin/status/admin-status-presentations';
 import { formatUiDateTime } from '@web/lib/date-time';
 
@@ -30,8 +29,7 @@ export const cautionButtonClass = buttonStyles({ variant: 'caution' });
 export const destructiveButtonClass = buttonStyles({ variant: 'destructive' });
 
 export function StatusBadge({ status }: Readonly<{ status: string }>) {
-  const presentation =
-    status === 'LOCKED' ? getUserStatusPresentation(status) : getAdminLifecyclePresentation(status);
+  const presentation = getAdminStatusPresentation(status);
   return <SemanticStatusBadge presentation={presentation} />;
 }
 

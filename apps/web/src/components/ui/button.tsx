@@ -23,7 +23,7 @@ const sizeClasses: Record<ButtonSize, string> = {
   default: 'min-h-11 min-w-11 px-3',
   icon: 'size-11 p-0',
   lg: 'min-h-12 min-w-12 px-4',
-  sm: 'min-h-10 min-w-10 px-3',
+  sm: 'min-h-11 min-w-11 px-3 sm:min-h-10 sm:min-w-10',
 };
 
 export function buttonStyles({

@@ -306,7 +306,7 @@ export function TerrainResults({
               )}
               {finding.sampleKey === null ? null : (
                 <button
-                  className="mt-2 inline-flex h-9 items-center gap-2 border px-2 text-xs font-medium"
+                  className="mt-2 inline-flex min-h-11 items-center gap-2 border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => onSelectSample(finding.sampleKey as string)}
                   type="button"
                 >

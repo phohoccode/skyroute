@@ -130,7 +130,7 @@ export function FlightPlanTemplateVersionPanel({
             Phiên bản lộ trình
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Mỗi phiên bản là một snapshot. Kế hoạch đã tạo luôn giữ phiên bản đã dùng.
+            Mỗi phiên bản là một bản lưu độc lập. Kế hoạch đã tạo luôn giữ phiên bản đã dùng.
           </p>
         </div>
         <Button
@@ -236,8 +236,8 @@ export function FlightPlanTemplateVersionPanel({
           <DialogHeader>
             <DialogTitle>Tạo phiên bản lộ trình</DialogTitle>
             <DialogDescription>
-              Chọn một kế hoạch của bạn để chụp snapshot mới. Phiên bản hiện tại chưa thay đổi cho
-              đến khi bạn phát hành.
+              Chọn một kế hoạch của bạn để tạo bản lưu mới. Phiên bản hiện tại chưa thay đổi cho đến
+              khi bạn phát hành.
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-3">
@@ -299,9 +299,9 @@ export function FlightPlanTemplateVersionPanel({
           description={
             confirmAction.kind === 'publish'
               ? template.status === 'PUBLISHED'
-                ? 'Lộ trình và nội dung điểm nổi bật mới sẽ hiển thị ngay cho mọi người. Các kế hoạch đã tạo vẫn giữ snapshot phiên bản cũ.'
-                : 'Phiên bản này sẽ trở thành snapshot hiện tại của mẫu. Mẫu và nội dung điểm nổi bật vẫn ở trạng thái nháp cho đến khi được công bố.'
-              : 'Snapshot đang chờ sẽ bị xóa. Phiên bản hiện tại và các kế hoạch đã tạo không bị thay đổi.'
+                ? 'Lộ trình và nội dung điểm nổi bật mới sẽ hiển thị ngay cho mọi người. Các kế hoạch đã tạo vẫn giữ phiên bản cũ.'
+                : 'Phiên bản này sẽ trở thành bản lưu hiện tại của mẫu. Mẫu và nội dung điểm nổi bật vẫn ở trạng thái nháp cho đến khi được công bố.'
+              : 'Bản lưu đang chờ sẽ bị xóa. Phiên bản hiện tại và các kế hoạch đã tạo không bị thay đổi.'
           }
           intent={confirmAction.kind === 'discard' ? 'destructive' : 'default'}
           onConfirm={() => {

@@ -54,7 +54,11 @@ describe('StatusBadge', () => {
       />,
     );
 
-    expect(screen.getByText(/Phát hiện tệp không an toàn/)).toHaveClass('break-words');
+    expect(screen.getByText(/Phát hiện tệp không an toàn/)).toHaveClass(
+      'break-words',
+      'whitespace-normal',
+    );
+    expect(screen.getByText(/Phát hiện tệp không an toàn/)).not.toHaveClass('whitespace-nowrap');
   });
 
   it.each([undefined, null, '', 'NEW_SERVER_VALUE'])(

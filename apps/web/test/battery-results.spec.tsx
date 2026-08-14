@@ -143,6 +143,9 @@ describe('BatteryResults', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/không bảo đảm vận hành an toàn/i)).toBeInTheDocument();
     expect(screen.getByText('Vi phạm được ghi nhận')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tập trung dòng thời gian và bản đồ' })).toHaveClass(
+      'min-h-11',
+    );
   });
 
   it('explains a high-reserve blocker with capacity evidence and an edit action', () => {

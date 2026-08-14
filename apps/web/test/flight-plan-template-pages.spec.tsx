@@ -568,7 +568,7 @@ describe('Flight Plan Template pages', () => {
     expect(screen.getByText('Phiên bản 1 - hiện tại')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Phát hành' }));
     expect(screen.getByRole('alertdialog')).toHaveTextContent(
-      'Các kế hoạch đã tạo vẫn giữ snapshot phiên bản cũ',
+      'Các kế hoạch đã tạo vẫn giữ phiên bản cũ',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Phát hành phiên bản' }));
     await waitFor(() =>

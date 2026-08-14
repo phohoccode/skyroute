@@ -69,6 +69,6 @@ describe('AdminShell', () => {
     expect(dialog).toHaveClass('h-[100dvh]', 'ui-sheet-content');
     expect(document.querySelector('.ui-dialog-overlay')).toHaveAttribute('data-state', 'open');
     expect(drawerNavigation).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto');
-    expect(screen.getAllByText('Quay lại dashboard')).toHaveLength(2);
+    expect(screen.getAllByText('Quay lại trang tổng quan')).toHaveLength(2);
   });
 });

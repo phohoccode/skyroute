@@ -7,7 +7,7 @@ type ControlSize = 'default' | 'sm';
 
 const controlSizeClasses: Record<ControlSize, string> = {
   default: 'h-11',
-  sm: 'h-10',
+  sm: 'h-11 sm:h-10',
 };
 
 export function fieldControlStyles({

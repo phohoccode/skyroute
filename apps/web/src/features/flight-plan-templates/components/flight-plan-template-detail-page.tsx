@@ -177,8 +177,8 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge presentation={flightPlanTemplateStatusPresentations[template.status]} />
             <p className="text-sm text-muted-foreground">
-              Snapshot phiên bản {template.versionNumber} gồm {template.waypointCount} điểm lộ trình
-              và {template.poiCount} điểm nổi bật.
+              Phiên bản {template.versionNumber} lưu {template.waypointCount} điểm lộ trình và{' '}
+              {template.poiCount} điểm nổi bật.
             </p>
           </div>
           <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
@@ -257,10 +257,10 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
 
       {template.isOwner && template.status === 'HIDDEN' ? (
         <div className="border-l-4 border-l-warning bg-muted/40 p-4" role="status">
-          <p className="font-medium">Máº«u Ä‘ang bá»‹ áº©n khá»i thÆ° viá»‡n cÃ´ng khai.</p>
+          <p className="font-medium">Mẫu đang bị ẩn khỏi thư viện công khai.</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {template.moderation?.reason ??
-              'HÃ£y ráº£ soÃ¡t ná»™i dung. Chá»‰ quáº£n trá»‹ viÃªn cÃ³ thá»ƒ khÃ´i phá»¥c máº«u.'}
+              'Hãy rà soát nội dung. Chỉ quản trị viên có thể khôi phục mẫu.'}
           </p>
         </div>
       ) : null}

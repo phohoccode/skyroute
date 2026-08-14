@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { Button, buttonStyles } from '@web/components/ui/button';
 import { Card, CardBody, CardFooter, CardHeader } from '@web/components/ui/card';
-import { Input, Select, Textarea } from '@web/components/ui/form-controls';
+import { fieldControlStyles, Input, Select, Textarea } from '@web/components/ui/form-controls';
 
 describe('UI visual system', () => {
   it('keeps button variants rectangular with stable semantic sizes and states', () => {
@@ -33,11 +33,14 @@ describe('UI visual system', () => {
       'true',
     );
 
-    expect(buttonStyles({ size: 'sm' })).toContain('min-h-10');
+    expect(buttonStyles({ size: 'sm' })).toContain('min-h-11');
+    expect(buttonStyles({ size: 'sm' })).toContain('sm:min-h-10');
     expect(buttonStyles({ size: 'lg' })).toContain('min-h-12');
     expect(buttonStyles({ size: 'icon' })).toContain('size-11');
     expect(buttonStyles({ variant: 'destructive' })).toContain('bg-destructive');
     expect(buttonStyles({ variant: 'ghost' })).toContain('border-transparent');
+    expect(fieldControlStyles({ size: 'sm' })).toContain('h-11');
+    expect(fieldControlStyles({ size: 'sm' })).toContain('sm:h-10');
   });
 
   it('gives input, select, and textarea the same border and focus language', () => {

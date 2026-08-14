@@ -5,6 +5,9 @@ import {
   FilePenLine,
   LockKeyhole,
   Clock3,
+  Eye,
+  EyeOff,
+  MessageSquareX,
   XCircle,
 } from 'lucide-react';
 
@@ -54,6 +57,18 @@ export const operationalAlertStatePresentations = {
   RESOLVED: { icon: CheckCircle2, label: 'Đã xử lý', variant: 'inactive' },
 } satisfies Record<'ACTIVE' | 'RESOLVED', StatusPresentation>;
 
+export const templateModerationReportStatusPresentations = {
+  DISMISSED: { label: 'Đã bỏ qua', variant: 'inactive' },
+  OPEN: { icon: Clock3, label: 'Đang chờ xử lý', variant: 'progress' },
+  RESOLVED: { icon: CheckCircle2, label: 'Đã xử lý', variant: 'success' },
+} satisfies Record<'DISMISSED' | 'OPEN' | 'RESOLVED', StatusPresentation>;
+
+export const templateModerationContentStatusPresentations = {
+  HIDDEN: { icon: EyeOff, label: 'Đang bị ẩn', variant: 'warning' },
+  REMOVED: { icon: MessageSquareX, label: 'Đã bị gỡ', variant: 'danger' },
+  VISIBLE: { icon: Eye, label: 'Đang hiển thị', variant: 'success' },
+} satisfies Record<'HIDDEN' | 'REMOVED' | 'VISIBLE', StatusPresentation>;
+
 export const auditResultPresentations = {
   DENIED: { icon: LockKeyhole, label: 'Bị từ chối', variant: 'warning' },
   FAILED: { icon: XCircle, label: 'Thất bại', variant: 'danger' },
@@ -62,8 +77,20 @@ export const auditResultPresentations = {
 
 export const getUserStatusPresentation = (status: string | null | undefined) =>
   resolveStatusPresentation(userStatusPresentations, status);
-export const getAdminLifecyclePresentation = (status: string | null | undefined) =>
-  resolveStatusPresentation(adminLifecyclePresentations, status);
+export function getAdminStatusPresentation(status: string | null | undefined) {
+  if (status !== null && status !== undefined) {
+    if (Object.hasOwn(userStatusPresentations, status)) {
+      return resolveStatusPresentation(userStatusPresentations, status);
+    }
+    if (Object.hasOwn(templateModerationReportStatusPresentations, status)) {
+      return resolveStatusPresentation(templateModerationReportStatusPresentations, status);
+    }
+    if (Object.hasOwn(templateModerationContentStatusPresentations, status)) {
+      return resolveStatusPresentation(templateModerationContentStatusPresentations, status);
+    }
+  }
+  return resolveStatusPresentation(adminLifecyclePresentations, status);
+}
 export const getProviderHealthPresentation = (status: string | null | undefined) =>
   resolveStatusPresentation(providerHealthPresentations, status);
 export const getScannerHealthPresentation = (

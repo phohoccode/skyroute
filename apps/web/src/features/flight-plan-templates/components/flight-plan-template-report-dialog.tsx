@@ -26,27 +26,11 @@ import {
   reportFlightPlanTemplateReview,
 } from '../api/flight-plan-template-api';
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
+import {
+  reviewReportReasonOptions,
+  templateReportReasonOptions,
+} from '../report-reason-presentation';
 import type { FlightPlanTemplateReportReason } from '../types';
-
-const templateReasons = [
-  ['SPAM', 'Nội dung rác'],
-  ['MISLEADING_INFORMATION', 'Thông tin giả mạo hoặc gây hiểu lầm'],
-  ['PRIVACY', 'Quyền riêng tư'],
-  ['INTELLECTUAL_PROPERTY', 'Quyền sở hữu trí tuệ'],
-  ['INAPPROPRIATE_CONTENT', 'Nội dung không phù hợp'],
-  ['SAFETY_OR_LEGAL_MISREPRESENTATION', 'Tuyên bố an toàn hoặc pháp lý sai lệch'],
-  ['OTHER', 'Lý do khác'],
-] as const;
-
-const reviewReasons = [
-  ['SPAM', 'Nội dung rác'],
-  ['HARASSMENT_OR_ABUSE', 'Quấy rối hoặc lạm dụng'],
-  ['PERSONAL_INFORMATION', 'Thông tin cá nhân'],
-  ['OFF_TOPIC', 'Không liên quan'],
-  ['INAPPROPRIATE_CONTENT', 'Nội dung không phù hợp'],
-  ['SAFETY_OR_LEGAL_MISREPRESENTATION', 'Tuyên bố an toàn hoặc pháp lý sai lệch'],
-  ['OTHER', 'Lý do khác'],
-] as const;
 
 const schema = z
   .object({
@@ -87,7 +71,9 @@ export function FlightPlanTemplateReportDialog({
     onError: (error: unknown) =>
       form.setError('root', { message: getFlightPlanTemplateErrorMessage(error, 'report') }),
   });
-  const reasons = reviewId === undefined ? templateReasons : reviewReasons;
+  const reasons = reviewId === undefined ? templateReportReasonOptions : reviewReportReasonOptions;
+  const reasonError = form.formState.errors.reason?.message;
+  const detailsError = form.formState.errors.details?.message;
   const close = () => {
     if (mutation.isPending) return;
     setOpen(false);
@@ -121,30 +107,36 @@ export function FlightPlanTemplateReportDialog({
                 <label className="block space-y-1" htmlFor={`${formId}-reason`}>
                   <span className="text-sm font-medium">Lý do</span>
                   <select
+                    aria-describedby={
+                      reasonError === undefined ? undefined : `${formId}-reason-error`
+                    }
+                    aria-invalid={reasonError === undefined ? undefined : true}
                     className={fieldControlStyles()}
                     id={`${formId}-reason`}
                     {...form.register('reason')}
                   >
                     <option value="">Chọn lý do</option>
-                    {reasons.map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
+                    {reasons.map((reason) => (
+                      <option key={reason.value} value={reason.value}>
+                        {reason.label}
                       </option>
                     ))}
                   </select>
                 </label>
-                <FieldErrorMessage
-                  id={`${formId}-reason-error`}
-                  message={form.formState.errors.reason?.message}
-                />
+                <FieldErrorMessage id={`${formId}-reason-error`} message={reasonError} />
                 <label className="block space-y-1" htmlFor={`${formId}-details`}>
                   <span className="text-sm font-medium">Chi tiết</span>
-                  <Textarea id={`${formId}-details`} rows={5} {...form.register('details')} />
+                  <Textarea
+                    aria-describedby={
+                      detailsError === undefined ? undefined : `${formId}-details-error`
+                    }
+                    aria-invalid={detailsError === undefined ? undefined : true}
+                    id={`${formId}-details`}
+                    rows={5}
+                    {...form.register('details')}
+                  />
                 </label>
-                <FieldErrorMessage
-                  id={`${formId}-details-error`}
-                  message={form.formState.errors.details?.message}
-                />
+                <FieldErrorMessage id={`${formId}-details-error`} message={detailsError} />
                 {form.formState.errors.root?.message === undefined ? null : (
                   <FormLevelError>{form.formState.errors.root.message}</FormLevelError>
                 )}

@@ -186,7 +186,7 @@ export function FlightPlanTemplateDiscoveryFilters({
           {activeFilters.map((activeFilter) => (
             <button
               aria-label={`Bỏ bộ lọc ${activeFilter.label}`}
-              className="inline-flex min-h-10 items-center gap-2 border px-3 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-11 items-center gap-2 border px-3 text-xs font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10"
               key={activeFilter.label}
               onClick={() => {
                 if (activeFilter.patch.q === null) setSearchInput('');

@@ -7,8 +7,13 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { CollectionSkeleton } from '@web/components/shared/loading-skeletons';
+import { Textarea } from '@web/components/ui/form-controls';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
 import { flightPlanTemplateQueryKeys } from '@web/features/flight-plan-templates/api/flight-plan-template-api';
+import {
+  allReportReasonOptions,
+  getReportReasonLabel,
+} from '@web/features/flight-plan-templates/report-reason-presentation';
 
 import {
   adminKeys,
@@ -22,6 +27,8 @@ import {
 import {
   AdminDialog,
   buttonClass,
+  cautionButtonClass,
+  destructiveButtonClass,
   EmptyState,
   ErrorState,
   formatDate,
@@ -33,18 +40,37 @@ import {
 
 type Command = 'dismiss' | 'hide' | 'remove' | 'restore';
 
-const reportReasons = [
-  ['SPAM', 'Thư rác'],
-  ['MISLEADING_INFORMATION', 'Thông tin gây hiểu nhầm'],
-  ['PRIVACY', 'Quyền riêng tư'],
-  ['INTELLECTUAL_PROPERTY', 'Sở hữu trí tuệ'],
-  ['INAPPROPRIATE_CONTENT', 'Nội dung không phù hợp'],
-  ['SAFETY_OR_LEGAL_MISREPRESENTATION', 'Sai lệch về an toàn hoặc pháp lý'],
-  ['HARASSMENT_OR_ABUSE', 'Quấy rối hoặc lạm dụng'],
-  ['PERSONAL_INFORMATION', 'Thông tin cá nhân'],
-  ['OFF_TOPIC', 'Không liên quan'],
-  ['OTHER', 'Lý do khác'],
-] as const;
+const commandPresentation: Readonly<
+  Record<
+    Command,
+    Readonly<{ actionLabel: string; defaultReason: string; title: string; variant: string }>
+  >
+> = {
+  dismiss: {
+    actionLabel: 'Bỏ qua báo cáo',
+    defaultReason: 'Báo cáo không cho thấy nội dung vi phạm.',
+    title: 'Bỏ qua báo cáo?',
+    variant: buttonClass,
+  },
+  hide: {
+    actionLabel: 'Ẩn nội dung',
+    defaultReason: 'Nội dung vi phạm tiêu chuẩn cộng đồng SkyRoute.',
+    title: 'Ẩn nội dung khỏi thư viện?',
+    variant: cautionButtonClass,
+  },
+  remove: {
+    actionLabel: 'Gỡ nhận xét',
+    defaultReason: 'Nhận xét vi phạm tiêu chuẩn cộng đồng SkyRoute.',
+    title: 'Gỡ nhận xét?',
+    variant: destructiveButtonClass,
+  },
+  restore: {
+    actionLabel: 'Khôi phục nội dung',
+    defaultReason: 'Nội dung đã được rà soát và đủ điều kiện hiển thị.',
+    title: 'Khôi phục nội dung?',
+    variant: primaryButtonClass,
+  },
+};
 
 export function AdminTemplateModerationPage() {
   const { request } = useAuth();
@@ -58,7 +84,7 @@ export function AdminTemplateModerationPage() {
   const [pending, setPending] = useState<{ command: Command; report: AdminTemplateReport } | null>(
     null,
   );
-  const [reason, setReason] = useState('Nội dung vi phạm tiêu chuẩn cộng đồng SkyRoute.');
+  const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const query = new URLSearchParams({
     page: String(page),
@@ -97,6 +123,12 @@ export function AdminTemplateModerationPage() {
     const next = new URLSearchParams(searchParams.toString());
     next.set('page', String(nextPage));
     router.replace(`/admin/flight-plan-template-moderation?${next.toString()}`);
+  };
+  const openCommand = (command: Command, report: AdminTemplateReport) => {
+    setReason(commandPresentation[command].defaultReason);
+    setNote('');
+    mutation.reset();
+    setPending({ command, report });
   };
 
   return (
@@ -137,16 +169,16 @@ export function AdminTemplateModerationPage() {
           </select>
         </label>
         <label>
-          <span className="mb-1 block text-sm font-medium">Mã lý do</span>
+          <span className="mb-1 block text-sm font-medium">Lý do</span>
           <select
             className={inputClass}
             onChange={(event) => setFilter('reason', event.target.value)}
             value={reasonFilter}
           >
             <option value="">Tất cả</option>
-            {reportReasons.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+            {allReportReasonOptions.map((reason) => (
+              <option key={reason.value} value={reason.value}>
+                {reason.label}
               </option>
             ))}
           </select>
@@ -182,8 +214,8 @@ export function AdminTemplateModerationPage() {
                       {report.targetName ?? 'Nội dung không còn khả dụng'}
                     </h2>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {report.reason} · {report.openReportCount} báo cáo đang mở ·{' '}
-                      {formatDate(report.createdAt)}
+                      {getReportReasonLabel(report.reason)} · {report.openReportCount} báo cáo đang
+                      mở · {formatDate(report.createdAt)}
                     </p>
                     {report.targetChanged ? (
                       <p className="mt-1 text-sm text-warning-foreground">
@@ -202,7 +234,8 @@ export function AdminTemplateModerationPage() {
                     {report.status !== 'OPEN' ? null : (
                       <button
                         className={buttonClass}
-                        onClick={() => setPending({ command: 'dismiss', report })}
+                        onClick={() => openCommand('dismiss', report)}
+                        type="button"
                       >
                         Bỏ qua
                       </button>
@@ -211,15 +244,17 @@ export function AdminTemplateModerationPage() {
                     report.targetUpdatedAt === null ? null : report.status === 'OPEN' &&
                       (report.targetStatus === 'PUBLISHED' || report.targetStatus === 'VISIBLE') ? (
                       <button
-                        className={primaryButtonClass}
-                        onClick={() => setPending({ command: 'hide', report })}
+                        className={cautionButtonClass}
+                        onClick={() => openCommand('hide', report)}
+                        type="button"
                       >
                         Ẩn nội dung
                       </button>
                     ) : report.targetStatus === 'HIDDEN' || report.targetStatus === 'REMOVED' ? (
                       <button
                         className={primaryButtonClass}
-                        onClick={() => setPending({ command: 'restore', report })}
+                        onClick={() => openCommand('restore', report)}
+                        type="button"
                       >
                         Khôi phục
                       </button>
@@ -229,8 +264,9 @@ export function AdminTemplateModerationPage() {
                     report.targetStatus === 'REMOVED' ||
                     report.targetUpdatedAt === null ? null : (
                       <button
-                        className={buttonClass}
-                        onClick={() => setPending({ command: 'remove', report })}
+                        className={destructiveButtonClass}
+                        onClick={() => openCommand('remove', report)}
+                        type="button"
                       >
                         Gỡ nhận xét
                       </button>
@@ -254,20 +290,25 @@ export function AdminTemplateModerationPage() {
                 className={buttonClass}
                 disabled={mutation.isPending}
                 onClick={() => setPending(null)}
+                type="button"
               >
                 Hủy
               </button>
               <button
-                className={primaryButtonClass}
+                className={commandPresentation[pending.command].variant}
                 disabled={mutation.isPending || reason.trim().length === 0}
                 onClick={() => mutation.mutate(pending)}
+                type="button"
               >
-                {mutation.isPending ? 'Đang xử lý...' : 'Xác nhận'}
+                {mutation.isPending
+                  ? 'Đang xử lý...'
+                  : commandPresentation[pending.command].actionLabel}
               </button>
             </>
           }
+          intent={pending.command === 'remove' ? 'destructive' : 'default'}
           pending={mutation.isPending}
-          title="Xác nhận quyết định kiểm duyệt"
+          title={commandPresentation[pending.command].title}
         >
           <div className="space-y-4">
             <label className="block space-y-1">
@@ -281,8 +322,7 @@ export function AdminTemplateModerationPage() {
             </label>
             <label className="block space-y-1">
               <span className="text-sm font-medium">Ghi chú nội bộ</span>
-              <textarea
-                className={inputClass}
+              <Textarea
                 maxLength={1000}
                 onChange={(event) => setNote(event.target.value)}
                 rows={4}

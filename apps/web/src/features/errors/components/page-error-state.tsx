@@ -35,7 +35,7 @@ function actionIcon(label: string) {
   if (label.toLowerCase().includes('retry') || label.toLowerCase().includes('again')) {
     return <RefreshCw aria-hidden="true" className="size-4" />;
   }
-  if (label.toLowerCase().includes('dashboard')) {
+  if (label.toLowerCase().includes('dashboard') || label.toLowerCase().includes('tổng quan')) {
     return <LayoutDashboard aria-hidden="true" className="size-4" />;
   }
   return <House aria-hidden="true" className="size-4" />;

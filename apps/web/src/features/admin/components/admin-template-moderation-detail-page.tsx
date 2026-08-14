@@ -6,6 +6,7 @@ import Link from 'next/link';
 
 import { DetailSkeleton } from '@web/components/shared/loading-skeletons';
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { getReportReasonLabel } from '@web/features/flight-plan-templates/report-reason-presentation';
 
 import { adminKeys, getAdminErrorMessage, getAdminTemplateReport } from '../api/admin-api';
 import { buttonClass, ErrorState, formatDate, StatusBadge } from './admin-ui';
@@ -53,7 +54,7 @@ export function AdminTemplateModerationDetailPage({ reportId }: Readonly<{ repor
         </div>
         <div>
           <dt className="text-sm text-muted-foreground">Lý do</dt>
-          <dd>{item.reason}</dd>
+          <dd>{getReportReasonLabel(item.reason)}</dd>
         </div>
         <div>
           <dt className="text-sm text-muted-foreground">Nội dung đã thay đổi</dt>

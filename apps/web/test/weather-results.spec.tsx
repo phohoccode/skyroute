@@ -142,9 +142,11 @@ describe('WeatherResults', () => {
 
   it('focuses map samples and prevents refresh for a previous or dirty route result', () => {
     const { onRefresh, onSelectSample } = renderWeather();
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Tập trung bản đồ' })[0] as HTMLButtonElement,
-    );
+    const focusButton = screen.getAllByRole('button', {
+      name: 'Tập trung bản đồ',
+    })[0] as HTMLButtonElement;
+    expect(focusButton).toHaveClass('min-h-11');
+    fireEvent.click(focusButton);
     expect(onSelectSample).toHaveBeenCalledWith('home');
     fireEvent.click(screen.getByRole('button', { name: 'Lấy dữ liệu thời tiết mới' }));
     expect(onRefresh).toHaveBeenCalledOnce();
