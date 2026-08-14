@@ -24,8 +24,10 @@ import {
   updateFlightPlanTemplate,
 } from '../api/flight-plan-template-api';
 import {
+  cancelTemplateDetail,
   invalidateTemplateLifecycle,
   invalidateTemplateMetadata,
+  mergeTemplateDetailResponse,
 } from '../cache/flight-plan-template-cache';
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
 import { flightPlanTemplateStatusPresentations } from '../template-status-presentation';
@@ -89,7 +91,7 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
   });
   const templateQuery = useQuery({
     queryKey: flightPlanTemplateQueryKeys.detail(templateId),
-    queryFn: () => getFlightPlanTemplate(request, templateId),
+    queryFn: ({ signal }) => getFlightPlanTemplate(request, templateId, signal),
   });
   useEffect(() => {
     if (templateQuery.data === undefined) return;
@@ -106,13 +108,14 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
         name: values.name.trim(),
         description: values.description.trim().length === 0 ? null : values.description.trim(),
       }),
+    onMutate: () => cancelTemplateDetail(queryClient, templateId),
     onSuccess: async (template) => {
       form.reset({
         category: template.category,
         name: template.name,
         description: template.description ?? '',
       });
-      queryClient.setQueryData(flightPlanTemplateQueryKeys.detail(template.id), template);
+      mergeTemplateDetailResponse(queryClient, template);
       await invalidateTemplateMetadata(queryClient, template.id);
     },
     onError: (error: unknown) =>
@@ -124,9 +127,10 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
       if (action === 'unpublish') return unpublishFlightPlanTemplate(request, templateId);
       return archiveFlightPlanTemplate(request, templateId);
     },
+    onMutate: () => cancelTemplateDetail(queryClient, templateId),
     onSuccess: async (template) => {
       setLifecycleAction(null);
-      queryClient.setQueryData(flightPlanTemplateQueryKeys.detail(template.id), template);
+      mergeTemplateDetailResponse(queryClient, template);
       await invalidateTemplateLifecycle(queryClient, template.id);
     },
   });

@@ -127,7 +127,7 @@ export function FlightPlanWizard(props: FlightPlanWizardProps) {
   const templateQuery = useQuery({
     enabled: props.mode === 'template',
     queryKey: flightPlanTemplateQueryKeys.detail(templateId ?? 'new'),
-    queryFn: () => getFlightPlanTemplate(request, templateId as string),
+    queryFn: ({ signal }) => getFlightPlanTemplate(request, templateId as string, signal),
   });
   const dronesQuery = useQuery({
     queryKey: droneQueryKeys.drones,

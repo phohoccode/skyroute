@@ -13,7 +13,63 @@ import {
   invalidateTemplateMediaPresentation,
   invalidateTemplateRating,
   invalidateTemplateReview,
+  mergeTemplateDetailResponse,
 } from '@web/features/flight-plan-templates/cache/flight-plan-template-cache';
+import type {
+  FlightPlanTemplate,
+  FlightPlanTemplateResponse,
+} from '@web/features/flight-plan-templates/types';
+
+const mutationResponse: FlightPlanTemplateResponse = {
+  averageRating: 4,
+  author: { displayName: 'Chủ mẫu' },
+  category: 'SCENIC',
+  confirmedFlightCount: 1,
+  cover: null,
+  createdAt: '2026-08-01T00:00:00.000Z',
+  description: null,
+  gallery: [],
+  id: 'template-1',
+  isOwner: true,
+  location: null,
+  moderation: null,
+  name: 'Mẫu đã lưu trữ',
+  poiCount: 0,
+  publishedAt: null,
+  ratingCount: 2,
+  reservePercent: '20.00',
+  reviewCount: 1,
+  routeSummary: {
+    bounds: { east: 106.1, north: 10.1, south: 10, west: 106 },
+    centroid: { latitude: 10.05, longitude: 106.05 },
+    distanceMeters: '1000.000',
+    durationSeconds: '300.000',
+  },
+  saveCount: 3,
+  savedByCurrentUser: false,
+  status: 'ARCHIVED',
+  updatedAt: '2026-08-14T00:00:00.000Z',
+  useCount: 4,
+  usedByCurrentUser: false,
+  versionId: 'version-1',
+  versionNumber: 1,
+  waypointCount: 0,
+  waypoints: [],
+};
+
+const authenticatedDetail: FlightPlanTemplate = {
+  ...mutationResponse,
+  myRating: null,
+  myReview: null,
+  ratingEligibility: {
+    canRate: false,
+    eligibleVersions: [],
+    hasConfirmedFlight: false,
+    hasUsedTemplate: false,
+    reason: 'OWN_TEMPLATE',
+  },
+  status: 'DRAFT',
+};
 
 describe('flight plan template cache invalidation', () => {
   let queryClient: QueryClient;
@@ -135,5 +191,28 @@ describe('flight plan template cache invalidation', () => {
       flightPlanTemplateQueryKeys.detail('template-1'),
       flightPlanTemplateQueryKeys.reviewsAll,
     ]);
+  });
+
+  it('merges lifecycle responses without dropping authenticated detail context', () => {
+    const detailKey = flightPlanTemplateQueryKeys.detail(mutationResponse.id);
+    queryClient.setQueryData(detailKey, authenticatedDetail);
+
+    mergeTemplateDetailResponse(queryClient, mutationResponse);
+
+    expect(queryClient.getQueryData<FlightPlanTemplate>(detailKey)).toEqual({
+      ...authenticatedDetail,
+      ...mutationResponse,
+    });
+    expect(queryClient.getQueryData<FlightPlanTemplate>(detailKey)?.ratingEligibility).toEqual(
+      authenticatedDetail.ratingEligibility,
+    );
+  });
+
+  it('does not create a partial detail cache from a lifecycle response', () => {
+    mergeTemplateDetailResponse(queryClient, mutationResponse);
+
+    expect(
+      queryClient.getQueryData(flightPlanTemplateQueryKeys.detail(mutationResponse.id)),
+    ).toBeUndefined();
   });
 });

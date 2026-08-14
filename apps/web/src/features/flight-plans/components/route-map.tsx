@@ -1081,7 +1081,7 @@ export function RouteMap({
             </p>
           )}
           <div
-            className="flex flex-wrap items-center justify-end gap-2"
+            className="flex overflow-x-auto items-center justify-start gap-2"
             data-testid="route-map-toolbar"
           >
             <button
@@ -1089,7 +1089,7 @@ export function RouteMap({
               aria-label={
                 geolocation.status === 'LOCATING' ? 'Đang xác định vị trí' : locationActionLabel
               }
-              className="motion-action inline-flex min-h-11 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
+              className="motion-action inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md border bg-background px-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
               disabled={geolocation.status === 'LOCATING' || mapError !== null}
               onClick={() => locateUser('USER')}
               title={locationActionLabel}

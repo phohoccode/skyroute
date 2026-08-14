@@ -21,7 +21,11 @@ import {
   getSavedFlightPlanTemplates,
   getUsedFlightPlanTemplates,
 } from '../api/flight-plan-template-api';
-import { invalidateTemplateLifecycle } from '../cache/flight-plan-template-cache';
+import {
+  cancelTemplateDetail,
+  invalidateTemplateLifecycle,
+  mergeTemplateDetailResponse,
+} from '../cache/flight-plan-template-cache';
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
 import { readDiscoveryFilter } from '../template-discovery';
 import type {
@@ -150,9 +154,11 @@ export function FlightPlanTemplateListPage() {
   });
   const archiveMutation = useMutation({
     mutationFn: (id: string) => archiveFlightPlanTemplate(request, id),
+    onMutate: (id) => cancelTemplateDetail(queryClient, id),
     onSuccess: async (template) => {
       setArchiveTarget(null);
       setMutationError(null);
+      mergeTemplateDetailResponse(queryClient, template);
       await invalidateTemplateLifecycle(queryClient, template.id);
     },
     onError: (error: unknown) =>

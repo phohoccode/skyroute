@@ -24,7 +24,7 @@ import {
   invalidateTemplateReview,
 } from '../cache/flight-plan-template-cache';
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
-import type { FlightPlanTemplate } from '../types';
+import type { FlightPlanTemplate, FlightPlanTemplateRatingEligibility } from '../types';
 import {
   flightPlanTemplateRatingSchema,
   type FlightPlanTemplateRatingValues,
@@ -33,8 +33,11 @@ import {
 const useTemplateButtonClassName = buttonStyles({ variant: 'primary' });
 const scores = [1, 2, 3, 4, 5] as const;
 
-function eligibilityMessage(template: FlightPlanTemplate): string {
-  switch (template.ratingEligibility.reason) {
+type RatingPanelTemplate = Omit<FlightPlanTemplate, 'ratingEligibility'> &
+  Readonly<{ ratingEligibility?: FlightPlanTemplateRatingEligibility | null }>;
+
+function eligibilityMessage(eligibility: FlightPlanTemplateRatingEligibility): string {
+  switch (eligibility.reason) {
     case 'OWN_TEMPLATE':
       return 'Chủ sở hữu không thể đánh giá mẫu của chính mình.';
     case 'TEMPLATE_NOT_AVAILABLE':
@@ -46,17 +49,19 @@ function eligibilityMessage(template: FlightPlanTemplate): string {
   }
 }
 
-export function FlightPlanTemplateRatingPanel({
+function FlightPlanTemplateRatingEditor({
+  eligibility,
   template,
-}: Readonly<{ template: FlightPlanTemplate }>) {
+}: Readonly<{
+  eligibility: FlightPlanTemplateRatingEligibility;
+  template: RatingPanelTemplate;
+}>) {
   const { request } = useAuth();
   const queryClient = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDeleteReview, setConfirmDeleteReview] = useState(false);
   const defaultVersionId =
-    template.myRating?.templateVersionId ??
-    template.ratingEligibility.eligibleVersions[0]?.versionId ??
-    '';
+    template.myRating?.templateVersionId ?? eligibility.eligibleVersions[0]?.versionId ?? '';
   const form = useForm<FlightPlanTemplateRatingValues>({
     defaultValues: {
       reviewBody: template.myReview?.body ?? '',
@@ -70,11 +75,9 @@ export function FlightPlanTemplateRatingPanel({
       reviewBody: template.myReview?.body ?? '',
       score: template.myRating?.score ?? 0,
       templateVersionId:
-        template.myRating?.templateVersionId ??
-        template.ratingEligibility.eligibleVersions[0]?.versionId ??
-        '',
+        template.myRating?.templateVersionId ?? eligibility.eligibleVersions[0]?.versionId ?? '',
     });
-  }, [form, template.myRating, template.myReview, template.ratingEligibility.eligibleVersions]);
+  }, [eligibility.eligibleVersions, form, template.myRating, template.myReview]);
 
   const putMutation = useMutation({
     mutationFn: (values: FlightPlanTemplateRatingValues) =>
@@ -134,10 +137,10 @@ export function FlightPlanTemplateRatingPanel({
         </p>
       </div>
 
-      {!template.ratingEligibility.canRate ? (
+      {!eligibility.canRate ? (
         <div className="mt-4 text-sm">
-          <p>{eligibilityMessage(template)}</p>
-          {template.ratingEligibility.reason === 'NOT_USED' ? (
+          <p>{eligibilityMessage(eligibility)}</p>
+          {eligibility.reason === 'NOT_USED' ? (
             <Link
               className={`${useTemplateButtonClassName} mt-3`}
               href={`/flight-plan-templates/${template.id}/use`}
@@ -192,7 +195,7 @@ export function FlightPlanTemplateRatingPanel({
           </fieldset>
           <FieldErrorMessage id="template-rating-score-error" message={scoreError} />
 
-          {template.ratingEligibility.eligibleVersions.length > 1 ? (
+          {eligibility.eligibleVersions.length > 1 ? (
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor="template-rating-version">
                 Phiên bản đã sử dụng
@@ -206,7 +209,7 @@ export function FlightPlanTemplateRatingPanel({
                 id="template-rating-version"
                 {...form.register('templateVersionId')}
               >
-                {template.ratingEligibility.eligibleVersions.map((version) => (
+                {eligibility.eligibleVersions.map((version) => (
                   <option key={version.versionId} value={version.versionId}>
                     Phiên bản {version.versionNumber}
                     {version.hasConfirmedFlight ? ' · có chuyến bay đã xác nhận' : ''}
@@ -217,7 +220,7 @@ export function FlightPlanTemplateRatingPanel({
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Phiên bản đã sử dụng: {template.ratingEligibility.eligibleVersions[0]?.versionNumber}
+              Phiên bản đã sử dụng: {eligibility.eligibleVersions[0]?.versionNumber}
             </p>
           )}
 
@@ -333,6 +336,41 @@ export function FlightPlanTemplateRatingPanel({
           </p>
         ) : null}
       </ConfirmationDialog>
+    </section>
+  );
+}
+
+export function FlightPlanTemplateRatingPanel({
+  template,
+}: Readonly<{ template: RatingPanelTemplate }>) {
+  const eligibility = template.ratingEligibility;
+  if (eligibility !== undefined && eligibility !== null) {
+    return <FlightPlanTemplateRatingEditor eligibility={eligibility} template={template} />;
+  }
+
+  return (
+    <section aria-labelledby="template-rating-heading" className="border-y py-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-semibold" id="template-rating-heading">
+            Đánh giá mẫu
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Đánh giá mức hữu ích của lộ trình và chia sẻ trải nghiệm nếu bạn muốn.
+          </p>
+        </div>
+        <p className="text-sm font-medium">
+          {template.averageRating === null
+            ? 'Chưa có đánh giá'
+            : `${template.averageRating.toLocaleString('vi-VN', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}/5 từ ${template.ratingCount} lượt · ${template.reviewCount} nhận xét`}
+        </p>
+      </div>
+      <p className="mt-4 text-sm" role="status">
+        Chưa thể tải trạng thái đánh giá. Hãy tải lại trang.
+      </p>
+      <p className="mt-4 text-xs text-muted-foreground">
+        Đánh giá là ý kiến chủ quan và không phải chứng nhận an toàn hoặc phê duyệt bay.
+      </p>
     </section>
   );
 }

@@ -17,49 +17,36 @@ export function FlightPlanTemplateSaveButton({
 }: Readonly<{ template: FlightPlanTemplateListItem }>) {
   const { request } = useAuth();
   const queryClient = useQueryClient();
-  const [feedback, setFeedback] = useState<string | null>(null);
   const mutation = useMutation<Readonly<{ saved: boolean }>>({
     mutationFn: () =>
       template.savedByCurrentUser
         ? unsaveFlightPlanTemplate(request, template.id)
         : saveFlightPlanTemplate(request, template.id),
     onSuccess: async () => {
-      setFeedback(template.savedByCurrentUser ? 'Đã bỏ lưu mẫu.' : 'Đã lưu mẫu.');
       await invalidateTemplateSave(queryClient, template.id);
     },
-    onError: (error: unknown) =>
-      setFeedback(
-        getFlightPlanTemplateErrorMessage(error, template.savedByCurrentUser ? 'unsave' : 'save'),
-      ),
+    onError: (error: unknown) => {},
   });
 
   if (template.isOwner || template.status !== 'PUBLISHED') return null;
   const saved = template.savedByCurrentUser;
   return (
-    <span className="inline-flex flex-col items-start gap-1">
-      <Button
-        aria-label={`${saved ? 'Bỏ lưu' : 'Lưu'} mẫu ${template.name}`}
-        aria-pressed={saved}
-        onClick={() => {
-          setFeedback(null);
-          mutation.mutate();
-        }}
-        pending={mutation.isPending}
-        pendingLabel="Đang cập nhật..."
-        size="sm"
-      >
-        {saved ? (
-          <BookmarkCheck aria-hidden="true" className="size-4" />
-        ) : (
-          <Bookmark aria-hidden="true" className="size-4" />
-        )}
-        {saved ? 'Đã lưu' : 'Lưu'}
-      </Button>
-      {feedback === null ? null : (
-        <span className="text-xs text-muted-foreground" role="status">
-          {feedback}
-        </span>
+    <Button
+      aria-label={`${saved ? 'Bỏ lưu' : 'Lưu'} mẫu ${template.name}`}
+      aria-pressed={saved}
+      onClick={() => {
+        mutation.mutate();
+      }}
+      pending={mutation.isPending}
+      pendingLabel="Đang cập nhật..."
+      size="sm"
+    >
+      {saved ? (
+        <BookmarkCheck aria-hidden="true" className="size-4" />
+      ) : (
+        <Bookmark aria-hidden="true" className="size-4" />
       )}
-    </span>
+      {saved ? 'Đã lưu' : 'Lưu'}
+    </Button>
   );
 }

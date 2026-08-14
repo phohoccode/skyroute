@@ -8,8 +8,20 @@ const principal = { role: UserRole.USER, sessionId: 'session-2', userId: 'user-2
 function controller() {
   const templates = { getById: vi.fn().mockResolvedValue({ id: 'template-1' }) };
   const mediaRead = { enrichDetail: vi.fn().mockResolvedValue({ id: 'template-1' }) };
+  const detail = {
+    id: 'template-1',
+    myRating: null,
+    myReview: null,
+    ratingEligibility: {
+      canRate: false,
+      eligibleVersions: [],
+      hasConfirmedFlight: false,
+      hasUsedTemplate: false,
+      reason: 'OWN_TEMPLATE',
+    },
+  } as const;
   const ratings = {
-    enrichDetail: vi.fn().mockResolvedValue({ id: 'template-1', myRating: null }),
+    enrichDetail: vi.fn().mockResolvedValue(detail),
     put: vi.fn().mockResolvedValue({ averageRating: 5, ratingCount: 1 }),
     remove: vi.fn().mockResolvedValue(undefined),
   };
@@ -32,6 +44,7 @@ function controller() {
     ratings,
     reviews,
     templates,
+    detail,
   };
 }
 
@@ -64,10 +77,14 @@ describe('FlightPlanTemplatesController rating contract', () => {
   });
 
   it('composes media and authenticated rating context into the existing detail request', async () => {
-    const { instance, mediaRead, ratings, templates } = controller();
-    await instance.getById(principal, 'template-1');
+    const { detail, instance, mediaRead, ratings, templates } = controller();
+    const response = await instance.getById(principal, 'template-1');
     expect(templates.getById).toHaveBeenCalledWith(principal, 'template-1');
     expect(mediaRead.enrichDetail).toHaveBeenCalledWith({ id: 'template-1' });
     expect(ratings.enrichDetail).toHaveBeenCalledWith(principal, { id: 'template-1' });
+    expect(response).toEqual(detail);
+    expect(response).toHaveProperty('ratingEligibility.eligibleVersions');
+    expect(response).toHaveProperty('myRating', null);
+    expect(response).toHaveProperty('myReview', null);
   });
 });

@@ -74,13 +74,17 @@ export type FlightPlanTemplateMedia = FlightPlanTemplateCover &
     sortOrder: number;
   }>;
 
-export type FlightPlanTemplate = FlightPlanTemplateListItem &
+export type FlightPlanTemplateResponse = FlightPlanTemplateListItem &
   Readonly<{
     gallery: readonly FlightPlanTemplateMedia[];
+    waypoints: readonly FlightPlanTemplateWaypoint[];
+  }>;
+
+export type FlightPlanTemplate = FlightPlanTemplateResponse &
+  Readonly<{
     myRating: FlightPlanTemplateMyRating | null;
     myReview: FlightPlanTemplateMyReview | null;
     ratingEligibility: FlightPlanTemplateRatingEligibility;
-    waypoints: readonly FlightPlanTemplateWaypoint[];
   }>;
 
 export type FlightPlanTemplateRatingEligibilityReason =

@@ -1,6 +1,7 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 
 import { flightPlanTemplateQueryKeys } from '../api/flight-plan-template-api';
+import type { FlightPlanTemplate, FlightPlanTemplateResponse } from '../types';
 
 function invalidate(queryClient: QueryClient, queryKeys: readonly QueryKey[]): Promise<void> {
   return Promise.all(queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey }))).then(
@@ -14,6 +15,23 @@ const templateListKeys = [
   flightPlanTemplateQueryKeys.savedAll,
   flightPlanTemplateQueryKeys.usedAll,
 ] as const;
+
+export function cancelTemplateDetail(queryClient: QueryClient, templateId: string): Promise<void> {
+  return queryClient.cancelQueries({
+    exact: true,
+    queryKey: flightPlanTemplateQueryKeys.detail(templateId),
+  });
+}
+
+export function mergeTemplateDetailResponse(
+  queryClient: QueryClient,
+  response: FlightPlanTemplateResponse,
+): void {
+  queryClient.setQueryData<FlightPlanTemplate>(
+    flightPlanTemplateQueryKeys.detail(response.id),
+    (current) => (current === undefined ? current : { ...current, ...response }),
+  );
+}
 
 export function invalidateTemplateCreated(queryClient: QueryClient): Promise<void> {
   return invalidate(queryClient, [flightPlanTemplateQueryKeys.mineAll]);

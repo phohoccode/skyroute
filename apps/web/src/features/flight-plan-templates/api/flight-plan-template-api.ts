@@ -5,6 +5,7 @@ import type {
   CreateFlightPlanTemplateVersionInput,
   FlightPlanTemplateDiscoveryFilter,
   FlightPlanTemplate,
+  FlightPlanTemplateResponse,
   FlightPlanTemplateListPage,
   FlightPlanTemplatePrivateListFilter,
   FlightPlanTemplateVersion,
@@ -136,15 +137,19 @@ export function getUsedFlightPlanTemplates(
 export function getFlightPlanTemplate(
   request: RequestWithSession,
   id: string,
+  signal?: AbortSignal,
 ): Promise<FlightPlanTemplate> {
-  return request<FlightPlanTemplate>(`/flight-plan-templates/${id}`);
+  return request<FlightPlanTemplate>(
+    `/flight-plan-templates/${id}`,
+    signal === undefined ? undefined : { signal },
+  );
 }
 
 export function createFlightPlanTemplate(
   request: RequestWithSession,
   input: CreateFlightPlanTemplateInput,
-): Promise<FlightPlanTemplate> {
-  return request<FlightPlanTemplate>('/flight-plan-templates', {
+): Promise<FlightPlanTemplateResponse> {
+  return request<FlightPlanTemplateResponse>('/flight-plan-templates', {
     method: 'POST',
     headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify(input),
@@ -155,8 +160,8 @@ export function updateFlightPlanTemplate(
   request: RequestWithSession,
   id: string,
   input: UpdateFlightPlanTemplateInput,
-): Promise<FlightPlanTemplate> {
-  return request<FlightPlanTemplate>(`/flight-plan-templates/${id}`, {
+): Promise<FlightPlanTemplateResponse> {
+  return request<FlightPlanTemplateResponse>(`/flight-plan-templates/${id}`, {
     method: 'PATCH',
     headers: JSON_REQUEST_HEADERS,
     body: JSON.stringify(input),
@@ -171,8 +176,8 @@ function transitionFlightPlanTemplate(
   request: RequestWithSession,
   id: string,
   action: 'archive' | 'publish' | 'unpublish',
-): Promise<FlightPlanTemplate> {
-  return request<FlightPlanTemplate>(`/flight-plan-templates/${id}/${action}`, {
+): Promise<FlightPlanTemplateResponse> {
+  return request<FlightPlanTemplateResponse>(`/flight-plan-templates/${id}/${action}`, {
     method: 'POST',
   });
 }
@@ -180,21 +185,21 @@ function transitionFlightPlanTemplate(
 export function publishFlightPlanTemplate(
   request: RequestWithSession,
   id: string,
-): Promise<FlightPlanTemplate> {
+): Promise<FlightPlanTemplateResponse> {
   return transitionFlightPlanTemplate(request, id, 'publish');
 }
 
 export function unpublishFlightPlanTemplate(
   request: RequestWithSession,
   id: string,
-): Promise<FlightPlanTemplate> {
+): Promise<FlightPlanTemplateResponse> {
   return transitionFlightPlanTemplate(request, id, 'unpublish');
 }
 
 export function archiveFlightPlanTemplate(
   request: RequestWithSession,
   id: string,
-): Promise<FlightPlanTemplate> {
+): Promise<FlightPlanTemplateResponse> {
   return transitionFlightPlanTemplate(request, id, 'archive');
 }
 

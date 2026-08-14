@@ -4,6 +4,7 @@ import { type ReactNode, useSyncExternalStore } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiClientError } from '@web/features/auth/api/api-client';
+import { flightPlanTemplateQueryKeys } from '@web/features/flight-plan-templates/api/flight-plan-template-api';
 import { CreateFlightPlanTemplateDialog } from '@web/features/flight-plan-templates/components/create-flight-plan-template-dialog';
 import { FlightPlanTemplateDetailPage } from '@web/features/flight-plan-templates/components/flight-plan-template-detail-page';
 import { FlightPlanTemplateListPage } from '@web/features/flight-plan-templates/components/flight-plan-template-list-page';
@@ -11,8 +12,12 @@ import { FlightPlanTemplateSaveButton } from '@web/features/flight-plan-template
 import { FlightPlanTemplateVersionPanel } from '@web/features/flight-plan-templates/components/flight-plan-template-version-panel';
 import { FlightPlanTemplateMediaGallery } from '@web/features/flight-plan-templates/components/flight-plan-template-media-gallery';
 import { FlightPlanTemplateMediaManager } from '@web/features/flight-plan-templates/components/flight-plan-template-media-manager';
+import { FlightPlanTemplateRatingPanel } from '@web/features/flight-plan-templates/components/flight-plan-template-rating-panel';
 import { FlightPlanTemplateReviewList } from '@web/features/flight-plan-templates/components/flight-plan-template-review-list';
-import type { FlightPlanTemplate } from '@web/features/flight-plan-templates/types';
+import type {
+  FlightPlanTemplate,
+  FlightPlanTemplateResponse,
+} from '@web/features/flight-plan-templates/types';
 
 const request = vi.fn();
 const replace = vi.fn();
@@ -143,7 +148,10 @@ const templateVersions = [
 
 function renderPage(children: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
+  return {
+    ...render(<QueryClientProvider client={client}>{children}</QueryClientProvider>),
+    client,
+  };
 }
 
 describe('Flight Plan Template pages', () => {
@@ -939,6 +947,198 @@ describe('Flight Plan Template pages', () => {
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/flight-plan-templates/7/publish', { method: 'POST' }),
     );
+  });
+
+  it('keeps authenticated detail context while an owner archive response is refetched', async () => {
+    const { myRating, myReview, ratingEligibility, ...baseResponse } = template;
+    const archivedResponse: FlightPlanTemplateResponse = {
+      ...baseResponse,
+      publishedAt: null,
+      status: 'ARCHIVED',
+    };
+    const archivedDetail: FlightPlanTemplate = {
+      ...archivedResponse,
+      myRating,
+      myReview,
+      ratingEligibility: { ...ratingEligibility, reason: 'OWN_TEMPLATE' },
+    };
+    let detailRequests = 0;
+    let resolveArchive!: (value: FlightPlanTemplateResponse) => void;
+    let resolveRefetch!: (value: FlightPlanTemplate) => void;
+    const archiveResponse = new Promise<FlightPlanTemplateResponse>((resolve) => {
+      resolveArchive = resolve;
+    });
+    const refetchResponse = new Promise<FlightPlanTemplate>((resolve) => {
+      resolveRefetch = resolve;
+    });
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/flight-plan-templates/7/archive' && init?.method === 'POST') {
+        return archiveResponse;
+      }
+      if (path === '/flight-plan-templates/7') {
+        detailRequests += 1;
+        return detailRequests === 1 ? Promise.resolve(template) : refetchResponse;
+      }
+      if (path === '/flight-plan-templates/7/versions') return Promise.resolve(templateVersions);
+      if (path === '/flight-plan-templates/7/versions/11') {
+        return Promise.resolve({ ...templateVersions[0], waypoints: template.waypoints });
+      }
+      return Promise.resolve(undefined);
+    });
+
+    renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
+
+    expect(
+      await screen.findByText('Chủ sở hữu không thể đánh giá mẫu của chính mình.'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ' }));
+    const confirmButton = screen.getByRole('button', { name: 'Lưu trữ mẫu' });
+    fireEvent.click(confirmButton);
+    await waitFor(() =>
+      expect(
+        request.mock.calls.filter(
+          ([path, init]) =>
+            path === '/flight-plan-templates/7/archive' && (init as RequestInit).method === 'POST',
+        ),
+      ).toHaveLength(1),
+    );
+    fireEvent.click(confirmButton);
+    expect(
+      request.mock.calls.filter(
+        ([path, init]) =>
+          path === '/flight-plan-templates/7/archive' && (init as RequestInit).method === 'POST',
+      ),
+    ).toHaveLength(1);
+
+    resolveArchive(archivedResponse);
+
+    expect(await screen.findByText('Đã lưu trữ')).toBeInTheDocument();
+    expect(
+      screen.getByText('Chủ sở hữu không thể đánh giá mẫu của chính mình.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Chưa thể tải trạng thái đánh giá. Hãy tải lại trang.'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lưu trữ' })).not.toBeInTheDocument();
+
+    resolveRefetch(archivedDetail);
+    await waitFor(() => expect(detailRequests).toBe(2));
+    expect(screen.getByText('Đã lưu trữ')).toBeInTheDocument();
+  });
+
+  it('cancels a stale detail refetch before applying an archive response', async () => {
+    const { myRating, myReview, ratingEligibility, ...baseResponse } = template;
+    const archivedResponse: FlightPlanTemplateResponse = {
+      ...baseResponse,
+      publishedAt: null,
+      status: 'ARCHIVED',
+    };
+    const archivedDetail: FlightPlanTemplate = {
+      ...archivedResponse,
+      myRating,
+      myReview,
+      ratingEligibility,
+    };
+    let detailRequests = 0;
+    let staleSignal: AbortSignal | undefined;
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/flight-plan-templates/7/archive' && init?.method === 'POST') {
+        return Promise.resolve(archivedResponse);
+      }
+      if (path === '/flight-plan-templates/7') {
+        detailRequests += 1;
+        if (detailRequests === 1) return Promise.resolve(template);
+        if (detailRequests === 2) {
+          staleSignal = init?.signal ?? undefined;
+          return new Promise((_resolve, reject) => {
+            staleSignal?.addEventListener(
+              'abort',
+              () => reject(new DOMException('Request aborted', 'AbortError')),
+              { once: true },
+            );
+          });
+        }
+        return Promise.resolve(archivedDetail);
+      }
+      if (path === '/flight-plan-templates/7/versions') return Promise.resolve(templateVersions);
+      if (path === '/flight-plan-templates/7/versions/11') {
+        return Promise.resolve({ ...templateVersions[0], waypoints: template.waypoints });
+      }
+      return Promise.resolve(undefined);
+    });
+
+    const { client } = renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
+    await screen.findByText('Chủ sở hữu không thể đánh giá mẫu của chính mình.');
+
+    void client.invalidateQueries({ queryKey: flightPlanTemplateQueryKeys.detail('7') });
+    await waitFor(() => expect(detailRequests).toBe(2));
+    expect(staleSignal).toBeInstanceOf(AbortSignal);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ mẫu' }));
+
+    expect(await screen.findByText('Đã lưu trữ')).toBeInTheDocument();
+    expect(staleSignal?.aborted).toBe(true);
+    await waitFor(() => expect(detailRequests).toBe(3));
+    expect(
+      screen.getByText('Chủ sở hữu không thể đánh giá mẫu của chính mình.'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the owner detail intact when archive fails', async () => {
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === '/flight-plan-templates/7/archive' && init?.method === 'POST') {
+        return Promise.reject(
+          new ApiClientError('raw archive failure', {
+            code: 'FLIGHT_PLAN_TEMPLATE_STATE_CONFLICT',
+            correlationId: null,
+            status: 409,
+          }),
+        );
+      }
+      if (path === '/flight-plan-templates/7/versions') return Promise.resolve(templateVersions);
+      if (path === '/flight-plan-templates/7/versions/11') {
+        return Promise.resolve({ ...templateVersions[0], waypoints: template.waypoints });
+      }
+      return Promise.resolve(template);
+    });
+
+    renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Lưu trữ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trữ mẫu' }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText('Bản nháp')).toBeInTheDocument();
+    expect(
+      screen.getByText('Chủ sở hữu không thể đánh giá mẫu của chính mình.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('raw archive failure')).not.toBeInTheDocument();
+  });
+
+  it('renders a safe non-editable state when rating eligibility is missing', () => {
+    renderPage(
+      <FlightPlanTemplateRatingPanel
+        template={{
+          ...template,
+          myRating: {
+            createdAt: '2026-08-10T00:00:00.000Z',
+            score: 4,
+            templateVersionId: '11',
+            updatedAt: '2026-08-10T00:00:00.000Z',
+            versionNumber: 1,
+          },
+          ratingEligibility: undefined,
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText('Chưa thể tải trạng thái đánh giá. Hãy tải lại trang.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Số sao' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Gửi đánh giá' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cập nhật đánh giá' })).not.toBeInTheDocument();
   });
 
   it('renders aggregate rating without exposing individual raters', async () => {
