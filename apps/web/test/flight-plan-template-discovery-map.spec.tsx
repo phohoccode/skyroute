@@ -88,6 +88,7 @@ function template(id: string, name: string): FlightPlanTemplateListItem {
     name,
     publishedAt: '2026-08-01T00:00:00.000Z',
     ratingCount: 0,
+    reviewCount: 0,
     poiCount: 0,
     reservePercent: '20.00',
     saveCount: 0,

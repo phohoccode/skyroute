@@ -13,6 +13,7 @@ export type FlightPlanTemplateAction =
   | 'load-saved'
   | 'load-used'
   | 'load-versions'
+  | 'load-reviews'
   | 'publish'
   | 'publish-version'
   | 'save'
@@ -27,6 +28,7 @@ export type FlightPlanTemplateAction =
   | 'remove-media'
   | 'rate'
   | 'remove-rating'
+  | 'remove-review'
   | 'use';
 
 export function getFlightPlanTemplateErrorMessage(
@@ -94,6 +96,7 @@ export function getFlightPlanTemplateErrorMessage(
     'load-saved': 'tải danh sách mẫu đã lưu',
     'load-used': 'tải lịch sử mẫu đã sử dụng',
     'load-versions': 'tải lịch sử phiên bản',
+    'load-reviews': 'tải các nhận xét',
     publish: 'công bố mẫu kế hoạch',
     'publish-version': 'phát hành phiên bản lộ trình',
     save: 'cập nhật mẫu đã lưu',
@@ -108,6 +111,7 @@ export function getFlightPlanTemplateErrorMessage(
     'remove-media': 'xóa ảnh',
     rate: 'lưu đánh giá',
     'remove-rating': 'xóa đánh giá',
+    'remove-review': 'xóa nhận xét',
     use: 'tạo kế hoạch từ mẫu',
   };
   return `Không thể ${label[action]}. Hãy thử lại.`;

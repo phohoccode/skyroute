@@ -53,6 +53,8 @@ import {
   type UploadFlightPlanTemplateMediaDto,
   putFlightPlanTemplateRatingSchema,
   type PutFlightPlanTemplateRatingDto,
+  listFlightPlanTemplateReviewsSchema,
+  type ListFlightPlanTemplateReviewsDto,
 } from './dto/flight-plan-template.dto';
 import type {
   FlightPlanTemplateDetailResponse,
@@ -64,6 +66,7 @@ import type {
   UsedFlightPlanTemplateListItemResponse,
   FlightPlanTemplateMediaResponse,
   FlightPlanTemplateRatingMutationResponse,
+  FlightPlanTemplateReviewListResponse,
 } from './dto/flight-plan-template.response';
 import { FlightPlanTemplateLibraryService } from './flight-plan-template-library.service';
 import { FlightPlanTemplateVersionService } from './flight-plan-template-version.service';
@@ -74,6 +77,7 @@ import {
 } from './flight-plan-template-media.service';
 import { FlightPlanTemplateMediaReadService } from './flight-plan-template-media-read.service';
 import { FlightPlanTemplateRatingService } from './flight-plan-template-rating.service';
+import { FlightPlanTemplateReviewService } from './flight-plan-template-review.service';
 
 @Controller('flight-plan-templates')
 export class FlightPlanTemplatesController {
@@ -84,6 +88,7 @@ export class FlightPlanTemplatesController {
     private readonly media: FlightPlanTemplateMediaService,
     private readonly mediaRead: FlightPlanTemplateMediaReadService,
     private readonly ratings: FlightPlanTemplateRatingService,
+    private readonly reviews: FlightPlanTemplateReviewService,
   ) {}
 
   @Post()
@@ -177,6 +182,15 @@ export class FlightPlanTemplatesController {
     return this.ratings.enrichDetail(principal, detail);
   }
 
+  @Get(':id/reviews')
+  public listReviews(
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+    @Query(new ZodValidationPipe(listFlightPlanTemplateReviewsSchema))
+    filter: ListFlightPlanTemplateReviewsDto,
+  ): Promise<FlightPlanTemplateReviewListResponse> {
+    return this.reviews.list(id, filter);
+  }
+
   @Post(':id/media')
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(FileInterceptor('file'))
@@ -258,6 +272,15 @@ export class FlightPlanTemplatesController {
     @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
   ): Promise<void> {
     return this.ratings.remove(principal, id);
+  }
+
+  @Delete(':id/review')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  public removeReview(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+  ): Promise<void> {
+    return this.reviews.remove(principal, id);
   }
 
   @Delete(':id/save')

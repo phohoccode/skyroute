@@ -11,6 +11,7 @@ import { FlightPlanTemplateSaveButton } from '@web/features/flight-plan-template
 import { FlightPlanTemplateVersionPanel } from '@web/features/flight-plan-templates/components/flight-plan-template-version-panel';
 import { FlightPlanTemplateMediaGallery } from '@web/features/flight-plan-templates/components/flight-plan-template-media-gallery';
 import { FlightPlanTemplateMediaManager } from '@web/features/flight-plan-templates/components/flight-plan-template-media-manager';
+import { FlightPlanTemplateReviewList } from '@web/features/flight-plan-templates/components/flight-plan-template-review-list';
 import type { FlightPlanTemplate } from '@web/features/flight-plan-templates/types';
 
 const request = vi.fn();
@@ -69,6 +70,7 @@ const template: FlightPlanTemplate = {
   status: 'DRAFT',
   publishedAt: null,
   ratingCount: 0,
+  reviewCount: 0,
   ratingEligibility: {
     canRate: false,
     eligibleVersions: [],
@@ -120,6 +122,7 @@ const template: FlightPlanTemplate = {
   ],
   gallery: [],
   myRating: null,
+  myReview: null,
 };
 
 const templateVersions = [
@@ -956,7 +959,7 @@ describe('Flight Plan Template pages', () => {
     renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
 
     expect(await screen.findByText('4,3 (4)')).toBeInTheDocument();
-    expect(screen.getByText('4,3/5 từ 4 lượt')).toBeInTheDocument();
+    expect(screen.getByText('4,3/5 từ 4 lượt · 0 nhận xét')).toBeInTheDocument();
     expect(
       screen.getByText('Tạo và lưu một kế hoạch từ mẫu này để có thể đánh giá.'),
     ).toBeInTheDocument();
@@ -991,6 +994,9 @@ describe('Flight Plan Template pages', () => {
       },
     };
     request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path.includes('/reviews?')) {
+        return Promise.resolve({ items: [], page: 1, pageSize: 10, total: 0, totalPages: 0 });
+      }
       if (path.endsWith('/rating') && init?.method === 'PUT') {
         return Promise.resolve({
           averageRating: 4,
@@ -1017,6 +1023,9 @@ describe('Flight Plan Template pages', () => {
     const versionSelect = screen.getByLabelText('Phiên bản đã sử dụng');
     fireEvent.change(versionSelect, { target: { value: '11' } });
     expect(versionSelect).toHaveValue('11');
+    fireEvent.change(document.querySelector('#template-rating-review')!, {
+      target: { value: '  Lộ trình rõ ràng và dễ tái sử dụng.  ' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Gửi đánh giá' }));
 
     await waitFor(() =>
@@ -1029,12 +1038,119 @@ describe('Flight Plan Template pages', () => {
       ([path, init]) => String(path).endsWith('/rating') && (init as RequestInit).method === 'PUT',
     );
     expect(JSON.parse(String((call?.[1] as RequestInit).body))).toEqual({
+      reviewBody: 'Lộ trình rõ ràng và dễ tái sử dụng.',
       score: 4,
       templateVersionId: '11',
     });
     expect(
       screen.getAllByText(/không phải chứng nhận an toàn hoặc phê duyệt bay/i).length,
     ).toBeGreaterThan(0);
+  });
+
+  it('renders public-safe reviews, confirmed usage and escaped plain text', async () => {
+    request.mockResolvedValue({
+      items: [
+        {
+          body: '<script>alert(1)</script>\nNội dung dòng hai',
+          createdAt: '2026-08-12T00:00:00.000Z',
+          hasConfirmedUsage: true,
+          id: '51',
+          reviewer: { displayName: 'Reviewer Alpha' },
+          score: 5,
+          updatedAt: '2026-08-13T00:00:00.000Z',
+          version: { versionNumber: 2 },
+        },
+      ],
+      page: 1,
+      pageSize: 10,
+      total: 1,
+      totalPages: 1,
+    });
+
+    renderPage(<FlightPlanTemplateReviewList reviewCount={1} templateId="7" />);
+
+    expect(await screen.findByText('Reviewer Alpha')).toBeInTheDocument();
+    expect(screen.getByText(/<script>alert\(1\)<\/script>/)).toBeInTheDocument();
+    expect(document.querySelector('script')).toBeNull();
+    expect(screen.getByLabelText('5 trên 5 sao')).toBeInTheDocument();
+    expect(document.body.textContent).toContain('Phiên bản 2');
+    expect(document.body.textContent).toContain('Đã thực hiện chuyến bay');
+    expect(document.body.textContent).not.toContain('viewer@example.test');
+    expect(JSON.stringify(request.mock.calls)).not.toContain('flightPlanId');
+    expect(request).toHaveBeenCalledWith(
+      '/flight-plan-templates/7/reviews?page=1&pageSize=10&sort=NEWEST',
+      expect.anything(),
+    );
+  });
+
+  it('sorts and paginates reviews without mixing authenticated review state into the key', async () => {
+    request.mockImplementation((path: string) => {
+      const page = path.includes('page=2') ? 2 : 1;
+      return Promise.resolve({
+        items: [
+          {
+            body: `Review page ${page}`,
+            createdAt: '2026-08-12T00:00:00.000Z',
+            hasConfirmedUsage: false,
+            id: String(50 + page),
+            reviewer: { displayName: 'Reviewer Beta' },
+            score: 4,
+            updatedAt: '2026-08-12T00:00:00.000Z',
+            version: { versionNumber: 1 },
+          },
+        ],
+        page,
+        pageSize: 10,
+        total: 11,
+        totalPages: 2,
+      });
+    });
+
+    renderPage(<FlightPlanTemplateReviewList reviewCount={11} templateId="7" />);
+    expect(await screen.findByText('Review page 1')).toBeInTheDocument();
+
+    fireEvent.change(document.querySelector('#template-review-sort')!, {
+      target: { value: 'OLDEST' },
+    });
+    await waitFor(() =>
+      expect(request.mock.calls.some(([path]) => String(path).includes('sort=OLDEST'))).toBe(true),
+    );
+
+    const nextButton = screen.getByRole('button', { name: /Trang sau/ });
+    await waitFor(() => expect(nextButton).not.toBeDisabled());
+    fireEvent.click(nextButton);
+    expect(await screen.findByText('Review page 2')).toBeInTheDocument();
+    expect(
+      request.mock.calls.some(([path]) =>
+        String(path).includes('/reviews?page=2&pageSize=10&sort=OLDEST'),
+      ),
+    ).toBe(true);
+  });
+
+  it('shows review loading, safe error retry and the empty state', async () => {
+    request
+      .mockRejectedValueOnce(
+        new ApiClientError('raw review backend failure', {
+          code: 'UNEXPECTED_ERROR',
+          correlationId: 'review-list-1',
+          status: 503,
+        }),
+      )
+      .mockResolvedValueOnce({
+        items: [],
+        page: 1,
+        pageSize: 10,
+        total: 0,
+        totalPages: 0,
+      });
+
+    renderPage(<FlightPlanTemplateReviewList reviewCount={0} templateId="7" />);
+
+    expect(document.querySelector('[role="status"]')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).not.toHaveTextContent('raw review backend failure');
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('Chưa có nhận xét nào.')).toBeInTheDocument();
   });
 
   it('confirms deletion of only the current user rating', async () => {
@@ -1065,6 +1181,9 @@ describe('Flight Plan Template pages', () => {
       status: 'PUBLISHED',
     };
     request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path.includes('/reviews?')) {
+        return Promise.resolve({ items: [], page: 1, pageSize: 10, total: 0, totalPages: 0 });
+      }
       if (path.endsWith('/rating') && init?.method === 'DELETE') return Promise.resolve();
       return Promise.resolve(ratedTemplate);
     });
@@ -1078,6 +1197,67 @@ describe('Flight Plan Template pages', () => {
         method: 'DELETE',
       }),
     );
+  });
+
+  it('deletes only the review and explicitly preserves the current star rating', async () => {
+    const reviewedTemplate: FlightPlanTemplate = {
+      ...template,
+      isOwner: false,
+      myRating: {
+        createdAt: '2026-08-10T00:00:00.000Z',
+        score: 4,
+        templateVersionId: '11',
+        updatedAt: '2026-08-10T00:00:00.000Z',
+        versionNumber: 1,
+      },
+      myReview: {
+        body: 'Nhận xét hiện có',
+        createdAt: '2026-08-10T00:00:00.000Z',
+        id: '51',
+        updatedAt: '2026-08-10T00:00:00.000Z',
+      },
+      ratingEligibility: {
+        canRate: true,
+        eligibleVersions: [
+          {
+            hasConfirmedFlight: false,
+            lastUsedAt: '2026-08-10T00:00:00.000Z',
+            versionId: '11',
+            versionNumber: 1,
+          },
+        ],
+        hasConfirmedFlight: false,
+        hasUsedTemplate: true,
+        reason: null,
+      },
+      reviewCount: 1,
+      status: 'PUBLISHED',
+    };
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path.includes('/reviews?')) {
+        return Promise.resolve({ items: [], page: 1, pageSize: 10, total: 0, totalPages: 0 });
+      }
+      if (path.endsWith('/review') && init?.method === 'DELETE') return Promise.resolve();
+      return Promise.resolve(reviewedTemplate);
+    });
+
+    renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xóa nhận xét' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('điểm sao vẫn được giữ lại');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xóa nhận xét' }).at(-1)!);
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/flight-plan-templates/7/review', {
+        method: 'DELETE',
+      }),
+    );
+    expect(
+      request.mock.calls.some(
+        ([path, init]) =>
+          String(path).endsWith('/rating') &&
+          (init as RequestInit | undefined)?.method === 'DELETE',
+      ),
+    ).toBe(false);
   });
 
   it('locks duplicate rating submissions and maps an ineligible-version API error safely', async () => {
@@ -1102,6 +1282,9 @@ describe('Flight Plan Template pages', () => {
     };
     let rejectRating: ((reason: unknown) => void) | undefined;
     request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path.includes('/reviews?')) {
+        return Promise.resolve({ items: [], page: 1, pageSize: 10, total: 0, totalPages: 0 });
+      }
       if (path.endsWith('/rating') && init?.method === 'PUT') {
         return new Promise((_, reject) => {
           rejectRating = reject;

@@ -134,6 +134,7 @@ export class FlightPlanTemplateLibraryService {
               metrics.confirmedFlightCount,
               metrics.averageRating,
               metrics.ratingCount,
+              metrics.reviewCount,
             ),
             savedAt: savedAt instanceof Date ? savedAt : new Date(String(savedAt)),
           },
@@ -268,6 +269,7 @@ export class FlightPlanTemplateLibraryService {
                   entry.metrics.confirmedFlightCount,
                   entry.metrics.averageRating,
                   entry.metrics.ratingCount,
+                  entry.metrics.reviewCount,
                 )
               : null,
           templateId,

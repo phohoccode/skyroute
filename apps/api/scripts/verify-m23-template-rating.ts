@@ -22,6 +22,7 @@ import { FlightPlanTemplateRating } from '../src/modules/flight-plan-templates/e
 import { FlightPlanTemplate } from '../src/modules/flight-plan-templates/entities/flight-plan-template.entity';
 import { FlightPlanTemplateVersion } from '../src/modules/flight-plan-templates/entities/flight-plan-template-version.entity';
 import { FlightPlanTemplateRatingService } from '../src/modules/flight-plan-templates/flight-plan-template-rating.service';
+import { FlightPlanTemplateReviewService } from '../src/modules/flight-plan-templates/flight-plan-template-review.service';
 import { loadTemplateRatingSummary } from '../src/modules/flight-plan-templates/template-library-metrics';
 import { FlightPlanStatus } from '../src/modules/flight-plans/entities/flight-plan.enums';
 import { FlightPlan } from '../src/modules/flight-plans/entities/flight-plan.entity';
@@ -184,7 +185,10 @@ async function run(): Promise<void> {
         }),
       );
     };
-    const ratingService = new FlightPlanTemplateRatingService(dataSource);
+    const ratingService = new FlightPlanTemplateRatingService(
+      dataSource,
+      new FlightPlanTemplateReviewService(dataSource),
+    );
     const principal = (userId: string) => ({
       role: UserRole.USER,
       sessionId: `m23-${userId}`,
@@ -213,6 +217,7 @@ async function run(): Promise<void> {
     assert.deepEqual(await loadTemplateRatingSummary(dataSource.manager, template.id), {
       averageRating: 4,
       ratingCount: 1,
+      reviewCount: 0,
     });
 
     await createPlan(consumerB.id, versionOne.id, 'M23 consumer B V1');
@@ -220,6 +225,7 @@ async function run(): Promise<void> {
     assert.deepEqual(await loadTemplateRatingSummary(dataSource.manager, template.id), {
       averageRating: 3,
       ratingCount: 2,
+      reviewCount: 0,
     });
 
     const logs = dataSource.getRepository(FlightLog);
@@ -286,6 +292,7 @@ async function run(): Promise<void> {
     assert.deepEqual(await loadTemplateRatingSummary(dataSource.manager, template.id), {
       averageRating: 3,
       ratingCount: 1,
+      reviewCount: 0,
     });
 
     const indexRows = await dataSource.query<

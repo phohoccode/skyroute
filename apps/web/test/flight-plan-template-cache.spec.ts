@@ -12,6 +12,7 @@ import {
   invalidateTemplateMediaDetail,
   invalidateTemplateMediaPresentation,
   invalidateTemplateRating,
+  invalidateTemplateReview,
 } from '@web/features/flight-plan-templates/cache/flight-plan-template-cache';
 
 describe('flight plan template cache invalidation', () => {
@@ -62,6 +63,7 @@ describe('flight plan template cache invalidation', () => {
       flightPlanTemplateQueryKeys.usedAll,
       flightPlanTemplateQueryKeys.details,
       flightPlanTemplateQueryKeys.versionsAll,
+      flightPlanTemplateQueryKeys.reviewsAll,
     ]);
   });
 
@@ -117,8 +119,21 @@ describe('flight plan template cache invalidation', () => {
       flightPlanTemplateQueryKeys.savedAll,
       flightPlanTemplateQueryKeys.usedAll,
       flightPlanTemplateQueryKeys.detail('template-1'),
+      flightPlanTemplateQueryKeys.reviewsAll,
     ]);
     expect(invalidatedKeys()).not.toContainEqual(['flight-plans']);
     expect(invalidatedKeys()).not.toContainEqual(['analyses']);
+  });
+
+  it('refreshes review aggregates, authenticated detail and public review pages', async () => {
+    await invalidateTemplateReview(queryClient, 'template-1');
+    expect(invalidatedKeys()).toEqual([
+      flightPlanTemplateQueryKeys.publicAll,
+      flightPlanTemplateQueryKeys.mineAll,
+      flightPlanTemplateQueryKeys.savedAll,
+      flightPlanTemplateQueryKeys.usedAll,
+      flightPlanTemplateQueryKeys.detail('template-1'),
+      flightPlanTemplateQueryKeys.reviewsAll,
+    ]);
   });
 });

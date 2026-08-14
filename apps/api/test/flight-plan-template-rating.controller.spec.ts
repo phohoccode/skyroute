@@ -13,6 +13,10 @@ function controller() {
     put: vi.fn().mockResolvedValue({ averageRating: 5, ratingCount: 1 }),
     remove: vi.fn().mockResolvedValue(undefined),
   };
+  const reviews = {
+    list: vi.fn().mockResolvedValue({ items: [], page: 1, pageSize: 10, total: 0, totalPages: 0 }),
+    remove: vi.fn().mockResolvedValue(undefined),
+  };
   return {
     instance: new FlightPlanTemplatesController(
       templates as never,
@@ -21,9 +25,11 @@ function controller() {
       {} as never,
       mediaRead as never,
       ratings as never,
+      reviews as never,
     ),
     mediaRead,
     ratings,
+    reviews,
     templates,
   };
 }
@@ -42,6 +48,18 @@ describe('FlightPlanTemplatesController rating contract', () => {
     const { instance, ratings } = controller();
     await instance.removeRating(principal, 'template-1');
     expect(ratings.remove).toHaveBeenCalledWith(principal, 'template-1');
+  });
+
+  it('lists public reviews and removes only the current principal review text', async () => {
+    const { instance, reviews } = controller();
+    await instance.listReviews('template-1', { page: 1, pageSize: 10, sort: 'NEWEST' });
+    expect(reviews.list).toHaveBeenCalledWith('template-1', {
+      page: 1,
+      pageSize: 10,
+      sort: 'NEWEST',
+    });
+    await instance.removeReview(principal, 'template-1');
+    expect(reviews.remove).toHaveBeenCalledWith(principal, 'template-1');
   });
 
   it('composes media and authenticated rating context into the existing detail request', async () => {

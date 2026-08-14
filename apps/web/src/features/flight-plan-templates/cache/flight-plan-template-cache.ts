@@ -42,6 +42,7 @@ export function invalidateTemplateConfirmedFlightMetrics(queryClient: QueryClien
     ...templateListKeys,
     flightPlanTemplateQueryKeys.details,
     flightPlanTemplateQueryKeys.versionsAll,
+    flightPlanTemplateQueryKeys.reviewsAll,
   ]);
 }
 
@@ -64,6 +65,18 @@ export function invalidateTemplateRating(
   return invalidate(queryClient, [
     ...templateListKeys,
     flightPlanTemplateQueryKeys.detail(templateId),
+    flightPlanTemplateQueryKeys.reviewsAll,
+  ]);
+}
+
+export function invalidateTemplateReview(
+  queryClient: QueryClient,
+  templateId: string,
+): Promise<void> {
+  return invalidate(queryClient, [
+    ...templateListKeys,
+    flightPlanTemplateQueryKeys.detail(templateId),
+    flightPlanTemplateQueryKeys.reviewsAll,
   ]);
 }
 

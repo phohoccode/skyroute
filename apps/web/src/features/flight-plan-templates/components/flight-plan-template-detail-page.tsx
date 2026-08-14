@@ -48,6 +48,7 @@ import { FlightPlanTemplateVersionPanel } from './flight-plan-template-version-p
 import { FlightPlanTemplateMediaGallery } from './flight-plan-template-media-gallery';
 import { FlightPlanTemplateMediaManager } from './flight-plan-template-media-manager';
 import { FlightPlanTemplateRatingPanel } from './flight-plan-template-rating-panel';
+import { FlightPlanTemplateReviewList } from './flight-plan-template-review-list';
 
 const linkButtonClassName = buttonStyles();
 const primaryLinkClassName = buttonStyles({ variant: 'primary' });
@@ -261,6 +262,10 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
       )}
 
       <FlightPlanTemplateRatingPanel template={template} />
+
+      {template.status !== 'PUBLISHED' ? null : (
+        <FlightPlanTemplateReviewList reviewCount={template.reviewCount} templateId={template.id} />
+      )}
 
       {template.isOwner ? (
         <FlightPlanTemplateMediaManager template={template} />

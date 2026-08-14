@@ -43,6 +43,7 @@ export type FlightPlanTemplateMediaMetadataValues = z.input<
 >;
 
 export const flightPlanTemplateRatingSchema = z.object({
+  reviewBody: z.string().trim().max(1500, 'Nhận xét tối đa 1.500 ký tự.'),
   score: z.number().int().min(1, 'Chọn từ 1 đến 5 sao.').max(5),
   templateVersionId: z.string().min(1, 'Chọn phiên bản đã sử dụng.'),
 });

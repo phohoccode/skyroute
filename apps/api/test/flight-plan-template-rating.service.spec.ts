@@ -97,12 +97,17 @@ function harness({
     manager,
     transaction: (work: (transactionManager: EntityManager) => unknown) => work(manager),
   } as DataSource;
+  const reviews = {
+    loadMyReview: vi.fn().mockResolvedValue(null),
+    sync: vi.fn().mockResolvedValue(null),
+  };
   return {
     eligibilityQuery,
     ratingRepository,
     remove,
     save,
-    service: new FlightPlanTemplateRatingService(dataSource),
+    reviewSync: reviews.sync,
+    service: new FlightPlanTemplateRatingService(dataSource, reviews as never),
     templateQuery,
   };
 }
@@ -154,6 +159,23 @@ describe('FlightPlanTemplateRatingService', () => {
       expect.stringContaining('confirmedLog.archived_at IS NULL'),
       { confirmedStatus: 'CONFIRMED' },
     );
+  });
+
+  it('updates score, exact version, and optional review body through one transaction', async () => {
+    const { reviewSync, service } = harness();
+
+    const result = await service.put(principal, 'template-1', {
+      reviewBody: 'Lộ trình dễ theo dõi.',
+      score: 5,
+      templateVersionId: 'version-1',
+    });
+
+    expect(reviewSync).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: 'rating-1', score: 5, templateVersionId: 'version-1' }),
+      'Lộ trình dễ theo dõi.',
+    );
+    expect(result).toMatchObject({ myReview: null, reviewCount: 0 });
   });
 
   it('updates the existing row without changing count semantics', async () => {

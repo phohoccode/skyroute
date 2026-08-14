@@ -792,3 +792,35 @@ API tests khóa metric semantics, summary/detail equality, deterministic paginat
 - Migration/API tests phủ constraints, CRUD/idempotency/race, owner/unused/version spoof/status, aggregate precision/zero/privacy, multi-user, V1/V2 và confirmed metadata.
 - Web tests phủ summary zero/positive, eligibility reasons, accessible star input, create/edit/delete/version context, cache/account isolation, error/loading và no safety semantics.
 - Runtime verifier dùng creator + hai consumer trong MySQL tạm: never-used, persisted use, rate/update, second user, delete, confirmed metadata, publish V2, unpublish/republish, privacy/query plan và cleanup. Chạy full validation/build/verifiers/browser QA nếu khả dụng; sau Phase 4A dừng trước review text/moderation/recommendation.
+
+### 15.39 Phase 4B review schema và domain
+
+- Tạo `flight_plan_template_reviews` gồm `id`, unique `ratingId`, `body`, `createdAt`, `updatedAt`; FK rating `ON DELETE CASCADE`. Không duplicate user/template/version/score hoặc lưu confirmed flag.
+- Review là optional extension 1:0..1 của Rating. Rating-only hợp lệ; empty body không tạo row. Review kế thừa score, reviewer và exact version từ Rating.
+- Body dùng plain text `VARCHAR(1500)` utf8mb4, trim 1-1500, không HTML/Markdown/media. Migration forward-only không backfill và không chạm rating/provenance.
+
+### 15.40 Phase 4B command, lifecycle và API
+
+- Mở rộng PUT rating bằng optional `reviewBody: string | null`: omitted giữ Review hiện tại; non-empty upsert; null/trim-empty xóa Review. Rating + Review thay đổi atomically dưới template/rating transaction lock.
+- `DELETE /flight-plan-templates/:id/review` chỉ xóa Review của Rating current principal, idempotent và không phụ thuộc lifecycle. DELETE rating tiếp tục own-resource semantics và cascade Review.
+- `GET /flight-plan-templates/:id/reviews?page&pageSize&sort=NEWEST|OLDEST` chỉ cho Template `PUBLISHED`; page mặc định 1/10, max 50, sort whitelist và tie-break `created_at/id` deterministic.
+- Detail thêm `myReview`; mutation response trả rating context + myReview + reviewCount. Không tạo duplicate review eligibility vì dùng canonical rating eligibility.
+
+### 15.41 Phase 4B public query, metrics và privacy
+
+- Review page query join Rating, User public presentation và Template Version trong cùng SQL. `hasConfirmedUsage` derive bằng correlated `EXISTS` trên Flight Plan provenance + active confirmed Flight Log cho exact reviewer/template/version; không load plan/log rows.
+- Public item chỉ expose Review ID/body/score/displayName/versionNumber/confirmed boolean/timestamps. User/rating/template-version IDs và operational evidence không ra payload.
+- `reviewCount` dùng independent correlated count trong Template read model. Không join Review vào save/use/confirmed/rating/media aggregates; fixture Cartesian bắt buộc giữ count độc lập.
+- Public review list không có `isMine`; current-user review lấy từ auth-sensitive detail để giữ cache công khai và account isolation.
+
+### 15.42 Phase 4B frontend và cache
+
+- Detail compose single Rating/Review editor từ panel Phase 4A: semantic radiogroup, eligible version selector, optional textarea/counter, preserved draft, submit lock và field/form errors. Xóa Review và Xóa Rating có dialog/copy riêng.
+- Review section có query riêng theo template/page/sort, skeleton card, empty/error/retry, shared pagination và card displayName/score/version/date/edited/neutral confirmed badge. Plain text dùng whitespace preservation và React escaping.
+- Rating+Review create invalidates rating-bearing lists, detail và Review list. Review-only delete/update invalidates Review list/detail, không broad invalidate Discovery. Rating delete invalidates cả aggregate/list. Flight Log quality mutation invalidates review lists để badge derive lại.
+
+### 15.43 Phase 4B testing và review gate
+
+- Migration/API tests phủ FK/unique/cascade, rating-only, combined transaction, body validation, owner/unused/status/version/IDOR, delete semantics, pagination/sort, reviewer fallback/privacy, exact-version confirmed badge, count/Cartesian/query bound và V1/V2.
+- Web tests phủ editor add/edit/remove, rating delete, loading/empty/error/retry, long/newline/XSS, sort/page, account switch/cache, badge/copy, keyboard/screen-reader/responsive structure.
+- Runtime verifier creator + two consumers chứng minh use V1, rating+Review, confirmed transition, second rating-only rồi add Review, delete Review giữ rating, delete rating cascade, V2 provenance, lifecycle/privacy và cleanup. Full validation/build/verifiers/browser QA được ghi bằng chứng; sau Phase 4B dừng trước report/moderation/recommendation.

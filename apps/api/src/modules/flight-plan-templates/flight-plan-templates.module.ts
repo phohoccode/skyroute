@@ -12,6 +12,7 @@ import { FlightPlanTemplateVersion } from './entities/flight-plan-template-versi
 import { FlightPlanTemplateVersionWaypoint } from './entities/flight-plan-template-version-waypoint.entity';
 import { SavedFlightPlanTemplate } from './entities/saved-flight-plan-template.entity';
 import { FlightPlanTemplateRating } from './entities/flight-plan-template-rating.entity';
+import { FlightPlanTemplateReview } from './entities/flight-plan-template-review.entity';
 import { FlightPlanTemplatesController } from './flight-plan-templates.controller';
 import { FlightPlanTemplateLibraryService } from './flight-plan-template-library.service';
 import { FlightPlanTemplateVersionService } from './flight-plan-template-version.service';
@@ -19,6 +20,7 @@ import { FlightPlanTemplatesService } from './flight-plan-templates.service';
 import { FlightPlanTemplateMediaService } from './flight-plan-template-media.service';
 import { FlightPlanTemplateMediaReadService } from './flight-plan-template-media-read.service';
 import { FlightPlanTemplateRatingService } from './flight-plan-template-rating.service';
+import { FlightPlanTemplateReviewService } from './flight-plan-template-review.service';
 import { TemplateImageProcessor } from './template-image-processor.service';
 import { TemplateMediaStorageService } from './template-media-storage.service';
 import type { TemplateMediaSettings } from '@api/config/template-media.config';
@@ -46,6 +48,7 @@ import type { TemplateMediaSettings } from '@api/config/template-media.config';
       FlightPlanTemplateVersion,
       FlightPlanTemplateVersionWaypoint,
       FlightPlanTemplateRating,
+      FlightPlanTemplateReview,
       SavedFlightPlanTemplate,
     ]),
   ],
@@ -57,6 +60,7 @@ import type { TemplateMediaSettings } from '@api/config/template-media.config';
     FlightPlanTemplateMediaService,
     FlightPlanTemplateMediaReadService,
     FlightPlanTemplateRatingService,
+    FlightPlanTemplateReviewService,
     TemplateImageProcessor,
     TemplateMediaStorageService,
   ],

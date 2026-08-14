@@ -12,6 +12,7 @@ import {
   updateFlightPlanTemplateMediaSchema,
   uploadFlightPlanTemplateMediaSchema,
   putFlightPlanTemplateRatingSchema,
+  listFlightPlanTemplateReviewsSchema,
 } from '@api/modules/flight-plan-templates/dto/flight-plan-template.dto';
 import {
   FlightPlanTemplateCategory,
@@ -212,6 +213,35 @@ describe('flight plan template DTOs', () => {
     expect(putFlightPlanTemplateRatingSchema.safeParse({ score: 6 }).success).toBe(false);
     expect(putFlightPlanTemplateRatingSchema.safeParse({ score: 4.5 }).success).toBe(false);
     expect(putFlightPlanTemplateRatingSchema.safeParse({ score: 5, userId: '99' }).success).toBe(
+      false,
+    );
+  });
+
+  it('normalizes optional review text and bounds public review pagination/sort', () => {
+    expect(
+      putFlightPlanTemplateRatingSchema.parse({
+        reviewBody: '  Lộ trình dễ theo dõi.  ',
+        score: 5,
+      }),
+    ).toEqual({ reviewBody: 'Lộ trình dễ theo dõi.', score: 5 });
+    expect(putFlightPlanTemplateRatingSchema.parse({ reviewBody: '   ', score: 4 })).toEqual({
+      reviewBody: null,
+      score: 4,
+    });
+    expect(
+      putFlightPlanTemplateRatingSchema.safeParse({ reviewBody: 'x'.repeat(1501), score: 4 })
+        .success,
+    ).toBe(false);
+    expect(listFlightPlanTemplateReviewsSchema.parse({})).toEqual({
+      page: 1,
+      pageSize: 10,
+      sort: 'NEWEST',
+    });
+    expect(
+      listFlightPlanTemplateReviewsSchema.parse({ page: '2', pageSize: '20', sort: 'OLDEST' }),
+    ).toEqual({ page: 2, pageSize: 20, sort: 'OLDEST' });
+    expect(listFlightPlanTemplateReviewsSchema.safeParse({ pageSize: 51 }).success).toBe(false);
+    expect(listFlightPlanTemplateReviewsSchema.safeParse({ sort: 'MOST_HELPFUL' }).success).toBe(
       false,
     );
   });

@@ -18,6 +18,7 @@ export type FlightPlanTemplateListItem = Readonly<{
   name: string;
   publishedAt: string | null;
   ratingCount: number;
+  reviewCount: number;
   poiCount: number;
   reservePercent: string;
   location: Readonly<{
@@ -76,6 +77,7 @@ export type FlightPlanTemplate = FlightPlanTemplateListItem &
   Readonly<{
     gallery: readonly FlightPlanTemplateMedia[];
     myRating: FlightPlanTemplateMyRating | null;
+    myReview: FlightPlanTemplateMyReview | null;
     ratingEligibility: FlightPlanTemplateRatingEligibility;
     waypoints: readonly FlightPlanTemplateWaypoint[];
   }>;
@@ -98,6 +100,34 @@ export type FlightPlanTemplateMyRating = Readonly<{
   versionNumber: number;
 }>;
 
+export type FlightPlanTemplateMyReview = Readonly<{
+  body: string;
+  createdAt: string;
+  id: string;
+  updatedAt: string;
+}>;
+
+export type FlightPlanTemplateReview = Readonly<{
+  body: string;
+  createdAt: string;
+  hasConfirmedUsage: boolean;
+  id: string;
+  reviewer: Readonly<{ displayName: string }>;
+  score: number;
+  updatedAt: string;
+  version: Readonly<{ versionNumber: number }>;
+}>;
+
+export type FlightPlanTemplateReviewSort = 'NEWEST' | 'OLDEST';
+
+export type FlightPlanTemplateReviewListPage = Readonly<{
+  items: readonly FlightPlanTemplateReview[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}>;
+
 export type FlightPlanTemplateRatingEligibility = Readonly<{
   canRate: boolean;
   eligibleVersions: readonly FlightPlanTemplateRatingEligibleVersion[];
@@ -107,6 +137,7 @@ export type FlightPlanTemplateRatingEligibility = Readonly<{
 }>;
 
 export type PutFlightPlanTemplateRatingInput = Readonly<{
+  reviewBody?: string | null;
   score: number;
   templateVersionId?: string;
 }>;
@@ -114,8 +145,10 @@ export type PutFlightPlanTemplateRatingInput = Readonly<{
 export type FlightPlanTemplateRatingMutationResponse = Readonly<{
   averageRating: number | null;
   myRating: FlightPlanTemplateMyRating;
+  myReview: FlightPlanTemplateMyReview | null;
   ratingCount: number;
   ratingEligibility: FlightPlanTemplateRatingEligibility;
+  reviewCount: number;
 }>;
 
 export type FlightPlanTemplatePrivateListFilter = Readonly<{

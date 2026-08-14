@@ -25,6 +25,7 @@ describe('flight plan template metrics', () => {
     ).map(([, alias]) => alias);
     expect(aliases).toContain('averageRating');
     expect(aliases).toContain('ratingCount');
+    expect(aliases).toContain('reviewCount');
     expect(query).not.toHaveProperty('innerJoin');
     expect(query).not.toHaveProperty('leftJoin');
   });
@@ -35,6 +36,7 @@ describe('flight plan template metrics', () => {
         confirmedFlightCount: '2',
         averageRating: '4.25',
         ratingCount: '4',
+        reviewCount: '3',
         saveCount: '3',
         savedByCurrentUser: '1',
         useCount: '5',
@@ -45,6 +47,7 @@ describe('flight plan template metrics', () => {
       confirmedFlightCount: 2,
       saveCount: 3,
       ratingCount: 4,
+      reviewCount: 3,
       savedByCurrentUser: true,
       useCount: 5,
       usedByCurrentUser: false,
@@ -54,6 +57,7 @@ describe('flight plan template metrics', () => {
       confirmedFlightCount: 0,
       saveCount: 0,
       ratingCount: 0,
+      reviewCount: 0,
       savedByCurrentUser: false,
       useCount: 0,
       usedByCurrentUser: false,
@@ -72,7 +76,9 @@ describe('flight plan template metrics', () => {
     };
     const ratingQuery = {
       addSelect: vi.fn().mockReturnThis(),
-      getRawOne: vi.fn().mockResolvedValue({ averageRating: '4.5', ratingCount: '2' }),
+      getRawOne: vi
+        .fn()
+        .mockResolvedValue({ averageRating: '4.5', ratingCount: '2', reviewCount: '1' }),
       select: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
     };
@@ -92,6 +98,7 @@ describe('flight plan template metrics', () => {
       confirmedFlightCount: 3,
       saveCount: 4,
       ratingCount: 2,
+      reviewCount: 1,
       savedByCurrentUser: true,
       useCount: 7,
       usedByCurrentUser: true,

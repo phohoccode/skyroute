@@ -6,6 +6,7 @@ import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entit
 
 import { SavedFlightPlanTemplate } from './entities/saved-flight-plan-template.entity';
 import { FlightPlanTemplateRating } from './entities/flight-plan-template-rating.entity';
+import { FlightPlanTemplateReview } from './entities/flight-plan-template-review.entity';
 import type { FlightPlanTemplate } from './entities/flight-plan-template.entity';
 
 export type FlightPlanTemplateMetrics = Readonly<{
@@ -13,6 +14,7 @@ export type FlightPlanTemplateMetrics = Readonly<{
   confirmedFlightCount: number;
   saveCount: number;
   ratingCount: number;
+  reviewCount: number;
   savedByCurrentUser: boolean;
   useCount: number;
   usedByCurrentUser: boolean;
@@ -62,6 +64,19 @@ export function addTemplateLibraryMetrics(
           .from(FlightPlanTemplateRating, 'templateRatingCount')
           .where('templateRatingCount.template_id = template.id'),
       'ratingCount',
+    )
+    .addSelect(
+      (reviews) =>
+        reviews
+          .select('COUNT(*)')
+          .from(FlightPlanTemplateReview, 'templateReviewCount')
+          .innerJoin(
+            FlightPlanTemplateRating,
+            'reviewRating',
+            'reviewRating.id = templateReviewCount.rating_id',
+          )
+          .where('reviewRating.template_id = template.id'),
+      'reviewCount',
     )
     .addSelect(
       (saves) =>
@@ -114,6 +129,7 @@ export function templateMetricsFromRaw(
     confirmedFlightCount: numeric(row, 'confirmedFlightCount'),
     saveCount: numeric(row, 'saveCount'),
     ratingCount: numeric(row, 'ratingCount'),
+    reviewCount: numeric(row, 'reviewCount'),
     savedByCurrentUser: numeric(row, 'savedByCurrentUser') > 0,
     useCount: numeric(row, 'useCount'),
     usedByCurrentUser: numeric(row, 'usedByCurrentUser') > 0,
@@ -145,6 +161,7 @@ export async function loadTemplateMetrics(
     confirmedFlightCount,
     saveCount,
     ratingCount: ratingSummary.ratingCount,
+    reviewCount: ratingSummary.reviewCount,
     savedByCurrentUser: savedByCurrentUser > 0,
     useCount,
     usedByCurrentUser: usedByCurrentUser > 0,
@@ -154,20 +171,36 @@ export async function loadTemplateMetrics(
 export async function loadTemplateRatingSummary(
   manager: EntityManager,
   templateId: string,
-): Promise<Readonly<{ averageRating: number | null; ratingCount: number }>> {
+): Promise<Readonly<{ averageRating: number | null; ratingCount: number; reviewCount: number }>> {
   const row = await manager
     .getRepository(FlightPlanTemplateRating)
     .createQueryBuilder('rating')
     .select('AVG(rating.score)', 'averageRating')
     .addSelect('COUNT(*)', 'ratingCount')
+    .addSelect(
+      (reviews) =>
+        reviews
+          .select('COUNT(*)')
+          .from(FlightPlanTemplateReview, 'review')
+          .innerJoin(FlightPlanTemplateRating, 'reviewRating', 'reviewRating.id = review.rating_id')
+          .where('reviewRating.template_id = :templateId'),
+      'reviewCount',
+    )
     .where('rating.template_id = :templateId', { templateId })
-    .getRawOne<Readonly<{ averageRating: string | number | null; ratingCount: string | number }>>();
+    .getRawOne<
+      Readonly<{
+        averageRating: string | number | null;
+        ratingCount: string | number;
+        reviewCount: string | number;
+      }>
+    >();
   const ratingCount = Number(row?.ratingCount ?? 0);
   const averageRating = row?.averageRating;
   return {
     averageRating:
       averageRating === null || averageRating === undefined ? null : Number(averageRating),
     ratingCount: Number.isFinite(ratingCount) ? ratingCount : 0,
+    reviewCount: Number(row?.reviewCount ?? 0),
   };
 }
 

@@ -25,6 +25,7 @@ import {
   FlightPlanTemplateRatingVersionNotEligibleException,
 } from './flight-plan-template.exceptions';
 import { loadTemplateRatingSummary } from './template-library-metrics';
+import { FlightPlanTemplateReviewService } from './flight-plan-template-review.service';
 
 type EligibleVersionRow = Readonly<{
   hasConfirmedFlight: string | number;
@@ -35,7 +36,10 @@ type EligibleVersionRow = Readonly<{
 
 @Injectable()
 export class FlightPlanTemplateRatingService {
-  public constructor(private readonly dataSource: DataSource) {}
+  public constructor(
+    private readonly dataSource: DataSource,
+    private readonly reviews: FlightPlanTemplateReviewService,
+  ) {}
 
   public async enrichDetail(
     principal: AuthenticatedPrincipal,
@@ -91,11 +95,13 @@ export class FlightPlanTemplateRatingService {
       rating.score = input.score;
       rating.templateVersionId = selectedVersion.versionId;
       const saved = await ratings.save(rating);
+      const myReview = await this.reviews.sync(manager, saved, input.reviewBody);
       const summary = await loadTemplateRatingSummary(manager, templateId);
       const eligibility = this.toEligibility(false, template.status, eligibleVersions);
       return {
         ...summary,
         myRating: this.toMyRating(saved, selectedVersion.versionNumber),
+        myReview,
         ratingEligibility: eligibility,
       };
     });
@@ -114,7 +120,9 @@ export class FlightPlanTemplateRatingService {
     templateId: string,
     isOwner: boolean,
     status: FlightPlanTemplateStatus,
-  ): Promise<Pick<FlightPlanTemplateDetailResponse, 'myRating' | 'ratingEligibility'>> {
+  ): Promise<
+    Pick<FlightPlanTemplateDetailResponse, 'myRating' | 'myReview' | 'ratingEligibility'>
+  > {
     const [eligibleVersions, rating] = await Promise.all([
       isOwner ? Promise.resolve([]) : this.loadEligibleVersions(manager, userId, templateId),
       manager.getRepository(FlightPlanTemplateRating).findOneBy({ templateId, userId }),
@@ -126,11 +134,13 @@ export class FlightPlanTemplateRatingService {
             id: rating.templateVersionId,
             templateId,
           });
+    const myReview = rating === null ? null : await this.reviews.loadMyReview(manager, rating.id);
     return {
       myRating:
         rating === null || ratingVersion === null
           ? null
           : this.toMyRating(rating, ratingVersion.versionNumber),
+      myReview,
       ratingEligibility: this.toEligibility(isOwner, status, eligibleVersions),
     };
   }

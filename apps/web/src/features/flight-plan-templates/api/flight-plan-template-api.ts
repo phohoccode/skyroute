@@ -19,6 +19,8 @@ import type {
   UpdateFlightPlanTemplateMediaInput,
   PutFlightPlanTemplateRatingInput,
   FlightPlanTemplateRatingMutationResponse,
+  FlightPlanTemplateReviewListPage,
+  FlightPlanTemplateReviewSort,
 } from '../types';
 
 export const flightPlanTemplateQueryKeys = {
@@ -30,6 +32,7 @@ export const flightPlanTemplateQueryKeys = {
   publicAll: ['flight-plan-templates', 'list', 'public'] as const,
   savedAll: ['flight-plan-templates', 'list', 'saved'] as const,
   usedAll: ['flight-plan-templates', 'list', 'used'] as const,
+  reviewsAll: ['flight-plan-templates', 'reviews'] as const,
   detail: (id: string) => ['flight-plan-templates', 'detail', id] as const,
   version: (id: string, versionId: string) =>
     ['flight-plan-templates', 'versions', id, versionId] as const,
@@ -42,6 +45,10 @@ export const flightPlanTemplateQueryKeys = {
     ['flight-plan-templates', 'list', 'saved', filter] as const,
   used: (filter: FlightPlanTemplatePrivateListFilter) =>
     ['flight-plan-templates', 'list', 'used', filter] as const,
+  reviews: (
+    id: string,
+    filter: Readonly<{ page: number; pageSize: number; sort: FlightPlanTemplateReviewSort }>,
+  ) => ['flight-plan-templates', 'reviews', id, filter] as const,
 };
 
 function setOptionalNumber(query: URLSearchParams, key: string, value?: number): void {
@@ -237,6 +244,30 @@ export function removeFlightPlanTemplateRating(
   id: string,
 ): Promise<void> {
   return request<void>(`/flight-plan-templates/${id}/rating`, { method: 'DELETE' });
+}
+
+export function getFlightPlanTemplateReviews(
+  request: RequestWithSession,
+  id: string,
+  filter: Readonly<{ page: number; pageSize: number; sort: FlightPlanTemplateReviewSort }>,
+  signal?: AbortSignal,
+): Promise<FlightPlanTemplateReviewListPage> {
+  const query = new URLSearchParams({
+    page: String(filter.page),
+    pageSize: String(filter.pageSize),
+    sort: filter.sort,
+  });
+  return request<FlightPlanTemplateReviewListPage>(
+    `/flight-plan-templates/${id}/reviews?${query.toString()}`,
+    signal === undefined ? undefined : { signal },
+  );
+}
+
+export function removeFlightPlanTemplateReview(
+  request: RequestWithSession,
+  id: string,
+): Promise<void> {
+  return request<void>(`/flight-plan-templates/${id}/review`, { method: 'DELETE' });
 }
 
 export function getFlightPlanTemplateVersions(

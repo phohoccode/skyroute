@@ -952,6 +952,38 @@ VÀ THIẾT KẾ UI/UX**
 9. Runtime cross-user chứng minh eligibility, CRUD, aggregate, V1/V2, unpublish/republish, privacy và cleanup; migration/check, tests, build và verifiers pass.
 10. Rating không thay đổi Analysis/Restricted Zones/weather/Safety Rules/Drone/Battery; dừng trước Phase 4B.
 
+### 4.13.8. Template Reviews — Phase 4B
+
+**Mức ưu tiên:** Giai đoạn 2 - Phase 4B được phê duyệt riêng | **Mục tiêu:** Cho phép người dùng đủ điều kiện bổ sung nhận xét công khai cho rating hiện có, xem và quản lý nhận xét của mình mà không biến nội dung cộng đồng thành bằng chứng an toàn hoặc mở moderation.
+
+| Hạng mục | Yêu cầu |
+|---|---|
+| Domain | Review là phần mở rộng tùy chọn của Rating. Một Rating có tối đa một Review; Rating có thể tồn tại không Review, nhưng Review không thể tồn tại không Rating. Review không lưu score, user hoặc version trùng lặp. |
+| Eligibility | Dùng nguyên Phase 4A eligibility: persisted Flight Plan có provenance exact Template Version, owner không self-review, Save/xem/hủy wizard không đủ điều kiện. Create/update chỉ khi Template `PUBLISHED`; delete own Review hoặc Rating vẫn được phép sau lifecycle change. |
+| Nội dung | Body plain text sau trim, bắt buộc nếu Review row tồn tại, dài 1-1500 ký tự; hỗ trợ Unicode/tiếng Việt, line break và React escape. Không Markdown/HTML, linkification, media hoặc rich editor. Body rỗng trong combined mutation xóa Review nhưng giữ Rating. |
+| Version | Review kế thừa `templateVersionId` từ Rating. Khi rating chuyển sang version eligible khác, Review đi cùng rating/version mới trong cùng transaction. Publish version mới không rewrite Review lịch sử. |
+| Confirmed usage | `hasConfirmedUsage` derive từ Flight Plan + Flight Log `CONFIRMED` của reviewer cho đúng Template Version đang được rating. Không lưu cờ snapshot và không trả plan/log/telemetry. Nhãn “Đã thực hiện chuyến bay” chỉ là credibility metadata, không phải identity/safety/legal certification. |
+| API | `PUT /flight-plan-templates/:id/rating` nhận score/version và optional `reviewBody` để cập nhật atomically. `DELETE /flight-plan-templates/:id/review` xóa text nhưng giữ score. `DELETE /flight-plan-templates/:id/rating` xóa Rating và cascade Review. `GET /flight-plan-templates/:id/reviews` trả public page của Template `PUBLISHED`, sort `NEWEST|OLDEST`, page/pageSize bounded. |
+| Public DTO | Review item chỉ trả opaque Review ID, body, score, reviewer displayName an toàn, versionNumber, `hasConfirmedUsage`, createdAt/updatedAt. Không trả ratingId, user/email, Flight Plan/Flight Log IDs, telemetry hoặc private provenance. Detail authenticated thêm `myReview`; summary/detail thêm `reviewCount`, nhưng discovery card vẫn ưu tiên average/ratingCount để tránh quá tải. |
+| Lifecycle/delete | Unpublish/archive giữ Rating/Review lịch sử nhưng public list bị che. Republish làm Review xuất hiện lại. Xóa Review không đổi average/ratingCount; xóa Rating cascade Review và recompute cả ratingCount/reviewCount. Creator không sửa/xóa Review của người khác. |
+| Pagination/performance | Review list dùng page 1-based, mặc định 10, tối đa 50 và ordering deterministic theo timestamp + ID. Query join reviewer/version và derive confirmed usage bằng `EXISTS` trong một bounded query; `reviewCount` là aggregate độc lập để tránh N+1/Cartesian inflation. |
+| Frontend UX | Detail có một editor sao + nhận xét, version selector khi cần, inline validation/counter, submit lock và giữ draft khi lỗi. Rating-only user có thể thêm Review sau. Review section có loading/empty/error/retry, sort, pagination, card displayName/score/version/date/badge và hai confirmation tách biệt “Xóa nhận xét”/“Xóa đánh giá”. |
+| Cache/privacy | Public review list không chứa current-user flags. `myReview` nằm trong auth-sensitive detail. Create/update/delete invalidate đúng review list/detail/metrics; account switch xóa detail riêng. Flight Log confirm/invalid làm stale review badge được refetch trong cùng session. |
+| Backward compatibility | Migration forward-only tạo bảng Review rỗng; không backfill nội dung giả và không đổi Rating/version/provenance cũ. FK `rating_id` unique `ON DELETE CASCADE`; down chỉ drop bảng mới. |
+
+**Ngoài phạm vi Phase 4B:** report Review/Template, moderation/admin queue, creator reply, helpful vote/like, review media, rating histogram, public reviewer profile, recommendation/ranking/trending, spam ML/CAPTCHA và Phase 4C/5.
+
+**Tiêu chí nghiệm thu Phase 4B:**
+
+1. Schema bảo đảm 1:0..1 Rating-Review, không duplicate score/user/version và không orphan khi Rating bị xóa.
+2. Never-used/owner/version spoof/IDOR bị chặn; rating-only hợp lệ; Review create/edit/delete dùng principal và đúng lifecycle.
+3. Review body trim/length/Unicode/XSS đúng; empty không persist; delete Review giữ Rating, delete Rating xóa Review.
+4. Public DTO/pagination/sort/reviewer fallback/confirmed exact-version đúng và không rò identity, plan, log hoặc telemetry.
+5. `ratingCount` và `reviewCount` độc lập, không Cartesian inflation hoặc N+1; Review lịch sử giữ đúng version qua V1/V2 và lifecycle.
+6. Frontend editor/list/loading/empty/error/retry/delete/accessibility/responsive/account cache đạt gate với copy không mang nghĩa safety/certification.
+7. Migration, API/Web/security/cross-user runtime, full validation/build/verifiers pass; browser QA được ghi đúng khả năng môi trường.
+8. Rating/Review/badge không ảnh hưởng Analysis, READY, Restricted Zones, weather, Safety Rules hoặc Drone/Battery; dừng trước Phase 4C.
+
 # 5. Luồng nghiệp vụ tổng thể
 
 ## 5.1 Luồng tạo và đánh giá kế hoạch bay

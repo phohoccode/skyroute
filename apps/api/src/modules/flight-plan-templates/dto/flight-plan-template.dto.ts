@@ -31,8 +31,26 @@ export const flightPlanTemplateMediaIdSchema = flightPlanIdSchema;
 
 export const putFlightPlanTemplateRatingSchema = z
   .object({
+    reviewBody: z
+      .union([
+        z
+          .string()
+          .trim()
+          .max(1500, 'must contain at most 1500 characters')
+          .transform((value) => (value.length === 0 ? null : value)),
+        z.null(),
+      ])
+      .optional(),
     score: z.number().int().min(1).max(5),
     templateVersionId: flightPlanTemplateVersionIdSchema.optional(),
+  })
+  .strict();
+
+export const listFlightPlanTemplateReviewsSchema = z
+  .object({
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(10),
+    sort: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
   })
   .strict();
 
@@ -191,6 +209,7 @@ export type FlightPlanTemplateVersionId = z.output<typeof flightPlanTemplateVers
 export type FlightPlanTemplateWaypointId = z.output<typeof flightPlanTemplateWaypointIdSchema>;
 export type FlightPlanTemplateMediaId = z.output<typeof flightPlanTemplateMediaIdSchema>;
 export type PutFlightPlanTemplateRatingDto = z.output<typeof putFlightPlanTemplateRatingSchema>;
+export type ListFlightPlanTemplateReviewsDto = z.output<typeof listFlightPlanTemplateReviewsSchema>;
 export type ListFlightPlanTemplatesDto = z.output<typeof listFlightPlanTemplatesSchema>;
 export type UpdateFlightPlanTemplateDto = z.output<typeof updateFlightPlanTemplateSchema>;
 export type UseFlightPlanTemplateDto = z.output<typeof useFlightPlanTemplateSchema>;

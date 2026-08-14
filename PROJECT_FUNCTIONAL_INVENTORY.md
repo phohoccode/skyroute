@@ -2181,3 +2181,13 @@ Không chạy migration check, MySQL spatial verifier, Redis/BullMQ runtime,
 MinIO/ClamAV hoặc external provider thật trong lượt khảo sát vì các lệnh này cần
 hạ tầng và có thể tạo dữ liệu. Production build đọc cấu hình web local hiện có
 nhưng không in giá trị secret.
+
+## Appendix C — Phase 4B Template Reviews
+
+- Scope đã phê duyệt: optional public Review gắn unique vào Rating hiện có; Rating-only hợp lệ, Review không có score/user/version riêng.
+- Eligibility/version dùng nguyên `FlightPlanTemplateRatingService`; confirmed badge derive exact reviewer/template/version từ Flight Plan provenance và Flight Log canonical.
+- Schema mới chỉ gồm `flight_plan_template_reviews(id, rating_id, body, created_at, updated_at)` với FK cascade. Không moderation/report/helpful/media fields.
+- API mới gồm public paginated/sorted Review list và own Review delete; PUT Rating được mở rộng bằng optional Review body để score/version/body nhất quán trong một transaction.
+- Public payload không trả email, user/rating/version IDs, Flight Plan/Flight Log hoặc telemetry. `reviewCount` là aggregate riêng, không đồng nghĩa `ratingCount`.
+- Frontend Template Detail sở hữu editor và Review list; cache public Review tách khỏi `myReview` auth-sensitive. Phase 4C moderation/report và Phase 5 recommendation tiếp tục deferred.
+- Evidence M24: migration development đã chạy và không pending; runtime MySQL tạm cross-user/cascade/version/lifecycle/privacy cleanup PASS; full tests 625 API + 640 Web, focused verifier 55 API + 64 Web, lint/typecheck/format/build/HTTP runtime PASS. Browser QA không khả dụng; language/dialog global verifier còn đúng hai baseline ngoài phạm vi đã ghi trong Template Core.

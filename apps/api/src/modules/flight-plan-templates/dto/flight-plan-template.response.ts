@@ -51,6 +51,7 @@ export type FlightPlanTemplateListItemResponse = Readonly<{
   name: string;
   publishedAt: Date | null;
   ratingCount: number;
+  reviewCount: number;
   poiCount: number;
   reservePercent: string;
   location: Readonly<{
@@ -99,6 +100,32 @@ export type FlightPlanTemplateMyRatingResponse = Readonly<{
   versionNumber: number;
 }>;
 
+export type FlightPlanTemplateMyReviewResponse = Readonly<{
+  body: string;
+  createdAt: Date;
+  id: string;
+  updatedAt: Date;
+}>;
+
+export type FlightPlanTemplateReviewResponse = Readonly<{
+  body: string;
+  createdAt: Date;
+  hasConfirmedUsage: boolean;
+  id: string;
+  reviewer: Readonly<{ displayName: string }>;
+  score: number;
+  updatedAt: Date;
+  version: Readonly<{ versionNumber: number }>;
+}>;
+
+export type FlightPlanTemplateReviewListResponse = Readonly<{
+  items: readonly FlightPlanTemplateReviewResponse[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}>;
+
 export type FlightPlanTemplateRatingEligibilityResponse = Readonly<{
   canRate: boolean;
   eligibleVersions: readonly FlightPlanTemplateRatingEligibleVersionResponse[];
@@ -110,14 +137,17 @@ export type FlightPlanTemplateRatingEligibilityResponse = Readonly<{
 export type FlightPlanTemplateDetailResponse = FlightPlanTemplateResponse &
   Readonly<{
     myRating: FlightPlanTemplateMyRatingResponse | null;
+    myReview: FlightPlanTemplateMyReviewResponse | null;
     ratingEligibility: FlightPlanTemplateRatingEligibilityResponse;
   }>;
 
 export type FlightPlanTemplateRatingMutationResponse = Readonly<{
   averageRating: number | null;
   myRating: FlightPlanTemplateMyRatingResponse;
+  myReview: FlightPlanTemplateMyReviewResponse | null;
   ratingCount: number;
   ratingEligibility: FlightPlanTemplateRatingEligibilityResponse;
+  reviewCount: number;
 }>;
 
 export function toFlightPlanTemplateListItemResponse(
@@ -134,6 +164,7 @@ export function toFlightPlanTemplateListItemResponse(
   confirmedFlightCount = 0,
   averageRating: number | null = null,
   ratingCount = 0,
+  reviewCount = 0,
 ): FlightPlanTemplateListItemResponse {
   return {
     averageRating,
@@ -155,6 +186,7 @@ export function toFlightPlanTemplateListItemResponse(
     status: template.status,
     publishedAt: template.publishedAt,
     ratingCount,
+    reviewCount,
     poiCount,
     reservePercent: version.reservePercent,
     location:
@@ -199,6 +231,7 @@ export function toFlightPlanTemplateResponse(
   confirmedFlightCount = 0,
   averageRating: number | null = null,
   ratingCount = 0,
+  reviewCount = 0,
 ): FlightPlanTemplateResponse {
   return {
     ...toFlightPlanTemplateListItemResponse(
@@ -215,6 +248,7 @@ export function toFlightPlanTemplateResponse(
       confirmedFlightCount,
       averageRating,
       ratingCount,
+      reviewCount,
     ),
     gallery: [],
     waypoints,

@@ -449,6 +449,24 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Hoàn thành khi:** một user đã persist plan được rating 1-5 cho exact used version, owner/unused/spoof bị chặn; aggregate/update/delete/concurrency/privacy/cache đúng; UI accessible và không mang safety semantics; migration/runtime/tests/build đạt gate; không có review/moderation/recommendation.
 
+# M24 — Template Reviews (Giai đoạn 2 Phase 4B)
+
+**Depends on:** source implementation `M16-M23`, exact Template Version provenance và Flight Log confirmation canonical. Browser/M15 evidence còn mở không chặn Phase 4B đã được change management phê duyệt.
+**Ngoài phạm vi:** report/moderation/admin review queue, creator response, helpful vote/like, review media, public reviewer profile, recommendation/ranking/trending, spam ML/CAPTCHA và Phase 4C/5.
+
+- [x] [P0] `M24.1` Audit docs/source/baseline; khóa Rating-Review relation, eligibility, lifecycle/delete, version, confirmed badge, privacy, metrics/query/cache semantics và cập nhật canonical docs trước code.
+- [x] [P0] `M24.2` Tạo migration/entity Review forward-only với unique rating FK cascade, body plain text và timestamps; không duplicate score/user/version/confirmed state.
+- [x] [P0] `M24.3` Implement transactional Rating + optional Review mutation, own Review delete, Rating cascade delete và strict body validation/lifecycle/concurrency.
+- [x] [P0] `M24.4` Implement public paginated/sorted Review read model với reviewer presentation, exact-version confirmed badge, no N+1 và privacy đầy đủ.
+- [x] [P0] `M24.5` Mở rộng detail/mutation/aggregate bằng `myReview` và `reviewCount` độc lập, không Cartesian inflation hoặc account cache leak.
+- [x] [P0] `M24.6` Implement Rating/Review editor, Review list/cards/sort/page, loading/empty/error/retry, delete dialogs, safe Vietnamese copy và accessibility/responsive states.
+- [x] [P0] `M24.7` Centralize scoped query keys/invalidation cho create/update/delete/account switch/Flight Log confirmation; không broad invalidate unrelated domains.
+- [x] [P0] `M24.8` Bổ sung migration/API/Web/security/regression tests cho CRUD, eligibility, lifecycle, body/XSS, privacy, pagination/sort, metrics, V1/V2, confirmed badge, cache và safety independence.
+- [x] [P0] `M24.9` Chạy runtime cross-user MySQL verifier, migration/check, full validation/build/verifiers/browser QA nếu khả dụng, cleanup fixture và cập nhật evidence.
+- [x] [P0] `M24.10` Đối chiếu acceptance criteria, cập nhật inventory/core/README, chỉ đánh dấu M24 khi đạt gate và dừng trước Phase 4C.
+
+**Hoàn thành khi:** Review là optional extension duy nhất của Rating; eligibility/version/confirmed/privacy/delete/count semantics đúng; public list và editor accessible; không N+1/cartesian/cache leak; migration/runtime/tests/build đạt gate; không triển khai report/moderation/recommendation.
+
 # Task đầu tiên đề xuất
 
 `M0.1 — Khởi tạo workspace cho apps/web và apps/api` là task đầu tiên.
