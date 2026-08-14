@@ -93,3 +93,9 @@ Frontend ánh xạ các code này thành thông báo và hành động tiếp th
 ## 12. Manual QA
 
 Manual QA cần kiểm tra manual create, CSV import, plan không có analysis, nhiều analysis, route mismatch, relink log cũ, confirm thành công, keyboard, 200% zoom và các viewport desktop/mobile. Chỉ ghi nhận pass sau khi chạy với API, MySQL, Redis, object storage và worker development thực tế.
+
+## 13. Confirmed Template Usage
+
+Phase 3C tái sử dụng đúng `FlightLogQualityStatus.CONFIRMED`; không thêm trạng thái hoặc action “mark template verified”. Template metric derive từ `FlightLog -> FlightPlan -> sourceTemplateId/sourceTemplateVersionId` và đếm `DISTINCT FlightPlan.id`, nên nhiều log confirmed của cùng plan chỉ đóng góp một. `INCOMPLETE`, `INVALID` và log đã archive không được tính.
+
+Public Template DTO chỉ nhận aggregate `confirmedFlightCount`; không nhận owner của log, Flight Plan/Flight Log ID, telemetry, file hoặc analysis reference. Chỉ số là bằng chứng lịch sử có nhật ký được xác nhận trên SkyRoute, không phải chứng nhận an toàn/pháp lý và không ảnh hưởng analysis mới.

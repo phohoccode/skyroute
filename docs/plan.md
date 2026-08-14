@@ -728,3 +728,33 @@ API tests khóa metric semantics, summary/detail equality, deterministic paginat
 - Storage tests khóa server keys, signed URLs, cleanup trên partial upload/DB failure/delete. API tests khóa ownership/IDOR/status/gallery limit/concurrency/cover/order/public DTO/privacy/counters/version/POI regressions.
 - Web tests khóa uploader, metadata, cover/order/remove, fallback, lightbox/focus/keyboard/alt, responsive structure, cache và không object URL leak/N+1 metadata.
 - Runtime dùng owner + viewer, MinIO private bucket và database tạm: upload A/B/C, Cover B, reorder C/B/A, publish/public, unpublish/private, republish, delete Cover, counters/provenance unchanged và cleanup fixture. Full validation/build/verifiers/browser QA được ghi bằng chứng; dừng trước Phase 3C.
+
+### 15.29 Phase 3C canonical domain và metric
+
+- Canonical confirmation là `FlightLogQualityStatus.CONFIRMED`, được owner tạo qua workflow hiện có sau analysis/actual-data eligibility; CSV còn yêu cầu scan sạch và processing hoàn tất. `INCOMPLETE`, `INVALID` và Flight Log đã archive không được tính.
+- `confirmedFlightCount` dùng đơn vị `COUNT(DISTINCT flight_plans.id)`, không phải số Flight Log. Chain bắt buộc là `flight_logs.flight_plan_id -> flight_plans.source_template_id + source_template_version_id`; không geometry matching, backfill suy đoán, boolean verified hay manual increment.
+- `useCount` giữ nguyên contract đếm Flight Plan persisted, kể cả archived plan. Confirmed count giữ historical plan contribution khi plan archive nhưng mất contribution nếu không còn confirmed log active.
+
+### 15.30 Phase 3C query, index và version metrics
+
+- Mở rộng aggregate subquery hiện có bằng `EXISTS`/`COUNT DISTINCT` trên Flight Log; list public/mine/saved/used và detail lấy metric trong bounded query, không load entities/telemetry và không N+1.
+- Thêm composite index `flight_logs(flight_plan_id, quality_status, archived_at)` bằng migration forward-only; các index provenance Template/Version trên `flight_plans` đã tồn tại và được tái sử dụng. Không tạo bảng/cột counter.
+- Template summary/detail trả total theo `source_template_id`. Owner version list/detail trả count theo exact `source_template_version_id`; V2 bắt đầu 0 dù V1 đã có evidence.
+
+### 15.31 Phase 3C API, privacy và safety
+
+- Public-safe summary/detail thêm `confirmedFlightCount: number >= 0`; version owner DTO thêm cùng field cho exact version. Không expose consumer, Flight Plan/Flight Log IDs, telemetry, file metadata hoặc analysis reference.
+- Provenance chỉ do use-template service gán, không nhận từ DTO create/update. Flight Log ownership và immutable mapping sau confirmation tiếp tục là boundary authorization.
+- Metric hoàn toàn presentation/read-model; không được nhập vào Analysis, readiness, score, Restricted Zones, weather, terrain, Safety Rules hoặc Drone/Battery validation.
+
+### 15.32 Phase 3C frontend và cache
+
+- Component metric dùng presentation trung tính: `N chuyến bay đã xác nhận`; detail có mô tả rõ đây là historical evidence trên SkyRoute, không phải safety/legal approval. Không dùng shield/check xanh như certification.
+- Flight Log confirm và mark-invalid invalidate Flight Log detail/list cùng toàn bộ Template metric-bearing public/mine/saved/used/detail namespaces. Không realtime; thay đổi từ account khác xuất hiện khi refetch/reload.
+- Version panel hiển thị count từng version để owner không hiểu total Template là evidence của current version.
+
+### 15.33 Phase 3C testing và review gate
+
+- API tests phủ zero/use-only/incomplete/invalid/confirmed/duplicate-log/distinct-plan/non-template/version V1-V2/privacy/provenance và aggregate SQL. Migration verifier kiểm tra index mới.
+- Web tests phủ card/detail/version wording, zero/positive counts, disclaimer, no certification semantics và cache invalidation sau confirm/invalid.
+- Runtime verifier dùng MySQL development fixture biệt lập để chứng minh count transitions và cleanup; full format/lint/typecheck/tests/build/verifiers/browser QA nếu khả dụng phải được ghi bằng chứng. Sau Phase 3C dừng trước Phase 4 rating/review/comment/moderation/recommendation.

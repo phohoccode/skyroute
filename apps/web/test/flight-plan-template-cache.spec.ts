@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { flightPlanTemplateQueryKeys } from '@web/features/flight-plan-templates/api/flight-plan-template-api';
 import {
+  invalidateTemplateConfirmedFlightMetrics,
   invalidateTemplateSave,
   invalidateTemplateUse,
   invalidateTemplateVersionDraft,
@@ -47,6 +48,19 @@ describe('flight plan template cache invalidation', () => {
       flightPlanTemplateQueryKeys.savedAll,
       flightPlanTemplateQueryKeys.usedAll,
       flightPlanTemplateQueryKeys.detail('template-1'),
+    ]);
+  });
+
+  it('refreshes list, detail, and version metrics after flight-log quality changes', async () => {
+    await invalidateTemplateConfirmedFlightMetrics(queryClient);
+
+    expect(invalidatedKeys()).toEqual([
+      flightPlanTemplateQueryKeys.publicAll,
+      flightPlanTemplateQueryKeys.mineAll,
+      flightPlanTemplateQueryKeys.savedAll,
+      flightPlanTemplateQueryKeys.usedAll,
+      flightPlanTemplateQueryKeys.details,
+      flightPlanTemplateQueryKeys.versionsAll,
     ]);
   });
 

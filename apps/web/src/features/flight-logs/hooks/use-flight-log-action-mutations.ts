@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useAuth } from '@web/features/auth/hooks/use-auth';
+import { invalidateTemplateConfirmedFlightMetrics } from '@web/features/flight-plan-templates/cache/flight-plan-template-cache';
 
 import { confirmFlightLog, flightLogQueryKeys, markFlightLogInvalid } from '../api/flight-log-api';
 
@@ -19,6 +20,7 @@ export function useFlightLogActionMutations(
     await Promise.all([
       queryClient.invalidateQueries({ exact: true, queryKey: flightLogQueryKeys.detail(id) }),
       queryClient.invalidateQueries({ queryKey: flightLogQueryKeys.lists }),
+      invalidateTemplateConfirmedFlightMetrics(queryClient),
     ]);
   };
   const confirmMutation = useMutation({

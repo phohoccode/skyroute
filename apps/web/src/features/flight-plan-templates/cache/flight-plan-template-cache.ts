@@ -37,6 +37,14 @@ export function invalidateTemplateUse(queryClient: QueryClient, templateId: stri
   ]);
 }
 
+export function invalidateTemplateConfirmedFlightMetrics(queryClient: QueryClient): Promise<void> {
+  return invalidate(queryClient, [
+    ...templateListKeys,
+    flightPlanTemplateQueryKeys.details,
+    flightPlanTemplateQueryKeys.versionsAll,
+  ]);
+}
+
 export function invalidateTemplateMetadata(
   queryClient: QueryClient,
   templateId: string,

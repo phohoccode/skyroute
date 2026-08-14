@@ -8,6 +8,7 @@ import type {
 export type FlightPlanTemplateListItem = Readonly<{
   author: Readonly<{ displayName: string }>;
   category: FlightPlanTemplateCategory;
+  confirmedFlightCount: number;
   cover: FlightPlanTemplateCover | null;
   createdAt: string;
   description: string | null;
@@ -121,6 +122,7 @@ export type UsedFlightPlanTemplateListPage = Omit<FlightPlanTemplateListPage, 'i
   Readonly<{ items: readonly UsedFlightPlanTemplateListItem[] }>;
 
 export type FlightPlanTemplateVersionListItem = Readonly<{
+  confirmedFlightCount: number;
   createdAt: string;
   id: string;
   isCurrent: boolean;

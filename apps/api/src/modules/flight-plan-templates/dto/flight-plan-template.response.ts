@@ -41,6 +41,7 @@ export type FlightPlanTemplateWaypointResponse = WaypointResponse &
 export type FlightPlanTemplateListItemResponse = Readonly<{
   author: PublicFlightPlanTemplateAuthorResponse;
   category: FlightPlanTemplateCategory;
+  confirmedFlightCount: number;
   cover: FlightPlanTemplateCoverResponse | null;
   createdAt: Date;
   description: string | null;
@@ -89,6 +90,7 @@ export function toFlightPlanTemplateListItemResponse(
   savedByCurrentUser = false,
   usedByCurrentUser = false,
   poiCount = 0,
+  confirmedFlightCount = 0,
 ): FlightPlanTemplateListItemResponse {
   return {
     author: {
@@ -100,6 +102,7 @@ export function toFlightPlanTemplateListItemResponse(
           : authorDisplayName.trim(),
     },
     category: template.category ?? FlightPlanTemplateCategory.OTHER,
+    confirmedFlightCount,
     cover: null,
     id: template.id,
     isOwner,
@@ -148,6 +151,7 @@ export function toFlightPlanTemplateResponse(
   saveCount = 0,
   savedByCurrentUser = false,
   usedByCurrentUser = false,
+  confirmedFlightCount = 0,
 ): FlightPlanTemplateResponse {
   return {
     ...toFlightPlanTemplateListItemResponse(
@@ -161,6 +165,7 @@ export function toFlightPlanTemplateResponse(
       savedByCurrentUser,
       usedByCurrentUser,
       waypoints.filter((waypoint) => waypoint.poi !== null).length,
+      confirmedFlightCount,
     ),
     gallery: [],
     waypoints,
@@ -181,6 +186,7 @@ export type UsedFlightPlanTemplateListItemResponse = Readonly<{
 }>;
 
 export type FlightPlanTemplateVersionListItemResponse = Readonly<{
+  confirmedFlightCount: number;
   createdAt: Date;
   id: string;
   isCurrent: boolean;
@@ -204,8 +210,10 @@ export function toFlightPlanTemplateVersionListItemResponse(
   version: FlightPlanTemplateVersion,
   template: Pick<FlightPlanTemplate, 'currentVersionId' | 'pendingVersionId'>,
   poiCount = 0,
+  confirmedFlightCount = 0,
 ): FlightPlanTemplateVersionListItemResponse {
   return {
+    confirmedFlightCount,
     createdAt: version.createdAt,
     id: version.id,
     isCurrent: version.id === template.currentVersionId,
@@ -230,12 +238,14 @@ export function toFlightPlanTemplateVersionResponse(
   version: FlightPlanTemplateVersion,
   template: Pick<FlightPlanTemplate, 'currentVersionId' | 'pendingVersionId'>,
   waypoints: readonly FlightPlanTemplateWaypointResponse[],
+  confirmedFlightCount = 0,
 ): FlightPlanTemplateVersionResponse {
   return {
     ...toFlightPlanTemplateVersionListItemResponse(
       version,
       template,
       waypoints.filter((waypoint) => waypoint.poi !== null).length,
+      confirmedFlightCount,
     ),
     waypoints,
   };

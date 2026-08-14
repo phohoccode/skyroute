@@ -46,6 +46,7 @@ che một blocker và không phải chứng nhận an toàn.
 - Tạo, sửa, sao chép và lưu trữ kế hoạch bay.
 - Lưu Flight Plan thành template riêng tư, chủ động công bố/hủy công bố, khám phá template đã công bố và tạo kế hoạch mới từ snapshot bất biến.
 - Lưu/bỏ lưu template công khai, xem thư viện mẫu đã lưu/đã sử dụng và phát hành route version mới mà vẫn giữ provenance cũ.
+- Xem số chuyến bay đã xác nhận được derive từ Flight Log theo từng template và version, không dùng chỉ số này như chứng nhận an toàn hoặc phê duyệt bay.
 - Chọn drone, pin, thời gian dự kiến và tỷ lệ pin dự phòng.
 - Thiết kế lộ trình trên MapLibre với Home Point, waypoint, kéo thả, sắp xếp và chỉnh thông số.
 - Xem khu vực hạn chế đã phát hành trên bản đồ và trong kết quả phân tích.
@@ -101,7 +102,7 @@ social không thuộc Template Core.
 Tab Khám phá hỗ trợ tìm theo tên hoặc location đã xác định, lọc category/quãng đường/thời lượng,
 sắp xếp mới nhất hoặc được dùng nhiều nhất, giữ bộ lọc trong URL và xem kết quả trên cards cùng
 bản đồ. Số lượt dùng lấy từ Flight Plan đã tạo thật. Phase 2B bổ sung Save/Unsave, “Đã lưu”,
-“Đã sử dụng” và pending route version. Phase 2C chuẩn hóa số lượt lưu/sử dụng, cache và các trạng thái UX; evidence nằm tại [docs/m19-template-metrics-ux-hardening.md](docs/m19-template-metrics-ux-hardening.md). Phase 3B bổ sung Cover/Gallery ảnh private với sanitized WebP và signed delivery; rating/review/recommendation vẫn ngoài phạm vi.
+“Đã sử dụng” và pending route version. Phase 2C chuẩn hóa số lượt lưu/sử dụng, cache và các trạng thái UX; evidence nằm tại [docs/m19-template-metrics-ux-hardening.md](docs/m19-template-metrics-ux-hardening.md). Phase 3B bổ sung Cover/Gallery ảnh private với sanitized WebP và signed delivery. Phase 3C hiển thị aggregate chuyến bay đã xác nhận từ Flight Log theo distinct plan và exact template version; chỉ số không phải chứng nhận an toàn/pháp lý. Rating/review/recommendation vẫn ngoài phạm vi.
 
 ### Nhật ký chuyến bay
 

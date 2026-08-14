@@ -32,6 +32,10 @@ import {
   FlightPlanTemplateVersionNotFoundException,
 } from './flight-plan-template.exceptions';
 import { FlightPlanTemplateWaypointStore } from './flight-plan-template-waypoint.store';
+import {
+  loadConfirmedFlightCount,
+  loadConfirmedFlightCountsByVersion,
+} from './template-library-metrics';
 import { calculateTemplateRouteSummary, type TemplateRouteSummary } from './template-route-summary';
 
 type TemplateLocation = Readonly<{
@@ -122,15 +126,17 @@ export class FlightPlanTemplateVersionService {
         order: { versionNumber: 'DESC', id: 'DESC' },
         where: { templateId: template.id },
       });
-      const poiCounts = await this.loadPoiCounts(
-        manager,
-        versions.map((version) => version.id),
-      );
+      const versionIds = versions.map((version) => version.id);
+      const [poiCounts, confirmedFlightCounts] = await Promise.all([
+        this.loadPoiCounts(manager, versionIds),
+        loadConfirmedFlightCountsByVersion(manager, template.id, versionIds),
+      ]);
       return versions.map((version) =>
         toFlightPlanTemplateVersionListItemResponse(
           version,
           template,
           poiCounts.get(version.id) ?? 0,
+          confirmedFlightCounts.get(version.id) ?? 0,
         ),
       );
     });
@@ -148,6 +154,10 @@ export class FlightPlanTemplateVersionService {
         version,
         template,
         await this.waypointStore.list(manager, version.id),
+        await loadConfirmedFlightCount(manager, {
+          templateId: template.id,
+          versionId: version.id,
+        }),
       );
     });
   }

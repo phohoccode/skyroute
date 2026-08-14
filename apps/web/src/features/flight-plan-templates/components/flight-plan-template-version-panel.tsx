@@ -183,7 +183,8 @@ export function FlightPlanTemplateVersionPanel({
                   {versionLabel(version)}
                 </button>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {version.waypointCount} điểm lộ trình · {version.poiCount} điểm nổi bật
+                  {version.waypointCount} điểm lộ trình · {version.poiCount} điểm nổi bật ·{' '}
+                  {version.confirmedFlightCount} chuyến bay đã xác nhận
                 </p>
                 {!version.isPending ? null : (
                   <div className="mt-3 flex flex-wrap gap-2">

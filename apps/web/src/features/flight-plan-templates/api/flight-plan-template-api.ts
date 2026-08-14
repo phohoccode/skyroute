@@ -23,6 +23,7 @@ export const flightPlanTemplateQueryKeys = {
   all: ['flight-plan-templates'] as const,
   details: ['flight-plan-templates', 'detail'] as const,
   lists: ['flight-plan-templates', 'list'] as const,
+  versionsAll: ['flight-plan-templates', 'versions'] as const,
   mineAll: ['flight-plan-templates', 'list', 'mine'] as const,
   publicAll: ['flight-plan-templates', 'list', 'public'] as const,
   savedAll: ['flight-plan-templates', 'list', 'saved'] as const,

@@ -415,6 +415,22 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Hoàn thành khi:** Gallery/Cover optional hoạt động end-to-end bằng sanitized private objects và signed delivery; ownership/privacy/lifecycle/cleanup đạt gate; public payload/accessibility/performance đúng contract; metrics/version/POI/provenance/safety không regression; không triển khai video/verified/social.
 
+# M22 — Confirmed Flight Usage (Giai đoạn 2 Phase 3C)
+
+**Depends on:** source implementation của `M16-M21` và Flight Log `M11`; M15/browser evidence còn mở không chặn derived integration đã được change management phê duyệt.
+**Ngoài phạm vi:** manual mark-flown/verified, certification/safety score, route-log geometry proof, rating/review/comment, review eligibility UI, creator badge, notification, moderation, recommendation và Phase 4/5.
+
+- [x] [P0] `M22.1` Audit Flight Log statuses/ownership/confirmation/manual-CSV/multiple-log/archive semantics, provenance/index/baseline và cập nhật canonical docs trước code.
+- [x] [P0] `M22.2` Tạo migration forward-only cho composite Flight Log lookup index; không tạo redundant counter/table/boolean và bổ sung migration verifier.
+- [x] [P0] `M22.3` Implement canonical derived `confirmedFlightCount` bằng distinct Flight Plan cho Template aggregate và exact version aggregate, không N+1/cartesian inflation.
+- [x] [P0] `M22.4` Mở rộng public-safe summary/detail và owner version DTO; giữ ownership/provenance immutability và không expose consumer/log/plan/telemetry/private analysis.
+- [x] [P0] `M22.5` Implement card/detail/version presentation trung tính, disclaimer rõ và scoped Template cache invalidation sau Flight Log confirm/invalid.
+- [x] [P0] `M22.6` Bổ sung API/Web/security tests cho zero/use-only/incomplete/invalid/confirmed/duplicate logs/distinct plans/non-template/V1-V2/privacy/cache/copy/accessibility và safety regressions.
+- [x] [P0] `M22.7` Tạo runtime verifier MySQL cho count transitions/cross-user/version/index/query consistency, cleanup fixture và chạy migration/check/full validation/build/verifiers/browser QA nếu khả dụng.
+- [x] [P0] `M22.8` Đối chiếu acceptance criteria, cập nhật evidence/inventory/core docs, chỉ đánh dấu M22 khi đạt gate và dừng trước Phase 4.
+
+**Hoàn thành khi:** `useCount` và `confirmedFlightCount` phân biệt đúng; confirmed count derive từ canonical Flight Log theo distinct plan/version, không double-count hoặc rò privacy; UI không ám chỉ safety/legal approval; query/index/cache/tests/runtime/build đạt gate; Phase 4/5 không được triển khai.
+
 # Task đầu tiên đề xuất
 
 `M0.1 — Khởi tạo workspace cho apps/web và apps/api` là task đầu tiên.

@@ -59,6 +59,7 @@ vi.mock(
 const template: FlightPlanTemplate = {
   author: { displayName: 'Nguyễn Quốc Việt' },
   category: 'SCENIC',
+  confirmedFlightCount: 2,
   cover: null,
   id: '7',
   isOwner: true,
@@ -117,6 +118,7 @@ const templateVersions = [
     id: '11',
     isCurrent: true,
     isPending: false,
+    confirmedFlightCount: 2,
     poiCount: 0,
     reservePercent: '25.00',
     routeSummary: template.routeSummary,
@@ -335,6 +337,7 @@ describe('Flight Plan Template pages', () => {
     expect(screen.getByText('1,2 km')).toBeInTheDocument();
     expect(screen.getByText('5 phút')).toBeInTheDocument();
     expect(screen.getByText('4 lượt dùng')).toBeInTheDocument();
+    expect(screen.getByText('2 chuyến bay đã xác nhận')).toBeInTheDocument();
     expect(screen.getByText('Bản đồ khám phá mẫu')).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /lưu nhiều/i })).toBeInTheDocument();
   });
@@ -808,6 +811,11 @@ describe('Flight Plan Template pages', () => {
     expect(await screen.findByText('Bản đồ mẫu chỉ đọc')).toBeInTheDocument();
     expect(screen.getByText('4 lượt dùng')).toBeInTheDocument();
     expect(screen.getByText('0 lượt lưu')).toBeInTheDocument();
+    expect(screen.getAllByText('2 chuyến bay đã xác nhận')).not.toHaveLength(0);
+    expect(
+      screen.getByText(/đây không phải chứng nhận an toàn hoặc phê duyệt bay/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/verified safe|được phép bay/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Tọa độ' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Tên mẫu')).toHaveValue('Khảo sát tuyến A'));

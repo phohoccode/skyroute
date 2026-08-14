@@ -888,6 +888,37 @@ VÀ THIẾT KẾ UI/UX**
 6. Media mutation không đổi saveCount/useCount, Template Version/POI/provenance hoặc behavior Restricted Zones/Analysis; failure paths không để READY ghost hoặc orphan objects trong scenario đã test.
 7. Migration/runtime cross-user/storage, API/Web/security tests, format, lint, type-check, full tests, verifiers và production build đạt gate; dừng trước Phase 3C.
 
+### 4.13.6. Confirmed Flight Usage — Phase 3C
+
+**Mức ưu tiên:** Giai đoạn 2 - Phase 3C được phê duyệt riêng | **Mục tiêu:** Phân biệt số Kế hoạch bay đã được tạo từ Template với số Kế hoạch bay có bằng chứng Flight Log được xác nhận theo workflow hiện hành của SkyRoute.
+
+| Hạng mục | Yêu cầu |
+|---|---|
+| Nguồn sự thật | `useCount` tiếp tục là số Flight Plan persisted có `sourceTemplateId`. `confirmedFlightCount` là số `DISTINCT FlightPlan.id` có provenance đầy đủ `sourceTemplateId` + `sourceTemplateVersionId` và có ít nhất một Flight Log `qualityStatus = CONFIRMED`, không archive. Không có manual counter, `isVerified` hay endpoint mark-flown. |
+| Confirmation | Dùng nguyên trạng thái `FlightLogQualityStatus.CONFIRMED` và eligibility hiện có. Manual và CSV được tính như nhau khi đã confirmed; `INCOMPLETE`, `INVALID`, quarantine, scan/processing chưa hoàn tất không được tính. Owner tự xác nhận log của Flight Plan thuộc chính mình theo authorization hiện hành. |
+| Multiple logs | Nhiều log confirmed cho cùng một Flight Plan chỉ đóng góp một đơn vị. Nhiều Flight Plan khác nhau từ cùng Template được tính riêng; owner self-use cũng được tính nếu provenance và log hợp lệ. |
+| Version | Template summary/detail trả tổng lịch sử theo `sourceTemplateId`. Owner version list/detail trả count của đúng immutable `sourceTemplateVersionId`; version mới bắt đầu từ 0 và không kế thừa evidence của version cũ. |
+| Lifecycle | Flight Plan archive vẫn giữ historical contribution nếu confirmed log còn active. Flight Log archive loại evidence khỏi current derived metric. Unpublish/archive Template không xóa provenance hay evidence; public API vẫn tuân thủ visibility hiện có. |
+| Privacy | Public DTO chỉ trả aggregate number. Không trả consumer identity, Flight Plan/Flight Log ID, telemetry, CSV metadata hoặc private analysis reference. |
+| UX | Card/detail dùng wording “chuyến bay đã xác nhận” ở presentation trung tính. Detail giải thích đây chỉ là kế hoạch bắt nguồn từ mẫu có nhật ký được xác nhận trên SkyRoute, không phải chứng nhận an toàn hoặc phê duyệt bay. |
+| Safety | Count không được bypass hoặc làm thay đổi Analysis mới, Restricted Zones, weather, terrain, Safety Rules, Drone/Battery validation, READY policy hay report. |
+| Cache | Confirm/mark-invalid Flight Log phải invalidate các Template list/detail có metric trong cùng session. Không yêu cầu websocket/realtime; cross-user thấy dữ liệu mới ở lần refetch/reload tiếp theo. |
+
+**Ngoài phạm vi Phase 3C:** rating/review/comment, review eligibility UI, creator badge, notification, verified-user count, trust/safety score, route-to-log geometry proof, recommendation, trending, moderation và mọi Phase 4/5 social/community workflow.
+
+**Tiêu chí nghiệm thu Phase 3C:**
+
+1. Canonical confirmation và unit `DISTINCT FlightPlan` được chứng minh từ source và document nhất quán.
+2. Mở wizard/cancel không tăng count; tạo Flight Plan chỉ tăng `useCount`; log chưa confirmed/invalid không tăng `confirmedFlightCount`.
+3. Log confirmed tăng đúng một lần; log confirmed thứ hai cùng plan không double-count; plan không có provenance không được tính.
+4. Template total và version count đúng qua V1/V2; version mới không thừa hưởng own count.
+5. Query aggregate không N+1/cartesian inflation, có index phù hợp và không materialize counter dư thừa.
+6. Provenance vẫn server-controlled/immutable; ownership/IDOR và public privacy tests pass.
+7. Public list/detail/card nhất quán, wording/disclaimer không ám chỉ an toàn hoặc pháp lý, responsive và accessibility đạt gate.
+8. Confirm/invalid cache invalidation đúng scope; account isolation và các regression Phase 1B-3B giữ nguyên.
+9. Runtime evidence chứng minh create plan, unconfirmed/invalid/confirmed/duplicate-log và version behavior; migration/check, tests, build và verifiers pass.
+10. Dừng trước Phase 4; không triển khai rating, review, comment, moderation hoặc recommendation.
+
 # 5. Luồng nghiệp vụ tổng thể
 
 ## 5.1 Luồng tạo và đánh giá kế hoạch bay

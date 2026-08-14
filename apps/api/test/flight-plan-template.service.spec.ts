@@ -75,6 +75,13 @@ function useTestDependencies(template: FlightPlanTemplate | null) {
     routeBounds: { east: 106.1, north: 10.1, south: 10, west: 106 },
     createdAt: new Date('2026-08-01T00:00:00.000Z'),
   } as FlightPlanTemplateVersion;
+  const confirmedFlightQuery = {
+    andWhere: vi.fn().mockReturnThis(),
+    getRawOne: vi.fn().mockResolvedValue({ confirmedFlightCount: '0' }),
+    innerJoin: vi.fn().mockReturnThis(),
+    select: vi.fn().mockReturnThis(),
+    where: vi.fn().mockReturnThis(),
+  };
   const manager = {
     getRepository: (entity: unknown) =>
       entity === FlightPlanTemplate
@@ -82,7 +89,10 @@ function useTestDependencies(template: FlightPlanTemplate | null) {
         : entity === FlightPlanTemplateVersion
           ? { findOneBy: vi.fn().mockResolvedValue(version) }
           : entity === FlightPlan
-            ? { countBy: vi.fn().mockResolvedValue(0) }
+            ? {
+                countBy: vi.fn().mockResolvedValue(0),
+                createQueryBuilder: () => confirmedFlightQuery,
+              }
             : entity === SavedFlightPlanTemplate
               ? { countBy: vi.fn().mockResolvedValue(0) }
               : {},

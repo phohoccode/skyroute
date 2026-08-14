@@ -6,6 +6,8 @@ import { AddFlightPlanTemplateDiscovery1784555000000 } from '@api/database/migra
 import { AddFlightPlanTemplatePersonalLibrary1784556000000 } from '@api/database/migrations/1784556000000-AddFlightPlanTemplatePersonalLibrary';
 import { AddFlightPlanTemplateWaypointPoi1784557000000 } from '@api/database/migrations/1784557000000-AddFlightPlanTemplateWaypointPoi';
 import { AddFlightPlanTemplateMedia1784558000000 } from '@api/database/migrations/1784558000000-AddFlightPlanTemplateMedia';
+import { AddConfirmedTemplateUsageIndex1784559000000 } from '@api/database/migrations/1784559000000-AddConfirmedTemplateUsageIndex';
+import { FlightLog } from '@api/modules/flight-logs/entities/flight-log.entity';
 import { FlightPlanTemplateMedia } from '@api/modules/flight-plan-templates/entities/flight-plan-template-media.entity';
 import { FlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/flight-plan-template.entity';
 import { FlightPlanTemplateVersion } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version.entity';
@@ -168,5 +170,29 @@ describe('flight plan template publishing schema', () => {
     const rollback = queries.join('\n');
     expect(rollback).toContain('DROP FOREIGN KEY `fk_flight_plan_templates_cover_media`');
     expect(rollback).toContain('DROP TABLE `flight_plan_template_media`');
+  });
+
+  it('adds a reversible covering index for canonical confirmed-log existence checks', async () => {
+    const queries: string[] = [];
+    const queryRunner = {
+      query: (query: string) => {
+        queries.push(query);
+        return Promise.resolve([]);
+      },
+    } as unknown as QueryRunner;
+    const migration = new AddConfirmedTemplateUsageIndex1784559000000();
+
+    await migration.up(queryRunner);
+    expect(queries.join('\n')).toContain(
+      '`idx_flight_logs_plan_quality_archived`\n          (`flight_plan_id`, `quality_status`, `archived_at`)',
+    );
+    expect(
+      getMetadataArgsStorage()
+        .filterIndices(FlightLog)
+        .find((item) => item.name === 'idx_flight_logs_plan_quality_archived'),
+    ).toMatchObject({ columns: ['flightPlanId', 'qualityStatus', 'archivedAt'] });
+
+    await migration.down(queryRunner);
+    expect(queries.join('\n')).toContain('DROP INDEX `idx_flight_logs_plan_quality_archived`');
   });
 });

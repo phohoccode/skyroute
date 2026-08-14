@@ -46,6 +46,7 @@ export type PredictionReferenceSnapshot = Readonly<{
 @Index('idx_flight_logs_owner_quality_created_id', ['ownerId', 'qualityStatus', 'createdAt', 'id'])
 @Index('idx_flight_logs_owner_plan_created_id', ['ownerId', 'flightPlanId', 'createdAt', 'id'])
 @Index('idx_flight_logs_flight_plan_id', ['flightPlanId'])
+@Index('idx_flight_logs_plan_quality_archived', ['flightPlanId', 'qualityStatus', 'archivedAt'])
 @Index('idx_flight_logs_analysis_id', ['analysisId'])
 @Index('idx_flight_logs_source_quality_status', ['sourceType', 'qualityStatus'])
 @Index('idx_flight_logs_archived_at', ['archivedAt'])

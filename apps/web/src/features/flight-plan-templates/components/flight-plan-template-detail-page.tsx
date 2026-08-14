@@ -196,10 +196,15 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
               <dd>{formatTemplateDuration(template.routeSummary.durationSeconds)}</dd>
             </div>
             <FlightPlanTemplateMetrics
+              confirmedFlightCount={template.confirmedFlightCount}
               saveCount={template.saveCount}
               useCount={template.useCount}
             />
           </dl>
+          <p className="mt-2 max-w-3xl text-xs text-muted-foreground">
+            Chỉ số chuyến bay đã xác nhận cho biết có kế hoạch tạo từ mẫu này với nhật ký được xác
+            nhận trên SkyRoute. Đây không phải chứng nhận an toàn hoặc phê duyệt bay.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <FlightPlanTemplateSaveButton template={template} />

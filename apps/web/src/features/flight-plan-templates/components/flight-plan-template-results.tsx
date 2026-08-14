@@ -191,6 +191,7 @@ export function FlightPlanTemplateResults({
                       <dd>{formatTemplateDuration(template.routeSummary.durationSeconds)}</dd>
                     </div>
                     <FlightPlanTemplateMetrics
+                      confirmedFlightCount={template.confirmedFlightCount}
                       saveCount={template.saveCount}
                       useCount={template.useCount}
                     />

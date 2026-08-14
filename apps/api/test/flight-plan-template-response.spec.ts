@@ -61,6 +61,7 @@ describe('flight plan template public response', () => {
       versionId: '40',
       waypointCount: 3,
       category: FlightPlanTemplateCategory.SCENIC,
+      confirmedFlightCount: 0,
       location: {
         label: 'Ho Chi Minh City, Vietnam',
         locality: 'Ho Chi Minh City',

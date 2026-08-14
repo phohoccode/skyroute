@@ -118,7 +118,10 @@ function renderPage(children: ReactNode) {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
   });
-  return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
+  return {
+    client,
+    ...render(<QueryClientProvider client={client}>{children}</QueryClientProvider>),
+  };
 }
 
 describe('Flight Log pages', () => {
@@ -560,7 +563,7 @@ describe('Flight Log pages', () => {
         return Promise.resolve(baseLog);
       return Promise.resolve(detailLog);
     });
-    renderPage(<FlightLogDetailPage id="log-1" />);
+    const { client } = renderPage(<FlightLogDetailPage id="log-1" />);
 
     expect(await screen.findByText('Không xác định (giá trị thực tế bằng 0)')).toBeInTheDocument();
     expect(screen.queryByText(/Infinity/i)).not.toBeInTheDocument();
@@ -568,10 +571,17 @@ describe('Flight Log pages', () => {
     expect(screen.queryByText(/object key|bucket/i)).not.toBeInTheDocument();
     expect(screen.getByText(/không tự động thay đổi công thức tính\s+pin/i)).toBeInTheDocument();
 
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/flight-logs/log-1/confirm', { method: 'POST' }),
     );
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['flight-plan-templates', 'list', 'public'],
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['flight-plan-templates', 'detail'],
+    });
   });
 
   it('explains a missing analysis and relinks an existing log without re-uploading actual data', async () => {

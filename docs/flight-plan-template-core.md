@@ -127,4 +127,30 @@ Owner Gallery manager tái sử dụng shared FileDropzone, có upload/edit/set 
 
 Phase 3B đã được triển khai end-to-end bằng migration forward-only `AddFlightPlanTemplateMedia1784558000000`, private S3-compatible storage và signed URL TTL 300 giây. Runtime verifier trên MySQL/MinIO thật xác minh owner/viewer authorization, lifecycle ARCHIVED, Cover/order, EXIF stripping, giới hạn Gallery dưới hai upload đồng thời, cleanup derivative thất bại và cleanup toàn bộ fixture. Migration đã chạy idempotent trên database development; `migration:check` không còn pending.
 
-Validation cuối đạt `format:check`, lint, strict type-check, 599 API tests, 626 Web tests, production build và verifier M21 gồm 50 API + 59 Web focused tests. Browser QA không chạy vì môi trường không cung cấp browser binding; HTTP runtime xác minh Web và API khởi động, còn accessibility/dialog behavior được bao phủ bằng component tests. Phase 3C chưa được triển khai.
+Validation cuối đạt `format:check`, lint, strict type-check, 599 API tests, 626 Web tests, production build và verifier M21 gồm 50 API + 59 Web focused tests. Browser QA không chạy vì môi trường không cung cấp browser binding; HTTP runtime xác minh Web và API khởi động, còn accessibility/dialog behavior được bao phủ bằng component tests.
+
+## Phase 3C — Confirmed Flight Usage
+
+Phase 3C nối Template với Flight Log bằng provenance explicit, không route matching:
+
+```text
+Template/immutable Version
+→ persisted FlightPlan.sourceTemplateId/sourceTemplateVersionId
+→ one or more FlightLog records
+→ canonical qualityStatus = CONFIRMED
+→ derived confirmedFlightCount
+```
+
+`useCount` là số Flight Plan persisted từ Template. `confirmedFlightCount` là số Flight Plan khác nhau có ít nhất một Flight Log confirmed và chưa archive. Vì một Flight Plan có thể có nhiều log, hai confirmed logs cho cùng plan vẫn chỉ tính một. Manual/CSV dùng cùng confirmation semantics; CSV chỉ có thể confirmed sau scan và processing hợp lệ. Plan archive không xóa historical evidence, còn archived Flight Log không còn là evidence hiện hành.
+
+Template total group theo `sourceTemplateId`; version total group theo exact `sourceTemplateVersionId`. Version mới bắt đầu từ 0 và không kế thừa evidence của version trước. Metric được derive bằng aggregate query và index, không có counter/table/boolean verified riêng.
+
+Public API chỉ trả aggregate number. Không trả consumer identity, Flight Plan/Flight Log ID, telemetry, CSV metadata hoặc analysis reference. UI dùng wording “chuyến bay đã xác nhận” và giải thích rõ đây là bằng chứng có nhật ký được xác nhận trên SkyRoute, không phải chứng nhận an toàn/pháp lý. Metric không tham gia Analysis, Restricted Zones, weather, Safety Rules, Drone/Battery validation hoặc READY policy.
+
+Rating, review, comment, creator badge, notification, moderation, recommendation và mọi Phase 4/5 social feature vẫn ngoài phạm vi.
+
+Phase 3C đã được triển khai end-to-end bằng migration forward-only `AddConfirmedTemplateUsageIndex1784559000000`. Aggregate query đếm distinct Flight Plan theo provenance đầy đủ và dùng composite index `flight_logs(flight_plan_id, quality_status, archived_at)`; không có counter hoặc bảng evidence thứ hai.
+
+Runtime verifier trên MySQL thật xác minh các chuyển tiếp `0 → use-only → incomplete → confirmed`, duplicate logs không double-count, invalid/non-template không tăng metric, V1/V2 tách biệt, archived log bị loại và archived plan vẫn giữ historical evidence. Verifier đồng thời kiểm tra index bằng `SHOW INDEX`, query plan bằng `EXPLAIN` và tự xóa database fixture tạm.
+
+Validation cuối đạt Prettier, lint, strict type-check, 601 API tests, 628 Web tests, production build, migration show/check, verifier M22 gồm 31 API + 68 Web focused tests và visual-consistency verifier 139 tests. Internal-code verifier pass. Browser QA không chạy vì môi trường không cung cấp browser binding; Web/API startup đã được xác minh. Hai verifier repository ngoài phạm vi M22 vẫn fail đúng baseline: language verifier ở Admin Safety Rule với từ `occurrences`, và status-badge verifier ở Admin Safety Rule/Route Map.
