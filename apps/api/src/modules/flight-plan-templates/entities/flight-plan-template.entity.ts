@@ -96,6 +96,18 @@ export class FlightPlanTemplate {
   @Column({ name: 'archived_at', type: 'datetime', precision: 3, nullable: true })
   public archivedAt!: Date | null;
 
+  @Column({ name: 'moderated_at', type: 'datetime', precision: 3, nullable: true })
+  public moderatedAt!: Date | null;
+
+  @Column({ name: 'moderated_by_user_id', type: 'bigint', unsigned: true, nullable: true })
+  public moderatedByUserId!: string | null;
+
+  @Column({ name: 'moderation_reason', type: 'varchar', length: 500, nullable: true })
+  public moderationReason!: string | null;
+
+  @Column({ name: 'moderation_revision', type: 'int', unsigned: true, default: 0 })
+  public moderationRevision!: number;
+
   @Column({ name: 'deleted_at', type: 'datetime', precision: 3, nullable: true })
   public deletedAt!: Date | null;
 

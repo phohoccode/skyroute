@@ -50,6 +50,30 @@ const definitions: readonly AuditActionDefinition[] = [
     entityType: AuditEntityType.SAFETY_RULE_SET,
   },
   { action: AuditAction.SAFETY_RULE_ARCHIVED, entityType: AuditEntityType.SAFETY_RULE_SET },
+  {
+    action: AuditAction.FLIGHT_PLAN_TEMPLATE_HIDDEN,
+    entityType: AuditEntityType.FLIGHT_PLAN_TEMPLATE,
+  },
+  {
+    action: AuditAction.FLIGHT_PLAN_TEMPLATE_RESTORED,
+    entityType: AuditEntityType.FLIGHT_PLAN_TEMPLATE,
+  },
+  {
+    action: AuditAction.FLIGHT_PLAN_TEMPLATE_REVIEW_HIDDEN,
+    entityType: AuditEntityType.FLIGHT_PLAN_TEMPLATE_REVIEW,
+  },
+  {
+    action: AuditAction.FLIGHT_PLAN_TEMPLATE_REVIEW_RESTORED,
+    entityType: AuditEntityType.FLIGHT_PLAN_TEMPLATE_REVIEW,
+  },
+  {
+    action: AuditAction.FLIGHT_PLAN_TEMPLATE_REVIEW_REMOVED,
+    entityType: AuditEntityType.FLIGHT_PLAN_TEMPLATE_REVIEW,
+  },
+  {
+    action: AuditAction.FLIGHT_PLAN_TEMPLATE_REPORT_DISMISSED,
+    entityType: AuditEntityType.FLIGHT_PLAN_TEMPLATE_REPORT,
+  },
 ].map((definition) => ({ ...definition, requiresSnapshots: true, requiresTransaction: true }));
 
 export const auditActionCatalog = new Map(

@@ -7,6 +7,7 @@ import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entit
 import { SavedFlightPlanTemplate } from './entities/saved-flight-plan-template.entity';
 import { FlightPlanTemplateRating } from './entities/flight-plan-template-rating.entity';
 import { FlightPlanTemplateReview } from './entities/flight-plan-template-review.entity';
+import { FlightPlanTemplateReviewModerationStatus } from './entities/flight-plan-template.enums';
 import type { FlightPlanTemplate } from './entities/flight-plan-template.entity';
 
 export type FlightPlanTemplateMetrics = Readonly<{
@@ -75,7 +76,8 @@ export function addTemplateLibraryMetrics(
             'reviewRating',
             'reviewRating.id = templateReviewCount.rating_id',
           )
-          .where('reviewRating.template_id = template.id'),
+          .where('reviewRating.template_id = template.id')
+          .andWhere('templateReviewCount.moderation_status = :visibleReviewStatus'),
       'reviewCount',
     )
     .addSelect(
@@ -106,6 +108,7 @@ export function addTemplateLibraryMetrics(
     )
     .setParameter('confirmedFlightLogStatus', FlightLogQualityStatus.CONFIRMED)
     .setParameter('metricsUserId', userId);
+  query.setParameter('visibleReviewStatus', FlightPlanTemplateReviewModerationStatus.VISIBLE);
 }
 
 function numeric(raw: Readonly<Record<string, unknown>>, key: string): number {
@@ -183,10 +186,14 @@ export async function loadTemplateRatingSummary(
           .select('COUNT(*)')
           .from(FlightPlanTemplateReview, 'review')
           .innerJoin(FlightPlanTemplateRating, 'reviewRating', 'reviewRating.id = review.rating_id')
-          .where('reviewRating.template_id = :templateId'),
+          .where('reviewRating.template_id = :templateId')
+          .andWhere('review.moderation_status = :visibleReviewStatus'),
       'reviewCount',
     )
-    .where('rating.template_id = :templateId', { templateId })
+    .where('rating.template_id = :templateId', {
+      templateId,
+      visibleReviewStatus: FlightPlanTemplateReviewModerationStatus.VISIBLE,
+    })
     .getRawOne<
       Readonly<{
         averageRating: string | number | null;

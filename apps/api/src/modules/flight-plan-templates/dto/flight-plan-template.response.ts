@@ -4,7 +4,8 @@ import type { FlightPlanTemplate } from '../entities/flight-plan-template.entity
 import {
   FlightPlanTemplateCategory,
   type FlightPlanTemplatePoiType,
-  type FlightPlanTemplateStatus,
+  type FlightPlanTemplateReviewModerationStatus,
+  FlightPlanTemplateStatus,
 } from '../entities/flight-plan-template.enums';
 import type { FlightPlanTemplateVersion } from '../entities/flight-plan-template-version.entity';
 
@@ -49,6 +50,7 @@ export type FlightPlanTemplateListItemResponse = Readonly<{
   id: string;
   isOwner: boolean;
   name: string;
+  moderation: Readonly<{ reason: string | null }> | null;
   publishedAt: Date | null;
   ratingCount: number;
   reviewCount: number;
@@ -104,6 +106,8 @@ export type FlightPlanTemplateMyReviewResponse = Readonly<{
   body: string;
   createdAt: Date;
   id: string;
+  moderationReason: string | null;
+  moderationStatus: FlightPlanTemplateReviewModerationStatus;
   updatedAt: Date;
 }>;
 
@@ -182,6 +186,10 @@ export function toFlightPlanTemplateListItemResponse(
     id: template.id,
     isOwner,
     name: template.name,
+    moderation:
+      isOwner && template.status === FlightPlanTemplateStatus.HIDDEN
+        ? { reason: template.moderationReason }
+        : null,
     description: template.description,
     status: template.status,
     publishedAt: template.publishedAt,

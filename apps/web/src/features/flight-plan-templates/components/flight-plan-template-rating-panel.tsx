@@ -78,7 +78,13 @@ export function FlightPlanTemplateRatingPanel({
 
   const putMutation = useMutation({
     mutationFn: (values: FlightPlanTemplateRatingValues) =>
-      putFlightPlanTemplateRating(request, template.id, values),
+      putFlightPlanTemplateRating(
+        request,
+        template.id,
+        template.myReview?.moderationStatus === 'REMOVED'
+          ? { score: values.score, templateVersionId: values.templateVersionId }
+          : values,
+      ),
     onSuccess: async (response) => {
       queryClient.setQueryData<FlightPlanTemplate>(
         flightPlanTemplateQueryKeys.detail(template.id),
@@ -227,10 +233,22 @@ export function FlightPlanTemplateRatingPanel({
               }
               aria-invalid={reviewError === undefined ? undefined : true}
               id="template-rating-review"
+              disabled={template.myReview?.moderationStatus === 'REMOVED'}
               maxLength={1500}
               placeholder="Chia sẻ trải nghiệm của bạn về lộ trình này..."
               {...form.register('reviewBody')}
             />
+            {template.myReview?.moderationStatus === 'HIDDEN' ? (
+              <p className="text-sm" role="status">
+                Nháº­n xÃ©t nÃ y Ä‘ang bá»‹ áº©n. Báº¡n cÃ³ thá»ƒ chá»‰nh sá»­a, nhÆ°ng chá»‰ quáº£n
+                trá»‹ viÃªn cÃ³ thá»ƒ khÃ´i phá»¥c hiá»ƒn thá»‹.
+              </p>
+            ) : template.myReview?.moderationStatus === 'REMOVED' ? (
+              <p className="text-sm" role="status">
+                Nháº­n xÃ©t Ä‘Ã£ bá»‹ gá»¡ bá»Ÿi quáº£n trá»‹ viÃªn vÃ  khÃ´ng thá»ƒ chá»‰nh sá»­a.
+                Äiá»ƒm sao cá»§a báº¡n váº«n Ä‘Æ°á»£c giá»¯.
+              </p>
+            ) : null}
             <div className="flex justify-between gap-3 text-xs text-muted-foreground">
               <p id="template-rating-review-help">
                 Tập trung vào lộ trình, mức hữu ích và độ chính xác của mô tả.
@@ -257,7 +275,8 @@ export function FlightPlanTemplateRatingPanel({
             </Button>
             {template.myRating === null ? null : (
               <>
-                {template.myReview === null ? null : (
+                {template.myReview === null ||
+                template.myReview.moderationStatus === 'REMOVED' ? null : (
                   <Button onClick={() => setConfirmDeleteReview(true)} type="button">
                     <MessageSquareX aria-hidden="true" className="size-4" /> Xóa nhận xét
                   </Button>

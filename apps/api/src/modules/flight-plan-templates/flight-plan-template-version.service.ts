@@ -178,6 +178,11 @@ export class FlightPlanTemplateVersionService {
     return this.dataSource.transaction(async (manager) => {
       const template = await this.loadOwnedTemplate(manager, templateId, principal.userId, true);
       this.assertVersionMutable(template);
+      if (template.status === FlightPlanTemplateStatus.HIDDEN) {
+        throw new FlightPlanTemplateStateConflictException(
+          'A hidden template route version cannot be published',
+        );
+      }
       if (template.pendingVersionId !== versionId) {
         throw new FlightPlanTemplateVersionNotFoundException();
       }
@@ -283,10 +288,7 @@ export class FlightPlanTemplateVersionService {
   }
 
   private assertVersionMutable(template: FlightPlanTemplate): void {
-    if (
-      template.status === FlightPlanTemplateStatus.ARCHIVED ||
-      template.status === FlightPlanTemplateStatus.HIDDEN
-    ) {
+    if (template.status === FlightPlanTemplateStatus.ARCHIVED) {
       throw new FlightPlanTemplateStateConflictException();
     }
   }

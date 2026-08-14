@@ -471,10 +471,7 @@ export class FlightPlanTemplatesService {
   }
 
   private assertMutable(template: FlightPlanTemplate): void {
-    if (
-      template.status === FlightPlanTemplateStatus.ARCHIVED ||
-      template.status === FlightPlanTemplateStatus.HIDDEN
-    ) {
+    if (template.status === FlightPlanTemplateStatus.ARCHIVED) {
       throw new FlightPlanTemplateStateConflictException();
     }
   }

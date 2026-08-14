@@ -984,6 +984,38 @@ VÀ THIẾT KẾ UI/UX**
 7. Migration, API/Web/security/cross-user runtime, full validation/build/verifiers pass; browser QA được ghi đúng khả năng môi trường.
 8. Rating/Review/badge không ảnh hưởng Analysis, READY, Restricted Zones, weather, Safety Rules hoặc Drone/Battery; dừng trước Phase 4C.
 
+### 4.13.9. Report + Admin Moderation — Phase 4C
+
+**Mức ưu tiên:** Giai đoạn 2 - Phase 4C được phê duyệt riêng | **Mục tiêu:** Cho phép cộng đồng gửi tín hiệu báo cáo có kiểm soát và cho Admin quyết định khả năng hiển thị Template/Review mà không trao quyền trả đũa cho creator, không auto-moderate và không làm thay đổi dữ liệu chuyến bay hoặc Safety.
+
+| Hạng mục | Yêu cầu |
+|---|---|
+| Report semantics | Report là yêu cầu Admin xem xét, không phải phán quyết. Số report không tự đổi lifecycle, không auto-hide/remove, không ảnh hưởng ranking, rating hoặc Analysis. Target chỉ gồm Template `PUBLISHED` và Review `VISIBLE` thuộc Template `PUBLISHED`. |
+| Authorization | Chỉ authenticated user được report. Owner không report Template của mình; reviewer không report Review của mình; creator được report Review của user khác nhưng không được hide/remove/edit Review đó. Chỉ `ADMIN` hiện hành được xem queue, reporter identity/internal note và chạy moderation commands. |
+| Data model | Một report có reporter, đúng một FK target Template hoặc Review, reason canonical, details plain text tùy chọn, status `OPEN|RESOLVED|DISMISSED`, target version/update context, resolver/action/note/timestamps. Tối đa một report `OPEN` cho mỗi reporter/target; report đóng được giữ lịch sử và có thể report lại sau này. |
+| Reasons và validation | Template: `SPAM`, `MISLEADING_INFORMATION`, `PRIVACY`, `INTELLECTUAL_PROPERTY`, `INAPPROPRIATE_CONTENT`, `SAFETY_OR_LEGAL_MISREPRESENTATION`, `OTHER`. Review: `SPAM`, `HARASSMENT_OR_ABUSE`, `PERSONAL_INFORMATION`, `OFF_TOPIC`, `INAPPROPRIATE_CONTENT`, `SAFETY_OR_LEGAL_MISREPRESENTATION`, `OTHER`. Reason bắt buộc; details trim tối đa 1000 ký tự và bắt buộc với `OTHER`; không HTML/Markdown/attachment. |
+| Spam protection | Backend dùng database uniqueness có concurrency guard cho một OPEN report/reporter/target, submit idempotent theo domain và Redis rate limit theo authenticated principal. Client khóa double submit nhưng không thay backend authority. Không dùng threshold report để moderation. |
+| Template moderation | Admin command `PUBLISHED -> HIDDEN` chặn Discovery, public detail, media URL mới, Save active và use mới. Existing Version/POI/Media/Saved/Rating/Review/Flight Plan/Flight Log/provenance/metrics được giữ. Chỉ Admin restore `HIDDEN -> PUBLISHED`; owner được sửa metadata/media/pending version để khắc phục nhưng không publish, use hoặc archive trong khi HIDDEN. |
+| Review moderation | Review có visibility `VISIBLE|HIDDEN|REMOVED`. Hide có thể restore; remove là strong moderation state và chỉ Admin có explicit restore recovery. Hidden Review author được sửa body nhưng không tự restore; Removed Review không được normal-edit/recreate để bypass. Rating row/score/version vẫn tồn tại. |
+| Metrics | `reviewCount` chỉ đếm Review `VISIBLE`; hide/remove làm giảm count và restore làm tăng lại. `averageRating`, `ratingCount`, `saveCount`, `useCount`, `confirmedFlightCount` không đổi do Review moderation. Parent Template HIDDEN không mass-update Review states. |
+| Queue và API | Admin queue group theo target, phân trang, filter status/target/reason và sort ổn định; detail trả target preview, reason summary, individual reports, changed-after-report context và action hợp lệ. Public payload không trả report count, reporter, moderator, note hoặc resolution. |
+| Audit và concurrency | Hide/restore Template, hide/restore/remove Review và dismiss/resolve report đều là explicit commands trong transaction, dùng expected target update time để phát hiện hai Admin/owner/reviewer race và ghi AuditLog bắt buộc với actor, before/after, action, reason, report IDs/count và correlation ID. Audit failure rollback mutation. |
+| Frontend UX | Template detail và Review card dùng action report kín đáo, dialog RHF/Zod accessible, reason label tiếng Việt, inline/form errors, submit lock và thông báo “Đã gửi báo cáo.” Admin có route moderation responsive với loading/empty/filter-empty/error/retry, queue/detail, confirmation dialogs và action/status không chỉ dựa vào màu. Owner/reviewer chỉ thấy moderation state/reason public-safe, không thấy reporter hoặc note. |
+| Backward compatibility | Migration forward-only tạo report persistence, thêm Review moderation fields mặc định `VISIBLE` và Template moderation metadata nullable. Template/Review hiện có không bị report hoặc hide giả; route/version/provenance/ratings/metrics giữ nguyên. Không reset database hoặc xóa UGC. |
+
+**Ngoài phạm vi Phase 4C:** auto/AI moderation, report threshold, anonymous report, appeal, email/in-app moderation notification, strike/trust score, user ban mới, moderator role mới, creator response, helpful vote, report Rating-only, media/POI report riêng, public moderation history, recommendation/ranking/trending/nearby và Phase 5.
+
+**Tiêu chí nghiệm thu Phase 4C:**
+
+1. Template/Review report đúng authorization, taxonomy, validation, privacy; concurrent duplicate tạo tối đa một OPEN row và rate limit có hiệu lực.
+2. Một hoặc nhiều report không tự thay đổi target; queue Admin group/count/filter/page ổn định và non-admin không truy cập được.
+3. Admin hide/restore Template đúng state machine; owner không bypass, stale use bị chặn, dữ liệu/version/media/library/rating/review/plan/log/provenance/metrics được bảo toàn.
+4. Admin hide/restore/remove Review đúng state machine; creator không moderation Review khác; author không bypass HIDDEN/REMOVED; rating/average/ratingCount giữ nguyên và reviewCount dùng đúng VISIBLE predicate.
+5. Dismiss/resolve và mọi moderation mutation có AuditLog transactional, optimistic conflict handling và không lộ full UGC/reporter/internal note qua public/owner DTO hoặc logs.
+6. Public/Admin queries bounded, không N+1 hoặc request-per-card; cache invalidation đúng scope và account switch không leak moderation data.
+7. User/Admin UI có đầy đủ loading/empty/error/pending, dialog/focus/keyboard/screen-reader, responsive/mobile/200% zoom và copy tiếng Việt không kết tội trước moderation decision.
+8. Migration/runtime cross-user, API/Web/security/concurrency/regression tests, format, lint, type-check, full tests, verifiers và production build đạt gate; dừng trước Phase 5.
+
 # 5. Luồng nghiệp vụ tổng thể
 
 ## 5.1 Luồng tạo và đánh giá kế hoạch bay

@@ -15,13 +15,15 @@ import {
 } from '../api/flight-plan-template-api';
 import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
 import type { FlightPlanTemplateReviewSort } from '../types';
+import { FlightPlanTemplateReportDialog } from './flight-plan-template-report-dialog';
 
 const pageSize = 10;
 
 export function FlightPlanTemplateReviewList({
   reviewCount,
+  myReviewId,
   templateId,
-}: Readonly<{ reviewCount: number; templateId: string }>) {
+}: Readonly<{ myReviewId?: string; reviewCount: number; templateId: string }>) {
   const { request } = useAuth();
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<FlightPlanTemplateReviewSort>('NEWEST');
@@ -111,6 +113,9 @@ export function FlightPlanTemplateReviewList({
                   Phiên bản {review.version.versionNumber} · {formatUiDateTime(review.createdAt)}
                   {edited ? ' · Đã chỉnh sửa' : ''}
                 </p>
+                {review.id === myReviewId ? null : (
+                  <FlightPlanTemplateReportDialog reviewId={review.id} templateId={templateId} />
+                )}
               </article>
             );
           })}

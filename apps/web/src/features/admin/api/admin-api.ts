@@ -39,9 +39,37 @@ export type Page<T> = Readonly<{
   total: number;
 }>;
 
+export type AdminTemplateReport = Readonly<{
+  id: string;
+  targetType: 'REVIEW' | 'TEMPLATE';
+  targetId: string;
+  targetAvailable: boolean;
+  targetName: string | null;
+  targetStatus: 'ARCHIVED' | 'DRAFT' | 'HIDDEN' | 'PUBLISHED' | 'REMOVED' | 'VISIBLE' | null;
+  targetChanged: boolean;
+  targetUpdatedAt: string | null;
+  reason: string;
+  status: 'DISMISSED' | 'OPEN' | 'RESOLVED';
+  reporter: Readonly<{ id: string; displayName: string }>;
+  details: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+  resolutionAction: string | null;
+  resolutionReason: string | null;
+  moderatorNote: string | null;
+  openReportCount: number;
+}>;
+
 export type AuditResult = 'DENIED' | 'FAILED' | 'SUCCEEDED';
 export type AuditEntityType =
-  'DRONE_MODEL' | 'RESTRICTED_ZONE' | 'SAFETY_RULE' | 'SAFETY_RULE_SET' | 'USER';
+  | 'DRONE_MODEL'
+  | 'FLIGHT_PLAN_TEMPLATE'
+  | 'FLIGHT_PLAN_TEMPLATE_REPORT'
+  | 'FLIGHT_PLAN_TEMPLATE_REVIEW'
+  | 'RESTRICTED_ZONE'
+  | 'SAFETY_RULE'
+  | 'SAFETY_RULE_SET'
+  | 'USER';
 export type AuditSnapshotSummary = Readonly<{
   isPresent: boolean;
   isTruncated: boolean;
@@ -447,6 +475,11 @@ export const adminKeys = {
   auditOptions: () => ['admin', 'audit', 'options'] as const,
   providerStatus: () => ['admin', 'provider-status'] as const,
   operations: () => ['admin', 'operations'] as const,
+  templateModeration: () => ['admin', 'flight-plan-template-moderation'] as const,
+  templateModerationList: (query: string) =>
+    ['admin', 'flight-plan-template-moderation', 'list', query] as const,
+  templateModerationReport: (id: string) =>
+    ['admin', 'flight-plan-template-moderation', 'report', id] as const,
 };
 
 export function listAdminUsers(request: RequestWithSession, query: string, signal?: AbortSignal) {
@@ -481,6 +514,56 @@ export function getAdminOperations(request: RequestWithSession, refresh = false)
   return request<AdminOperationsResponse>(
     refresh ? '/admin/operations?refresh=true' : '/admin/operations',
   );
+}
+
+export function listAdminTemplateReports(
+  request: RequestWithSession,
+  query: string,
+  signal?: AbortSignal,
+): Promise<Page<AdminTemplateReport> & Readonly<{ totalPages: number }>> {
+  return request<Page<AdminTemplateReport> & Readonly<{ totalPages: number }>>(
+    `/admin/flight-plan-template-moderation/reports?${query}`,
+    signal === undefined ? undefined : { signal },
+  );
+}
+
+export function getAdminTemplateReport(request: RequestWithSession, id: string) {
+  return request<AdminTemplateReport>(`/admin/flight-plan-template-moderation/reports/${id}`);
+}
+
+export function moderateTemplateContent(
+  request: RequestWithSession,
+  target: AdminTemplateReport,
+  action: 'hide' | 'remove' | 'restore',
+  reason: string,
+  note?: string,
+) {
+  const resource = target.targetType === 'TEMPLATE' ? 'templates' : 'reviews';
+  return request(
+    `/admin/flight-plan-template-moderation/${resource}/${target.targetId}/actions/${action}`,
+    {
+      body: JSON.stringify({
+        expectedUpdatedAt: target.targetUpdatedAt,
+        reason,
+        ...(note?.trim() ? { note: note.trim() } : {}),
+      }),
+      headers: JSON_REQUEST_HEADERS,
+      method: 'POST',
+    },
+  );
+}
+
+export function dismissTemplateReport(
+  request: RequestWithSession,
+  reportId: string,
+  reason: string,
+  note?: string,
+) {
+  return request(`/admin/flight-plan-template-moderation/reports/${reportId}/actions/dismiss`, {
+    body: JSON.stringify({ reason, ...(note?.trim() ? { note: note.trim() } : {}) }),
+    headers: JSON_REQUEST_HEADERS,
+    method: 'POST',
+  });
 }
 
 export function getAdminUser(request: RequestWithSession, id: string) {

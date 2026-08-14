@@ -824,3 +824,41 @@ API tests khóa metric semantics, summary/detail equality, deterministic paginat
 - Migration/API tests phủ FK/unique/cascade, rating-only, combined transaction, body validation, owner/unused/status/version/IDOR, delete semantics, pagination/sort, reviewer fallback/privacy, exact-version confirmed badge, count/Cartesian/query bound và V1/V2.
 - Web tests phủ editor add/edit/remove, rating delete, loading/empty/error/retry, long/newline/XSS, sort/page, account switch/cache, badge/copy, keyboard/screen-reader/responsive structure.
 - Runtime verifier creator + two consumers chứng minh use V1, rating+Review, confirmed transition, second rating-only rồi add Review, delete Review giữ rating, delete rating cascade, V2 provenance, lifecycle/privacy và cleanup. Full validation/build/verifiers/browser QA được ghi bằng chứng; sau Phase 4B dừng trước report/moderation/recommendation.
+
+### 15.44 Phase 4C report schema và policy
+
+- Tạo `flight_plan_template_reports` có `target_type`/`target_id` snapshot và nullable FK `template_id`/`review_id`; application service bắt buộc đúng một target khi insert. FK `SET NULL` giữ lịch sử nếu Review bị user xóa; MySQL không cho cột `SET NULL` đồng thời tham gia CHECK. Report lưu reporter, canonical reason, details, status `OPEN|RESOLVED|DISMISSED`, reported version/update context, resolver/action/reason/note/timestamps. Không chấp nhận target ID từ body hoặc loose relationship lúc tạo.
+- Generated `open_reporter_user_id` chỉ có giá trị khi status `OPEN`; unique `(open_reporter_user_id, template_id)` và `(open_reporter_user_id, review_id)` chống race nhưng cho phép report lại sau khi report cũ đóng. Index queue theo status/time/target; details không index.
+- Review thêm `moderation_status VISIBLE|HIDDEN|REMOVED`, moderation metadata và revision. Template tái sử dụng `HIDDEN`, thêm moderation metadata/revision nullable; không thêm `REPORTED` hoặc Template `REMOVED`.
+
+### 15.45 Phase 4C report API và abuse protection
+
+- `POST /flight-plan-templates/:id/reports` và `POST /flight-plan-templates/:templateId/reviews/:reviewId/reports` lấy reporter từ principal, resolve relationship server-side và chỉ nhận reason/details strict.
+- Template phải `PUBLISHED`, non-owner; Review phải `VISIBLE`, parent `PUBLISHED`, non-author. Report không yêu cầu Template usage/rating eligibility. Duplicate OPEN trả domain conflict/idempotent-safe response, target race không được 500.
+- Reuse `SecurityRateLimitStore/Guard`, bổ sung action `TEMPLATE_REPORT` với config/env tập trung và key theo authenticated user, không dựa header client. Report mutation không invalidate public content vì không đổi visibility.
+
+### 15.46 Phase 4C moderation service, audit và concurrency
+
+- `FlightPlanTemplateModerationService` sở hữu queue/detail và explicit commands `dismissReport`, `hideTemplate`, `restoreTemplate`, `hideReview`, `restoreReview`, `removeReview`. Admin controller dùng RBAC server-side hiện hành; không tạo auth hoặc role mới.
+- Commands khóa target/report trong transaction, kiểm `expectedUpdatedAt`/revision và ghi AuditLog bắt buộc cùng transaction. Hide/remove resolve toàn bộ OPEN reports của target với cùng action; dismiss chỉ đóng report được chọn/group hiện hành và không đổi content.
+- Template hide chỉ `PUBLISHED -> HIDDEN`; restore chỉ `HIDDEN -> PUBLISHED` sau structural validation. Owner metadata/media/pending-version edit được phép khi HIDDEN nhưng publish/use/archive bị chặn. Existing plan/provenance không phụ thuộc current visibility.
+- Review hide/restore/remove chỉ đổi moderation state. Rating luôn được giữ. HIDDEN author edit giữ HIDDEN; REMOVED chặn normal mutation. Explicit Admin restore REMOVED là recovery path có confirmation/audit.
+
+### 15.47 Phase 4C read models, privacy và performance
+
+- Public Review list/count dùng một canonical predicate `review.moderation_status = VISIBLE` và parent `PUBLISHED`; không join report table. Public Template vẫn chỉ `PUBLISHED`.
+- Admin queue group theo target bằng bounded aggregate query, page/filter status-target-reason và deterministic `latestReportedAt DESC, target ID DESC`; detail tải target preview và individual reports mà không tải telemetry/analysis/private sessions.
+- Public/owner payload không chứa report count, reporter, details, moderator/note/resolution. Owner/reviewer chỉ nhận moderation state và public-safe reason; Admin DTO allowlist reporter display/internal ID khi cần chống abuse, không email nếu không cần.
+
+### 15.48 Phase 4C frontend và cache
+
+- Template detail và Review card compose shared report dialog shell với target-specific reason options, RHF/Zod, submit lock, preserved values/error mapping, focus return và calm success copy.
+- Admin route `/admin/flight-plan-template-moderation` dùng existing Admin shell/RBAC, queue responsive, URL filters/pagination, target detail/preview và explicit confirmation actions. Không tạo giant generic component hoặc duplicate navigation shell.
+- Hide/restore Template invalidates Discovery/Mine/Saved/Used availability/Detail/Media/Admin scope. Review moderation invalidates Detail/Review lists/count/Admin scope nhưng không broad invalidate Flight Plan/Analysis. Logout clears `admin` and auth-sensitive Template caches.
+
+### 15.49 Phase 4C migration, testing và review gate
+
+- Migration forward-only backfill existing Reviews thành `VISIBLE`, không tạo report giả hoặc mutate Template status. Down chỉ được chạy khi report data đã được xử lý rõ; không cascade mất report history trong production workflow.
+- API/security tests phủ report auth/validation/duplicate/rate limit/re-report/privacy, queue/group/filter, state machines, Admin/creator IDOR, mass assignment, races, audit rollback, metrics/data preservation và stale use.
+- Web tests phủ report dialogs, Admin queue/detail/actions, owner/reviewer moderated states, cache/account isolation, error/pending/empty/responsive/a11y/XSS rendering. Runtime verifier dùng creator, ba consumers và Admin trên MySQL/Redis/MinIO, cleanup fixture có kiểm soát.
+- Chạy migration/check, full format/lint/typecheck/tests/build/verifiers và browser QA khi khả dụng. Chỉ đánh dấu M25 khi acceptance criteria đạt; sau Phase 4C dừng trước recommendation/Phase 5.

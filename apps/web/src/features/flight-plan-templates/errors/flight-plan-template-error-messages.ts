@@ -29,6 +29,7 @@ export type FlightPlanTemplateAction =
   | 'rate'
   | 'remove-rating'
   | 'remove-review'
+  | 'report'
   | 'use';
 
 export function getFlightPlanTemplateErrorMessage(
@@ -61,6 +62,12 @@ export function getFlightPlanTemplateErrorMessage(
         return 'Bạn chưa thể đánh giá mẫu này. Hãy tạo và lưu một kế hoạch từ mẫu rồi thử lại.';
       case 'FLIGHT_PLAN_TEMPLATE_RATING_VERSION_NOT_ELIGIBLE':
         return 'Phiên bản đã chọn không còn thuộc các phiên bản bạn đã sử dụng. Hãy tải lại trang.';
+      case 'FLIGHT_PLAN_TEMPLATE_REPORT_ALREADY_OPEN':
+        return 'Bạn đã gửi báo cáo cho nội dung này. Quản trị viên sẽ xem xét.';
+      case 'FLIGHT_PLAN_TEMPLATE_REPORT_NOT_ALLOWED':
+        return 'Nội dung này không còn khả dụng để báo cáo. Hãy tải lại trang.';
+      case 'FLIGHT_PLAN_TEMPLATE_REPORT_RATE_LIMITED':
+        return 'Bạn đã gửi nhiều báo cáo trong thời gian ngắn. Hãy thử lại sau.';
       case 'FLIGHT_PLAN_NOT_FOUND':
         return 'Kế hoạch nguồn không còn khả dụng.';
       case 'USER_DRONE_UNAVAILABLE':
@@ -84,7 +91,8 @@ export function getFlightPlanTemplateErrorMessage(
         }
     }
   }
-  const label: Record<FlightPlanTemplateAction, string> = {
+  if (action === 'report') return 'Không thể gửi báo cáo. Hãy thử lại.';
+  const label: Record<Exclude<FlightPlanTemplateAction, 'report'>, string> = {
     archive: 'lưu trữ mẫu kế hoạch',
     create: 'lưu mẫu kế hoạch',
     'create-version': 'tạo phiên bản lộ trình',

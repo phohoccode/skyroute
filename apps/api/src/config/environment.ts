@@ -222,6 +222,8 @@ const applicationEnvironmentSchema = z
     UPLOAD_RATE_LIMIT_RESTRICTED_ZONE_TTL_SECONDS: rateLimitTtlSchema.default(3_600),
     GEOCODING_RATE_LIMIT_SEARCH_LIMIT: rateLimitValueSchema.default(30),
     GEOCODING_RATE_LIMIT_SEARCH_TTL_SECONDS: rateLimitTtlSchema.default(60),
+    TEMPLATE_REPORT_RATE_LIMIT_LIMIT: rateLimitValueSchema.default(10),
+    TEMPLATE_REPORT_RATE_LIMIT_TTL_SECONDS: rateLimitTtlSchema.default(3_600),
     ANALYSIS_WORKER_ENABLED: booleanSchema.optional(),
     ANALYSIS_WORKER_CONCURRENCY: analysisWorkerConcurrencySchema,
     ANALYSIS_QUEUE_PREFIX: analysisQueuePrefixSchema,

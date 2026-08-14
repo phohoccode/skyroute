@@ -84,6 +84,7 @@ function template(id: string, name: string): FlightPlanTemplateListItem {
     description: null,
     id,
     isOwner: false,
+    moderation: null,
     location: null,
     name,
     publishedAt: '2026-08-01T00:00:00.000Z',

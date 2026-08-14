@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DataSource, EntityManager } from 'typeorm';
 
 import { FlightPlanTemplateReviewService } from '@api/modules/flight-plan-templates/flight-plan-template-review.service';
-import { FlightPlanTemplateStatus } from '@api/modules/flight-plan-templates/entities/flight-plan-template.enums';
+import {
+  FlightPlanTemplateReviewModerationStatus,
+  FlightPlanTemplateStatus,
+} from '@api/modules/flight-plan-templates/entities/flight-plan-template.enums';
 import { FlightPlanTemplateRating } from '@api/modules/flight-plan-templates/entities/flight-plan-template-rating.entity';
 import { FlightPlanTemplateReview } from '@api/modules/flight-plan-templates/entities/flight-plan-template-review.entity';
 import { FlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/flight-plan-template.entity';
@@ -40,6 +43,7 @@ function listHarness(status = FlightPlanTemplateStatus.PUBLISHED) {
   const query = {
     addOrderBy: vi.fn().mockReturnThis(),
     addSelect: vi.fn().mockReturnThis(),
+    andWhere: vi.fn().mockReturnThis(),
     clone: vi.fn(() => ({ getCount })),
     getRawMany,
     innerJoin: vi.fn().mockReturnThis(),
@@ -118,6 +122,11 @@ describe('FlightPlanTemplateReviewService', () => {
       body: 'Cũ',
       createdAt: new Date('2026-08-10T00:00:00.000Z'),
       id: 'review-1',
+      moderatedAt: null,
+      moderatedByUserId: null,
+      moderationReason: null,
+      moderationRevision: 0,
+      moderationStatus: FlightPlanTemplateReviewModerationStatus.VISIBLE,
       ratingId: 'rating-1',
       updatedAt: new Date('2026-08-10T00:00:00.000Z'),
     };
@@ -148,17 +157,21 @@ describe('FlightPlanTemplateReviewService', () => {
 
   it('deletes review text by current principal and template without accepting a review id', async () => {
     const deleteReview = vi.fn().mockResolvedValue({ affected: 1 });
+    const review = {
+      id: 'review-2',
+      moderationStatus: FlightPlanTemplateReviewModerationStatus.VISIBLE,
+    };
     const manager = {
       getRepository: vi.fn((entity: unknown) =>
         entity === FlightPlanTemplateRating
           ? { findOneBy: vi.fn().mockResolvedValue({ id: 'rating-2' }) }
-          : { delete: deleteReview },
+          : { delete: deleteReview, findOneBy: vi.fn().mockResolvedValue(review) },
       ),
     } as unknown as EntityManager;
     const dataSource = {
       transaction: (work: (value: EntityManager) => unknown) => work(manager),
     } as DataSource;
     await new FlightPlanTemplateReviewService(dataSource).remove(principal, 'template-1');
-    expect(deleteReview).toHaveBeenCalledWith({ ratingId: 'rating-2' });
+    expect(deleteReview).toHaveBeenCalledWith({ id: 'review-2' });
   });
 });

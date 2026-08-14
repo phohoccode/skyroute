@@ -108,3 +108,54 @@ export class FlightPlanTemplateRatingVersionNotEligibleException extends Conflic
     });
   }
 }
+
+export class FlightPlanTemplateReportNotAllowedException extends ConflictException {
+  public constructor(message = 'This content cannot be reported') {
+    super({ code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_REPORT_NOT_ALLOWED, message });
+  }
+}
+
+export class FlightPlanTemplateReportAlreadyOpenException extends ConflictException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_REPORT_ALREADY_OPEN,
+      message: 'An open report already exists for this content',
+    });
+  }
+}
+
+export class FlightPlanTemplateReportNotFoundException extends NotFoundException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_REPORT_NOT_FOUND,
+      message: 'Report was not found',
+    });
+  }
+}
+
+export class FlightPlanTemplateReviewNotFoundException extends NotFoundException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_REVIEW_NOT_FOUND,
+      message: 'Review was not found',
+    });
+  }
+}
+
+export class FlightPlanTemplateReviewRemovedException extends ConflictException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_REVIEW_REMOVED,
+      message: 'A removed review cannot be edited',
+    });
+  }
+}
+
+export class FlightPlanTemplateModerationConflictException extends ConflictException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_MODERATION_CONFLICT,
+      message: 'Content changed while it was being moderated. Refresh and try again.',
+    });
+  }
+}

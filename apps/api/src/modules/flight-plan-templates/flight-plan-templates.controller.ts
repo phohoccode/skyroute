@@ -12,6 +12,7 @@ import {
   Query,
   UploadedFile,
   UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 
@@ -19,6 +20,8 @@ import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-prin
 import { CurrentPrincipal } from '@api/common/auth/current-principal.decorator';
 import { ZodValidationPipe } from '@api/common/http/zod-validation.pipe';
 import type { FlightPlanResponse } from '@api/modules/flight-plans/dto/flight-plan.response';
+import { SecurityRateLimit } from '@api/common/rate-limit/security-rate-limit.decorator';
+import { SecurityRateLimitGuard } from '@api/common/rate-limit/security-rate-limit.guard';
 
 import {
   createFlightPlanTemplateSchema,
@@ -78,6 +81,15 @@ import {
 import { FlightPlanTemplateMediaReadService } from './flight-plan-template-media-read.service';
 import { FlightPlanTemplateRatingService } from './flight-plan-template-rating.service';
 import { FlightPlanTemplateReviewService } from './flight-plan-template-review.service';
+import { FlightPlanTemplateReportService } from './flight-plan-template-report.service';
+import {
+  reportReviewSchema,
+  reportTemplateSchema,
+  templateReviewIdSchema,
+  type ReportReviewDto,
+  type ReportTemplateDto,
+} from './dto/flight-plan-template-moderation.dto';
+import type { FlightPlanTemplateReportCreatedResponse } from './dto/flight-plan-template-moderation.response';
 
 @Controller('flight-plan-templates')
 export class FlightPlanTemplatesController {
@@ -89,6 +101,7 @@ export class FlightPlanTemplatesController {
     private readonly mediaRead: FlightPlanTemplateMediaReadService,
     private readonly ratings: FlightPlanTemplateRatingService,
     private readonly reviews: FlightPlanTemplateReviewService,
+    private readonly reports: FlightPlanTemplateReportService,
   ) {}
 
   @Post()
@@ -189,6 +202,31 @@ export class FlightPlanTemplatesController {
     filter: ListFlightPlanTemplateReviewsDto,
   ): Promise<FlightPlanTemplateReviewListResponse> {
     return this.reviews.list(id, filter);
+  }
+
+  @Post(':id/reports')
+  @HttpCode(HttpStatus.CREATED)
+  @SecurityRateLimit('TEMPLATE_REPORT')
+  @UseGuards(SecurityRateLimitGuard)
+  public reportTemplate(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+    @Body(new ZodValidationPipe(reportTemplateSchema)) input: ReportTemplateDto,
+  ): Promise<FlightPlanTemplateReportCreatedResponse> {
+    return this.reports.reportTemplate(principal, id, input);
+  }
+
+  @Post(':id/reviews/:reviewId/reports')
+  @HttpCode(HttpStatus.CREATED)
+  @SecurityRateLimit('TEMPLATE_REPORT')
+  @UseGuards(SecurityRateLimitGuard)
+  public reportReview(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+    @Param('reviewId', new ZodValidationPipe(templateReviewIdSchema)) reviewId: string,
+    @Body(new ZodValidationPipe(reportReviewSchema)) input: ReportReviewDto,
+  ): Promise<FlightPlanTemplateReportCreatedResponse> {
+    return this.reports.reportReview(principal, id, reviewId, input);
   }
 
   @Post(':id/media')

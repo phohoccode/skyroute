@@ -26,6 +26,7 @@ function controller() {
       mediaRead as never,
       ratings as never,
       reviews as never,
+      {} as never,
     ),
     mediaRead,
     ratings,

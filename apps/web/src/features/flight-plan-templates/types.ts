@@ -16,6 +16,7 @@ export type FlightPlanTemplateListItem = Readonly<{
   id: string;
   isOwner: boolean;
   name: string;
+  moderation: Readonly<{ reason: string | null }> | null;
   publishedAt: string | null;
   ratingCount: number;
   reviewCount: number;
@@ -104,7 +105,26 @@ export type FlightPlanTemplateMyReview = Readonly<{
   body: string;
   createdAt: string;
   id: string;
+  moderationReason: string | null;
+  moderationStatus: 'HIDDEN' | 'REMOVED' | 'VISIBLE';
   updatedAt: string;
+}>;
+
+export type FlightPlanTemplateReportReason =
+  | 'SPAM'
+  | 'MISLEADING_INFORMATION'
+  | 'PRIVACY'
+  | 'INTELLECTUAL_PROPERTY'
+  | 'INAPPROPRIATE_CONTENT'
+  | 'SAFETY_OR_LEGAL_MISREPRESENTATION'
+  | 'HARASSMENT_OR_ABUSE'
+  | 'PERSONAL_INFORMATION'
+  | 'OFF_TOPIC'
+  | 'OTHER';
+
+export type FlightPlanTemplateReportInput = Readonly<{
+  reason: FlightPlanTemplateReportReason;
+  details?: string | null;
 }>;
 
 export type FlightPlanTemplateReview = Readonly<{

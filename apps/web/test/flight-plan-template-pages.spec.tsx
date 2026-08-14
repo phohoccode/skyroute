@@ -65,6 +65,7 @@ const template: FlightPlanTemplate = {
   cover: null,
   id: '7',
   isOwner: true,
+  moderation: null,
   name: 'Khảo sát tuyến A',
   description: 'Tuyến kiểm tra định kỳ',
   status: 'DRAFT',
@@ -1214,6 +1215,8 @@ describe('Flight Plan Template pages', () => {
         body: 'Nhận xét hiện có',
         createdAt: '2026-08-10T00:00:00.000Z',
         id: '51',
+        moderationReason: null,
+        moderationStatus: 'VISIBLE',
         updatedAt: '2026-08-10T00:00:00.000Z',
       },
       ratingEligibility: {

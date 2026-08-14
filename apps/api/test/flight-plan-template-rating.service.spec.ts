@@ -3,8 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DataSource, EntityManager } from 'typeorm';
 
 import { FlightPlanTemplateRatingService } from '@api/modules/flight-plan-templates/flight-plan-template-rating.service';
-import { FlightPlanTemplateStatus } from '@api/modules/flight-plan-templates/entities/flight-plan-template.enums';
+import {
+  FlightPlanTemplateReviewModerationStatus,
+  FlightPlanTemplateStatus,
+} from '@api/modules/flight-plan-templates/entities/flight-plan-template.enums';
 import { FlightPlanTemplateRating } from '@api/modules/flight-plan-templates/entities/flight-plan-template-rating.entity';
+import { FlightPlanTemplateReview } from '@api/modules/flight-plan-templates/entities/flight-plan-template-review.entity';
 import { FlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/flight-plan-template.entity';
 import { FlightPlanTemplateVersion } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version.entity';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
@@ -27,6 +31,7 @@ function harness({
   ],
   existing = null as FlightPlanTemplateRating | null,
   ownerId = 'owner-1',
+  review = null as FlightPlanTemplateReview | null,
   status = FlightPlanTemplateStatus.PUBLISHED,
 } = {}) {
   const templateQuery = chain({
@@ -60,6 +65,7 @@ function harness({
     where: vi.fn().mockReturnThis(),
   });
   const findOneBy = vi.fn().mockResolvedValue(existing);
+  const findReviewBy = vi.fn().mockResolvedValue(review);
   const save = vi.fn((rating: FlightPlanTemplateRating) =>
     Promise.resolve({
       ...rating,
@@ -81,6 +87,7 @@ function harness({
       if (entity === FlightPlanTemplate) return { createQueryBuilder: () => templateQuery };
       if (entity === FlightPlan) return { createQueryBuilder: () => eligibilityQuery };
       if (entity === FlightPlanTemplateRating) return ratingRepository;
+      if (entity === FlightPlanTemplateReview) return { findOneBy: findReviewBy };
       if (entity === FlightPlanTemplateVersion)
         return {
           findOneBy: vi.fn().mockResolvedValue({
@@ -103,6 +110,8 @@ function harness({
   };
   return {
     eligibilityQuery,
+    findOneBy,
+    findReviewBy,
     ratingRepository,
     remove,
     save,
@@ -220,14 +229,40 @@ describe('FlightPlanTemplateRatingService', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it('deletes only the current user rating idempotently without loading template lifecycle', async () => {
-    const { remove, service, templateQuery } = harness({
+  it('deletes an existing current-user rating once and remains idempotent', async () => {
+    const existing = {
+      id: 'rating-existing',
+      templateId: 'template-1',
+      userId: 'user-2',
+    } as FlightPlanTemplateRating;
+    const { findOneBy, remove, service, templateQuery } = harness({
+      existing,
       status: FlightPlanTemplateStatus.ARCHIVED,
     });
+    findOneBy.mockResolvedValueOnce(existing).mockResolvedValueOnce(null);
+
     await service.remove(principal, 'template-1');
     await service.remove(principal, 'template-1');
-    expect(remove).toHaveBeenCalledTimes(2);
-    expect(remove).toHaveBeenCalledWith({ templateId: 'template-1', userId: 'user-2' });
+
+    expect(remove).toHaveBeenCalledOnce();
+    expect(remove).toHaveBeenCalledWith({ id: 'rating-existing' });
     expect(templateQuery.getOne).not.toHaveBeenCalled();
+  });
+
+  it('preserves a removed review and its rating instead of allowing recreation bypass', async () => {
+    const existing = {
+      id: 'rating-existing',
+      templateId: 'template-1',
+      userId: 'user-2',
+    } as FlightPlanTemplateRating;
+    const { remove, service } = harness({
+      existing,
+      review: {
+        moderationStatus: FlightPlanTemplateReviewModerationStatus.REMOVED,
+      } as FlightPlanTemplateReview,
+    });
+
+    await expect(service.remove(principal, 'template-1')).rejects.toMatchObject({ status: 409 });
+    expect(remove).not.toHaveBeenCalled();
   });
 });

@@ -25,6 +25,11 @@ const config = {
     FLIGHT_LOG_UPLOAD: { errorCode: 'UPLOAD_RATE_LIMITED', limit: 1, ttlMs: 3_600_000 },
     GEOCODING_SEARCH: { errorCode: 'GEOCODING_RATE_LIMITED', limit: 3, ttlMs: 60_000 },
     RESTRICTED_ZONE_IMPORT: { errorCode: 'UPLOAD_RATE_LIMITED', limit: 1, ttlMs: 3_600_000 },
+    TEMPLATE_REPORT: {
+      errorCode: 'FLIGHT_PLAN_TEMPLATE_REPORT_RATE_LIMITED',
+      limit: 10,
+      ttlMs: 3_600_000,
+    },
   },
 } as ConfigType<typeof securityRateLimitConfig>;
 
@@ -91,6 +96,7 @@ describe('sensitive operation rate limiting', () => {
     ['FLIGHT_LOG_UPLOAD', 'UPLOAD_RATE_LIMITED'],
     ['GEOCODING_SEARCH', 'GEOCODING_RATE_LIMITED'],
     ['RESTRICTED_ZONE_IMPORT', 'UPLOAD_RATE_LIMITED'],
+    ['TEMPLATE_REPORT', 'FLIGHT_PLAN_TEMPLATE_REPORT_RATE_LIMITED'],
   ] as const)('returns a safe 429 envelope contract for %s', async (action, code) => {
     const guard = new SecurityRateLimitGuard(new Reflector(), config, {
       consume: vi.fn().mockResolvedValue({

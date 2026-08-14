@@ -15,14 +15,19 @@ import type {
   FlightPlanTemplateRatingMutationResponse,
   FlightPlanTemplateResponse,
 } from './dto/flight-plan-template.response';
-import { FlightPlanTemplateStatus } from './entities/flight-plan-template.enums';
+import {
+  FlightPlanTemplateReviewModerationStatus,
+  FlightPlanTemplateStatus,
+} from './entities/flight-plan-template.enums';
 import { FlightPlanTemplateRating } from './entities/flight-plan-template-rating.entity';
+import { FlightPlanTemplateReview } from './entities/flight-plan-template-review.entity';
 import { FlightPlanTemplate } from './entities/flight-plan-template.entity';
 import { FlightPlanTemplateVersion } from './entities/flight-plan-template-version.entity';
 import {
   FlightPlanTemplateNotFoundException,
   FlightPlanTemplateRatingNotAllowedException,
   FlightPlanTemplateRatingVersionNotEligibleException,
+  FlightPlanTemplateReviewRemovedException,
 } from './flight-plan-template.exceptions';
 import { loadTemplateRatingSummary } from './template-library-metrics';
 import { FlightPlanTemplateReviewService } from './flight-plan-template-review.service';
@@ -108,9 +113,19 @@ export class FlightPlanTemplateRatingService {
   }
 
   public async remove(principal: AuthenticatedPrincipal, templateId: string): Promise<void> {
-    await this.dataSource.getRepository(FlightPlanTemplateRating).delete({
-      templateId,
-      userId: principal.userId,
+    await this.dataSource.transaction(async (manager) => {
+      const rating = await manager.getRepository(FlightPlanTemplateRating).findOneBy({
+        templateId,
+        userId: principal.userId,
+      });
+      if (rating === null) return;
+      const review = await manager.getRepository(FlightPlanTemplateReview).findOneBy({
+        ratingId: rating.id,
+      });
+      if (review?.moderationStatus === FlightPlanTemplateReviewModerationStatus.REMOVED) {
+        throw new FlightPlanTemplateReviewRemovedException();
+      }
+      await manager.getRepository(FlightPlanTemplateRating).delete({ id: rating.id });
     });
   }
 

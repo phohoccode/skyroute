@@ -21,6 +21,7 @@ import type {
   FlightPlanTemplateRatingMutationResponse,
   FlightPlanTemplateReviewListPage,
   FlightPlanTemplateReviewSort,
+  FlightPlanTemplateReportInput,
 } from '../types';
 
 export const flightPlanTemplateQueryKeys = {
@@ -268,6 +269,31 @@ export function removeFlightPlanTemplateReview(
   id: string,
 ): Promise<void> {
   return request<void>(`/flight-plan-templates/${id}/review`, { method: 'DELETE' });
+}
+
+export function reportFlightPlanTemplate(
+  request: RequestWithSession,
+  id: string,
+  input: FlightPlanTemplateReportInput,
+): Promise<Readonly<{ id: string; status: 'OPEN'; createdAt: string }>> {
+  return request(`/flight-plan-templates/${id}/reports`, {
+    body: JSON.stringify(input),
+    headers: JSON_REQUEST_HEADERS,
+    method: 'POST',
+  });
+}
+
+export function reportFlightPlanTemplateReview(
+  request: RequestWithSession,
+  templateId: string,
+  reviewId: string,
+  input: FlightPlanTemplateReportInput,
+): Promise<Readonly<{ id: string; status: 'OPEN'; createdAt: string }>> {
+  return request(`/flight-plan-templates/${templateId}/reviews/${reviewId}/reports`, {
+    body: JSON.stringify(input),
+    headers: JSON_REQUEST_HEADERS,
+    method: 'POST',
+  });
 }
 
 export function getFlightPlanTemplateVersions(

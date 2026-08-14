@@ -95,6 +95,7 @@ describe('navigation and route boundaries', () => {
       '/admin/drone-models',
       '/admin/restricted-zones',
       '/admin/safety-rules',
+      '/admin/flight-plan-template-moderation',
       '/admin/audit',
     ]);
     expect(getAnonymousNavigation().map((item) => item.href)).toEqual(['/login', '/register']);

@@ -10,11 +10,17 @@ import type {
   FlightPlanTemplateReviewListResponse,
   FlightPlanTemplateReviewResponse,
 } from './dto/flight-plan-template.response';
-import { FlightPlanTemplateStatus } from './entities/flight-plan-template.enums';
+import {
+  FlightPlanTemplateReviewModerationStatus,
+  FlightPlanTemplateStatus,
+} from './entities/flight-plan-template.enums';
 import { FlightPlanTemplateRating } from './entities/flight-plan-template-rating.entity';
 import { FlightPlanTemplateReview } from './entities/flight-plan-template-review.entity';
 import { FlightPlanTemplate } from './entities/flight-plan-template.entity';
-import { FlightPlanTemplateNotFoundException } from './flight-plan-template.exceptions';
+import {
+  FlightPlanTemplateNotFoundException,
+  FlightPlanTemplateReviewRemovedException,
+} from './flight-plan-template.exceptions';
 
 const fallbackReviewerDisplayName = 'Người dùng SkyRoute';
 
@@ -84,6 +90,9 @@ export class FlightPlanTemplateReviewService {
         'hasConfirmedUsage',
       )
       .setParameter('confirmedStatus', FlightLogQualityStatus.CONFIRMED);
+    query.andWhere('review.moderation_status = :visibleReviewStatus', {
+      visibleReviewStatus: FlightPlanTemplateReviewModerationStatus.VISIBLE,
+    });
 
     const direction = input.sort === 'OLDEST' ? 'ASC' : 'DESC';
     const [total, rows] = await Promise.all([
@@ -111,7 +120,15 @@ export class FlightPlanTemplateReviewService {
         userId: principal.userId,
       });
       if (rating === null) return;
-      await manager.getRepository(FlightPlanTemplateReview).delete({ ratingId: rating.id });
+      const review = await manager.getRepository(FlightPlanTemplateReview).findOneBy({
+        ratingId: rating.id,
+      });
+      if (review?.moderationStatus === FlightPlanTemplateReviewModerationStatus.REMOVED) {
+        throw new FlightPlanTemplateReviewRemovedException();
+      }
+      if (review !== null) {
+        await manager.getRepository(FlightPlanTemplateReview).delete({ id: review.id });
+      }
     });
   }
 
@@ -126,6 +143,9 @@ export class FlightPlanTemplateReviewService {
     if (reviewBody === null) {
       if (existing !== null) await reviews.delete({ id: existing.id });
       return null;
+    }
+    if (existing?.moderationStatus === FlightPlanTemplateReviewModerationStatus.REMOVED) {
+      throw new FlightPlanTemplateReviewRemovedException();
     }
     const review = existing ?? reviews.create({ ratingId: rating.id });
     review.body = reviewBody;
@@ -145,6 +165,8 @@ export class FlightPlanTemplateReviewService {
       body: review.body,
       createdAt: review.createdAt,
       id: review.id,
+      moderationStatus: review.moderationStatus,
+      moderationReason: review.moderationReason,
       updatedAt: review.updatedAt,
     };
   }

@@ -49,6 +49,7 @@ import { FlightPlanTemplateMediaGallery } from './flight-plan-template-media-gal
 import { FlightPlanTemplateMediaManager } from './flight-plan-template-media-manager';
 import { FlightPlanTemplateRatingPanel } from './flight-plan-template-rating-panel';
 import { FlightPlanTemplateReviewList } from './flight-plan-template-review-list';
+import { FlightPlanTemplateReportDialog } from './flight-plan-template-report-dialog';
 
 const linkButtonClassName = buttonStyles();
 const primaryLinkClassName = buttonStyles({ variant: 'primary' });
@@ -212,6 +213,9 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
         </div>
         <div className="flex flex-wrap gap-2">
           <FlightPlanTemplateSaveButton template={template} />
+          {template.isOwner || template.status !== 'PUBLISHED' ? null : (
+            <FlightPlanTemplateReportDialog templateId={template.id} />
+          )}
           {canUse ? (
             <Link
               className={primaryLinkClassName}
@@ -251,6 +255,16 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
         </div>
       </header>
 
+      {template.isOwner && template.status === 'HIDDEN' ? (
+        <div className="border-l-4 border-l-warning bg-muted/40 p-4" role="status">
+          <p className="font-medium">Máº«u Ä‘ang bá»‹ áº©n khá»i thÆ° viá»‡n cÃ´ng khai.</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {template.moderation?.reason ??
+              'HÃ£y ráº£ soÃ¡t ná»™i dung. Chá»‰ quáº£n trá»‹ viÃªn cÃ³ thá»ƒ khÃ´i phá»¥c máº«u.'}
+          </p>
+        </div>
+      ) : null}
+
       {template.isOwner ? null : (
         <div className="border-l-4 border-l-primary bg-muted/40 p-4 text-sm">
           <p className="font-medium">Mẫu công khai chỉ là điểm bắt đầu.</p>
@@ -264,7 +278,11 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
       <FlightPlanTemplateRatingPanel template={template} />
 
       {template.status !== 'PUBLISHED' ? null : (
-        <FlightPlanTemplateReviewList reviewCount={template.reviewCount} templateId={template.id} />
+        <FlightPlanTemplateReviewList
+          myReviewId={template.myReview?.id}
+          reviewCount={template.reviewCount}
+          templateId={template.id}
+        />
       )}
 
       {template.isOwner ? (

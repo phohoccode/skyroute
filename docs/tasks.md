@@ -467,6 +467,24 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Hoàn thành khi:** Review là optional extension duy nhất của Rating; eligibility/version/confirmed/privacy/delete/count semantics đúng; public list và editor accessible; không N+1/cartesian/cache leak; migration/runtime/tests/build đạt gate; không triển khai report/moderation/recommendation.
 
+# M25 — Template Report + Admin Moderation (Giai đoạn 2 Phase 4C)
+
+**Depends on:** source implementation `M16-M24`, Admin RBAC/AuditLog, Redis security rate limiter và canonical Template/Review visibility. Browser/M15 evidence còn mở không chặn Phase 4C đã được change management phê duyệt.
+**Ngoài phạm vi:** auto/AI moderation, anonymous report, appeal/notification, strike/trust score, user ban/Moderator role mới, creator reply/helpful vote, Rating-only/media/POI report riêng, public moderation history, recommendation/ranking/trending/nearby và Phase 5.
+
+- [x] [P0] `M25.1` Audit docs/source/baseline; khóa report != moderation, HIDDEN/Review states, privacy, ownership, metrics, stale-use, rate-limit và audit policy; cập nhật canonical docs trước code.
+- [x] [P0] `M25.2` Tạo migration/entity forward-only cho report FK chặt, one-OPEN concurrency guard, Review moderation state và Template moderation metadata; không fake report/hide hoặc mất history.
+- [x] [P0] `M25.3` Implement authenticated Template/Review report commands với target/owner/author validation, taxonomy/details, duplicate race protection, re-report policy và Redis rate limit.
+- [x] [P0] `M25.4` Implement Admin queue/detail grouped, bounded, paginated/filterable với target changed/unavailable context và DTO privacy không N+1.
+- [x] [P0] `M25.5` Implement transactional Admin hide/restore Template, resolve/dismiss report, owner bypass/stale-use guards, required AuditLog và deterministic concurrency.
+- [x] [P0] `M25.6` Implement transactional Admin hide/restore/remove Review, author remediation không tự restore, rating preservation, visible-only review count/query và creator anti-retaliation.
+- [x] [P0] `M25.7` Implement user report dialogs, owner/reviewer moderation presentation, error/pending/success/a11y/responsive states và scoped Template/Review cache behavior.
+- [x] [P0] `M25.8` Implement Admin moderation route/queue/detail/actions/confirmations, URL filters/pagination, account-isolated cache và responsive/accessibility states trong existing Admin shell.
+- [x] [P0] `M25.9` Bổ sung migration/API/Web/security/concurrency/regression tests cho report, queue, moderation, audit, privacy, metrics/data preservation, stale client, cache và Phase 1B-4B invariants.
+- [x] [P0] `M25.10` Chạy runtime cross-user/Admin verifier, migration/check, full validation/build/verifiers/browser QA nếu khả dụng, cập nhật evidence, đối chiếu acceptance criteria và dừng trước Phase 5.
+
+**Hoàn thành khi:** report authenticated/validated/unique/rate-limited nhưng không auto-hide; Admin-only moderation và audit transaction đúng; HIDDEN/Review visibility, restore, privacy, stale-use, metrics/data preservation, concurrency, query/cache/UI states đạt gate; migration/runtime/tests/build/QA pass hoặc limitation môi trường được ghi rõ; Phase 5 không được triển khai.
+
 # Task đầu tiên đề xuất
 
 `M0.1 — Khởi tạo workspace cho apps/web và apps/api` là task đầu tiên.
