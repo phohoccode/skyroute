@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource, type EntityManager } from 'typeorm';
 
 import type { AuthenticatedPrincipal } from '@api/common/auth/authenticated-principal';
+import { StructuredLoggerService } from '@api/common/logging/structured-logger.service';
 import type { TemplateMediaSettings } from '@api/config/template-media.config';
 
 import type {
@@ -42,6 +43,7 @@ export class FlightPlanTemplateMediaService {
     private readonly processor: TemplateImageProcessor,
     private readonly read: FlightPlanTemplateMediaReadService,
     private readonly storage: TemplateMediaStorageService,
+    private readonly logger: StructuredLoggerService,
   ) {
     this.settings = config.getOrThrow<TemplateMediaSettings>('templateMedia');
   }
@@ -62,8 +64,9 @@ export class FlightPlanTemplateMediaService {
       mimeType: file.mimetype,
     });
     const stored = await this.storage.put(templateId, image);
+    let media: FlightPlanTemplateMedia;
     try {
-      const media = await this.dataSource.transaction(async (manager) => {
+      media = await this.dataSource.transaction(async (manager) => {
         await this.loadOwnedMutable(manager, templateId, principal.userId, true);
         const repository = manager.getRepository(FlightPlanTemplateMedia);
         const count = await repository.countBy({ templateId });
@@ -91,11 +94,15 @@ export class FlightPlanTemplateMediaService {
           }),
         );
       });
-      return this.read.toMediaResponse(media);
     } catch (error) {
-      await this.storage.delete([stored.cardStorageKey, stored.fullStorageKey]);
+      await this.cleanupStoredObjects(
+        [stored.cardStorageKey, stored.fullStorageKey],
+        templateId,
+        'upload-rollback',
+      );
       throw error;
     }
+    return this.read.toMediaResponse(media);
   }
 
   public async update(
@@ -177,7 +184,29 @@ export class FlightPlanTemplateMediaService {
       await manager.getRepository(FlightPlanTemplateMedia).remove(item);
       return [item.cardStorageKey, item.fullStorageKey] as const;
     });
-    await this.storage.delete(keys);
+    await this.cleanupStoredObjects(keys, templateId, 'delete-after-commit', mediaId);
+  }
+
+  private async cleanupStoredObjects(
+    keys: readonly string[],
+    templateId: string,
+    operation: 'delete-after-commit' | 'upload-rollback',
+    mediaId?: string,
+  ): Promise<void> {
+    try {
+      await this.storage.delete(keys);
+    } catch (error: unknown) {
+      this.logger.warn(
+        'Template media object cleanup failed',
+        {
+          errorType: error instanceof Error ? error.name : typeof error,
+          ...(mediaId === undefined ? {} : { mediaId }),
+          operation,
+          templateId,
+        },
+        FlightPlanTemplateMediaService.name,
+      );
+    }
   }
 
   private async assertOwnedMutable(templateId: string, ownerId: string): Promise<void> {

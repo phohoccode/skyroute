@@ -13,6 +13,7 @@ import {
 } from '../src/config/object-storage.client';
 import { environmentFilePaths, parseApplicationEnvironment } from '../src/config/environment';
 import type { TemplateMediaSettings } from '../src/config/template-media.config';
+import type { StructuredLoggerService } from '../src/common/logging/structured-logger.service';
 import { createDatabaseOptions } from '../src/database/database.config';
 import type { FlightPlanTemplateMediaResponse } from '../src/modules/flight-plan-templates/dto/flight-plan-template.response';
 import {
@@ -134,6 +135,7 @@ async function run(): Promise<void> {
       new TemplateImageProcessor(config),
       read,
       storage,
+      { warn: () => undefined } as unknown as StructuredLoggerService,
     );
     const ownerPrincipal = { role: UserRole.USER, sessionId: 'm21-owner', userId: owner.id };
     const viewerPrincipal = { role: UserRole.USER, sessionId: 'm21-viewer', userId: viewer.id };

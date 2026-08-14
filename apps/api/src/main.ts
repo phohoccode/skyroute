@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from '@api/app.module';
 import { configureApiApplication } from '@api/bootstrap';
+import { StructuredLoggerService } from '@api/common/logging/structured-logger.service';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
@@ -9,7 +10,13 @@ async function bootstrap(): Promise<void> {
 
   app.enableShutdownHooks();
   await app.listen(config.port);
-  console.log(`API is running on port ${config.port} in ${config.nodeEnvironment} mode`);
+  app
+    .get(StructuredLoggerService)
+    .log(
+      'API started',
+      { nodeEnvironment: config.nodeEnvironment, port: config.port },
+      'Bootstrap',
+    );
 }
 
 void bootstrap();
