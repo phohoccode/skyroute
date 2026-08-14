@@ -47,6 +47,7 @@ import { FlightPlanTemplateSaveButton } from './flight-plan-template-save-button
 import { FlightPlanTemplateVersionPanel } from './flight-plan-template-version-panel';
 import { FlightPlanTemplateMediaGallery } from './flight-plan-template-media-gallery';
 import { FlightPlanTemplateMediaManager } from './flight-plan-template-media-manager';
+import { FlightPlanTemplateRatingPanel } from './flight-plan-template-rating-panel';
 
 const linkButtonClassName = buttonStyles();
 const primaryLinkClassName = buttonStyles({ variant: 'primary' });
@@ -196,7 +197,9 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
               <dd>{formatTemplateDuration(template.routeSummary.durationSeconds)}</dd>
             </div>
             <FlightPlanTemplateMetrics
+              averageRating={template.averageRating}
               confirmedFlightCount={template.confirmedFlightCount}
+              ratingCount={template.ratingCount}
               saveCount={template.saveCount}
               useCount={template.useCount}
             />
@@ -256,6 +259,8 @@ export function FlightPlanTemplateDetailPage({ templateId }: Readonly<{ template
           </p>
         </div>
       )}
+
+      <FlightPlanTemplateRatingPanel template={template} />
 
       {template.isOwner ? (
         <FlightPlanTemplateMediaManager template={template} />

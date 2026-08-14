@@ -75,6 +75,7 @@ vi.mock('@web/lib/map/maplibre-loader', () => ({
 
 function template(id: string, name: string): FlightPlanTemplateListItem {
   return {
+    averageRating: null,
     author: { displayName: 'Tác giả' },
     category: 'SCENIC',
     confirmedFlightCount: 2,
@@ -86,6 +87,7 @@ function template(id: string, name: string): FlightPlanTemplateListItem {
     location: null,
     name,
     publishedAt: '2026-08-01T00:00:00.000Z',
+    ratingCount: 0,
     poiCount: 0,
     reservePercent: '20.00',
     saveCount: 0,

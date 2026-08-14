@@ -167,6 +167,7 @@ vai trò đến `/forbidden`.
 | F23 | Platform  | Shared UI/accessibility/responsive          | Có    | Có    | Có       | Không áp dụng | Không         | Không  | Có   | Hoàn chỉnh và có test                                     |
 | F24 | Planning  | Flight Plan Template, library, POI và media | Có    | Có    | Có       | Có            | Có            | Không  | Có   | Hoàn chỉnh và có runtime test                             |
 | F25 | Evidence  | Template confirmed-flight usage             | Có    | Có    | Có       | Có            | Derived/index | Không  | Có   | Hoàn chỉnh và có runtime test                             |
+| F26 | Community | Template rating model và eligibility        | Có    | Có    | Có       | Có            | Derived/index | Không  | Có   | Hoàn chỉnh và có runtime test                             |
 
 ### Các chuỗi end-to-end
 

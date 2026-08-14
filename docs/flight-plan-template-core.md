@@ -154,3 +154,19 @@ Phase 3C đã được triển khai end-to-end bằng migration forward-only `Ad
 Runtime verifier trên MySQL thật xác minh các chuyển tiếp `0 → use-only → incomplete → confirmed`, duplicate logs không double-count, invalid/non-template không tăng metric, V1/V2 tách biệt, archived log bị loại và archived plan vẫn giữ historical evidence. Verifier đồng thời kiểm tra index bằng `SHOW INDEX`, query plan bằng `EXPLAIN` và tự xóa database fixture tạm.
 
 Validation cuối đạt Prettier, lint, strict type-check, 601 API tests, 628 Web tests, production build, migration show/check, verifier M22 gồm 31 API + 68 Web focused tests và visual-consistency verifier 139 tests. Internal-code verifier pass. Browser QA không chạy vì môi trường không cung cấp browser binding; Web/API startup đã được xác minh. Hai verifier repository ngoài phạm vi M22 vẫn fail đúng baseline: language verifier ở Admin Safety Rule với từ `occurrences`, và status-badge verifier ở Admin Safety Rule/Route Map.
+
+## Phase 4A — Rating Model & Eligibility
+
+Phase 4A thêm một ý kiến 1-5 sao cho mỗi user/template. Eligibility chỉ phát sinh sau khi user đã persist Flight Plan với provenance Template + immutable Version; Save, xem detail hoặc hủy wizard không đủ điều kiện. Owner không tự rating và create/update chỉ dùng Template `PUBLISHED`.
+
+Rating lưu exact version user đã dùng nhưng uniqueness vẫn là `(user, template)`, nên mỗi user chỉ đóng góp một phiếu. Version user dùng gần nhất là default; client chỉ được chọn eligible version. Publish version mới không rewrite provenance rating cũ hoặc reset Template aggregate.
+
+`averageRating` và `ratingCount` derive bằng `AVG/COUNT`; zero rating dùng average null. Public API không trả rater identity/individual scores. Confirmed Flight Log không bắt buộc để rating và chỉ cung cấp `hasConfirmedFlight` theo predicate Phase 3C.
+
+UI đánh giá route usefulness/description quality, không phải mức an toàn hoặc phê duyệt bay. Rating không tham gia Restricted Zones, weather, Safety Rules, Drone/Battery, READY hay Analysis. Review text, moderation và recommendation tiếp tục deferred.
+
+Phase 4A đã được triển khai end-to-end bằng migration forward-only `CreateFlightPlanTemplateRatings1784560000000`, `FlightPlanTemplateRatingService`, PUT/DELETE own rating, aggregate độc lập và detail context trong một request. Discovery chỉ nhận average/count; detail không expose rater identity, plan/log ID hoặc rating của user khác.
+
+Runtime verifier M23 trên MySQL database tạm chứng minh never-used/owner/version spoof bị chặn, race cùng user chỉ tạo một row, update không tăng count, hai consumer cho aggregate đúng, confirmed log chỉ đổi credibility metadata, V2 đổi provenance rating nhưng không đổi uniqueness, unpublish giữ rating, delete vẫn hoạt động khi unavailable, republish khôi phục aggregate, index/EXPLAIN đúng và fixture được cleanup. Migration đã chạy trên development database và `migration:check` không còn pending.
+
+Validation cuối đạt Prettier, lint, strict type-check, 614 API tests, 633 Web tests, production build, M23 verifier 47 API + 38 Web focused tests, visual-consistency verifier 139 tests, form validation audit và internal-code verifier. Web/API runtime trả HTTP 200. Browser QA không chạy vì browser binding không khả dụng. Hai verifier repository ngoài phạm vi M23 vẫn fail đúng baseline: language verifier tại Admin Safety Rule với identifier `occurrences`, dialog architecture verifier tại shared FileDropzone; rating UI không tạo violation mới. Phase 4B review/moderation/recommendation chưa được triển khai.

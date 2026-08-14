@@ -11,12 +11,14 @@ import { FlightPlanTemplateMedia } from './entities/flight-plan-template-media.e
 import { FlightPlanTemplateVersion } from './entities/flight-plan-template-version.entity';
 import { FlightPlanTemplateVersionWaypoint } from './entities/flight-plan-template-version-waypoint.entity';
 import { SavedFlightPlanTemplate } from './entities/saved-flight-plan-template.entity';
+import { FlightPlanTemplateRating } from './entities/flight-plan-template-rating.entity';
 import { FlightPlanTemplatesController } from './flight-plan-templates.controller';
 import { FlightPlanTemplateLibraryService } from './flight-plan-template-library.service';
 import { FlightPlanTemplateVersionService } from './flight-plan-template-version.service';
 import { FlightPlanTemplatesService } from './flight-plan-templates.service';
 import { FlightPlanTemplateMediaService } from './flight-plan-template-media.service';
 import { FlightPlanTemplateMediaReadService } from './flight-plan-template-media-read.service';
+import { FlightPlanTemplateRatingService } from './flight-plan-template-rating.service';
 import { TemplateImageProcessor } from './template-image-processor.service';
 import { TemplateMediaStorageService } from './template-media-storage.service';
 import type { TemplateMediaSettings } from '@api/config/template-media.config';
@@ -43,6 +45,7 @@ import type { TemplateMediaSettings } from '@api/config/template-media.config';
       FlightPlanTemplateMedia,
       FlightPlanTemplateVersion,
       FlightPlanTemplateVersionWaypoint,
+      FlightPlanTemplateRating,
       SavedFlightPlanTemplate,
     ]),
   ],
@@ -53,6 +56,7 @@ import type { TemplateMediaSettings } from '@api/config/template-media.config';
     FlightPlanTemplatesService,
     FlightPlanTemplateMediaService,
     FlightPlanTemplateMediaReadService,
+    FlightPlanTemplateRatingService,
     TemplateImageProcessor,
     TemplateMediaStorageService,
   ],

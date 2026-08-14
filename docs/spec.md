@@ -919,6 +919,39 @@ VÀ THIẾT KẾ UI/UX**
 9. Runtime evidence chứng minh create plan, unconfirmed/invalid/confirmed/duplicate-log và version behavior; migration/check, tests, build và verifiers pass.
 10. Dừng trước Phase 4; không triển khai rating, review, comment, moderation hoặc recommendation.
 
+### 4.13.7. Rating Model & Eligibility — Phase 4A
+
+**Mức ưu tiên:** Giai đoạn 2 - Phase 4A được phê duyệt riêng | **Mục tiêu:** Cho phép user đã thực sự tạo Flight Plan từ Template đóng góp một đánh giá 1-5 sao có provenance version, aggregate công khai và không mang ý nghĩa an toàn.
+
+| Hạng mục | Yêu cầu |
+|---|---|
+| Eligibility | User chỉ được rating khi có Flight Plan persisted thuộc chính mình với `sourceTemplateId` và `sourceTemplateVersionId` hợp lệ. Xem detail, Save, mở hoặc hủy wizard không đủ điều kiện. |
+| Confirmed usage | Flight Log `CONFIRMED` không bắt buộc để rating. Eligibility trả `hasConfirmedFlight` theo canonical Phase 3C để mô tả bằng chứng sử dụng, không tự sinh/chỉnh score và không phải safety verification. |
+| Ownership | Owner không được rating Template của chính mình. `userId` luôn lấy từ authenticated principal; client không gửi owner, aggregate hoặc identity. |
+| Availability | Chỉ Template `PUBLISHED` cho create/update rating. Rating cũ được giữ khi unpublish/archive; user vẫn được xóa rating của chính mình. Republish khôi phục aggregate cũ. |
+| Uniqueness | Mỗi `(userId, templateId)` có tối đa một rating. Update score/version không tăng count; double submit không tạo row thứ hai. |
+| Version | Rating lưu `templateVersionId` mà user đã thực sự dùng. Default là version user dùng gần nhất; client chỉ chọn trong eligible versions. Publish version mới không rewrite rating cũ. |
+| Score | Input là integer 1-5; không half-star hoặc multi-dimensional rating. Rating là ý kiến về chất lượng route, tính hữu ích và độ chính xác của mô tả. |
+| Aggregate | `averageRating = AVG(score)` và `ratingCount = COUNT(*)` derive từ relation, không materialized counter. Zero rating trả `averageRating = null`, `ratingCount = 0`; frontend hiển thị số thích nghi locale. |
+| Privacy | Public summary/detail chỉ trả average/count. Không trả danh tính, email, danh sách rater, individual score của user khác hoặc Flight Plan/Flight Log ID. |
+| UX | Discovery card hiển thị một star icon + average/count hoặc “Chưa có đánh giá”. Detail hiển thị aggregate, eligibility, my rating, eligible version và star radiogroup keyboard-accessible; edit/delete có loading/error/confirmation. |
+| Safety | Rating không được gọi là độ an toàn, trusted/certified route hoặc approval; không tham gia Analysis, READY, Restricted Zones, weather, terrain, Safety Rules hay Drone/Battery validation. |
+
+**Ngoài phạm vi Phase 4A:** review text/title/card, comment/reply, creator response, helpful vote/like, report, moderation/admin queue, rating histogram, achievement/badge, notification, recommendation/ranking/trending, marketplace và public rater profile.
+
+**Tiêu chí nghiệm thu Phase 4A:**
+
+1. Migration/entity có score 1-5, unique user/template, FK template/version/user và index đúng access pattern.
+2. Never-used và wizard-cancel không eligible; persisted Flight Plan provenance eligible; owner/unused version/direct IDOR bị chặn ở backend.
+3. Create/update/delete rating đúng one-row semantics; update không tăng count, delete recompute aggregate và duplicate request không tạo row trùng.
+4. Aggregate average/count đúng, zero average null, không bị Cartesian inflation với Save/Use/Confirmed metrics và không N+1 ở list.
+5. Rating lưu exact used version; version mới không rewrite provenance hoặc reset Template aggregate; UI không gán aggregate historical cho current version.
+6. Confirmed Flight không bắt buộc, chỉ thay đổi credibility metadata; không tự đổi rating.
+7. Public DTO không rò rater identity/private usage; account switch không leak my rating/eligibility/cache.
+8. Discovery/detail UI, loading/error/ineligible/edit/delete, responsive, keyboard, radiogroup semantics và copy tiếng Việt đạt gate.
+9. Runtime cross-user chứng minh eligibility, CRUD, aggregate, V1/V2, unpublish/republish, privacy và cleanup; migration/check, tests, build và verifiers pass.
+10. Rating không thay đổi Analysis/Restricted Zones/weather/Safety Rules/Drone/Battery; dừng trước Phase 4B.
+
 # 5. Luồng nghiệp vụ tổng thể
 
 ## 5.1 Luồng tạo và đánh giá kế hoạch bay

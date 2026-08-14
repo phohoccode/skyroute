@@ -11,6 +11,7 @@ import {
   setFlightPlanTemplateCoverSchema,
   updateFlightPlanTemplateMediaSchema,
   uploadFlightPlanTemplateMediaSchema,
+  putFlightPlanTemplateRatingSchema,
 } from '@api/modules/flight-plan-templates/dto/flight-plan-template.dto';
 import {
   FlightPlanTemplateCategory,
@@ -197,6 +198,20 @@ describe('flight plan template DTOs', () => {
       mediaIds: ['3', '2', '1'],
     });
     expect(reorderFlightPlanTemplateMediaSchema.safeParse({ mediaIds: ['1', '1'] }).success).toBe(
+      false,
+    );
+  });
+
+  it('accepts only an integer 1-5 rating and optional canonical version id', () => {
+    expect(putFlightPlanTemplateRatingSchema.parse({ score: 5 })).toEqual({ score: 5 });
+    expect(putFlightPlanTemplateRatingSchema.parse({ score: 3, templateVersionId: '12' })).toEqual({
+      score: 3,
+      templateVersionId: '12',
+    });
+    expect(putFlightPlanTemplateRatingSchema.safeParse({ score: 0 }).success).toBe(false);
+    expect(putFlightPlanTemplateRatingSchema.safeParse({ score: 6 }).success).toBe(false);
+    expect(putFlightPlanTemplateRatingSchema.safeParse({ score: 4.5 }).success).toBe(false);
+    expect(putFlightPlanTemplateRatingSchema.safeParse({ score: 5, userId: '99' }).success).toBe(
       false,
     );
   });

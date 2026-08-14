@@ -17,6 +17,8 @@ import type {
   UpdateFlightPlanTemplateWaypointPoiInput,
   FlightPlanTemplateMedia,
   UpdateFlightPlanTemplateMediaInput,
+  PutFlightPlanTemplateRatingInput,
+  FlightPlanTemplateRatingMutationResponse,
 } from '../types';
 
 export const flightPlanTemplateQueryKeys = {
@@ -216,6 +218,25 @@ export function unsaveFlightPlanTemplate(
   return request<Readonly<{ saved: false }>>(`/flight-plan-templates/${id}/save`, {
     method: 'DELETE',
   });
+}
+
+export function putFlightPlanTemplateRating(
+  request: RequestWithSession,
+  id: string,
+  input: PutFlightPlanTemplateRatingInput,
+): Promise<FlightPlanTemplateRatingMutationResponse> {
+  return request<FlightPlanTemplateRatingMutationResponse>(`/flight-plan-templates/${id}/rating`, {
+    body: JSON.stringify(input),
+    headers: JSON_REQUEST_HEADERS,
+    method: 'PUT',
+  });
+}
+
+export function removeFlightPlanTemplateRating(
+  request: RequestWithSession,
+  id: string,
+): Promise<void> {
+  return request<void>(`/flight-plan-templates/${id}/rating`, { method: 'DELETE' });
 }
 
 export function getFlightPlanTemplateVersions(

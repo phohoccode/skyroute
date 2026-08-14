@@ -758,3 +758,34 @@ API tests khóa metric semantics, summary/detail equality, deterministic paginat
 - API tests phủ zero/use-only/incomplete/invalid/confirmed/duplicate-log/distinct-plan/non-template/version V1-V2/privacy/provenance và aggregate SQL. Migration verifier kiểm tra index mới.
 - Web tests phủ card/detail/version wording, zero/positive counts, disclaimer, no certification semantics và cache invalidation sau confirm/invalid.
 - Runtime verifier dùng MySQL development fixture biệt lập để chứng minh count transitions và cleanup; full format/lint/typecheck/tests/build/verifiers/browser QA nếu khả dụng phải được ghi bằng chứng. Sau Phase 3C dừng trước Phase 4 rating/review/comment/moderation/recommendation.
+
+### 15.34 Phase 4A rating schema và lifecycle
+
+- Tạo `flight_plan_template_ratings` với `BIGINT UNSIGNED` id/template/version/user, `TINYINT UNSIGNED` score, `DATETIME(3)` timestamps, unique `(user_id, template_id)`, check 1-5 và FK `RESTRICT` để giữ provenance.
+- Index unique đã phục vụ user/template lookup; bổ sung `(template_id, score)` cho aggregate và `template_version_id` cho provenance. Không tạo counter trên Template hoặc snapshot identity.
+- Rating cũ giữ khi Template unpublish/archive. Create/update chỉ cho `PUBLISHED`; delete by current user luôn cho phép khi row tồn tại.
+
+### 15.35 Phase 4A eligibility và authorization
+
+- `FlightPlanTemplateRatingService` là source duy nhất cho eligibility. Service dùng bounded aggregate/EXISTS trên Flight Plan current user theo exact template/version; không load geometry/waypoints.
+- Response context gồm `canRate`, reason tối thiểu `NOT_USED|OWN_TEMPLATE|TEMPLATE_NOT_AVAILABLE`, `hasUsedTemplate`, `hasConfirmedFlight`, eligible versions theo `MAX(flight_plan.created_at)` và current `myRating`.
+- Confirmed metadata reuse predicate Phase 3C: active `CONFIRMED` Flight Log gắn eligible plan. Không yêu cầu confirmed để rate và không duplicate confirmation rules.
+- PUT derive user từ principal, validate score/version, lock Template, recheck `PUBLISHED`, owner policy và exact used version. Unique constraint + transaction chống duplicate. DELETE không nhận ratingId nên giảm IDOR surface.
+
+### 15.36 Phase 4A aggregate và API
+
+- Mở rộng Template metric query hiện có bằng independent correlated subquery `AVG(score)`/`COUNT(*)`; không join ratings với Save/FlightPlan/FlightLog để tránh Cartesian multiplication.
+- Summary DTO thêm `averageRating: number | null`, `ratingCount: number`. Detail thêm authenticated `myRating` và `ratingEligibility`; không expose user IDs, individual rating của người khác hoặc private plan/log data.
+- API dùng `PUT /flight-plan-templates/:id/rating` cho create/update idempotent và `DELETE /flight-plan-templates/:id/rating` cho own rating. Detail hiện có gộp aggregate/context để tránh ba request detail/eligibility/my-rating.
+
+### 15.37 Phase 4A frontend và cache
+
+- Shared summary presenter hiển thị `★ average (count)` hoặc “Chưa có đánh giá”; không render eligibility trên card. Detail compose feature-local rating panel thay vì phình component orchestration hiện có.
+- Rating input dùng semantic radiogroup 1-5 sao, label tiếng Việt, version selector chỉ gồm eligible versions, submit lock, inline/form error và delete confirmation. Copy nêu rating không phản ánh an toàn/pháp lý.
+- Rating mutation invalidates public/mine/saved/detail và rating-bearing cache. Template cache vốn auth-sensitive nên session change xóa myRating/eligibility; không invalidate Flight Plan/Analysis.
+
+### 15.38 Phase 4A testing và review gate
+
+- Migration/API tests phủ constraints, CRUD/idempotency/race, owner/unused/version spoof/status, aggregate precision/zero/privacy, multi-user, V1/V2 và confirmed metadata.
+- Web tests phủ summary zero/positive, eligibility reasons, accessible star input, create/edit/delete/version context, cache/account isolation, error/loading và no safety semantics.
+- Runtime verifier dùng creator + hai consumer trong MySQL tạm: never-used, persisted use, rate/update, second user, delete, confirmed metadata, publish V2, unpublish/republish, privacy/query plan và cleanup. Chạy full validation/build/verifiers/browser QA nếu khả dụng; sau Phase 4A dừng trước review text/moderation/recommendation.

@@ -29,6 +29,13 @@ export const flightPlanTemplateVersionIdSchema = flightPlanIdSchema;
 export const flightPlanTemplateWaypointIdSchema = flightPlanIdSchema;
 export const flightPlanTemplateMediaIdSchema = flightPlanIdSchema;
 
+export const putFlightPlanTemplateRatingSchema = z
+  .object({
+    score: z.number().int().min(1).max(5),
+    templateVersionId: flightPlanTemplateVersionIdSchema.optional(),
+  })
+  .strict();
+
 const templateMediaAltTextSchema = z.string().trim().min(1).max(300);
 const templateMediaCaptionSchema = z
   .string()
@@ -183,6 +190,7 @@ export type FlightPlanTemplateId = z.output<typeof flightPlanTemplateIdSchema>;
 export type FlightPlanTemplateVersionId = z.output<typeof flightPlanTemplateVersionIdSchema>;
 export type FlightPlanTemplateWaypointId = z.output<typeof flightPlanTemplateWaypointIdSchema>;
 export type FlightPlanTemplateMediaId = z.output<typeof flightPlanTemplateMediaIdSchema>;
+export type PutFlightPlanTemplateRatingDto = z.output<typeof putFlightPlanTemplateRatingSchema>;
 export type ListFlightPlanTemplatesDto = z.output<typeof listFlightPlanTemplatesSchema>;
 export type UpdateFlightPlanTemplateDto = z.output<typeof updateFlightPlanTemplateSchema>;
 export type UseFlightPlanTemplateDto = z.output<typeof useFlightPlanTemplateSchema>;

@@ -289,7 +289,9 @@ async function run(): Promise<void> {
     const metrics = () => loadTemplateMetrics(dataSource!.manager, template.id, creator.id);
 
     assert.deepEqual(await metrics(), {
+      averageRating: null,
       confirmedFlightCount: 0,
+      ratingCount: 0,
       saveCount: 0,
       savedByCurrentUser: false,
       useCount: 0,

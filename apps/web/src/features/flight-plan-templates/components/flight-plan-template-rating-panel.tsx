@@ -1,0 +1,239 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Star, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+
+import { FieldErrorMessage, FormLevelError } from '@web/components/shared/form-validation';
+import { ConfirmationDialog } from '@web/components/ui/alert-dialog';
+import { Button, buttonStyles } from '@web/components/ui/button';
+import { fieldControlStyles } from '@web/components/ui/form-controls';
+import { useAuth } from '@web/features/auth/hooks/use-auth';
+
+import {
+  flightPlanTemplateQueryKeys,
+  putFlightPlanTemplateRating,
+  removeFlightPlanTemplateRating,
+} from '../api/flight-plan-template-api';
+import { invalidateTemplateRating } from '../cache/flight-plan-template-cache';
+import { getFlightPlanTemplateErrorMessage } from '../errors/flight-plan-template-error-messages';
+import type { FlightPlanTemplate } from '../types';
+import {
+  flightPlanTemplateRatingSchema,
+  type FlightPlanTemplateRatingValues,
+} from '../validation/flight-plan-template-schemas';
+
+const useTemplateButtonClassName = buttonStyles({ variant: 'primary' });
+const scores = [1, 2, 3, 4, 5] as const;
+
+function eligibilityMessage(template: FlightPlanTemplate): string {
+  switch (template.ratingEligibility.reason) {
+    case 'OWN_TEMPLATE':
+      return 'Chủ sở hữu không thể đánh giá mẫu của chính mình.';
+    case 'TEMPLATE_NOT_AVAILABLE':
+      return 'Chỉ có thể thêm hoặc cập nhật đánh giá khi mẫu đang được công bố.';
+    case 'NOT_USED':
+      return 'Tạo và lưu một kế hoạch từ mẫu này để có thể đánh giá.';
+    default:
+      return '';
+  }
+}
+
+export function FlightPlanTemplateRatingPanel({
+  template,
+}: Readonly<{ template: FlightPlanTemplate }>) {
+  const { request } = useAuth();
+  const queryClient = useQueryClient();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const defaultVersionId =
+    template.myRating?.templateVersionId ??
+    template.ratingEligibility.eligibleVersions[0]?.versionId ??
+    '';
+  const form = useForm<FlightPlanTemplateRatingValues>({
+    defaultValues: { score: template.myRating?.score ?? 0, templateVersionId: defaultVersionId },
+    resolver: zodResolver(flightPlanTemplateRatingSchema),
+  });
+  useEffect(() => {
+    form.reset({
+      score: template.myRating?.score ?? 0,
+      templateVersionId:
+        template.myRating?.templateVersionId ??
+        template.ratingEligibility.eligibleVersions[0]?.versionId ??
+        '',
+    });
+  }, [form, template.myRating, template.ratingEligibility.eligibleVersions]);
+
+  const putMutation = useMutation({
+    mutationFn: (values: FlightPlanTemplateRatingValues) =>
+      putFlightPlanTemplateRating(request, template.id, values),
+    onSuccess: async (response) => {
+      queryClient.setQueryData<FlightPlanTemplate>(
+        flightPlanTemplateQueryKeys.detail(template.id),
+        (current) => (current === undefined ? current : { ...current, ...response }),
+      );
+      await invalidateTemplateRating(queryClient, template.id);
+    },
+    onError: (error: unknown) =>
+      form.setError('root', { message: getFlightPlanTemplateErrorMessage(error, 'rate') }),
+  });
+  const deleteMutation = useMutation({
+    mutationFn: () => removeFlightPlanTemplateRating(request, template.id),
+    onSuccess: async () => {
+      setConfirmDelete(false);
+      await invalidateTemplateRating(queryClient, template.id);
+    },
+  });
+  const rootError = form.formState.errors.root?.message;
+  const scoreError = form.formState.errors.score?.message;
+  const versionError = form.formState.errors.templateVersionId?.message;
+
+  return (
+    <section aria-labelledby="template-rating-heading" className="border-y py-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-semibold" id="template-rating-heading">
+            Đánh giá mẫu
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Đánh giá mức hữu ích của lộ trình và độ rõ ràng của mô tả.
+          </p>
+        </div>
+        <p className="text-sm font-medium">
+          {template.averageRating === null
+            ? 'Chưa có đánh giá'
+            : `${template.averageRating.toLocaleString('vi-VN', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}/5 từ ${template.ratingCount} lượt`}
+        </p>
+      </div>
+
+      {!template.ratingEligibility.canRate ? (
+        <div className="mt-4 text-sm">
+          <p>{eligibilityMessage(template)}</p>
+          {template.ratingEligibility.reason === 'NOT_USED' ? (
+            <Link
+              className={`${useTemplateButtonClassName} mt-3`}
+              href={`/flight-plan-templates/${template.id}/use`}
+            >
+              Dùng mẫu để tạo kế hoạch
+            </Link>
+          ) : null}
+        </div>
+      ) : (
+        <form
+          className="mt-4 max-w-xl space-y-4"
+          onSubmit={form.handleSubmit((values) => putMutation.mutate(values))}
+        >
+          {rootError === undefined ? null : <FormLevelError>{rootError}</FormLevelError>}
+          <fieldset
+            aria-describedby={scoreError === undefined ? undefined : 'template-rating-score-error'}
+          >
+            <legend className="text-sm font-medium">Số sao</legend>
+            <Controller
+              control={form.control}
+              name="score"
+              render={({ field }) => (
+                <div className="mt-2 flex gap-1">
+                  {scores.map((score) => (
+                    <label className="cursor-pointer" key={score}>
+                      <input
+                        checked={field.value === score}
+                        className="peer sr-only"
+                        name={field.name}
+                        onBlur={field.onBlur}
+                        onChange={() => field.onChange(score)}
+                        ref={field.ref}
+                        type="radio"
+                        value={score}
+                      />
+                      <span className="flex size-11 items-center justify-center border border-transparent peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+                        <Star
+                          aria-hidden="true"
+                          className={
+                            field.value >= score
+                              ? 'size-6 fill-warning text-warning-foreground'
+                              : 'size-6 text-muted-foreground'
+                          }
+                        />
+                        <span className="sr-only">{score} sao</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            />
+          </fieldset>
+          <FieldErrorMessage id="template-rating-score-error" message={scoreError} />
+
+          {template.ratingEligibility.eligibleVersions.length > 1 ? (
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="template-rating-version">
+                Phiên bản đã sử dụng
+              </label>
+              <select
+                aria-describedby={
+                  versionError === undefined ? undefined : 'template-rating-version-error'
+                }
+                aria-invalid={versionError === undefined ? undefined : true}
+                className={fieldControlStyles()}
+                id="template-rating-version"
+                {...form.register('templateVersionId')}
+              >
+                {template.ratingEligibility.eligibleVersions.map((version) => (
+                  <option key={version.versionId} value={version.versionId}>
+                    Phiên bản {version.versionNumber}
+                    {version.hasConfirmedFlight ? ' · có chuyến bay đã xác nhận' : ''}
+                  </option>
+                ))}
+              </select>
+              <FieldErrorMessage id="template-rating-version-error" message={versionError} />
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Phiên bản đã sử dụng: {template.ratingEligibility.eligibleVersions[0]?.versionNumber}
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              pending={putMutation.isPending}
+              pendingLabel="Đang lưu..."
+              type="submit"
+              variant="primary"
+            >
+              {template.myRating === null ? 'Gửi đánh giá' : 'Cập nhật đánh giá'}
+            </Button>
+            {template.myRating === null ? null : (
+              <Button onClick={() => setConfirmDelete(true)} type="button" variant="destructive">
+                <Trash2 aria-hidden="true" className="size-4" /> Xóa đánh giá
+              </Button>
+            )}
+          </div>
+        </form>
+      )}
+
+      <p className="mt-4 text-xs text-muted-foreground">
+        Đánh giá là ý kiến chủ quan và không phải chứng nhận an toàn hoặc phê duyệt bay.
+      </p>
+
+      <ConfirmationDialog
+        actionLabel="Xóa đánh giá"
+        description="Điểm đánh giá của bạn sẽ bị xóa và số liệu tổng hợp của mẫu sẽ được cập nhật."
+        intent="destructive"
+        onConfirm={() => deleteMutation.mutate()}
+        onOpenChange={setConfirmDelete}
+        open={confirmDelete}
+        pending={deleteMutation.isPending}
+        pendingLabel="Đang xóa..."
+        title="Xóa đánh giá mẫu?"
+      >
+        {deleteMutation.isError ? (
+          <p className="text-sm text-destructive" role="alert">
+            {getFlightPlanTemplateErrorMessage(deleteMutation.error, 'remove-rating')}
+          </p>
+        ) : null}
+      </ConfirmationDialog>
+    </section>
+  );
+}

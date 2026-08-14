@@ -132,6 +132,8 @@ export class FlightPlanTemplateLibraryService {
               metrics.usedByCurrentUser,
               templatePoiCountFromRaw(raw),
               metrics.confirmedFlightCount,
+              metrics.averageRating,
+              metrics.ratingCount,
             ),
             savedAt: savedAt instanceof Date ? savedAt : new Date(String(savedAt)),
           },
@@ -264,6 +266,8 @@ export class FlightPlanTemplateLibraryService {
                   true,
                   entry.poiCount,
                   entry.metrics.confirmedFlightCount,
+                  entry.metrics.averageRating,
+                  entry.metrics.ratingCount,
                 )
               : null,
           templateId,

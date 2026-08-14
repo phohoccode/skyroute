@@ -22,6 +22,7 @@ describe('flight plan template public response', () => {
       name: 'Public route',
       description: 'Reusable route',
       category: FlightPlanTemplateCategory.SCENIC,
+      averageRating: null,
       locationLabel: 'Ho Chi Minh City, Vietnam',
       locality: 'Ho Chi Minh City',
       region: 'Southern Vietnam',
@@ -30,7 +31,7 @@ describe('flight plan template public response', () => {
       publishedAt: new Date('2026-08-08T00:00:00.000Z'),
       createdAt: new Date('2026-08-07T00:00:00.000Z'),
       updatedAt: new Date('2026-08-08T00:00:00.000Z'),
-    } as FlightPlanTemplate;
+    } as unknown as FlightPlanTemplate;
     const version = {
       id: '40',
       templateId: '10',
@@ -78,6 +79,7 @@ describe('flight plan template public response', () => {
       savedByCurrentUser: false,
       usedByCurrentUser: false,
       poiCount: 0,
+      ratingCount: 0,
     });
     expect(response).not.toHaveProperty('sourceFlightPlanId');
     expect(response).not.toHaveProperty('ownerId');

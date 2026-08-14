@@ -11,6 +11,7 @@ import {
   invalidateTemplateWaypointPoi,
   invalidateTemplateMediaDetail,
   invalidateTemplateMediaPresentation,
+  invalidateTemplateRating,
 } from '@web/features/flight-plan-templates/cache/flight-plan-template-cache';
 
 describe('flight plan template cache invalidation', () => {
@@ -106,5 +107,18 @@ describe('flight plan template cache invalidation', () => {
       flightPlanTemplateQueryKeys.detail('template-1'),
     ]);
     expect(invalidatedKeys()).not.toContainEqual(flightPlanTemplateQueryKeys.usedAll);
+  });
+
+  it('invalidates every rating-bearing list and the authenticated detail only', async () => {
+    await invalidateTemplateRating(queryClient, 'template-1');
+    expect(invalidatedKeys()).toEqual([
+      flightPlanTemplateQueryKeys.publicAll,
+      flightPlanTemplateQueryKeys.mineAll,
+      flightPlanTemplateQueryKeys.savedAll,
+      flightPlanTemplateQueryKeys.usedAll,
+      flightPlanTemplateQueryKeys.detail('template-1'),
+    ]);
+    expect(invalidatedKeys()).not.toContainEqual(['flight-plans']);
+    expect(invalidatedKeys()).not.toContainEqual(['analyses']);
   });
 });

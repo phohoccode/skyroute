@@ -191,7 +191,9 @@ export function FlightPlanTemplateResults({
                       <dd>{formatTemplateDuration(template.routeSummary.durationSeconds)}</dd>
                     </div>
                     <FlightPlanTemplateMetrics
+                      averageRating={template.averageRating}
                       confirmedFlightCount={template.confirmedFlightCount}
+                      ratingCount={template.ratingCount}
                       saveCount={template.saveCount}
                       useCount={template.useCount}
                     />

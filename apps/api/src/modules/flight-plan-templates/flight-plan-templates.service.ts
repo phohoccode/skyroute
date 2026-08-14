@@ -172,6 +172,8 @@ export class FlightPlanTemplatesService {
         metrics.savedByCurrentUser,
         metrics.usedByCurrentUser,
         metrics.confirmedFlightCount,
+        metrics.averageRating,
+        metrics.ratingCount,
       );
     });
   }
@@ -201,6 +203,8 @@ export class FlightPlanTemplatesService {
         metrics.savedByCurrentUser,
         metrics.usedByCurrentUser,
         metrics.confirmedFlightCount,
+        metrics.averageRating,
+        metrics.ratingCount,
       );
     });
   }
@@ -332,6 +336,8 @@ export class FlightPlanTemplatesService {
             metrics.usedByCurrentUser,
             poiCount,
             metrics.confirmedFlightCount,
+            metrics.averageRating,
+            metrics.ratingCount,
           ),
         ];
       }),
@@ -455,6 +461,8 @@ export class FlightPlanTemplatesService {
       metrics.savedByCurrentUser,
       metrics.usedByCurrentUser,
       metrics.confirmedFlightCount,
+      metrics.averageRating,
+      metrics.ratingCount,
     );
   }
 

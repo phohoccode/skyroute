@@ -39,6 +39,7 @@ export type FlightPlanTemplateWaypointResponse = WaypointResponse &
   Readonly<{ poi: FlightPlanTemplatePoiResponse | null }>;
 
 export type FlightPlanTemplateListItemResponse = Readonly<{
+  averageRating: number | null;
   author: PublicFlightPlanTemplateAuthorResponse;
   category: FlightPlanTemplateCategory;
   confirmedFlightCount: number;
@@ -49,6 +50,7 @@ export type FlightPlanTemplateListItemResponse = Readonly<{
   isOwner: boolean;
   name: string;
   publishedAt: Date | null;
+  ratingCount: number;
   poiCount: number;
   reservePercent: string;
   location: Readonly<{
@@ -79,6 +81,45 @@ export type FlightPlanTemplateResponse = FlightPlanTemplateListItemResponse &
     waypoints: readonly FlightPlanTemplateWaypointResponse[];
   }>;
 
+export type FlightPlanTemplateRatingEligibilityReason =
+  'NOT_USED' | 'OWN_TEMPLATE' | 'TEMPLATE_NOT_AVAILABLE';
+
+export type FlightPlanTemplateRatingEligibleVersionResponse = Readonly<{
+  hasConfirmedFlight: boolean;
+  lastUsedAt: Date;
+  versionId: string;
+  versionNumber: number;
+}>;
+
+export type FlightPlanTemplateMyRatingResponse = Readonly<{
+  createdAt: Date;
+  score: number;
+  templateVersionId: string;
+  updatedAt: Date;
+  versionNumber: number;
+}>;
+
+export type FlightPlanTemplateRatingEligibilityResponse = Readonly<{
+  canRate: boolean;
+  eligibleVersions: readonly FlightPlanTemplateRatingEligibleVersionResponse[];
+  hasConfirmedFlight: boolean;
+  hasUsedTemplate: boolean;
+  reason: FlightPlanTemplateRatingEligibilityReason | null;
+}>;
+
+export type FlightPlanTemplateDetailResponse = FlightPlanTemplateResponse &
+  Readonly<{
+    myRating: FlightPlanTemplateMyRatingResponse | null;
+    ratingEligibility: FlightPlanTemplateRatingEligibilityResponse;
+  }>;
+
+export type FlightPlanTemplateRatingMutationResponse = Readonly<{
+  averageRating: number | null;
+  myRating: FlightPlanTemplateMyRatingResponse;
+  ratingCount: number;
+  ratingEligibility: FlightPlanTemplateRatingEligibilityResponse;
+}>;
+
 export function toFlightPlanTemplateListItemResponse(
   template: FlightPlanTemplate,
   version: FlightPlanTemplateVersion,
@@ -91,8 +132,11 @@ export function toFlightPlanTemplateListItemResponse(
   usedByCurrentUser = false,
   poiCount = 0,
   confirmedFlightCount = 0,
+  averageRating: number | null = null,
+  ratingCount = 0,
 ): FlightPlanTemplateListItemResponse {
   return {
+    averageRating,
     author: {
       displayName:
         authorDisplayName === null ||
@@ -110,6 +154,7 @@ export function toFlightPlanTemplateListItemResponse(
     description: template.description,
     status: template.status,
     publishedAt: template.publishedAt,
+    ratingCount,
     poiCount,
     reservePercent: version.reservePercent,
     location:
@@ -152,6 +197,8 @@ export function toFlightPlanTemplateResponse(
   savedByCurrentUser = false,
   usedByCurrentUser = false,
   confirmedFlightCount = 0,
+  averageRating: number | null = null,
+  ratingCount = 0,
 ): FlightPlanTemplateResponse {
   return {
     ...toFlightPlanTemplateListItemResponse(
@@ -166,6 +213,8 @@ export function toFlightPlanTemplateResponse(
       usedByCurrentUser,
       waypoints.filter((waypoint) => waypoint.poi !== null).length,
       confirmedFlightCount,
+      averageRating,
+      ratingCount,
     ),
     gallery: [],
     waypoints,

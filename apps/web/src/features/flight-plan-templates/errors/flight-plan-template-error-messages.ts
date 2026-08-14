@@ -24,6 +24,8 @@ export type FlightPlanTemplateAction =
   | 'set-cover'
   | 'reorder-media'
   | 'remove-media'
+  | 'rate'
+  | 'remove-rating'
   | 'use';
 
 export function getFlightPlanTemplateErrorMessage(
@@ -52,6 +54,10 @@ export function getFlightPlanTemplateErrorMessage(
         return 'Mẫu đã đạt giới hạn 8 ảnh. Hãy xóa một ảnh trước khi tải thêm.';
       case 'FLIGHT_PLAN_TEMPLATE_MEDIA_STORAGE_FAILED':
         return 'Kho ảnh tạm thời không khả dụng. Hãy thử lại sau ít phút.';
+      case 'FLIGHT_PLAN_TEMPLATE_RATING_NOT_ALLOWED':
+        return 'Bạn chưa thể đánh giá mẫu này. Hãy tạo và lưu một kế hoạch từ mẫu rồi thử lại.';
+      case 'FLIGHT_PLAN_TEMPLATE_RATING_VERSION_NOT_ELIGIBLE':
+        return 'Phiên bản đã chọn không còn thuộc các phiên bản bạn đã sử dụng. Hãy tải lại trang.';
       case 'FLIGHT_PLAN_NOT_FOUND':
         return 'Kế hoạch nguồn không còn khả dụng.';
       case 'USER_DRONE_UNAVAILABLE':
@@ -97,6 +103,8 @@ export function getFlightPlanTemplateErrorMessage(
     'set-cover': 'đặt ảnh bìa',
     'reorder-media': 'sắp xếp thư viện ảnh',
     'remove-media': 'xóa ảnh',
+    rate: 'lưu đánh giá',
+    'remove-rating': 'xóa đánh giá',
     use: 'tạo kế hoạch từ mẫu',
   };
   return `Không thể ${label[action]}. Hãy thử lại.`;

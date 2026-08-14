@@ -5,11 +5,14 @@ import { FlightLog } from '@api/modules/flight-logs/entities/flight-log.entity';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 
 import { SavedFlightPlanTemplate } from './entities/saved-flight-plan-template.entity';
+import { FlightPlanTemplateRating } from './entities/flight-plan-template-rating.entity';
 import type { FlightPlanTemplate } from './entities/flight-plan-template.entity';
 
 export type FlightPlanTemplateMetrics = Readonly<{
+  averageRating: number | null;
   confirmedFlightCount: number;
   saveCount: number;
+  ratingCount: number;
   savedByCurrentUser: boolean;
   useCount: number;
   usedByCurrentUser: boolean;
@@ -43,6 +46,22 @@ export function addTemplateLibraryMetrics(
           .where('confirmedPlan.source_template_id = template.id')
           .andWhere('confirmedPlan.source_template_version_id IS NOT NULL'),
       'confirmedFlightCount',
+    )
+    .addSelect(
+      (ratings) =>
+        ratings
+          .select('AVG(templateRating.score)')
+          .from(FlightPlanTemplateRating, 'templateRating')
+          .where('templateRating.template_id = template.id'),
+      'averageRating',
+    )
+    .addSelect(
+      (ratings) =>
+        ratings
+          .select('COUNT(*)')
+          .from(FlightPlanTemplateRating, 'templateRatingCount')
+          .where('templateRatingCount.template_id = template.id'),
+      'ratingCount',
     )
     .addSelect(
       (saves) =>
@@ -79,13 +98,22 @@ function numeric(raw: Readonly<Record<string, unknown>>, key: string): number {
   return Number.isFinite(value) ? value : 0;
 }
 
+function nullableNumeric(raw: Readonly<Record<string, unknown>>, key: string): number | null {
+  const rawValue = raw[key];
+  if (rawValue === null || rawValue === undefined) return null;
+  const value = Number(rawValue);
+  return Number.isFinite(value) ? value : null;
+}
+
 export function templateMetricsFromRaw(
   raw: Readonly<Record<string, unknown>> | undefined,
 ): FlightPlanTemplateMetrics {
   const row = raw ?? {};
   return {
+    averageRating: nullableNumeric(row, 'averageRating'),
     confirmedFlightCount: numeric(row, 'confirmedFlightCount'),
     saveCount: numeric(row, 'saveCount'),
+    ratingCount: numeric(row, 'ratingCount'),
     savedByCurrentUser: numeric(row, 'savedByCurrentUser') > 0,
     useCount: numeric(row, 'useCount'),
     usedByCurrentUser: numeric(row, 'usedByCurrentUser') > 0,
@@ -97,20 +125,49 @@ export async function loadTemplateMetrics(
   templateId: string,
   userId: string,
 ): Promise<FlightPlanTemplateMetrics> {
-  const [useCount, confirmedFlightCount, saveCount, savedByCurrentUser, usedByCurrentUser] =
-    await Promise.all([
-      manager.getRepository(FlightPlan).countBy({ sourceTemplateId: templateId }),
-      loadConfirmedFlightCount(manager, { templateId }),
-      manager.getRepository(SavedFlightPlanTemplate).countBy({ templateId }),
-      manager.getRepository(SavedFlightPlanTemplate).countBy({ templateId, userId }),
-      manager.getRepository(FlightPlan).countBy({ ownerId: userId, sourceTemplateId: templateId }),
-    ]);
-  return {
+  const [
+    useCount,
     confirmedFlightCount,
     saveCount,
+    savedByCurrentUser,
+    usedByCurrentUser,
+    ratingSummary,
+  ] = await Promise.all([
+    manager.getRepository(FlightPlan).countBy({ sourceTemplateId: templateId }),
+    loadConfirmedFlightCount(manager, { templateId }),
+    manager.getRepository(SavedFlightPlanTemplate).countBy({ templateId }),
+    manager.getRepository(SavedFlightPlanTemplate).countBy({ templateId, userId }),
+    manager.getRepository(FlightPlan).countBy({ ownerId: userId, sourceTemplateId: templateId }),
+    loadTemplateRatingSummary(manager, templateId),
+  ]);
+  return {
+    averageRating: ratingSummary.averageRating,
+    confirmedFlightCount,
+    saveCount,
+    ratingCount: ratingSummary.ratingCount,
     savedByCurrentUser: savedByCurrentUser > 0,
     useCount,
     usedByCurrentUser: usedByCurrentUser > 0,
+  };
+}
+
+export async function loadTemplateRatingSummary(
+  manager: EntityManager,
+  templateId: string,
+): Promise<Readonly<{ averageRating: number | null; ratingCount: number }>> {
+  const row = await manager
+    .getRepository(FlightPlanTemplateRating)
+    .createQueryBuilder('rating')
+    .select('AVG(rating.score)', 'averageRating')
+    .addSelect('COUNT(*)', 'ratingCount')
+    .where('rating.template_id = :templateId', { templateId })
+    .getRawOne<Readonly<{ averageRating: string | number | null; ratingCount: string | number }>>();
+  const ratingCount = Number(row?.ratingCount ?? 0);
+  const averageRating = row?.averageRating;
+  return {
+    averageRating:
+      averageRating === null || averageRating === undefined ? null : Number(averageRating),
+    ratingCount: Number.isFinite(ratingCount) ? ratingCount : 0,
   };
 }
 

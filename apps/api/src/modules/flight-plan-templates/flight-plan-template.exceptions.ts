@@ -93,3 +93,18 @@ export class FlightPlanTemplateMediaStorageException extends ServiceUnavailableE
     });
   }
 }
+
+export class FlightPlanTemplateRatingNotAllowedException extends ConflictException {
+  public constructor(message = 'This account is not eligible to rate this template') {
+    super({ code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_RATING_NOT_ALLOWED, message });
+  }
+}
+
+export class FlightPlanTemplateRatingVersionNotEligibleException extends ConflictException {
+  public constructor() {
+    super({
+      code: API_ERROR_CODES.FLIGHT_PLAN_TEMPLATE_RATING_VERSION_NOT_ELIGIBLE,
+      message: 'The selected template version has not been used by this account',
+    });
+  }
+}

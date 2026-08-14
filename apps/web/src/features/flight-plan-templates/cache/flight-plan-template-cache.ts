@@ -57,6 +57,16 @@ export function invalidateTemplateMetadata(
 
 export const invalidateTemplateLifecycle = invalidateTemplateMetadata;
 
+export function invalidateTemplateRating(
+  queryClient: QueryClient,
+  templateId: string,
+): Promise<void> {
+  return invalidate(queryClient, [
+    ...templateListKeys,
+    flightPlanTemplateQueryKeys.detail(templateId),
+  ]);
+}
+
 export function invalidateTemplateMediaDetail(
   queryClient: QueryClient,
   templateId: string,

@@ -48,7 +48,7 @@ export function LandingActions({ compact = false, inverse = false }: LandingActi
           href="/dashboard"
         >
           <LayoutDashboard aria-hidden="true" className="size-4" />
-          Mở trang tổng quan
+          Mở dashboard
         </Link>
         {state.user.role === 'ADMIN' && !compact ? (
           <Link

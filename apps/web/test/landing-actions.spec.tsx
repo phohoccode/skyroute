@@ -33,7 +33,7 @@ describe('LandingActions', () => {
   it('shows role-specific destinations to authenticated users', () => {
     auth.state = { status: 'authenticated', user: { role: 'ADMIN' } };
     render(<LandingActions />);
-    expect(screen.getByRole('link', { name: /mở trang tổng quan/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /mở dashboard/i })).toHaveAttribute(
       'href',
       '/dashboard',
     );

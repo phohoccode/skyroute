@@ -431,6 +431,24 @@ M0-M14             -> M15 MVP acceptance and release
 
 **Hoàn thành khi:** `useCount` và `confirmedFlightCount` phân biệt đúng; confirmed count derive từ canonical Flight Log theo distinct plan/version, không double-count hoặc rò privacy; UI không ám chỉ safety/legal approval; query/index/cache/tests/runtime/build đạt gate; Phase 4/5 không được triển khai.
 
+# M23 — Template Rating Model & Eligibility (Giai đoạn 2 Phase 4A)
+
+**Depends on:** source implementation `M16-M22`, Flight Plan provenance và Flight Log confirmation canonical. Browser/M15 evidence còn mở không chặn Phase 4A đã được change management phê duyệt.
+**Ngoài phạm vi:** review text/card, comment/reply, report/moderation, admin rating queue, creator response, helpful vote, badge/notification, recommendation/ranking/trending, marketplace và Phase 4B/4C/5.
+
+- [x] [P0] `M23.1` Audit docs/source/baseline; khóa eligibility, owner/status/delete, confirmed metadata, version provenance, aggregate/privacy/cache semantics và cập nhật canonical docs trước code.
+- [x] [P0] `M23.2` Tạo migration/entity rating forward-only với score 1-5, unique user/template, FK template/version/user và index tối thiểu; không materialized counter/review text.
+- [x] [P0] `M23.3` Implement canonical rating eligibility service từ persisted Flight Plan provenance, exact eligible versions và confirmed metadata reuse; chặn owner/unused/unavailable/version spoof.
+- [x] [P0] `M23.4` Implement PUT/DELETE own rating idempotent, transaction/concurrency/validation/ownership đầy đủ và lifecycle retention.
+- [x] [P0] `M23.5` Mở rộng public aggregate + authenticated detail context không N+1/cartesian inflation, không expose rater identity/private usage.
+- [x] [P0] `M23.6` Implement discovery/detail rating presentation, accessible star radiogroup, eligible version context, edit/delete/loading/error/ineligible states và safe Vietnamese copy.
+- [x] [P0] `M23.7` Centralize query keys/invalidation, chứng minh account cache isolation và không query eligibility per card.
+- [x] [P0] `M23.8` Bổ sung migration/API/Web/security/regression tests cho CRUD, race, aggregate, multi-user, status, V1/V2, confirmed metadata, privacy, cache, a11y và safety independence.
+- [x] [P0] `M23.9` Chạy runtime cross-user MySQL verifier, migration/check, full validation/build/verifiers/browser QA nếu khả dụng, cleanup fixture và cập nhật evidence.
+- [x] [P0] `M23.10` Đối chiếu acceptance criteria, cập nhật inventory/core docs, chỉ đánh dấu M23 khi đạt gate và dừng trước Phase 4B.
+
+**Hoàn thành khi:** một user đã persist plan được rating 1-5 cho exact used version, owner/unused/spoof bị chặn; aggregate/update/delete/concurrency/privacy/cache đúng; UI accessible và không mang safety semantics; migration/runtime/tests/build đạt gate; không có review/moderation/recommendation.
+
 # Task đầu tiên đề xuất
 
 `M0.1 — Khởi tạo workspace cho apps/web và apps/api` là task đầu tiên.

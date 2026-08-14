@@ -41,3 +41,10 @@ export const flightPlanTemplateMediaMetadataSchema = z.object({
 export type FlightPlanTemplateMediaMetadataValues = z.input<
   typeof flightPlanTemplateMediaMetadataSchema
 >;
+
+export const flightPlanTemplateRatingSchema = z.object({
+  score: z.number().int().min(1, 'Chọn từ 1 đến 5 sao.').max(5),
+  templateVersionId: z.string().min(1, 'Chọn phiên bản đã sử dụng.'),
+});
+
+export type FlightPlanTemplateRatingValues = z.input<typeof flightPlanTemplateRatingSchema>;

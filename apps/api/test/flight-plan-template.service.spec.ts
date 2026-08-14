@@ -9,6 +9,7 @@ import {
 import { FlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/flight-plan-template.entity';
 import { FlightPlanTemplateVersion } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version.entity';
 import { SavedFlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/saved-flight-plan-template.entity';
+import { FlightPlanTemplateRating } from '@api/modules/flight-plan-templates/entities/flight-plan-template-rating.entity';
 import { FlightPlanTemplatesService } from '@api/modules/flight-plan-templates/flight-plan-templates.service';
 import { FlightPlanTemplateNotFoundException } from '@api/modules/flight-plan-templates/flight-plan-template.exceptions';
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
@@ -82,6 +83,12 @@ function useTestDependencies(template: FlightPlanTemplate | null) {
     select: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
   };
+  const ratingQuery = {
+    addSelect: vi.fn().mockReturnThis(),
+    getRawOne: vi.fn().mockResolvedValue({ averageRating: null, ratingCount: '0' }),
+    select: vi.fn().mockReturnThis(),
+    where: vi.fn().mockReturnThis(),
+  };
   const manager = {
     getRepository: (entity: unknown) =>
       entity === FlightPlanTemplate
@@ -95,7 +102,9 @@ function useTestDependencies(template: FlightPlanTemplate | null) {
               }
             : entity === SavedFlightPlanTemplate
               ? { countBy: vi.fn().mockResolvedValue(0) }
-              : {},
+              : entity === FlightPlanTemplateRating
+                ? { createQueryBuilder: () => ratingQuery }
+                : {},
     query: vi.fn().mockResolvedValue([
       {
         id: 'snapshot-waypoint-1',
@@ -265,8 +274,22 @@ describe('FlightPlanTemplatesService', () => {
       getRawAndEntities: vi.fn().mockResolvedValue({
         entities: [templateA, templateB],
         raw: [
-          { useCount: '4', saveCount: '3', savedByCurrentUser: '1', usedByCurrentUser: '1' },
-          { useCount: '2', saveCount: '0', savedByCurrentUser: '0', usedByCurrentUser: '0' },
+          {
+            averageRating: '4.25',
+            ratingCount: '4',
+            saveCount: '3',
+            savedByCurrentUser: '1',
+            useCount: '4',
+            usedByCurrentUser: '1',
+          },
+          {
+            averageRating: null,
+            ratingCount: '0',
+            saveCount: '0',
+            savedByCurrentUser: '0',
+            useCount: '2',
+            usedByCurrentUser: '0',
+          },
         ],
       }),
       innerJoinAndSelect: vi.fn().mockReturnThis(),
@@ -296,7 +319,9 @@ describe('FlightPlanTemplatesService', () => {
     expect(result.items).toEqual([
       expect.objectContaining({
         author: { displayName: 'Nguyễn Quốc Việt' },
+        averageRating: 4.25,
         id: 'template-1',
+        ratingCount: 4,
         saveCount: 3,
         savedByCurrentUser: true,
         useCount: 4,
@@ -304,7 +329,9 @@ describe('FlightPlanTemplatesService', () => {
       }),
       expect.objectContaining({
         author: { displayName: 'Trần Minh Anh' },
+        averageRating: null,
         id: 'template-2',
+        ratingCount: 0,
         saveCount: 0,
         savedByCurrentUser: false,
         useCount: 2,

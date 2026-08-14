@@ -51,8 +51,11 @@ import {
   type UpdateFlightPlanTemplateMediaDto,
   uploadFlightPlanTemplateMediaSchema,
   type UploadFlightPlanTemplateMediaDto,
+  putFlightPlanTemplateRatingSchema,
+  type PutFlightPlanTemplateRatingDto,
 } from './dto/flight-plan-template.dto';
 import type {
+  FlightPlanTemplateDetailResponse,
   FlightPlanTemplateListItemResponse,
   FlightPlanTemplateResponse,
   FlightPlanTemplateVersionListItemResponse,
@@ -60,6 +63,7 @@ import type {
   SavedFlightPlanTemplateListItemResponse,
   UsedFlightPlanTemplateListItemResponse,
   FlightPlanTemplateMediaResponse,
+  FlightPlanTemplateRatingMutationResponse,
 } from './dto/flight-plan-template.response';
 import { FlightPlanTemplateLibraryService } from './flight-plan-template-library.service';
 import { FlightPlanTemplateVersionService } from './flight-plan-template-version.service';
@@ -69,6 +73,7 @@ import {
   type UploadedTemplateImage,
 } from './flight-plan-template-media.service';
 import { FlightPlanTemplateMediaReadService } from './flight-plan-template-media-read.service';
+import { FlightPlanTemplateRatingService } from './flight-plan-template-rating.service';
 
 @Controller('flight-plan-templates')
 export class FlightPlanTemplatesController {
@@ -78,6 +83,7 @@ export class FlightPlanTemplatesController {
     private readonly versions: FlightPlanTemplateVersionService,
     private readonly media: FlightPlanTemplateMediaService,
     private readonly mediaRead: FlightPlanTemplateMediaReadService,
+    private readonly ratings: FlightPlanTemplateRatingService,
   ) {}
 
   @Post()
@@ -166,8 +172,9 @@ export class FlightPlanTemplatesController {
   public async getById(
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
     @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
-  ): Promise<FlightPlanTemplateResponse> {
-    return this.mediaRead.enrichDetail(await this.templates.getById(principal, id));
+  ): Promise<FlightPlanTemplateDetailResponse> {
+    const detail = await this.mediaRead.enrichDetail(await this.templates.getById(principal, id));
+    return this.ratings.enrichDetail(principal, detail);
   }
 
   @Post(':id/media')
@@ -232,6 +239,25 @@ export class FlightPlanTemplatesController {
     @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
   ): Promise<Readonly<{ saved: true }>> {
     return this.library.save(principal, id);
+  }
+
+  @Put(':id/rating')
+  public putRating(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+    @Body(new ZodValidationPipe(putFlightPlanTemplateRatingSchema))
+    input: PutFlightPlanTemplateRatingDto,
+  ): Promise<FlightPlanTemplateRatingMutationResponse> {
+    return this.ratings.put(principal, id, input);
+  }
+
+  @Delete(':id/rating')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  public removeRating(
+    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @Param('id', new ZodValidationPipe(flightPlanTemplateIdSchema)) id: FlightPlanTemplateId,
+  ): Promise<void> {
+    return this.ratings.remove(principal, id);
   }
 
   @Delete(':id/save')

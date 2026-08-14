@@ -57,6 +57,7 @@ vi.mock(
 );
 
 const template: FlightPlanTemplate = {
+  averageRating: null,
   author: { displayName: 'Nguyễn Quốc Việt' },
   category: 'SCENIC',
   confirmedFlightCount: 2,
@@ -67,6 +68,14 @@ const template: FlightPlanTemplate = {
   description: 'Tuyến kiểm tra định kỳ',
   status: 'DRAFT',
   publishedAt: null,
+  ratingCount: 0,
+  ratingEligibility: {
+    canRate: false,
+    eligibleVersions: [],
+    hasConfirmedFlight: false,
+    hasUsedTemplate: false,
+    reason: 'OWN_TEMPLATE',
+  },
   reservePercent: '25.00',
   poiCount: 0,
   saveCount: 0,
@@ -110,6 +119,7 @@ const template: FlightPlanTemplate = {
     },
   ],
   gallery: [],
+  myRating: null,
 };
 
 const templateVersions = [
@@ -925,5 +935,204 @@ describe('Flight Plan Template pages', () => {
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/flight-plan-templates/7/publish', { method: 'POST' }),
     );
+  });
+
+  it('renders aggregate rating without exposing individual raters', async () => {
+    request.mockResolvedValue({
+      ...template,
+      averageRating: 4.25,
+      isOwner: false,
+      ratingCount: 4,
+      ratingEligibility: {
+        canRate: false,
+        eligibleVersions: [],
+        hasConfirmedFlight: false,
+        hasUsedTemplate: false,
+        reason: 'NOT_USED',
+      },
+      status: 'PUBLISHED',
+    });
+
+    renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
+
+    expect(await screen.findByText('4,3 (4)')).toBeInTheDocument();
+    expect(screen.getByText('4,3/5 từ 4 lượt')).toBeInTheDocument();
+    expect(
+      screen.getByText('Tạo và lưu một kế hoạch từ mẫu này để có thể đánh giá.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/viewer-b@example\.test/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/user-2|flight-plan-/i)).not.toBeInTheDocument();
+  });
+
+  it('submits an accessible integer rating for an explicitly eligible used version', async () => {
+    const eligibleTemplate: FlightPlanTemplate = {
+      ...template,
+      isOwner: false,
+      status: 'PUBLISHED',
+      ratingEligibility: {
+        canRate: true,
+        eligibleVersions: [
+          {
+            hasConfirmedFlight: true,
+            lastUsedAt: '2026-08-12T00:00:00.000Z',
+            versionId: '12',
+            versionNumber: 2,
+          },
+          {
+            hasConfirmedFlight: false,
+            lastUsedAt: '2026-08-10T00:00:00.000Z',
+            versionId: '11',
+            versionNumber: 1,
+          },
+        ],
+        hasConfirmedFlight: true,
+        hasUsedTemplate: true,
+        reason: null,
+      },
+    };
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path.endsWith('/rating') && init?.method === 'PUT') {
+        return Promise.resolve({
+          averageRating: 4,
+          myRating: {
+            createdAt: '2026-08-12T00:00:00.000Z',
+            score: 4,
+            templateVersionId: '11',
+            updatedAt: '2026-08-12T00:00:00.000Z',
+            versionNumber: 1,
+          },
+          ratingCount: 1,
+          ratingEligibility: eligibleTemplate.ratingEligibility,
+        });
+      }
+      return Promise.resolve(eligibleTemplate);
+    });
+
+    renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
+
+    expect(await screen.findByRole('group', { name: 'Số sao' })).toBeInTheDocument();
+    const fourStars = screen.getByLabelText('4 sao');
+    fireEvent.click(fourStars);
+    expect(fourStars).toBeChecked();
+    const versionSelect = screen.getByLabelText('Phiên bản đã sử dụng');
+    fireEvent.change(versionSelect, { target: { value: '11' } });
+    expect(versionSelect).toHaveValue('11');
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi đánh giá' }));
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        '/flight-plan-templates/7/rating',
+        expect.objectContaining({ method: 'PUT' }),
+      ),
+    );
+    const call = request.mock.calls.find(
+      ([path, init]) => String(path).endsWith('/rating') && (init as RequestInit).method === 'PUT',
+    );
+    expect(JSON.parse(String((call?.[1] as RequestInit).body))).toEqual({
+      score: 4,
+      templateVersionId: '11',
+    });
+    expect(
+      screen.getAllByText(/không phải chứng nhận an toàn hoặc phê duyệt bay/i).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('confirms deletion of only the current user rating', async () => {
+    const ratedTemplate: FlightPlanTemplate = {
+      ...template,
+      isOwner: false,
+      myRating: {
+        createdAt: '2026-08-10T00:00:00.000Z',
+        score: 3,
+        templateVersionId: '11',
+        updatedAt: '2026-08-10T00:00:00.000Z',
+        versionNumber: 1,
+      },
+      ratingEligibility: {
+        canRate: true,
+        eligibleVersions: [
+          {
+            hasConfirmedFlight: false,
+            lastUsedAt: '2026-08-10T00:00:00.000Z',
+            versionId: '11',
+            versionNumber: 1,
+          },
+        ],
+        hasConfirmedFlight: false,
+        hasUsedTemplate: true,
+        reason: null,
+      },
+      status: 'PUBLISHED',
+    };
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path.endsWith('/rating') && init?.method === 'DELETE') return Promise.resolve();
+      return Promise.resolve(ratedTemplate);
+    });
+    renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xóa đánh giá' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Điểm đánh giá của bạn sẽ bị xóa');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xóa đánh giá' }).at(-1)!);
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/flight-plan-templates/7/rating', {
+        method: 'DELETE',
+      }),
+    );
+  });
+
+  it('locks duplicate rating submissions and maps an ineligible-version API error safely', async () => {
+    const eligibleTemplate: FlightPlanTemplate = {
+      ...template,
+      isOwner: false,
+      ratingEligibility: {
+        canRate: true,
+        eligibleVersions: [
+          {
+            hasConfirmedFlight: false,
+            lastUsedAt: '2026-08-10T00:00:00.000Z',
+            versionId: '11',
+            versionNumber: 1,
+          },
+        ],
+        hasConfirmedFlight: false,
+        hasUsedTemplate: true,
+        reason: null,
+      },
+      status: 'PUBLISHED',
+    };
+    let rejectRating: ((reason: unknown) => void) | undefined;
+    request.mockImplementation((path: string, init?: RequestInit) => {
+      if (path.endsWith('/rating') && init?.method === 'PUT') {
+        return new Promise((_, reject) => {
+          rejectRating = reject;
+        });
+      }
+      return Promise.resolve(eligibleTemplate);
+    });
+    renderPage(<FlightPlanTemplateDetailPage templateId="7" />);
+
+    fireEvent.click(await screen.findByLabelText('5 sao'));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi đánh giá' }));
+    const pendingButton = await screen.findByRole('button', { name: 'Đang lưu...' });
+    expect(pendingButton).toBeDisabled();
+    fireEvent.click(pendingButton);
+    expect(
+      request.mock.calls.filter(
+        ([path, init]) =>
+          String(path).endsWith('/rating') && (init as RequestInit | undefined)?.method === 'PUT',
+      ),
+    ).toHaveLength(1);
+
+    rejectRating?.(
+      new ApiClientError('raw backend text', {
+        code: 'FLIGHT_PLAN_TEMPLATE_RATING_VERSION_NOT_ELIGIBLE',
+        correlationId: null,
+        status: 409,
+      }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Phiên bản đã chọn không còn thuộc các phiên bản bạn đã sử dụng.',
+    );
+    expect(screen.queryByText('raw backend text')).not.toBeInTheDocument();
   });
 });

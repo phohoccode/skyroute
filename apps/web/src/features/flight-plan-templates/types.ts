@@ -6,6 +6,7 @@ import type {
 } from '@web/features/flight-plans/types';
 
 export type FlightPlanTemplateListItem = Readonly<{
+  averageRating: number | null;
   author: Readonly<{ displayName: string }>;
   category: FlightPlanTemplateCategory;
   confirmedFlightCount: number;
@@ -16,6 +17,7 @@ export type FlightPlanTemplateListItem = Readonly<{
   isOwner: boolean;
   name: string;
   publishedAt: string | null;
+  ratingCount: number;
   poiCount: number;
   reservePercent: string;
   location: Readonly<{
@@ -73,8 +75,48 @@ export type FlightPlanTemplateMedia = FlightPlanTemplateCover &
 export type FlightPlanTemplate = FlightPlanTemplateListItem &
   Readonly<{
     gallery: readonly FlightPlanTemplateMedia[];
+    myRating: FlightPlanTemplateMyRating | null;
+    ratingEligibility: FlightPlanTemplateRatingEligibility;
     waypoints: readonly FlightPlanTemplateWaypoint[];
   }>;
+
+export type FlightPlanTemplateRatingEligibilityReason =
+  'NOT_USED' | 'OWN_TEMPLATE' | 'TEMPLATE_NOT_AVAILABLE';
+
+export type FlightPlanTemplateRatingEligibleVersion = Readonly<{
+  hasConfirmedFlight: boolean;
+  lastUsedAt: string;
+  versionId: string;
+  versionNumber: number;
+}>;
+
+export type FlightPlanTemplateMyRating = Readonly<{
+  createdAt: string;
+  score: number;
+  templateVersionId: string;
+  updatedAt: string;
+  versionNumber: number;
+}>;
+
+export type FlightPlanTemplateRatingEligibility = Readonly<{
+  canRate: boolean;
+  eligibleVersions: readonly FlightPlanTemplateRatingEligibleVersion[];
+  hasConfirmedFlight: boolean;
+  hasUsedTemplate: boolean;
+  reason: FlightPlanTemplateRatingEligibilityReason | null;
+}>;
+
+export type PutFlightPlanTemplateRatingInput = Readonly<{
+  score: number;
+  templateVersionId?: string;
+}>;
+
+export type FlightPlanTemplateRatingMutationResponse = Readonly<{
+  averageRating: number | null;
+  myRating: FlightPlanTemplateMyRating;
+  ratingCount: number;
+  ratingEligibility: FlightPlanTemplateRatingEligibility;
+}>;
 
 export type FlightPlanTemplatePrivateListFilter = Readonly<{
   page: number;

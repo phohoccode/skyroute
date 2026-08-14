@@ -7,8 +7,10 @@ import { AddFlightPlanTemplatePersonalLibrary1784556000000 } from '@api/database
 import { AddFlightPlanTemplateWaypointPoi1784557000000 } from '@api/database/migrations/1784557000000-AddFlightPlanTemplateWaypointPoi';
 import { AddFlightPlanTemplateMedia1784558000000 } from '@api/database/migrations/1784558000000-AddFlightPlanTemplateMedia';
 import { AddConfirmedTemplateUsageIndex1784559000000 } from '@api/database/migrations/1784559000000-AddConfirmedTemplateUsageIndex';
+import { CreateFlightPlanTemplateRatings1784560000000 } from '@api/database/migrations/1784560000000-CreateFlightPlanTemplateRatings';
 import { FlightLog } from '@api/modules/flight-logs/entities/flight-log.entity';
 import { FlightPlanTemplateMedia } from '@api/modules/flight-plan-templates/entities/flight-plan-template-media.entity';
+import { FlightPlanTemplateRating } from '@api/modules/flight-plan-templates/entities/flight-plan-template-rating.entity';
 import { FlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/flight-plan-template.entity';
 import { FlightPlanTemplateVersion } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version.entity';
 import { FlightPlanTemplateVersionWaypoint } from '@api/modules/flight-plan-templates/entities/flight-plan-template-version-waypoint.entity';
@@ -170,6 +172,34 @@ describe('flight plan template publishing schema', () => {
     const rollback = queries.join('\n');
     expect(rollback).toContain('DROP FOREIGN KEY `fk_flight_plan_templates_cover_media`');
     expect(rollback).toContain('DROP TABLE `flight_plan_template_media`');
+  });
+
+  it('adds a constrained one-rating-per-user/template table with exact version provenance', async () => {
+    const queries: string[] = [];
+    const queryRunner = {
+      query: (query: string) => {
+        queries.push(query);
+        return Promise.resolve([]);
+      },
+    } as unknown as QueryRunner;
+    const migration = new CreateFlightPlanTemplateRatings1784560000000();
+
+    await migration.up(queryRunner);
+    const schema = queries.join('\n');
+    expect(schema).toContain('CREATE TABLE `flight_plan_template_ratings`');
+    expect(schema).toContain('UNIQUE KEY `uq_template_ratings_user_template`');
+    expect(schema).toContain('CHECK (`score` BETWEEN 1 AND 5)');
+    expect(schema).toContain('FOREIGN KEY (`template_version_id`, `template_id`)');
+    expect(schema).toContain('ON DELETE RESTRICT');
+    expect(schema).toContain('DATETIME(3)');
+    expect(schema).not.toMatch(/review|comment|materialized/i);
+    expect(
+      getMetadataArgsStorage().tables.find((item) => item.target === FlightPlanTemplateRating)
+        ?.name,
+    ).toBe('flight_plan_template_ratings');
+
+    await migration.down(queryRunner);
+    expect(queries.at(-1)).toBe('DROP TABLE `flight_plan_template_ratings`');
   });
 
   it('adds a reversible covering index for canonical confirmed-log existence checks', async () => {

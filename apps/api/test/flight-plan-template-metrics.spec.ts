@@ -3,7 +3,9 @@ import type { EntityManager } from 'typeorm';
 
 import { FlightPlan } from '@api/modules/flight-plans/entities/flight-plan.entity';
 import { SavedFlightPlanTemplate } from '@api/modules/flight-plan-templates/entities/saved-flight-plan-template.entity';
+import { FlightPlanTemplateRating } from '@api/modules/flight-plan-templates/entities/flight-plan-template-rating.entity';
 import {
+  addTemplateLibraryMetrics,
   loadConfirmedFlightCountsByVersion,
   loadTemplateMetrics,
   templateMetricsFromRaw,
@@ -11,25 +13,47 @@ import {
 import { templatePoiCountFromRaw } from '@api/modules/flight-plan-templates/template-poi-count';
 
 describe('flight plan template metrics', () => {
+  it('adds rating AVG/COUNT as independent list subqueries without joining rating rows', () => {
+    const addSelect = vi.fn().mockReturnThis();
+    const query = {
+      addSelect,
+      setParameter: vi.fn().mockReturnThis(),
+    };
+    addTemplateLibraryMetrics(query as never, 'user-2');
+    const aliases = (
+      addSelect.mock.calls as unknown as readonly (readonly [unknown, string])[]
+    ).map(([, alias]) => alias);
+    expect(aliases).toContain('averageRating');
+    expect(aliases).toContain('ratingCount');
+    expect(query).not.toHaveProperty('innerJoin');
+    expect(query).not.toHaveProperty('leftJoin');
+  });
+
   it('maps the canonical count fields and current-user flags from aggregate rows', () => {
     expect(
       templateMetricsFromRaw({
         confirmedFlightCount: '2',
+        averageRating: '4.25',
+        ratingCount: '4',
         saveCount: '3',
         savedByCurrentUser: '1',
         useCount: '5',
         usedByCurrentUser: '0',
       }),
     ).toEqual({
+      averageRating: 4.25,
       confirmedFlightCount: 2,
       saveCount: 3,
+      ratingCount: 4,
       savedByCurrentUser: true,
       useCount: 5,
       usedByCurrentUser: false,
     });
     expect(templateMetricsFromRaw(undefined)).toEqual({
+      averageRating: null,
       confirmedFlightCount: 0,
       saveCount: 0,
+      ratingCount: 0,
       savedByCurrentUser: false,
       useCount: 0,
       usedByCurrentUser: false,
@@ -46,18 +70,28 @@ describe('flight plan template metrics', () => {
       select: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
     };
+    const ratingQuery = {
+      addSelect: vi.fn().mockReturnThis(),
+      getRawOne: vi.fn().mockResolvedValue({ averageRating: '4.5', ratingCount: '2' }),
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+    };
     const manager = {
       getRepository: vi.fn((entity: unknown) => {
         if (entity === FlightPlan)
           return { countBy: countPlans, createQueryBuilder: vi.fn(() => confirmedQuery) };
         if (entity === SavedFlightPlanTemplate) return { countBy: countSaves };
+        if (entity === FlightPlanTemplateRating)
+          return { createQueryBuilder: vi.fn(() => ratingQuery) };
         throw new Error('Unexpected repository');
       }),
     } as unknown as EntityManager;
 
     await expect(loadTemplateMetrics(manager, 'template-1', 'user-2')).resolves.toEqual({
+      averageRating: 4.5,
       confirmedFlightCount: 3,
       saveCount: 4,
+      ratingCount: 2,
       savedByCurrentUser: true,
       useCount: 7,
       usedByCurrentUser: true,
