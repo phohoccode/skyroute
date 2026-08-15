@@ -418,13 +418,29 @@ Không cần command worker riêng. Các worker được NestJS khởi tạo tro
 
 ## 13. Tài khoản và dữ liệu mẫu
 
-- Repository không có tài khoản demo hoặc credential đăng nhập mặc định.
 - Đăng ký qua `/register` tạo tài khoản role `USER`, trạng thái đang hoạt động.
-- Không có script seed tài khoản Admin. Quyền Admin phải được cấp có chủ đích theo chính sách của
-  môi trường triển khai.
 - `pnpm seed:drone-models` tạo các mẫu SkyRoute Demo còn thiếu.
 - `pnpm seed:restricted-zones` tạo geometry giả lập để phát triển và kiểm thử spatial.
 - `pnpm seed:safety-rules` tạo bộ quy tắc MVP còn thiếu.
+
+Dataset demo đầy đủ chỉ dành cho development và cần opt-in rõ ràng:
+
+```bash
+ALLOW_DEMO_SEED=true DEMO_SEED_PASSWORD='mật-khẩu-đáp-ứng-chính-sách' pnpm seed:demo
+ALLOW_DEMO_SEED=true pnpm seed:demo:verify
+ALLOW_DEMO_SEED=true pnpm seed:demo:cleanup
+```
+
+Trên PowerShell, đặt các biến bằng `$env:ALLOW_DEMO_SEED='true'` và
+`$env:DEMO_SEED_PASSWORD='...'` trước khi chạy command. Seed tạo một Admin và bốn persona người
+dùng hư cấu với email kết thúc bằng `.demo@skyroute.local`. Mật khẩu không được lưu trong repository;
+giá trị `DEMO_SEED_PASSWORD` được hash bằng cùng cơ chế bcrypt của API. Command bị chặn khi
+`NODE_ENV=production`, không tự chạy lúc startup/migration và cleanup chỉ nhận diện dataset qua các
+email demo ổn định.
+
+Analysis, Redis/BullMQ history, CSV upload, Template Media, Confirmed Usage, Rating và Review không
+được tạo giả. Các domain này chỉ nên xuất hiện sau khi chạy đúng provider, worker, storage và luồng
+nghiệp vụ tương ứng.
 
 Các seed không phải nguồn dữ liệu pháp lý, thông số nhà sản xuất hoặc credential production.
 
